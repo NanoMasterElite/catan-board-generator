@@ -861,10 +861,10 @@
         });
 
         const tStart = performance.now();
-        const TIME_BUDGET_MS = 300;
+        const TIME_BUDGET_MS = typeof opts.timeBudgetMs === 'number' ? opts.timeBudgetMs : 0;
 
         for (let a = 0; a < attempts; a++) {
-          if (performance.now() - tStart > TIME_BUDGET_MS) {
+          if (TIME_BUDGET_MS > 0 && (performance.now() - tStart > TIME_BUDGET_MS)) {
             console.warn(`Timeout: se detiene el balance de pips tras ${a} intentos (presupuesto ${TIME_BUDGET_MS} ms)`);
             break;
           }
