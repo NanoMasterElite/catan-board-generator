@@ -3531,8 +3531,8 @@
       <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
       <span class="list-card-name" style="flex:1">${escapeHtml(p.name)}</span>
       <div style="display:flex;gap:6px;align-items:center;">
-        <button class="btn-icon" data-edit-player="${p.id}" title="Editar jugador" style="font-size:13px">✏️</button>
-        <button class="btn-icon" data-del-player="${p.id}" title="Eliminar">✕</button>
+        <button class="btn-icon" data-edit-player="${escapeHtml(p.id)}" title="Editar jugador" style="font-size:13px">✏️</button>
+        <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="Eliminar">✕</button>
       </div>
     </div>`).join('');
 
@@ -3568,7 +3568,7 @@
         ? '<div class="empty-state">Añade jugadores primero.</div>'
         : players.map(p => {
           const checked = editGroup ? editGroup.playerIds.includes(p.id) : false;
-          return `<label class="checkbox-row"><input type="checkbox" value="${p.id}" ${checked ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`;
+          return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`;
         }).join('');
 
       el.innerHTML = `
@@ -3615,8 +3615,8 @@
         return `<div class="list-card">
       <div style="flex:1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
       <div style="display:flex;gap:6px;align-items:center;">
-        <button class="btn-icon" data-edit-group="${g.id}" title="Editar grupo" style="font-size:13px">✏️</button>
-        <button class="btn-icon" data-del-group="${g.id}" title="Eliminar">✕</button>
+        <button class="btn-icon" data-edit-group="${escapeHtml(g.id)}" title="Editar grupo" style="font-size:13px">✏️</button>
+        <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="Eliminar">✕</button>
       </div>
     </div>`;
       }).join('');
@@ -3735,11 +3735,11 @@
       const initialBoardId = editGame?.boardId || '';
       const initialAvailableExp = getAvailableExpansions(initialBoardId);
       const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${e}</option>`).join('');
-      const groupOptions = groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
+      const groupOptions = groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
 
       const editBanner = editGame ? `
         <div style="margin-bottom:14px;padding:9px 13px;background:rgba(224,182,90,.18);border:1px solid var(--brass-light);border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-weight:700;color:var(--brass-dark);font-size:13px;">✏️ Editando partida registrada (${editGame.date || 'Sin fecha'})</span>
+          <span style="font-weight:700;color:var(--brass-dark);font-size:13px;">✏️ Editando partida registrada (${escapeHtml(editGame.date || 'Sin fecha')})</span>
           <button id="btnCancelEdit" style="background:rgba(0,0,0,.08);border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-weight:700;color:var(--ink);font-size:11.5px;">✕ Cancelar edición</button>
         </div>` : '';
 
@@ -3839,7 +3839,7 @@
 
       const pickerEl = document.getElementById('ngPlayerPicker');
       function renderPicker(selectedIds) {
-        pickerEl.innerHTML = players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${p.id}" ${selectedIds.includes(p.id) ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`).join('');
+        pickerEl.innerHTML = players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`).join('');
         pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => renderStatsTable()));
       }
 
@@ -3970,7 +3970,7 @@
           // Fix bug E (preloadEntries removed):
           const eData = editGame ? editGame.entries.find(e => e.playerId === id) : null;
           
-          let rowStr = `<tr data-player-row="${id}">`;
+          let rowStr = `<tr data-player-row="${escapeHtml(id)}">`;
           activeColumns.forEach(col => {
             if (col.renderTd) {
               rowStr += col.renderTd(p, id, eData);
@@ -4076,7 +4076,7 @@
             input.addEventListener('input', () => {
               let maxK = -1;
               const knightVals = ids.map(id => {
-                const row = tableEl.querySelector(`[data-player-row="${id}"]`);
+                const row = tableEl.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
                 const v = row ? (parseInt(row.querySelector('.ng-knights')?.value, 10) || 0) : 0;
                 if (v > maxK) maxK = v;
                 return { id, v };
@@ -4086,7 +4086,7 @@
                 const topPlayers = knightVals.filter(k => k.v === maxK);
                 if (topPlayers.length === 1) {
                   ids.forEach(id => {
-                    const row = tableEl.querySelector(`[data-player-row="${id}"]`);
+                    const row = tableEl.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
                     if (row) {
                       const cb = row.querySelector('.ng-largestarmy');
                       if (cb && cb.checked !== (id === topPlayers[0].id)) {
@@ -4098,7 +4098,7 @@
               } else {
                 // Si nadie llega a 3 caballeros, se desmarca Gran Ejército
                 ids.forEach(id => {
-                  const row = tableEl.querySelector(`[data-player-row="${id}"]`);
+                  const row = tableEl.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
                   if (row) {
                     const cb = row.querySelector('.ng-largestarmy');
                     if (cb) cb.checked = false;
@@ -4123,7 +4123,7 @@
           const playerTotals = [];
 
           ids.forEach(id => {
-            const row = tableEl.querySelector(`[data-player-row="${id}"]`);
+            const row = tableEl.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
             if (!row) return;
             const num = sel => {
               const el = row.querySelector(sel);
@@ -4195,7 +4195,7 @@
           if (winners.length === 1) {
             const anyChecked = [...tableEl.querySelectorAll('.ng-winner')].some(cb => cb.checked);
             if (!anyChecked) {
-              const winRow = tableEl.querySelector(`[data-player-row="${winners[0].id}"]`);
+              const winRow = tableEl.querySelector(`[data-player-row="${CSS.escape(String(winners[0].id))}"]`);
               const winCb = winRow?.querySelector('.ng-winner');
               if (winCb) winCb.checked = true;
             }
@@ -4213,7 +4213,7 @@
         const ids = getSelectedIds();
         if (ids.length === 0) { showInlineMessage('newGameMsg', 'Selecciona al menos un jugador.'); return; }
         const entries = ids.map(id => {
-          const row = document.querySelector(`[data-player-row="${id}"]`);
+          const row = document.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
           const num = sel => {
             const el = row.querySelector(sel);
             return el ? (parseInt(el.value, 10) || 0) : 0;
@@ -4335,7 +4335,7 @@
     <div class="game-card">
       <div class="game-card-head">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <b>${g.date || 'Sin fecha'}</b>
+          <b>${escapeHtml(g.date || 'Sin fecha')}</b>
           ${g.expansion ? ` <span class="badge good">${escapeHtml(g.expansion)}</span>` : ''}
           ${g.boardLabel ? ` <span class="badge mid">${escapeHtml(g.boardLabel)}</span>` : ''}
           ${g.entreAmigos ? ` <span class="badge" style="background:rgba(62,122,69,.18);color:#2d6333;font-weight:700;">🤝 Entre amigos</span>` : ''}
@@ -4344,9 +4344,9 @@
           ${g.seed ? ` <span class="badge" style="background:rgba(224,182,90,.22);color:var(--brass-dark);font-family:monospace;font-weight:700;" title="Semilla de mapa">🎲 ${escapeHtml(g.seed)}</span>` : ''}
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
-          ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon" data-view-map="${g.id}" title="${g.boardSnapshot ? 'Ver el mapa exacto de esta partida' : 'Regenerar el mapa desde la semilla (aproximado)'}" style="font-size:13px">🗺️</button>` : ''}
-          <button class="btn-icon" data-edit-game="${g.id}" title="Editar partida" style="font-size:13px">✏️</button>
-          <button class="btn-icon" data-del-game="${g.id}" title="Eliminar">✕</button>
+          ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon" data-view-map="${escapeHtml(g.id)}" title="${g.boardSnapshot ? 'Ver el mapa exacto de esta partida' : 'Regenerar el mapa desde la semilla (aproximado)'}" style="font-size:13px">🗺️</button>` : ''}
+          <button class="btn-icon" data-edit-game="${escapeHtml(g.id)}" title="Editar partida" style="font-size:13px">✏️</button>
+          <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="Eliminar">✕</button>
         </div>
       </div>
       <div class="game-card-body">
