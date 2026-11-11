@@ -84,7 +84,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '45';
+    const GENERATOR_VERSION = '51';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -93,7 +93,7 @@
       return s;
     }
 
-    /** Devuelve la versión incluida en una semilla (`CATAN-41-XXXX` → '41') o null si es antigua (`CATAN-XXXX`). */
+    /** Devuelve la versión incluida en una semilla (`CATAN-51-XXXX` → '51') o null si es antigua (`CATAN-XXXX`). */
     function parseSeedVersion(seed) {
       const m = /^CATAN-(\d+)-/i.exec(String(seed || '').trim());
       return m ? m[1] : null;
@@ -3753,7 +3753,7 @@
       </div>
       <div class="form-grid-2" style="margin-top:12px">
         <div><label>Escenario / Reglas Jugadas</label><select id="ngExpansion">${expansionOptions}</select></div>
-        <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-XXXX"></div>
+        <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-51-XXXX"></div>
       </div>
       <div class="form-grid-2" style="margin-top:12px">
         <div><label>Grupo (opcional)</label><select id="ngGroup"><option value="">— Elegir jugadores manualmente —</option>${groupOptions}</select></div>

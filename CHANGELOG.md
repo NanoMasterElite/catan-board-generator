@@ -2,6 +2,20 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-11-10] - V5.1: Correcciones de auditoría
+### Fixes
+- expEl ReferenceError en registrar partida desde semilla.
+- Escapado de seed y IDs en statsBox y atributos DOM.
+- TDZ en validateTemplates.
+- Orden de computeRobberHexId + fishermenMode.
+- validateTemplates deja de suprimir por dataWarning.
+- Validación de numberCounts en generateBoard.
+- ngOptPortCaptain default false.
+- Snapshot valida GENERATOR_VERSION.
+### Infraestructura
+- V5 declarada fuente canónica; v4.5/ y build_v5.py archivados en legacy/.
+- Repositorio Git inicializado.
+
 ## [2026-10-20] - V5.0: Filtrado dinámico de escenarios, corrección de tabla de partidas y contador de caballeros
 
 ### Modificaciones en main_monolith_v5.js y Generador CATAN V5.html

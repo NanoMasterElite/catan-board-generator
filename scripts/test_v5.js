@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const jsCode = fs.readFileSync(path.join(__dirname, '../main_monolith_v5.js'), 'utf-8');
+const jsCode = fs.readFileSync(path.join(__dirname, '../main_monolith_v5.1.js'), 'utf-8');
 
 // Test 1: getAvailableExpansions
 const getAvailableExpMatch = jsCode.match(/function getAvailableExpansions\(boardId\) \{([\s\S]*?)\n      \}/);

@@ -2,7 +2,7 @@ import os
 import re
 
 def analyze_pase1():
-    target_file = 'main_monolith_v5.js'
+    target_file = 'main_monolith_v5.1.js'
     
     with open(target_file, 'r', encoding='utf-8') as f:
         lines = f.readlines()
@@ -63,7 +63,7 @@ def analyze_pase1():
     # 5. HTML vs JS element ID comparison
     print("\n--- 5. COMPARACIÓN HTML vs JS (getElementById) ---")
     # Let's inspect both Generador CATAN V4.5.html / V5.html and main_monolith.js
-    html_file = 'Generador CATAN V5.html'
+    html_file = 'Generador CATAN V5.1.html'
     with open(html_file, 'r', encoding='utf-8') as f:
         html_content = f.read()
 

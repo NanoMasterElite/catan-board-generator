@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { performance } = require('perf_hooks');
 
-const code = fs.readFileSync('main_monolith_v5.js', 'utf8');
+const code = fs.readFileSync('main_monolith_v5.1.js', 'utf8');
 
 // Prepare sandbox
 const vm = require('vm');

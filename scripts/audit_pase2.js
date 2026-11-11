@@ -1,6 +1,6 @@
 const fs = require('fs');
 
-const code = fs.readFileSync('main_monolith_v5.js', 'utf8');
+const code = fs.readFileSync('main_monolith_v5.1.js', 'utf8');
 
 // Replace 'const BOARD_TEMPLATES =' with 'globalThis.BOARD_TEMPLATES ='
 let modified = code.replace('const BOARD_TEMPLATES =', 'globalThis.BOARD_TEMPLATES =');
