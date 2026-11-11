@@ -840,23 +840,23 @@
             opts.fishermenMode === 'full' || opts.fishermenMode === 'lakes_only' ||
             template.autoFishermen === 'full' || template.autoFishermen === 'lakes_only';
           if (ok && fishermenActive) {
+            const neededLakes = template.playerCount === '6' ? 2 : 1;
+            let interiorDeserts = 0, totalDeserts = 0;
             let lakeTouchesWater = false;
             for (const hId in resourceAssignment) {
-              // Los desiertos se convertirán en lagos más abajo, por lo que también
-              // deben validarse contra el agua de mar antes de elegir la asignación.
-              if (resourceAssignment[hId] === 'lake' || resourceAssignment[hId] === 'lake2' ||
-                  (fishermenActive && resourceAssignment[hId] === 'desert')) {
-                const neighbors = adjacency[hId] || [];
-                for (const nId of neighbors) {
-                  if (resourceAssignment[nId] === 'water') {
-                    lakeTouchesWater = true;
-                    break;
-                  }
+              const r = resourceAssignment[hId];
+              if (r === 'lake' || r === 'lake2') {
+                if ((adjacency[hId] || []).some(nId => resourceAssignment[nId] === 'water')) {
+                  lakeTouchesWater = true; break;
+                }
+              } else if (r === 'desert') {
+                totalDeserts++;
+                if (!(adjacency[hId] || []).some(nId => resourceAssignment[nId] === 'water')) {
+                  interiorDeserts++;
                 }
               }
-              if (lakeTouchesWater) break;
             }
-            if (lakeTouchesWater) { ok = false; continue; }
+            if (lakeTouchesWater || interiorDeserts < Math.min(neededLakes, totalDeserts)) { ok = false; continue; }
           }
           if (!ok) continue;
           const score = pipBalance ? pipBadness(vertexMap, numberAssignment) : 0;
@@ -877,7 +877,14 @@
         const fishermenMode = opts.fishermenMode || template.autoFishermen || 'none';
         if (fishermenMode === 'full' || fishermenMode === 'lakes_only') {
           let lakeCount = 0;
-          hexes.forEach(h => {
+          const desertHexes = hexes
+            .filter(h => best.resourceAssignment[h.id] === 'desert')
+            .sort((a, b) => {
+              const aC = (adjacency[a.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+              const bC = (adjacency[b.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+              return aC - bC;
+            });
+          desertHexes.forEach(h => {
             if (best.resourceAssignment[h.id] === 'desert') {
               if (lakeCount === 0) {
                 best.resourceAssignment[h.id] = 'lake';
