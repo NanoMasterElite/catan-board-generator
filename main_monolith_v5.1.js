@@ -849,6 +849,17 @@
           }));
         }
 
+        const templateHasDesert = regions.some(r => ((r.resourceCounts && r.resourceCounts.desert) || 0) > 0);
+        const canPlaceInteriorDesert = !templateHasDesert || regions.every(r => {
+          const dc = (r.resourceCounts && r.resourceCounts.desert) || 0;
+          if (dc === 0) return true;
+          return r.hexIds.some(id =>
+            frameFixed[id] === undefined &&
+            (!r.fixedHexes || r.fixedHexes[id] === undefined) &&
+            !(adjacency[id] || []).some(nId => frameFixed[nId] === 'water' || (r.fixedHexes && r.fixedHexes[nId] === 'water'))
+          );
+        });
+
         const tStart = performance.now();
         const TIME_BUDGET_MS = 300;
 
@@ -869,7 +880,7 @@
             Object.values(frameFixed).some(v => v === 'water') ||
             regions.some(r => r.resourceCounts && (r.resourceCounts.water || 0) > 0)
           );
-          const resOpts = (fishermenActive && boardHasWater)
+          const resOpts = (fishermenActive && boardHasWater && canPlaceInteriorDesert)
             ? { ...opts, _fishermenNeededLakes: template.playerCount === '6' ? 2 : 1, _boardHasWater: true }
             : opts;
           const sortedRegions = [...regions].sort((a, b) => b.hexIds.length - a.hexIds.length);
@@ -892,7 +903,7 @@
             region.hexIds.forEach(id => numberAssignment[id] = subNum[id] !== undefined ? subNum[id] : null);
           }
 
-          if (ok && fishermenActive) {
+          if (ok && fishermenActive && canPlaceInteriorDesert) {
             const neededLakes = template.playerCount === '6' ? 2 : 1;
             let interiorDeserts = 0, totalDeserts = 0;
             let lakeTouchesWater = false;
@@ -1024,7 +1035,12 @@
         const vertices = Array.from(verticesMap.values());
         const edges = Array.from(edgesMap.values());
 
-        finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed };
+        const boardWarnings = [];
+        if ((fishermenMode === 'full' || fishermenMode === 'lakes_only') && !canPlaceInteriorDesert) {
+          boardWarnings.push(template.dataWarning || 'Lagos costeros por diseño del template (islotes)');
+        }
+
+        finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings };
         break;
       }
 
@@ -1895,6 +1911,7 @@
 
       puebloPerdido6: {
         id: 'puebloPerdido6', family: 'pueblo', playerCount: '6', seafarers: true, targetVp: 14,
+        dataWarning: 'Lagos costeros por diseño del template (islotes)',
         approximate: true, // TODO(reglamento): conteos pendientes de verificar contra el reglamento y posibles fichas sobrantes
         label: '5. El Pueblo Perdido (5–6 jugadores)',
         rulesNote: 'Gran isla central con 29 hexágonos numerados y 6 islotes del pueblo perdido en las costas norte y sur. Al alcanzar los islotes se obtienen regalos (fichas de Catán, cartas de desarrollo y puertos). Fin: 14 PV.',
