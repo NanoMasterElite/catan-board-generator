@@ -294,50 +294,96 @@
 
       const assignment = {};
       hexIds.forEach(id => { assignment[id] = fixedHexes[id] !== undefined ? fixedHexes[id] : null; });
-      let steps = 0;
-
-      function backtrack(idx, counts) {
-        steps++;
-        if (steps > stepBudget) return 'BUDGET';
-        if (idx === order.length) return true;
-        const hexId = order[idx];
-        const neighborResources = new Set(
-          adjacency[hexId]
-            .map(n => {
-              if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
-              if (priorAssignments && priorAssignments[n] !== undefined && priorAssignments[n] !== null) return priorAssignments[n];
-              return null;
-            })
-            .filter(v => v !== null)
-        );
-        const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0), rng);
-
-        for (const resource of candidates) {
-          if (noSameAdjacent && resource !== 'water' && neighborResources.has(resource)) continue;
-          counts[resource]--; assignment[hexId] = resource;
-          const result = backtrack(idx + 1, counts);
-          if (result === true) return true;
-          assignment[hexId] = null; counts[resource]++;
-          if (result === 'BUDGET') return 'BUDGET';
-        }
-        return false;
-      }
+      const guideDeserts = !!(opts._fishermenNeededLakes && (resourceCounts.desert || 0) > 0 && opts._boardHasWater);
+      const getRes = (n) => {
+        if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
+        if (priorAssignments && priorAssignments[n] !== undefined && priorAssignments[n] !== null) return priorAssignments[n];
+        return null;
+      };
+      const isCleanForDesert = (id) => !adjacency[id].some(n => getRes(n) === 'water');
+      // Only populated when guideDeserts is active (G1: zero overhead/change when fishermenActive === false).
+      const placedDeserts = guideDeserts ? hexIds.filter(id => fixedHexes[id] === 'desert') : null;
       const counts = { ...resourceCounts };
       hexIds.forEach(id => {
         if (fixedHexes[id] !== undefined && counts[fixedHexes[id]] !== undefined) {
           counts[fixedHexes[id]] = Math.max(0, counts[fixedHexes[id]] - 1);
         }
       });
+      const totalDesertsInRegion = guideDeserts ? (placedDeserts.length + (counts.desert || 0)) : 0;
+      const neededInterior = guideDeserts ? Math.min(opts._fishermenNeededLakes, totalDesertsInRegion) : 0;
+      const allowsGuidedCandidate = (resource, hexId, idx, neighborResources, curInterior, curCoastal, maxCoastal, remainingDeserts) => {
+        if (resource === 'desert' && neighborResources.has('water')) {
+          return curCoastal < maxCoastal;
+        }
+        if (resource !== 'water') return true;
+        let newlyCoastal = 0;
+        for (const n of adjacency[hexId]) {
+          if (assignment[n] === 'desert' && isCleanForDesert(n)) newlyCoastal++;
+        }
+        if (curCoastal + newlyCoastal > maxCoastal) return false;
+        if (curInterior < neededInterior) {
+          const blocked = new Set(adjacency[hexId]);
+          blocked.add(hexId);
+          let remainClean = 0;
+          for (let k = idx + 1; k < order.length; k++) {
+            const u = order[k];
+            if (!blocked.has(u) && isCleanForDesert(u)) remainClean++;
+          }
+          if (curInterior + Math.min(remainingDeserts, remainClean) < neededInterior) return false;
+        }
+        return true;
+      };
+      let steps = 0;
+
+      function backtrack(idx, curCounts) {
+        steps++;
+        if (steps > stepBudget) return 'BUDGET';
+        if (idx === order.length) return true;
+        const hexId = order[idx];
+        const neighborResources = new Set(
+          adjacency[hexId]
+            .map(n => getRes(n))
+            .filter(v => v !== null)
+        );
+        const candidates = shuffle(Object.keys(curCounts).filter(k => curCounts[k] > 0), rng);
+
+        let curInterior = 0, curCoastal = 0, maxCoastal = 0;
+        if (guideDeserts) {
+          for (const dId of placedDeserts) {
+            if (isCleanForDesert(dId)) curInterior++;
+            else curCoastal++;
+          }
+          maxCoastal = totalDesertsInRegion - neededInterior;
+        }
+
+        for (const resource of candidates) {
+          if (noSameAdjacent && resource !== 'water' && neighborResources.has(resource)) continue;
+          if (guideDeserts && !allowsGuidedCandidate(resource, hexId, idx, neighborResources, curInterior, curCoastal, maxCoastal, curCounts.desert || 0)) {
+            continue;
+          }
+          curCounts[resource]--; assignment[hexId] = resource;
+          if (guideDeserts && resource === 'desert') placedDeserts.push(hexId);
+          const result = backtrack(idx + 1, curCounts);
+          if (result === true) return true;
+          if (guideDeserts && resource === 'desert') placedDeserts.pop();
+          assignment[hexId] = null; curCounts[resource]++;
+          if (result === 'BUDGET') return 'BUDGET';
+        }
+        return false;
+      }
       const result = backtrack(0, counts);
       return result === true ? assignment : null;
     }
 
     function assignResourcesRegion(hexIds, adjacency, resourceCounts, fixedHexes, opts = {}, rng = Math.random, priorAssignments = null) {
-      const stepBudget = opts.stepBudget || 5000, maxRestarts = opts.maxRestarts || 100;
+      const guideRegion = !!(opts._fishermenNeededLakes && ((resourceCounts && resourceCounts.desert) || 0) > 0 && opts._boardHasWater);
+      const stepBudget = opts.stepBudget || 5000;
+      const maxRestarts = guideRegion ? 50 : (opts.maxRestarts || 100);
       for (let r = 0; r < maxRestarts; r++) {
         const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments);
         if (result) return result;
       }
+      if (guideRegion) return null;
       const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false }, rng, stepBudget * 2, priorAssignments);
       if (fallback) fallback._relaxed = true;
       return fallback;
@@ -816,11 +862,21 @@
           const numberAssignment = new Array(hexes.length).fill(null);
           Object.entries(frameFixed).forEach(([id, type]) => { resourceAssignment[id] = type; });
           let ok = true;
+          const fishermenActive =
+            opts.fishermenMode === 'full' || opts.fishermenMode === 'lakes_only' ||
+            template.autoFishermen === 'full' || template.autoFishermen === 'lakes_only';
+          const boardHasWater = fishermenActive && (
+            Object.values(frameFixed).some(v => v === 'water') ||
+            regions.some(r => r.resourceCounts && (r.resourceCounts.water || 0) > 0)
+          );
+          const resOpts = (fishermenActive && boardHasWater)
+            ? { ...opts, _fishermenNeededLakes: template.playerCount === '6' ? 2 : 1, _boardHasWater: true }
+            : opts;
           const sortedRegions = [...regions].sort((a, b) => b.hexIds.length - a.hexIds.length);
           for (const region of sortedRegions) {
             const combinedFixed = { ...region.fixedHexes };
             region.hexIds.forEach(id => { if (frameFixed[id] !== undefined) combinedFixed[id] = frameFixed[id]; });
-            const subRes = assignResourcesRegion(region.hexIds, adjacency, region.resourceCounts, combinedFixed, opts, rng, resourceAssignment);
+            const subRes = assignResourcesRegion(region.hexIds, adjacency, region.resourceCounts, combinedFixed, resOpts, rng, resourceAssignment);
             if (!subRes) { ok = false; break; }
             if (subRes._relaxed) localRelaxed = true;
             region.hexIds.forEach(id => resourceAssignment[id] = subRes[id]);
@@ -836,9 +892,6 @@
             region.hexIds.forEach(id => numberAssignment[id] = subNum[id] !== undefined ? subNum[id] : null);
           }
 
-          const fishermenActive = 
-            opts.fishermenMode === 'full' || opts.fishermenMode === 'lakes_only' ||
-            template.autoFishermen === 'full' || template.autoFishermen === 'lakes_only';
           if (ok && fishermenActive) {
             const neededLakes = template.playerCount === '6' ? 2 : 1;
             let interiorDeserts = 0, totalDeserts = 0;
