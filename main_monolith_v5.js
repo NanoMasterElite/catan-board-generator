@@ -3336,6 +3336,10 @@
         showToast(`⚠️ El generador cambió desde que se registró esta partida${title}; se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
         return;
       }
+      if (snap.v !== GENERATOR_VERSION) {
+        showToast(`⚠️ Esta partida se registró con el generador versión ${snap.v || '?'}; la actual es ${GENERATOR_VERSION}. Se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
+        return;
+      }
       currentBoard.resourceAssignment = [...snap.res];
       currentBoard.numberAssignment = [...snap.num];
       if (Array.isArray(snap.ports) && snap.ports.length === currentBoard.ports.length) {
@@ -3767,7 +3771,7 @@
 
       <div class="section-title" id="ngRulesTitle" style="margin-top:16px">Reglas y Restricciones</div>
       <div class="checkbox-list" id="ngRulesList" style="margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain" checked>Usar Capitán de Puerto (+1 PV a la meta, vale 2 VP)</label>
+        <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">Usar Capitán de Puerto (+1 PV a la meta, vale 2 VP)</label>
         <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">Miniexpansión Entre amigos (+1 PV)</label>
         <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">🐟 Pescadores de Catán (incluye Bota Vieja)</label>
       </div>
@@ -3786,7 +3790,7 @@
       if (editGame?.groupId) document.getElementById('ngGroup').value = editGame.groupId;
       if (editGame?.seed) document.getElementById('ngSeed').value = editGame.seed;
       if (editGame) {
-        const hasPC = editGame.entries.some(e => e.portCaptain);
+        const hasPC = !!editGame.portCaptain || editGame.entries.some(e => e.portCaptain);
         document.getElementById('ngOptPortCaptain').checked = hasPC;
         const hasEA = !!editGame.entreAmigos || editGame.entries.some(e => e.entreAmigos);
         document.getElementById('ngOptEntreAmigos').checked = hasEA;
