@@ -773,6 +773,21 @@
                  throw new Error(`Plantilla ${template.id} con datos inconsistentes: ${free} hex libres vs ${eff} recursos`);
               }
            }
+           if (!region.noNumbers) {
+              const numerable = Object.entries(rc)
+                .filter(([k]) => !NO_NUMBER_TYPES.has(k))
+                .reduce((a, [, b]) => a + b, 0)
+                - consumed.filter(i => !NO_NUMBER_TYPES.has(combinedFixed[i])).length;
+              const nums = Object.values(region.numberCounts || {})
+                .reduce((a, b) => a + b, 0);
+              if (numerable !== nums) {
+                if (template.dataWarning) {
+                  console.warn(`[${template.id}] ${template.dataWarning} (números: ${numerable} vs ${nums})`);
+                } else {
+                  throw new Error(`Plantilla ${template.id}: ${numerable} hex numerables vs ${nums} fichas`);
+                }
+              }
+           }
         }
 
         const pipBalance = !!opts.pipBalance;
@@ -2142,11 +2157,10 @@
                             - consumed.filter(i => !NO_NUMBER_TYPES.has(FX[i])).length;
           const nums = Object.values(g.numberCounts || {}).reduce((a, b) => a + b, 0);
           
-          // No warning for free !== eff if dataWarning is true, we allow it (handled in generateBoard)
-          if (!templateDef.dataWarning && free !== eff) {
+          if (free !== eff) {
             problems.push({ id: label, region: g.region, error: `${free} hex libres ≠ ${eff} recursos` });
           }
-          if (!g.noNumbers && !templateDef.dataWarning && numerable !== nums) {
+          if (!g.noNumbers && numerable !== nums) {
             problems.push({ id: label, region: g.region, error: `${numerable} numerables ≠ ${nums} fichas` });
           }
         }
@@ -2814,7 +2828,10 @@
 
     function computeRobberHexId(board) {
       if (board.template.noRobber) return null;
-      if (board.template.autoFishermen === 'full' && board.fisheries && board.fisheries.length > 0) {
+      const fishermenActive =
+        board.template.autoFishermen === 'full' ||
+        (board.opts && board.opts.fishermenMode === 'full');
+      if (fishermenActive && board.fisheries && board.fisheries.length > 0) {
         // En Pescadores de Catán (puro), el ladrón empieza fuera del tablero
         return null;
       }
@@ -2858,9 +2875,9 @@
         return; 
       }
 
-      board.robberHexId = computeRobberHexId(board);
       board.templateId = tplId;
       board.opts = opts;
+      board.robberHexId = computeRobberHexId(board);
       currentBoard = board;
 
       renderCurrentBoard();
