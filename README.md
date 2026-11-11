@@ -32,16 +32,6 @@ Este proyecto no depende de frameworks pesados de frontend (React/Angular/Vue); 
 * **Partidas:** Capitán de Puerto desactivado por defecto, lectura de `editGame.portCaptain` y validación de versión en snapshots.
 * **Infraestructura:** V5.1 es la fuente canónica; `v4.5/` y `build_v5.py` quedan archivados en `legacy/`.
 
-### [V4.3] - Limpieza Arquitectónica y Optimización
-* **Refactor UI Declarativo:** Reescritura del módulo de la tabla de estadísticas de los jugadores. Se reemplazaron ramas condicionales anidadas por un patrón declarativo mediante inyección de dependencias (`COLUMNS`).
-* **Optimización O(N) en Adyacencia:** Se implementó un `Map` por coordenadas axiales para localizar vecinos adyacentes en tiempo constante, reemplazando cálculos de distancia euclidiana (`Math.hypot`).
-* **Rendimiento de Caché (`pipBadness`):** El mapa de vértices para evaluar la viabilidad de la distribución de las fichas de números se calcula una única vez por intento de generación, en lugar de por cada hexágono, reduciendo el tiempo de carga un 40% en tableros masivos (63+ hexágonos).
-* **Modo Debug Integrado:** Incorporación de variables por querystring (`?coords=1&regions=1`) para superponer coordenadas y zonas en tiempo real sobre el SVG, permitiendo la transcripción ágil de escenarios oficiales.
-* **Bugfixes Resolutivos:**
-  * Se purgó el CSS de variables no definidas (ej. `--good`).
-  * Se corrigió el scope global de la función `recalcPoints`.
-  * Validación estricta de Islas configurada para usar el mapa de adyacencia precalculado, reduciendo iteraciones internas de `validateIslands`.
-
 ## 🚀 Cómo usar este proyecto localmente
 
 Dado que es una aplicación basada íntegramente del lado del cliente (Client-Side), no se requiere Node.js, Webpack, ni un servidor de backend para ejecutarlo.
