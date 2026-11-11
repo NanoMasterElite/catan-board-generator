@@ -2117,6 +2117,7 @@
     function validateTemplates() {
       const problems = [];
       const checkTemplate = (id, templateDef, variantLabel = null) => {
+        const label = variantLabel ? `${id} (${variantLabel})` : id;
         const tr = buildTemplateHexes(templateDef, createPRNG('v'));
         if (typeof templateDef.selectedVariant === 'number') {
           const expectedVariant = templateDef.layoutVariants[templateDef.selectedVariant];
@@ -2125,7 +2126,6 @@
           }
         }
         const dups = detectDuplicateCells(tr.hexes);
-        const label = variantLabel ? `${id} (${variantLabel})` : id;
         if (dups.length > 0) problems.push({ id: label, region: 'N/A', error: `Duplicados: ${dups.join(' | ')}` });
 
         const groups = templateDef.regionGroups2 || [{ region: '__all', resourceCounts: templateDef.resourceCounts, numberCounts: templateDef.numberCounts }];
@@ -2932,7 +2932,7 @@
       }
 
       document.getElementById('statsBox').innerHTML =
-        `<b>${board.template.label}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${totalNumbers} fichas numéricas · ${board.ports.length} puertos<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${seed}</code>`;
+        `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${totalNumbers} fichas numéricas · ${board.ports.length} puertos<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(seed)}</code>`;
 
       renderLegend(board);
     }
@@ -3045,6 +3045,7 @@
         boardEl.dispatchEvent(new Event('change'));
       }
 
+      const expEl = document.getElementById('ngExpansion');
       const vpInput = document.getElementById('ngTargetVp');
       if (vpInput) {
         vpInput._userCustomized = false;
