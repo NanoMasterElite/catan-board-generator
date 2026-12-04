@@ -1,0 +1,636 @@
+// ============================================================
+// INTERFAZ DEL GENERADOR DE MAPAS Y CONTROLES DE ESCENARIO
+// ============================================================
+import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, generateRandomSeed, parseSeedVersion } from '../config/constants.js';
+import { appState } from '../state/appState.js';
+import { BOARD_TEMPLATES } from '../templates/index.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
+import { templateHasResource, renderCurrentBoard } from '../renderer/svg.js';
+import { showToast, makeBoardSnapshot, escapeHtml } from '../storage/persistence.js';
+
+export function currentTemplateId() {
+  const fam = FAMILIES[appState.currentFamilyIdx];
+  return fam.variants[appState.currentPlayerCount] || fam.variants['4'] || Object.values(fam.variants)[0];
+}
+
+export function renderExpansionSeg() {
+  const el = document.getElementById('expansionSeg');
+  if (!el) return;
+  // La visibilidad de fishermenModuleContainer se maneja en renderFishermenSeg
+  el.innerHTML = EXPANSIONS.map(exp => `
+    <button data-exp="${exp.id}" class="${appState.currentExpansion === exp.id ? 'active' : ''}">
+      <div>
+        <span>${exp.label}</span>
+        <span class="exp-desc">${exp.desc}</span>
+      </div>
+    </button>
+  `).join('');
+
+  el.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (appState.currentExpansion === btn.dataset.exp) return;
+      appState.currentExpansion = btn.dataset.exp;
+      const firstIdx = FAMILIES.findIndex(f => f.expansion === appState.currentExpansion);
+      if (firstIdx !== -1) {
+        appState.currentFamilyIdx = firstIdx;
+      }
+      renderExpansionSeg();
+      renderFamilySeg();
+      renderPlayerCountSeg();
+      renderFishermenSeg();
+      renderCkModule();
+      renderVariantsModule();
+      doGenerate();
+    });
+  });
+}
+
+export function renderFamilySeg() {
+  const el = document.getElementById('familySeg');
+  if (!el) return;
+  const filtered = FAMILIES.map((f, idx) => ({ ...f, globalIdx: idx })).filter(f => f.expansion === appState.currentExpansion);
+
+  el.innerHTML = filtered.map(f => `
+    <button data-idx="${f.globalIdx}" class="${appState.currentFamilyIdx === f.globalIdx ? 'active' : ''}">
+      ${f.label}
+      <span style="font-weight:400;opacity:.7;display:block;font-size:10.5px;margin-top:1px;">${f.sublabel}</span>
+    </button>
+  `).join('');
+
+  el.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.currentFamilyIdx = parseInt(btn.dataset.idx, 10);
+      renderFamilySeg();
+      renderPlayerCountSeg();
+      renderFishermenSeg();
+      renderCkModule();
+      renderVariantsModule();
+      doGenerate();
+    });
+  });
+}
+
+export function renderFishermenSeg() {
+  const el = document.getElementById('fishermenSeg');
+  if (!el) return;
+  
+  const fishContainer = document.getElementById('fishermenModuleContainer');
+  const fam = FAMILIES[appState.currentFamilyIdx];
+  const isClasico = appState.currentExpansion === 'clasico';
+  const isExploradores = appState.currentExpansion === 'exploradores';
+  const isPescadores = fam && fam.id === 'pescadores';
+
+  if (fishContainer) {
+    fishContainer.style.display = (isClasico || isExploradores || isPescadores) ? 'none' : 'block';
+  }
+
+  if (isClasico || isExploradores) {
+    appState.currentFishermenMode = 'none';
+  } else if (isPescadores) {
+    appState.currentFishermenMode = 'full';
+  }
+
+  const modes = [
+    { id: 'none', label: '⚪ Desactivado' },
+    { id: 'full', label: '🐟 Lagos y Caladeros' },
+    { id: 'fisheries_only', label: '🎣 Solo Caladeros' },
+    { id: 'lakes_only', label: '🌊 Solo Lagos' }
+  ];
+  el.innerHTML = modes.map(m => `
+    <button data-mode="${m.id}" class="${appState.currentFishermenMode === m.id ? 'active' : ''}">
+      ${m.label}
+    </button>
+  `).join('');
+
+  el.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.currentFishermenMode = btn.dataset.mode;
+      renderFishermenSeg();
+      doGenerate();
+    });
+  });
+}
+
+export function renderPlayerCountSeg() {
+  const fam = FAMILIES[appState.currentFamilyIdx];
+  const el = document.getElementById('playerCountSeg');
+  if (!fam.variants[appState.currentPlayerCount]) {
+    appState.currentPlayerCount = fam.variants['4'] ? '4' : Object.keys(fam.variants)[0];
+  }
+  const isEP = appState.currentExpansion === 'exploradores';
+  el.innerHTML = `
+    <button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}" ${!fam.variants['3'] ? 'disabled' : ''}>3 jugadores</button>
+    <button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}" ${!fam.variants['4'] ? 'disabled' : ''}>${isEP ? '2–4 jugadores' : '4 jugadores'}</button>
+    <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>5–6 jugadores</button>
+  `;
+  el.querySelectorAll('button:not([disabled])').forEach(btn => {
+    btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderVariantsModule(); doGenerate(); });
+  });
+
+  const noteBox = document.getElementById('scenarioNote');
+  const tpl = BOARD_TEMPLATES[currentTemplateId()];
+  if (tpl && tpl.rulesNote) {
+    noteBox.style.display = 'block';
+    noteBox.innerHTML = '<b style="color:var(--ink)">📜 Notas del escenario:</b> ' + tpl.rulesNote;
+  } else {
+    noteBox.style.display = 'none';
+  }
+}
+
+export function isCkCompatibleFamily(famId) {
+  return famId !== 'ataquebarbaros' && famId !== 'mercaderes' && !String(famId || '').startsWith('ep_');
+}
+
+export function renderCkModule() {
+  const container = document.getElementById('ckModuleContainer');
+  const cb = document.getElementById('optCitiesAndKnights');
+  const fam = FAMILIES[appState.currentFamilyIdx];
+  const compatible = !fam || isCkCompatibleFamily(fam.id);
+  if (container) container.style.display = compatible ? 'block' : 'none';
+  if (cb && !compatible) cb.checked = false;
+}
+
+export function renderVariantsModule() {
+  const tpl = BOARD_TEMPLATES[currentTemplateId()];
+  const isEP = !!(tpl && tpl.explorersPirates);
+  const is56p = appState.currentPlayerCount === '6';
+  const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
+
+  const rules = [
+    ['rowOptHarbormaster', 'optHarbormaster', !isEP],
+    ['rowOptFriendlyRobber', 'optFriendlyRobber', hasRobber],
+    ['rowOptEventCards', 'optEventCards', !isEP],
+    ['rowOptCatanForTwo', 'optCatanForTwo', !isEP && !is56p],
+    ['rowOptHelpersOfCatan', 'optHelpersOfCatan', true]
+  ];
+  rules.forEach(([rowId, cbId, show]) => {
+    const row = document.getElementById(rowId);
+    const cb = document.getElementById(cbId);
+    if (row) row.style.display = show ? 'flex' : 'none';
+    if (cb && !show) cb.checked = false;
+  });
+}
+
+export function getOpts() {
+  const fam = FAMILIES[appState.currentFamilyIdx];
+  const tpl = BOARD_TEMPLATES[currentTemplateId()];
+  const isEP = !!(tpl && tpl.explorersPirates);
+  const is56p = appState.currentPlayerCount === '6';
+  const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
+  const ckCompatible = !fam || isCkCompatibleFamily(fam.id);
+  const ckEl = document.getElementById('optCitiesAndKnights');
+  const checked = id => !!(document.getElementById(id) && document.getElementById(id).checked);
+  return {
+    noSameAdjacent: document.getElementById('optNoSameAdjacent').checked,
+    noRedAdjacent: document.getElementById('optNoRedAdjacent').checked,
+    noSameNumberAdjacent: document.getElementById('optNoSameNumber').checked,
+    noSameResourceNumber: document.getElementById('optNoSameResourceNumber').checked,
+    noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
+    pipBalance: document.getElementById('optPipBalance').checked,
+    randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
+    citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
+    harbormaster: !isEP && checked('optHarbormaster'),
+    friendlyRobber: hasRobber && checked('optFriendlyRobber'),
+    eventCards: !isEP && checked('optEventCards'),
+    catanForTwo: !isEP && !is56p && checked('optCatanForTwo'),
+    helpersOfCatan: checked('optHelpersOfCatan'),
+    fishermenMode: appState.currentFishermenMode,
+    pipAttempts: 30
+  };
+}
+
+export function qualityBadge(score, hasWater) {
+  const good = hasWater ? 6 : 4, mid = hasWater ? 10 : 7;
+  if (score < good) return '<span class="badge good">Excelente</span>';
+  if (score < mid) return '<span class="badge mid">Buena</span>';
+  return '<span class="badge low">Irregular</span>';
+}
+
+export function computeRobberHexId(board) {
+  if (board.template.noRobber || board.template.robberOffBoard) return null;
+  if (board.opts && board.opts.citiesAndKnights) {
+    // En 6.ª ed. de Ciudades y Caballeros, el ladrón inicia fuera del tablero (junto a la pista bárbara)
+    return null;
+  }
+  const fishermenActive =
+    board.template.autoFishermen === 'full' ||
+    (board.opts && board.opts.fishermenMode === 'full');
+  if (fishermenActive && board.fisheries && board.fisheries.length > 0) {
+    // En Pescadores de Catán (puro), el ladrón empieza fuera del tablero
+    return null;
+  }
+  if (board.robberHexCoord) {
+    const h = board.hexes.find(hx => hx.q === board.robberHexCoord.q && hx.r === board.robberHexCoord.r);
+    if (h) return h.id;
+  }
+  if (board.template.fixedRobber) {
+    const h = board.hexes.find(hx => hx.q === board.template.fixedRobber.q && hx.r === board.template.fixedRobber.r);
+    if (h) return h.id;
+    return null;
+  }
+  const deserts = board.hexes.filter(h => board.resourceAssignment[h.id] === 'desert');
+  if (deserts.length) return deserts[0].id;
+  const swamps = board.hexes.filter(h => board.resourceAssignment[h.id] === 'swamp');
+  if (swamps.length) return swamps[0].id;
+  const twelve = board.hexes.find(h => board.numberAssignment[h.id] === 12);
+  return twelve ? twelve.id : null;
+}
+
+export function countConnectedGroups(hexIds, adjacency) {
+  const idSet = new Set(hexIds);
+  const visited = new Set();
+  let groups = 0;
+  hexIds.forEach(id => {
+    if (visited.has(id)) return;
+    groups++;
+    const stack = [id]; visited.add(id);
+    while (stack.length) {
+      const cur = stack.pop();
+      adjacency[cur].forEach(nb => { if (idSet.has(nb) && !visited.has(nb)) { visited.add(nb); stack.push(nb); } });
+    }
+  });
+  return groups;
+}
+
+export function doGenerate(customSeed) {
+  const opts = getOpts();
+  const tplId = currentTemplateId();
+  const seed = customSeed || generateRandomSeed();
+  document.getElementById('seedInput').value = seed;
+
+  let board;
+  try { board = generateBoard(tplId, opts, seed); }
+  catch (e) { 
+    document.getElementById('statsBox').innerHTML = '⚠️ ' + (escapeHtml(e.message) || 'No se pudo generar un tablero válido.'); 
+    return; 
+  }
+
+  board.templateId = tplId;
+  board.opts = opts;
+  board.robberHexId = computeRobberHexId(board);
+  appState.currentBoard = board;
+
+  renderCurrentBoard();
+
+  const fogs = board.hexes.filter(h => board.resourceAssignment[h.id] === 'fog').length;
+  const fogsParrot = board.hexes.filter(h => board.resourceAssignment[h.id] === 'fogParrot').length;
+  const fogsGoose = board.hexes.filter(h => board.resourceAssignment[h.id] === 'fogGoose').length;
+  const councilCount = board.hexes.filter(h => board.resourceAssignment[h.id] === 'council').length;
+  const waterCount = board.hexes.filter(h => board.resourceAssignment[h.id] === 'water').length;
+  const landHexes = board.hexes.length - waterCount - fogs - fogsParrot - fogsGoose - councilCount;
+  const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + (board.template.dualTwoTwelve ? 1 : 0);
+  const numbersLabel = board.template.dualTwoTwelve ? `${totalNumbers} fichas numéricas (2/12 apiladas)` : `${totalNumbers} fichas numéricas`;
+  const scoreDisplay = opts.pipBalance ? qualityBadge(board.pipScore, waterCount > 0) : '<span class="badge mid">No evaluado</span>';
+
+  let islandLine = '';
+  if (board.template.family === 'islas') {
+    const landHexesList = board.hexes.filter(h => board.resourceAssignment[h.id] && board.resourceAssignment[h.id] !== 'water');
+    const landIds = new Set(landHexesList.map(h => h.id));
+    const visited = new Set();
+    const sizes = [];
+
+    landHexesList.forEach(h => {
+      if (visited.has(h.id)) return;
+      let sz = 0;
+      const q = [h.id]; visited.add(h.id);
+      while (q.length) {
+        const curr = q.shift(); sz++;
+        (board.adjacency[curr] || []).forEach(nid => {
+          if (landIds.has(nid) && !visited.has(nid)) {
+            visited.add(nid); q.push(nid);
+          }
+        });
+      }
+      sizes.push(sz);
+    });
+
+    let varStr = '';
+    if (board.selectedVariant && board.selectedVariant.variantName) {
+      varStr = ` (${board.selectedVariant.variantName}: tamaños ${sizes.join(' / ')})`;
+    } else if (sizes.length) {
+      varStr = ` (tamaños ${sizes.join(' / ')})`;
+    }
+
+    islandLine = `${sizes.length} islas separadas por mar${varStr} · `;
+  } else if (board.template.family === 'rumbo') {
+    const n = board.regionHexIds.islote ? countConnectedGroups(board.regionHexIds.islote, board.adjacency) : 0;
+    islandLine = `Isla principal + ${n} islote${n === 1 ? '' : 's'} · `;
+  } else if (board.template.family === 'oceania') {
+    islandLine = `2 islas principales + ${fogs} niebla (tierra ignota) · `;
+  } else if (board.template.explorersPirates) {
+    const MISSION_LABELS = { lairs: '🏴‍☠️ Guaridas', fish: '🐟 Peces', spices: '🌶️ Especias' };
+    const mBadges = (board.template.missions || []).map(m => MISSION_LABELS[m]).filter(Boolean).join(' + ');
+    islandLine = (mBadges ? `Misiones: ${mBadges} · ` : 'Escenario introductorio · ') + `Isla inicial: `;
+  }
+
+  const epFogLine = (fogsParrot > 0 || fogsGoose > 0) ? ` · 🦜 ${fogsParrot} Loro · 🪿 ${fogsGoose} Ganso` : '';
+  const councilLine = councilCount > 0 ? ' · 🏛️ Consejo de Catán' : '';
+  const fogLine = (fogs > 0 ? ` · ${fogs} niebla (tierra ignota)` : '') + epFogLine + councilLine;
+  const waterLine = waterCount > 0 ? ` · ${waterCount} hex. de mar` : '';
+  const fishLine = (board.fisheries && board.fisheries.length > 0) ? ` · ${board.fisheries.length} caladeros 🐟` : '';
+  const activeExpForVp = board.template.explorersPirates
+    ? 'Exploradores y Piratas'
+    : (opts.citiesAndKnights
+      ? (board.template.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros')
+      : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
+  const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, false, !!opts.harbormaster);
+  const targetVpBadge = `<span class="badge" style="background:rgba(224,182,90,.3);color:var(--brass-dark);font-weight:700;margin-left:4px;" title="Meta de Puntos de Victoria">🎯 Meta: ${effectiveVp} PV</span>`;
+  
+  const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
+  const portsShortfall = expectedPorts - board.ports.length;
+
+  let warningsHtml = '';
+  if (opts.citiesAndKnights) {
+    const pieceNote = (board.template.seafarers && !board.template.noPirate) ? 'Ladrón y Pirata' : 'Ladrón';
+    warningsHtml += ` <span class="badge" style="background:rgba(158,43,31,.15);color:#9E2B1F;font-weight:700;" title="Regla 6.ª ed. C&K: entran en juego tras el primer ataque bárbaro">⚔️ C&K (${pieceNote} en pista bárbara)</span>`;
+    if (board.template.family === 'oceania' || board.template.family === 'islas') {
+      warningsHtml += ` <span class="badge mid" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) desaconseja escenarios de niebla o muchas islas pequeñas">⚠ C&K no recomendado aquí</span>`;
+    }
+  }
+  if (opts.harbormaster) {
+    warningsHtml += ` <span class="badge" style="background:rgba(46,92,138,.18);color:#2E5C8A;font-weight:700;" title="Capitán de Puerto (Harbors of Catan): +1 PV a la meta; +2 PV al tener ≥3 PV en puertos">⚓ Capitán (+1 PV)</span>`;
+  }
+  if (opts.friendlyRobber) {
+    warningsHtml += ` <span class="badge" style="background:rgba(62,122,69,.18);color:#2d6333;font-weight:700;" title="El ladrón no puede afectar a jugadores con 2 PV o menos">🤝 Ladrón Amigable</span>`;
+  }
+  if (opts.eventCards) {
+    warningsHtml += ` <span class="badge" style="background:rgba(122,75,138,.18);color:#5B2E6B;font-weight:700;" title="Mazo de 37 cartas de evento reemplaza los dados (5 cartas bajo Año Nuevo)">🃏 Cartas de Evento</span>`;
+  }
+  if (opts.catanForTwo) {
+    warningsHtml += ` <span class="badge" style="background:rgba(217,123,41,.2);color:#8F4A0E;font-weight:700;" title="2 jugadores + 2 neutrales + 20 fichas de comercio + 2 tiradas distintas/turno">👥 Catán para Dos</span>`;
+  }
+  if (opts.helpersOfCatan) {
+    warningsHtml += ` <span class="badge" style="background:rgba(27,107,122,.2);color:#14525E;font-weight:700;" title="10 cartas reversibles A/B (A1–A6 inicial + 4 en expositor)">🧑‍🤝‍🧑 Ayudantes</span>`;
+    if (opts.citiesAndKnights || board.template.explorersPirates) {
+      warningsHtml += ` <span class="badge mid" title="Candamir y Vincent usan cartas de desarrollo/caballeros del juego base; retíralos o adáptalos con C&K o E&P">⚠ Ayudantes: revisar Candamir/Vincent</span>`;
+    }
+  }
+  if (portsShortfall > 0) {
+    warningsHtml += ` <span class="badge low" title="Algunas aristas no eran válidas para colocar puertos">⚠ ${board.ports.length}/${expectedPorts} puertos</span>`;
+  }
+  if (board.ports && board.ports._relaxLevel > 0) {
+    warningsHtml += ` <span class="badge mid" title="Algunos puertos se colocaron relajando la separación visual para no perder ninguno">⚠ Puertos con separación reducida</span>`;
+  }
+  if (board.relaxed) warningsHtml += ' <span class="badge low">⚠ Restricciones relajadas</span>';
+  if (board.template.approximate) {
+    warningsHtml += ' <span class="badge low">⚠ Diseño aproximado, no es el mapa oficial</span>';
+  }
+
+  const extraNotes = [];
+  if (opts.eventCards) {
+    extraNotes.push(opts.citiesAndKnights
+      ? '🃏 <b>Cartas de Evento + C&K:</b> Baraja 36 cartas, pon 5 bajo Año Nuevo; tira además el dado de eventos y el dado rojo.'
+      : '🃏 <b>Cartas de Evento:</b> Baraja 36 cartas, coloca 5 bajo Año Nuevo y usa el mazo en lugar de los dados.');
+  }
+  if (opts.catanForTwo) {
+    extraNotes.push('👥 <b>Catán para Dos:</b> 5 fichas de comercio por jugador (10 en reserva), 2 poblados neutrales iniciales y 2 tiradas de producción distintas por turno.');
+  }
+  let helpersBox = '';
+  if (opts.helpersOfCatan) {
+    const helperRows = HELPERS_OF_CATAN.map(h =>
+      `<div style="margin:2px 0;"><b>${escapeHtml(h.name)}</b> <span style="opacity:.7">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`
+    ).join('');
+    helpersBox = `<details style="margin-top:6px;font-size:11px;color:var(--ink-soft)"><summary style="cursor:pointer;font-weight:700;color:var(--ink)">🧑‍🤝‍🧑 Guía rápida: Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</summary><div style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.45);border-radius:6px;line-height:1.35">${helperRows}</div></details>`;
+  }
+  const extraNotesHtml = extraNotes.length ? `<br><span style="font-size:11px;color:var(--ink-soft)">${extraNotes.join('<br>')}</span>` : '';
+  const fogStackLine = board.template.fogStackNote
+    ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
+    : '';
+  const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos`;
+  document.getElementById('statsBox').innerHTML =
+    `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(seed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;
+
+  renderLegend(board);
+}
+
+export function renderLegend(board) {
+  const template = board ? board.template : BOARD_TEMPLATES[currentTemplateId()];
+  const items = [['wood', 'Bosque'], ['brick', 'Colinas'], ['sheep', 'Pastos'], ['wheat', 'Campos'], ['ore', 'Montañas']];
+  if (templateHasResource(template, 'desert') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'desert'))) items.push(['desert', 'Desierto']);
+  if (templateHasResource(template, 'gold') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'gold'))) items.push(['gold', 'Río Aurífero (río azul en fondo dorado)']);
+  if (templateHasResource(template, 'castle') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'castle'))) items.push(['castle', 'Castillo']);
+  if (templateHasResource(template, 'lake') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'lake' || board.resourceAssignment[h.id] === 'lake2'))) items.push(['lake', 'Lago de Pesca']);
+  if (templateHasResource(template, 'swamp') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'swamp'))) items.push(['swamp', 'Pantano']);
+  if (templateHasResource(template, 'oasis') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'oasis'))) items.push(['oasis', 'Oasis']);
+  if (templateHasResource(template, 'quarry') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'quarry'))) items.push(['quarry', 'Cantera Mármol']);
+  if (templateHasResource(template, 'glassworks') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'glassworks'))) items.push(['glassworks', 'Fábrica Vidrio']);
+  if (template.family === 'oceania' || template.fogCells || templateHasResource(template, 'fog') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fog'))) items.push(['fog', 'Tierra Ignota (Niebla)']);
+  if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fogParrot')) items.push(['fogParrot', '🦜 Región Loro (boca abajo)']);
+  if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fogGoose')) items.push(['fogGoose', '🪿 Región Ganso (boca abajo)']);
+  if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'council')) items.push(['council', '🏛️ Consejo de Catán']);
+  if (template.proceduralIslands || template.islands || template.waterInPool || template.proceduralFixedSizeIslands || template.officialArcLayout || template.gridMap || template.gridVariants) items.push(['water', 'Mar']);
+
+  let html = items.map(([k, label]) => `<div class="legend-item" data-terrain="${k}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${label}</div>`).join('');
+  if (template && template.explorersPirates) {
+    html += `<div class="legend-item">🟢 Costa inicial de Asentamiento Portuario</div>`;
+  } else {
+    html += `<div class="legend-item">⚓ Puerto genérico 3:1</div><div class="legend-item">🎯 Puerto específico 2:1</div>`;
+  }
+  if (board && board.fisheries && board.fisheries.length > 0) {
+    html += `<div class="legend-item">🐟 Caladero de pesca</div>`;
+  }
+  if (template && Array.isArray(template.rivers) && template.rivers.length > 0) {
+    html += `<div class="legend-item">🌉 Río y sitio de puente</div>`;
+  }
+  if (template && Array.isArray(template.clothVillages) && template.clothVillages.length > 0) {
+    html += `<div class="legend-item">🧵 Aldea de tela (2 telas = 1 PV)</div>`;
+  }
+  if (template && Array.isArray(template.tribalRewards) && template.tribalRewards.length > 0) {
+    html += `<div class="legend-item">🏆/🃏 Recompensa del Pueblo Perdido</div>`;
+  }
+  if (template && Array.isArray(template.pirateFortresses) && template.pirateFortresses.length > 0) {
+    html += `<div class="legend-item">🏴‍☠️ Fortaleza y ruta pirata</div>`;
+  }
+  if (template && Array.isArray(template.wonderMarkers) && template.wonderMarkers.length > 0) {
+    html += `<div class="legend-item">🧱/🌉/🗼 Sitio de Maravilla</div>`;
+  }
+
+  const legendEl = document.getElementById('legend');
+  legendEl.innerHTML = html;
+
+  legendEl.querySelectorAll('[data-terrain]').forEach(item => {
+    item.addEventListener('click', () => {
+      const terrain = item.dataset.terrain;
+      if (appState.highlightedTerrain === terrain) {
+        appState.highlightedTerrain = null;
+        legendEl.querySelectorAll('[data-terrain]').forEach(i => i.classList.remove('dimmed'));
+      } else {
+        appState.highlightedTerrain = terrain;
+        legendEl.querySelectorAll('[data-terrain]').forEach(i => i.classList.toggle('dimmed', i.dataset.terrain !== terrain));
+      }
+      renderCurrentBoard();
+    });
+  });
+}
+
+export function restoreBoardSnapshot(snap, label) {
+  const famIdx = FAMILIES.findIndex(f => Object.values(f.variants).includes(snap.templateId));
+  if (famIdx === -1) { showToast('❌ El escenario de esta partida ya no existe en el generador.', 'error'); return; }
+  const fam = FAMILIES[famIdx];
+  appState.currentExpansion = fam.expansion;
+  appState.currentFamilyIdx = famIdx;
+  appState.currentPlayerCount = Object.keys(fam.variants).find(k => fam.variants[k] === snap.templateId) || appState.currentPlayerCount;
+  if (snap.opts) {
+    Object.entries(OPT_CHECKBOXES).forEach(([elId, key]) => {
+      const el = document.getElementById(elId);
+      if (el && key in snap.opts) el.checked = !!snap.opts[key];
+    });
+    const tpl = BOARD_TEMPLATES[snap.templateId];
+    appState.currentFishermenMode = snap.opts.fishermenMode || (tpl && tpl.autoFishermen ? 'lakes_only' : 'none');
+  }
+  renderExpansionSeg();
+  renderFamilySeg();
+  renderPlayerCountSeg();
+  renderFishermenSeg();
+  renderCkModule();
+  renderVariantsModule();
+
+  document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mapgen'));
+  document.getElementById('view-mapgen').style.display = '';
+  document.getElementById('view-stats').style.display = 'none';
+
+  doGenerate(snap.seed);
+  const title = label ? ` (${label})` : '';
+  if (!appState.currentBoard || appState.currentBoard.templateId !== snap.templateId) {
+    showToast('❌ No se pudo regenerar el mapa de esta partida.', 'error');
+    return;
+  }
+  if (snap.approx || !Array.isArray(snap.res)) {
+    showToast(`🗺️ Mapa regenerado desde la semilla${title}. Si se usaron otras restricciones o se editó a mano, puede diferir.`, 'warn', 7000);
+    return;
+  }
+  if (appState.currentBoard.hexes.length !== snap.res.length) {
+    showToast(`⚠️ El generador cambió desde que se registró esta partida${title}; se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
+    return;
+  }
+  if (snap.v !== GENERATOR_VERSION) {
+    showToast(`⚠️ Esta partida se registró con el generador versión ${snap.v || '?'}; la actual es ${GENERATOR_VERSION}. Se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
+    return;
+  }
+  appState.currentBoard.resourceAssignment = [...snap.res];
+  appState.currentBoard.numberAssignment = [...snap.num];
+  if (Array.isArray(snap.ports) && snap.ports.length === appState.currentBoard.ports.length) {
+    appState.currentBoard.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
+  }
+  appState.currentBoard.robberHexId = snap.robberHexId;
+  renderCurrentBoard();
+  renderLegend(appState.currentBoard);
+  showToast(`🗺️ Mapa exacto restaurado${title}.`, 'ok');
+}
+
+export function initMapgenListeners({ onSwitchStatsSub } = {}) {
+  document.getElementById('btnGenerate').addEventListener('click', () => {
+    const newSeed = generateRandomSeed();
+    document.getElementById('seedInput').value = newSeed;
+    doGenerate(newSeed);
+  });
+
+  document.getElementById('btnApplySeed').addEventListener('click', () => {
+    const s = document.getElementById('seedInput').value.trim();
+    if (!s) return;
+    doGenerate(s);
+    const v = parseSeedVersion(s);
+    if (v && v !== GENERATOR_VERSION) {
+      showToast(`⚠️ Esta semilla se creó con la versión ${v} del generador (actual: ${GENERATOR_VERSION}). El mapa puede no ser idéntico al original.`, 'warn', 8000);
+    }
+  });
+
+  document.getElementById('btnDownload').addEventListener('click', () => {
+    const svgEl = document.getElementById('catanSvg');
+    if (!svgEl) return;
+    const svgData = new XMLSerializer().serializeToString(svgEl);
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = function () {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1600; canvas.height = 1200;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(function (blob) {
+        const link = document.createElement('a');
+        link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+      });
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+
+  document.getElementById('btnRegisterFromSeed')?.addEventListener('click', () => {
+    const seed = document.getElementById('seedInput').value.trim() || appState.currentBoard?.seed || '';
+    const tplId = currentTemplateId();
+    const tpl = BOARD_TEMPLATES[tplId];
+
+    document.querySelectorAll('#topTabs button').forEach(b => b.classList.remove('active'));
+    const statsTabBtn = document.querySelector('#topTabs button[data-tab="stats"]');
+    if (statsTabBtn) statsTabBtn.classList.add('active');
+    document.getElementById('view-mapgen').style.display = 'none';
+    document.getElementById('view-stats').style.display = '';
+
+    appState.pendingBoardSnapshot = makeBoardSnapshot(appState.currentBoard, seed);
+    appState.editingGameId = null;
+    if (onSwitchStatsSub) onSwitchStatsSub('newgame');
+
+    if (tplId) {
+      const boardEl = document.getElementById('ngBoard');
+      if (boardEl) boardEl.value = tplId;
+    }
+    if (seed) {
+      const seedEl = document.getElementById('ngSeed');
+      if (seedEl) seedEl.value = seed;
+    }
+
+    const boardEl = document.getElementById('ngBoard');
+    if (boardEl && tplId) {
+      boardEl.value = tplId;
+      boardEl.dispatchEvent(new Event('change'));
+    }
+
+    const expEl = document.getElementById('ngExpansion');
+    if (expEl && appState.currentBoard?.opts?.citiesAndKnights) {
+      const preferredCk = tpl?.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros';
+      if ([...expEl.options].some(o => o.value === preferredCk)) {
+        expEl.value = preferredCk;
+        expEl.dispatchEvent(new Event('change'));
+      }
+    }
+    const boardOpts = appState.currentBoard?.opts || {};
+    const syncCb = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) {
+        el.checked = !!val;
+        el.dispatchEvent(new Event('change'));
+      }
+    };
+    syncCb('ngOptPortCaptain', boardOpts.harbormaster);
+    syncCb('ngOptFriendlyRobber', boardOpts.friendlyRobber);
+    syncCb('ngOptEventCards', boardOpts.eventCards);
+    syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
+    syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
+
+    const vpInput = document.getElementById('ngTargetVp');
+    if (vpInput) {
+      vpInput._userCustomized = false;
+      vpInput.value = getEffectiveTargetVp(tplId, expEl ? expEl.value : 'Catán Estándar', false, !!boardOpts.harbormaster);
+      const badge = document.getElementById('targetVpBadge');
+      if (badge) badge.textContent = `Oficial (${vpInput.value} PV)`;
+    }
+  });
+
+  Object.keys(OPT_CHECKBOXES).forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => doGenerate());
+  });
+
+  document.querySelectorAll('#topTabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#topTabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      document.getElementById('view-mapgen').style.display = tab === 'mapgen' ? '' : 'none';
+      document.getElementById('view-stats').style.display = tab === 'stats' ? '' : 'none';
+    });
+  });
+}

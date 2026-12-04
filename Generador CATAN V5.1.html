@@ -1215,10 +1215,62 @@
           <div class="seg" id="playerCountSeg"></div>
           <div class="scenario-note" id="scenarioNote" style="display:none"></div>
 
+          <div id="ckModuleContainer" style="margin-top:8px;">
+            <div class="section-title">⚔️ Módulo Ciudades y Caballeros</div>
+            <div class="toggle-row">
+              <label class="txt" for="optCitiesAndKnights">Combinar con Ciudades y Caballeros
+                <span class="hint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optCitiesAndKnights"><span class="slider"></span></label>
+            </div>
+          </div>
+
           <div id="fishermenModuleContainer">
             <div class="section-title">🐟 Módulo Pescadores de Catán</div>
             <div class="fishermen-seg" id="fishermenSeg"></div>
           </div>
+
+          <details id="variantsModuleContainer" style="margin-top:8px;">
+            <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+              <span>🧩 Variantes M&amp;B y Ayudantes</span>
+              <span style="font-size:11px;opacity:.75;">▾</span>
+            </summary>
+
+            <div class="toggle-row" id="rowOptHarbormaster">
+              <label class="txt" for="optHarbormaster">⚓ Capitán de Puerto (Harbors)
+                <span class="hint">+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optHarbormaster"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row" id="rowOptFriendlyRobber">
+              <label class="txt" for="optFriendlyRobber">🤝 Ladrón Amigable
+                <span class="hint">No puede moverse junto a jugadores con 2 PV o menos</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optFriendlyRobber"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row" id="rowOptEventCards">
+              <label class="txt" for="optEventCards">🃏 Cartas de Evento (M&amp;B)
+                <span class="hint">Mazo de 37 cartas reemplaza a los dados (5 cartas bajo Año Nuevo)</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optEventCards"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row" id="rowOptCatanForTwo">
+              <label class="txt" for="optCatanForTwo">👥 Catán para Dos (M&amp;B)
+                <span class="hint">2 jugadores + 2 neutrales + 20 fichas de comercio (solo tableros 3–4j)</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optCatanForTwo"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row" id="rowOptHelpersOfCatan">
+              <label class="txt" for="optHelpersOfCatan">🧑‍🤝‍🧑 Los Ayudantes de Catán
+                <span class="hint">10 cartas reversibles A/B (A1–A6 inicial + 4 expositor) con guía rápida</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optHelpersOfCatan"><span class="slider"></span></label>
+            </div>
+          </details>
 
           <div class="section-title">Restricciones</div>
 

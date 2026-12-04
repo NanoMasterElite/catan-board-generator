@@ -4,7 +4,7 @@
 ![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![SVG](https://img.shields.io/badge/Render-SVG-FFB13B?style=flat-square&logo=svg&logoColor=white)
 
-Un generador avanzado, altamente personalizable y determinista de mapas para el juego de mesa Catán. Diseñado para soportar múltiples expansiones (Ciudades y Caballeros, Navegantes, Mercaderes y Bárbaros) y escenarios personalizados, garantizando que los tableros generados sean matemáticamente jugables y estéticamente idénticos al juego físico.
+Un generador avanzado, altamente personalizable y determinista de mapas para el juego de mesa Catán. Diseñado para soportar todas las expansiones oficiales de 6.ª edición (Juego Base, Navegantes, Ciudades y Caballeros, Mercaderes y Bárbaros, y Exploradores y Piratas), garantizando que los tableros generados sean matemáticamente jugables y fieles al juego físico.
 
 ## ✨ Características Principales
 
@@ -34,17 +34,53 @@ Este proyecto no depende de frameworks pesados de frontend (React/Angular/Vue); 
 
 ## 🚀 Cómo usar este proyecto localmente
 
-Dado que es una aplicación basada íntegramente del lado del cliente (Client-Side), no se requiere Node.js, Webpack, ni un servidor de backend para ejecutarlo.
+Dado que `Generador CATAN V5.1.html` carga el bundle compilado (`main_monolith_v5.1.js`), **no se requiere Node.js ni un servidor** para abrirlo y jugar:
 
 1. Clona este repositorio o descarga los archivos.
-2. Abre `Generador CATAN V5.1.html` directamente en cualquier navegador moderno (Chrome, Firefox, Safari).
+2. Abre `Generador CATAN V5.1.html` directamente (doble clic por `file://`) en cualquier navegador moderno (Chrome, Firefox, Safari).
 3. *(Opcional)*: Para desarrollo, abre `Generador CATAN V5.1.html?debug` para validar las plantillas o `Generador CATAN V5.1.html?selftest` para ejecutar el selftest.
+
+## 🧩 Estructura Modular (`src/`) y Compilación
+
+El código fuente vive en **15 módulos ES nativos** bajo `src/` (listos para desplegarse como aplicación web en el futuro), y se compilan al bundle local `main_monolith_v5.1.js` con un script sin dependencias (`scripts/build.js`):
+
+```text
+src/
+├── config/constants.js             # Reglas, metadatos, colores, PRNG y familias
+├── state/appState.js               # Estado compartido de UI y sesión
+├── engine/
+│   ├── geometry.js                 # Coordenadas axiales, adyacencia y grillas
+│   └── solver.js                   # Motor CSP (MRV/backtracking), puertos, caladeros y validación
+├── templates/
+│   ├── base.js                     # Catán Básico (3–4 y 5–6 jugadores)
+│   ├── seafarers.js                # Navegantes 6.ª ed. (Escenarios 1–9)
+│   ├── traders_barbarians.js       # Mercaderes y Bárbaros (Escenarios 1–5)
+│   ├── explorers_pirates.js        # Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–6j)
+│   ├── normalize.js                # Normalización automática de regiones
+│   └── index.js                    # Registro unificado BOARD_TEMPLATES (43 plantillas)
+├── renderer/svg.js                 # Render SVG por capas semánticas (<g id="layer-*">) y zoom/pan
+├── storage/persistence.js          # localStorage, migraciones y respaldos JSON
+├── ui/
+│   ├── mapgen.js                   # Controles del generador de mapas y leyenda
+│   └── stats.js                    # Jugadores, grupos, partidas y estadísticas
+└── main.js                         # Autodiagnóstico e inicialización
+```
+
+Después de editar archivos en `src/`, recompila y verifica con:
+```bash
+node scripts/build.js               # Recompila main_monolith_v5.1.js
+node scripts/build.js --check       # Verifica que el bundle esté sincronizado con src/
+node scripts/run_selftest_node.js   # Selftest de las 43 plantillas
+node scripts/test_v5.js             # Pruebas de columnas y expansiones
+```
 
 ## 🧪 Verificación
 - `?debug`: ejecuta `validateTemplates()` y muestra por consola los problemas de datos.
-- `?selftest`: ejecuta el selftest de las 34 plantillas.
+- `?selftest`: ejecuta el selftest de las 43 plantillas.
 
-## 🔮 Próximos Pasos (Roadmap)
-- [ ] Modularización del `main_monolith_v5.1.js` nativamente usando `<script type="module">`.
-- [ ] Completar las plantillas exactas de los Escenarios 5-9 de Navegantes.
-- [ ] Refactorización del SVG a capas separadas (`<g>`) para toggle instantáneo de interfaces sin re-renderizado del DOM.
+## 🔮 Estado del Roadmap (100% Completado — 6.ª Edición 2025)
+- [x] Completar las plantillas exactas (6.ª ed. 2025) de todos los Escenarios 1–9 de Navegantes y 1–5 de Mercaderes y Bárbaros.
+- [x] Modularización del `main_monolith_v5.1.js` en ES Modules (`src/`) con compilador local sin dependencias (`scripts/build.js`).
+- [x] Refactorización del SVG a capas separadas (`<g id="layer-...">`) para toggle instantáneo de Mapa de Calor y Pips sin re-renderizado del DOM.
+- [x] Soporte completo para Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–4 y 5–6 jugadores, 9 plantillas exactas).
+- [x] Variantes de Mercaderes y Bárbaros (Capitán de Puerto, Ladrón Amigable, Cartas de Evento, Catán para Dos) y *Los Ayudantes de Catán* (con guía rápida de los 10 ayudantes).

@@ -2,6 +2,104 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-04] - Fase 5 (Variantes de Mercaderes y Bárbaros + Los Ayudantes de Catán — 100% 6.ª Ed.)
+### Respaldo previo
+- Se creó respaldo completo antes de la Fase 5 en `catan-backups/catan-v5.3-pre-fase5-2026-12-04.zip`.
+
+### Panel de Variantes M&B y Mini-expansión *Los Ayudantes de Catán*
+- Nuevo bloque desplegable **`🧩 Variantes M&B y Ayudantes`** en `Generador CATAN V5.1.html` con filtrado automático por compatibilidad de escenario y número de jugadores (`renderVariantsModule` en `src/ui/mapgen.js`):
+  - **⚓ Capitán de Puerto (*Harbors of Catan*):** suma `+1 PV` directamente a la meta mostrada en el generador (`🎯 Meta: X PV`), oculto en Exploradores y Piratas.
+  - **🤝 Ladrón Amigable (*The Friendly Robber*):** oculto en escenarios sin ladrón (Islas Piratas y Exploradores y Piratas).
+  - **🃏 Cartas de Evento (M&B):** muestra recordatorio de preparación del mazo de 37 cartas (y uso de dado rojo + dado de eventos si Ciudades y Caballeros está activo).
+  - **👥 Catán para Dos (M&B):** disponible en tableros de 3–4j (fuera de E&P, que tiene variante de 2j propia), con recordatorio de 20 fichas de comercio y 2 poblados neutrales.
+  - **🧑‍🤝‍🧑 Los Ayudantes de Catán (*Helpers of Catan*, CN3115):** catálogo oficial de los 10 ayudantes (`HELPERS_OF_CATAN` en `src/config/constants.js` — 6 iniciales `A1–A6` + 4 en expositor) con guía rápida desplegable en el resumen del mapa y aviso de revisión para Candamir/Vincent en C&K o E&P.
+- **Snapshots y Registro de Partidas (`src/ui/stats.js`, `src/storage/persistence.js`):**
+  - Las 5 variantes se guardan y restauran en `OPT_CHECKBOXES` / snapshots del mapa y se sincronizan automáticamente al pulsar *Registrar partida con este mapa*.
+  - El formulario de nueva partida y el historial ahora registran y muestran insignias para `Ladrón Amigable`, `Cartas de Evento`, `Catán para Dos` y `Ayudantes de Catán`, además del formato dedicado de `asent. port.` / `PV mis.` / `bonos` en el historial de Exploradores y Piratas.
+- **Corrección detectada en auditoría de estado:** Se corrigieron referencias directas a `players`/`groups`/`games`/`lastBackup` en `src/storage/persistence.js` y `renderHistoryView` (`src/ui/stats.js`) para usar consistentemente `appState.*`.
+
+## [2026-12-04] - Fase 4 (Exploradores y Piratas 6.ª Ed. 2025 — 5 Escenarios, 2–6 Jugadores)
+### Respaldo previo
+- Se creó respaldo completo antes de añadir la expansión en `catan-backups/catan-v5.3-pre-fase4-2026-12-04.zip`.
+
+### Nuevo Módulo `src/templates/explorers_pirates.js` (9 plantillas exactas, 43 en total)
+- **Escenario 1 — ¡Tierra a la Vista! (`epLandHo4`):** Marco oficial 6.ª ed. de **51 hex** (15 isla inicial + 8 Loro + 8 Ganso + 19 mar + 1 mar de marco), meta **8 PV** (2–4 jugadores con variante de 2j).
+- **Escenario 2 — Guaridas Piratas (`epPirateLairs4/6`):** **58 / 79 hex** (11/14 Loro y Ganso), misión Guaridas Piratas, meta **12 PV**.
+- **Escenario 3 — Peces para Catán (`epFish4/6`):** **58 / 88 hex** (11/16 Loro y Ganso) + **Consejo de Catán**, misiones Guaridas + Peces, meta **15 PV**.
+- **Escenario 4 — Especias para Catán (`epSpices4/6`):** **65 / 88 hex** (13/16 Loro y Ganso) + **Consejo de Catán**, misiones Peces + Especias, meta **15 PV**.
+- **Escenario 5 — Exploradores y Piratas (`epFull4/6`):** Campaña completa de **72 / 97 hex** (16/20 Loro y Ganso) + **Consejo de Catán**, las 3 misiones activas simultáneamente, meta **17 PV**.
+- Todos los escenarios incluyen la **isla inicial oficial** (pasto fijo `6` en el extremo oeste + 14/21 terrenos aleatorizados con CSP y balance de pips por recurso sobre las 15/22 fichas numéricas fijas), sin ladrón, sin pirata inicial y sin puertos clásicos (`comercio 3:1`), además del desglose completo de pilas boca abajo (`🦜 Loro` y `🪿 Ganso`) en `statsBox`.
+
+### Motor, SVG y Registro de Partidas
+- **Geometría y Solver (`geometry.js`, `solver.js`):** Nuevos códigos `P` (`fogParrot`), `G` (`fogGoose`) y `C` (`council`), soporte para `fixedNumbers` por coordenada `(r,c)` y balanceo de varianza de pips entre tipos de recurso cuando las fichas numéricas son fijas.
+- **Render SVG (`svg.js`):** Borde verde oficial (`#22C55E`) en losetas Loro, borde naranja (`#F97316`) en losetas Ganso, hexágono del **Consejo de Catán** (`🏛️`) con sus 2 anclajes (`⚓`) norte/sur, y marcadores verdes en los vértices de la costa oriental de la isla inicial (`epStartingCoast`) para colocar los Asentamientos Portuarios iniciales.
+- **UI y Registro de Partidas (`mapgen.js`, `stats.js`, `constants.js`):** Nueva pestaña `🧭 Exploradores & Piratas`, etiqueta `2–4 jugadores`, ocultamiento automático de Pescadores y Ciudades y Caballeros (incompatibles por diseño), y reglas de puntuación propias en el registro (`⚓ Asent. Portuarios` de 2 PV, `🧭 PV Misiones`, `🏅 Bonos Misión` +1 PV, sin Cartas de Desarrollo ni Gran Ruta/Ejército).
+- **Pruebas:** `scripts/test_v5.js` ampliado para cubrir E&P; `scripts/run_selftest_node.js` verificado al 100% sobre las **43 plantillas**.
+
+## [2026-12-04] - Fase 3 (Modularización en ES Modules, Bundler Local y Capas SVG)
+### Respaldo previo
+- Se creó respaldo completo antes de modularizar en `catan-backups/catan-v5.3-pre-fase3-2026-12-04.zip`.
+
+### Arquitectura Modular (`src/`) y Bundler sin Dependencias (`scripts/build.js`)
+- Se dividió `main_monolith_v5.1.js` (4,641 líneas) en **14 módulos ES nativos** organizados por responsabilidad:
+  - `src/config/constants.js` (reglas de expansión, metadatos, colores, PRNG y familias)
+  - `src/state/appState.js` (estado compartido de UI y sesión, sin variables globales sueltas)
+  - `src/engine/geometry.js` y `src/engine/solver.js` (geometría hexagonal, motor CSP, puertos, caladeros, validación y cálculo de PV meta)
+  - `src/templates/{base,seafarers,traders_barbarians,normalize,index}.js` (plantillas separadas por expansión + registro unificado `BOARD_TEMPLATES`)
+  - `src/renderer/svg.js` (renderizado SVG e interactividad pan/zoom/edición)
+  - `src/storage/persistence.js` (almacenamiento `localStorage`, migraciones y respaldos JSON)
+  - `src/ui/{mapgen,stats}.js` y `src/main.js` (interfaces y punto de entrada)
+- Nuevo compilador **`scripts/build.js`** (cero dependencias, soporta `--check`): genera `main_monolith_v5.1.js` preservando ejecución 100% offline por `file://` y compatibilidad íntegra con `Generador CATAN V5.1.html`, `scripts/run_selftest_node.js` y `scripts/test_v5.js`.
+- **Paridad determinista 100% preservada:** `GENERATOR_VERSION` se mantiene en `'53'` con identidad exacta bit a bit en todas las semillas de las 34 plantillas.
+
+### Capas Semánticas SVG (`src/renderer/svg.js`)
+- El SVG generado ahora agrupa todos los elementos en 9 capas semánticas dentro de `<g id="viewportGroup">`: `layer-water`, `layer-ports`, `layer-fisheries`, `layer-hexes`, `layer-bridges`, `layer-heatmap`, `layer-scenario`, `layer-pirate` y `layer-pips`.
+- Activar/desactivar **Mapa de Calor** y **Pips en intersecciones** ahora alterna directamente `style.display` de `#layer-heatmap` y `#layer-pips` en 0 ms sin re-renderizar todo el SVG.
+
+## [2026-12-04] - Fase 2 (Marcos oficiales 6.ª Ed. y Navegantes 1–9 exactos)
+### Respaldo previo
+- Se creó respaldo completo antes de tocar la geometría y el motor en `catan-backups/catan-v5.2-pre-fase2-2026-12-04.zip`.
+
+### Motor de Geometría Unificado y Reglas CSP de Navegantes
+- **`buildSeafarersGridMap`:** Nuevo constructor unificado basado en la fórmula oficial `[w, w+1, w+2, w+1, w+2, w+1, w]` que genera exactamente los 5 tamaños oficiales múltiplos de 7 (**35, 42, 49, 56 y 63 hexágonos**), reemplazando las listas manuales axiales (y reduciendo ~375 líneas en `main_monolith_v5.1.js`).
+- **Nuevas restricciones CSP en `assignNumbersRegionOnce`:**
+  - `noLowOnWoodSheep`: impide colocar `2, 3, 11, 12` en bosques y pastos (*Las Cuatro / Seis Islas*, 6.ª ed. p. 7).
+  - `forbidMidHexIds`: impide `5, 6, 8, 9` en los 3 hexágonos bordeados en azul del este (*El Pueblo Perdido 3–4j*, 6.ª ed. p. 13).
+  - `noRedAdjacentToDesert`: impide `6` y `8` en hexágonos adyacentes al desierto (*Las Maravillas Catanas*, 6.ª ed. p. 18).
+  - `allowRedOnGold` por región: mantiene prohibición de `6/8` en oro en todos los escenarios estándar y permite las fichas oficiales de islotes en *Las Maravillas Catanas*.
+- **`normalizeTemplate` transparente:** Ahora emite `console.warn` si alguna plantilla llegara a necesitar ajuste automático (actualmente 0 advertencias).
+
+### Plantillas Exactas de Navegantes 1–9 (0 `approximate`, 0 `dataWarning` en todo el proyecto)
+- **Escenarios 1–4 corregidos a marcos exactos:** `rumboNuevasOrillas3/4/6` (**35 / 42 / 56**), `tresIslas` / `cuatroIslas` / `seisIslas` (**35 / 35 / 56**, con variantes oficiales), `oceania3/4/6` (**42 / 42 / 56** + resumen de pila boca abajo `fogStackNote` en `statsBox`), `desierto3/4/6` (**35 / 42 / 63**).
+- **Escenarios 5–9 reescritos con siluetas oficiales exactas:**
+  - `puebloPerdido4/6` (**49 / 63**): isla principal + 12 islotes sin número, puertos capturables en los islotes, borde azul en los 3 hexágonos restringidos y marcadores SVG de recompensas (`🏆 1 PV` / `🃏 Dev`).
+  - `telasCatan4/6` (**42 / 56**): 2 islas grandes + 4/6 islotes centrales con **8/12 aldeas de tela (`🧵`)** renderizadas con sus números oficiales.
+  - `islasPiratas4/6` (**49 / 63**): isla natal este + archipiélago pirata oeste + desiertos/hexes sin número, con **ruta circular de la flota pirata** y **fortalezas (`🏴‍☠️`)** en SVG.
+  - `maravillas4/6` (**49 / 63**): isla principal + islotes + desiertos orientales + marcadores de sitios de maravilla (`🧱`, `🌉`, `🗼`).
+  - `unNuevoMundo4/6` (**42 / 63**): marco completo oficial de 42 y 63 hexágonos con conteos exactos de 6.ª ed.
+- **Render SVG:** Corrección para hexágonos de terreno sin número (`num === null/undefined`) evitando renderizar tokens vacíos, más leyendas dinámicas para las nuevas capas.
+- **Bump de versión de semillas:** `GENERATOR_VERSION` `'52'` → `'53'`.
+
+## [2026-12-03] - Fase 1 (Alineación a 6.ª Edición 2025 y eliminación de `dataWarning`)
+### Navegantes (6.ª ed.) y Registro de Partidas
+- **Metas de PV actualizadas a 6.ª edición:** `rumboNuevasOrillas3/4` (13 → **14 PV**), `tresIslas` / `cuatroIslas` (12 → **13 PV**), `puebloPerdido6` (14 → **13 PV**).
+- **Reglas de Islas Foráneas (`getForeignIslandVp`):** 2 PV en Escenarios 1, 2 y 4; **1 PV** en *Las Maravillas Catanas* y *Un Nuevo Mundo*; omitida en *Oceanía*, *Pueblo Perdido*, *Telas* e *Islas Piratas*.
+- **Piezas especiales:** `noPirate: true` en `maravillas4/6` y `noRobber: true` en `islasPiratas4/6`.
+- **Claridad en C&K:** Etiqueta `Ciudades (sin metrópoli)` en la tabla de registro de partidas cuando Ciudades y Caballeros está activo.
+
+### Mercaderes y Bárbaros (0 `dataWarning`, 0 `approximate` en los 5 escenarios)
+- **`riosCatan4`:** 2 losetas fijas de río (`[3,8,13,17]` y `[5,10,15]`), renderizado de cauces azules y sitios de puente en SVG, ficha doble apilada **`2/12`** (18 fichas en 17 hexes, 2 pips) y ladrón iniciando en un pantano.
+- **`riosCatan6`:** 3 losetas fijas de río (4-hex, 3-hex y 3-hex sin pantano), **2 pantanos y 0 desiertos** → 28 hexágonos numerables con las 28 fichas completas (elimina `dataWarning`).
+- **`caravanas4/6`:** Oasis / Abrevaderos corregidos a posiciones exactas (`9` en 3–4j; `8` y `21` en 5–6j) y ladrón fuera del tablero (`robberOffBoard: true`).
+- **`ataqueBarbaros4/6`:** Separación oficial en 2 zonas (`coastal` e `inner` con prioridad interna en el solver), posiciones exactas de Castillos/Desiertos (`2, 16` en 3–4j; `11, 12, 17, 18` en 5–6j), fichas exactas (17 en 3–4j sin un `11`; 26 en 5–6j sin un `2` ni un `12`) y números costeros reglamentarios únicos (`2–12` en 3–4j; `2–12` + doble `5` y doble `9` en 5–6j).
+- **`mercaderesBarbaros4`:** Recursos corregidos (`wood: 4, wheat: 3`) y destinos en triángulo equilátero (`2: quarry, 7: castle, 18: glassworks`).
+- **`mercaderesBarbaros6`:** Silueta ampliada oficial de **37 hexágonos (`[4,5,6,7,6,5,4]`)** con 1 Castillo central (`18`), 3 Canteras, 3 Fábricas de Vidrio, 2 Desiertos y 28 fichas completas incluyendo `2` y `12`.
+
+### Módulo Ciudades y Caballeros en el Generador y Motor
+- Nuevo toggle **`optCitiesAndKnights`** en el generador (oculto en escenarios incompatibles `ataquebarbaros`/`mercaderes`): retira Ladrón y Pirata del tablero inicial (regla 6.ª ed. de pista bárbara), ajusta la meta de PV (+2 PV en Navegantes), muestra advertencia en `oceania`/`islas`, sincroniza el registro desde semilla y guarda/restaura en snapshots.
+- **Motor:** Validación de adyacencia numérica entre regiones (`priorNumbers` en `assignNumbersRegionOnce`), cálculo correcto de hexágonos numerables con terrenos fijos productores y prioridad de regiones en `generateBoard`.
+- **Bump de versión de semillas:** `GENERATOR_VERSION` `'51'` → `'52'`.
+
 ## [2026-11-10] - V5.1: Correcciones de auditoría
 ### Fixes
 - expEl ReferenceError en registrar partida desde semilla.
