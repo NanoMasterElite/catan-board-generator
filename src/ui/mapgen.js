@@ -157,6 +157,7 @@ export function renderVariantsModule() {
   const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
 
   const rules = [
+    ['rowOptEntreAmigos', 'optEntreAmigos', true],
     ['rowOptHarbormaster', 'optHarbormaster', !isEP],
     ['rowOptFriendlyRobber', 'optFriendlyRobber', hasRobber],
     ['rowOptEventCards', 'optEventCards', !isEP],
@@ -189,6 +190,7 @@ export function getOpts() {
     pipBalance: document.getElementById('optPipBalance').checked,
     randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
     citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
+    entreAmigos: checked('optEntreAmigos'),
     harbormaster: !isEP && checked('optHarbormaster'),
     friendlyRobber: hasRobber && checked('optFriendlyRobber'),
     eventCards: !isEP && checked('optEventCards'),
@@ -333,7 +335,7 @@ export function doGenerate(customSeed) {
     : (opts.citiesAndKnights
       ? (board.template.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros')
       : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
-  const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, false, !!opts.harbormaster);
+  const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster);
   const targetVpBadge = `<span class="badge" style="background:rgba(224,182,90,.3);color:var(--brass-dark);font-weight:700;margin-left:4px;" title="Meta de Puntos de Victoria">🎯 Meta: ${effectiveVp} PV</span>`;
   
   const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
@@ -346,6 +348,9 @@ export function doGenerate(customSeed) {
     if (board.template.family === 'oceania' || board.template.family === 'islas') {
       warningsHtml += ` <span class="badge mid" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) desaconseja escenarios de niebla o muchas islas pequeñas">⚠ C&K no recomendado aquí</span>`;
     }
+  }
+  if (opts.entreAmigos) {
+    warningsHtml += ` <span class="badge" style="background:rgba(62,122,69,.18);color:#2d6333;font-weight:700;" title="Mini-expansión Entre Amigos (Frenemies): +1 PV a la meta; fichas de favor por buenas acciones">🤝 Entre Amigos (+1 PV)</span>`;
   }
   if (opts.harbormaster) {
     warningsHtml += ` <span class="badge" style="background:rgba(46,92,138,.18);color:#2E5C8A;font-weight:700;" title="Capitán de Puerto (Harbors of Catan): +1 PV a la meta; +2 PV al tener ≥3 PV en puertos">⚓ Capitán (+1 PV)</span>`;
@@ -377,6 +382,9 @@ export function doGenerate(customSeed) {
   }
 
   const extraNotes = [];
+  if (opts.entreAmigos) {
+    extraNotes.push('🤝 <b>Entre Amigos (Frenemies):</b> Recibe fichas de favor al regalar recursos, conectar carreteras ajenas o colocar el ladrón sin perjudicar (+1 PV a la meta).');
+  }
   if (opts.eventCards) {
     extraNotes.push(opts.citiesAndKnights
       ? '🃏 <b>Cartas de Evento + C&K:</b> Baraja 36 cartas, pon 5 bajo Año Nuevo; tira además el dado de eventos y el dado rojo.'
@@ -655,6 +663,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         el.dispatchEvent(new Event('change'));
       }
     };
+    syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
     syncCb('ngOptPortCaptain', boardOpts.harbormaster);
     syncCb('ngOptFriendlyRobber', boardOpts.friendlyRobber);
     syncCb('ngOptEventCards', boardOpts.eventCards);
@@ -664,7 +673,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     const vpInput = document.getElementById('ngTargetVp');
     if (vpInput) {
       vpInput._userCustomized = false;
-      vpInput.value = getEffectiveTargetVp(tplId, expEl ? expEl.value : 'Catán Estándar', false, !!boardOpts.harbormaster);
+      vpInput.value = getEffectiveTargetVp(tplId, expEl ? expEl.value : 'Catán Estándar', !!boardOpts.entreAmigos, !!boardOpts.harbormaster);
       const badge = document.getElementById('targetVpBadge');
       if (badge) badge.textContent = `Oficial (${vpInput.value} PV)`;
     }

@@ -12,6 +12,7 @@ Este documento registra las modificaciones realizadas al código, las fechas en 
 ### Panel Compacto, Presets y Semilla (`src/ui/mapgen.js`, `src/config/constants.js`)
 - **Presets rápidos (`RESTRICTION_PRESETS`):** botones **Oficial / Equilibrado / Caótico** sincronizados con los 7 switches, que ahora viven dentro del desplegable **`⚙️ Restricciones avanzadas`**.
 - **Copiar semilla (`#btnCopySeed`):** botón `📋` junto al campo de semilla con copia al portapapeles (y fallback local para `file://`).
+- **Mini-expansión Entre Amigos (`#optEntreAmigos`):** añadida al desplegable de Variantes y Mini-expansiones con suma automática de `+1 PV` a la meta, recordatorio en el resumen, guardado en snapshots y sincronización directa con `#ngOptEntreAmigos` al registrar partida.
 - **Textos actualizados:** `<title>`, encabezado, footer, placeholders (`CATAN-53-XXXX`) y mayor contraste en `.toggle-row .hint` reflejan las 5 expansiones y 43 plantillas oficiales de 6.ª ed.
 
 ## [2026-12-04] - Fase 5 (Variantes de Mercaderes y Bárbaros + Los Ayudantes de Catán — 100% 6.ª Ed.)

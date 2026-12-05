@@ -210,8 +210,8 @@ export const OPT_CHECKBOXES = {
   optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
   optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
   optPipBalance: 'pipBalance', optRandomPorts: 'randomPorts', optCitiesAndKnights: 'citiesAndKnights',
-  optHarbormaster: 'harbormaster', optFriendlyRobber: 'friendlyRobber', optEventCards: 'eventCards',
-  optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
+  optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster', optFriendlyRobber: 'friendlyRobber',
+  optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
 };
 
 export const HELPERS_OF_CATAN = [
