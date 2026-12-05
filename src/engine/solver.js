@@ -445,106 +445,122 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
   const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
   const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
   const boundaryLoops = buildBoundaryLoops(allLandHexes);
-  
-  const validSpots = [];
+
+  const edgeKey = e => {
+    const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
+    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+  };
+  const portEdgeKeys = new Set(ports.map(p => edgeKey(p)));
+  const portBadges = ports.map(p => ({ x: p.x + p.outX * 34, y: p.y + p.outY * 34 }));
+
+  const primarySpots = [];
+  const fallbackSpots = [];
+
   boundaryLoops.forEach(loop => {
     const n = loop.length;
     for (let i = 0; i < n; i++) {
       const e1 = loop[(i - 1 + n) % n];
       const e2 = loop[i];
       if (!e1.hexIds.length || !e2.hexIds.length) continue;
-      if (allowed && (!allowed.has(e1.hexIds[0]) || !allowed.has(e2.hexIds[0]))) continue;
 
-      // Vértice compartido entre e1 y e2
+      // Vértice compartido V y extremos exteriores outerP1/outerP2
       const k1a = roundPt(e1.p1), k1b = roundPt(e1.p2);
       const k2a = roundPt(e2.p1), k2b = roundPt(e2.p2);
-      let V = null;
-      if (k1a === k2a || k1a === k2b) V = e1.p1;
-      else if (k1b === k2a || k1b === k2b) V = e1.p2;
+      let V = null, outerP1 = null, outerP2 = null;
+      if (k1a === k2a) { V = e1.p1; outerP1 = e1.p2; outerP2 = e2.p2; }
+      else if (k1a === k2b) { V = e1.p1; outerP1 = e1.p2; outerP2 = e2.p1; }
+      else if (k1b === k2a) { V = e1.p2; outerP1 = e1.p1; outerP2 = e2.p2; }
+      else if (k1b === k2b) { V = e1.p2; outerP1 = e1.p1; outerP2 = e2.p1; }
       if (!V) continue;
 
-      validSpots.push({
-        e1, e2, V,
+      // Normal verdadera hacia el mar promediando las normales exteriores de e1 y e2
+      const h1 = hexes[e1.hexIds[0]], h2 = hexes[e2.hexIds[0]];
+      const m1x = (e1.p1.x + e1.p2.x) / 2, m1y = (e1.p1.y + e1.p2.y) / 2;
+      const m2x = (e2.p1.x + e2.p2.x) / 2, m2y = (e2.p1.y + e2.p2.y) / 2;
+      const n1l = Math.hypot(m1x - h1.x, m1y - h1.y) || 1;
+      const n2l = Math.hypot(m2x - h2.x, m2y - h2.y) || 1;
+      const nx = (m1x - h1.x) / n1l + (m2x - h2.x) / n2l;
+      const ny = (m1y - h1.y) / n1l + (m2y - h2.y) / n2l;
+      const nLen = Math.hypot(nx, ny);
+      if (nLen < 0.2) continue; // esquina cóncava encerrada
+      const outX = nx / nLen, outY = ny / nLen;
+      const fx = V.x + outX * 32, fy = V.y + outY * 32;
+
+      // Rechazar si la ficha del caladero se solapa con cualquier hexágono de tierra/desierto/niebla
+      if (allLandHexes.some(lh => Math.hypot(lh.x - fx, lh.y - fy) < 42)) continue;
+
+      // Rechazar si comparte arista, vértice o espacio visual con algún puerto
+      if (portEdgeKeys.has(edgeKey(e1)) || portEdgeKeys.has(edgeKey(e2))) continue;
+      if (ports.some(p => Math.hypot(p.p1.x - V.x, p.p1.y - V.y) < 2 || Math.hypot(p.p2.x - V.x, p.p2.y - V.y) < 2)) continue;
+      if (portBadges.some(pb => Math.hypot(pb.x - fx, pb.y - fy) < 36)) continue;
+
+      const spot = {
+        e1, e2, V, outerP1, outerP2, outX, outY, fx, fy,
         hId1: e1.hexIds[0],
         hId2: e2.hexIds[0],
         isTwoHex: e1.hexIds[0] !== e2.hexIds[0]
-      });
+      };
+      const inAllowed = !allowed || (allowed.has(e1.hexIds[0]) && allowed.has(e2.hexIds[0]));
+      if (inAllowed) primarySpots.push(spot);
+      else fallbackSpots.push(spot);
     }
   });
 
-  if (validSpots.length === 0) return [];
+  if (primarySpots.length === 0 && fallbackSpots.length === 0) return [];
 
   const is6p = playerCount === '6';
   const fisheryTokens = is6p ? [4, 5, 6, 8, 9, 10, 5, 9] : [4, 5, 6, 8, 9, 10];
-  const totalFisheries = Math.min(fisheryTokens.length, validSpots.length);
+  const targetCount = fisheryTokens.length;
+  const shuffledTokens = shuffle(fisheryTokens, rng);
 
-  const shuffledTokens = shuffle(fisheryTokens, rng).slice(0, totalFisheries);
+  // Orden de prioridad: (1) 2-hex en región principal, (2) 1-hex en región principal,
+  // (3) 2-hex en otras costas válidas, (4) 1-hex en otras costas válidas
+  const orderedPools = [
+    primarySpots.filter(s => s.isTwoHex),
+    primarySpots.filter(s => !s.isTwoHex),
+    fallbackSpots.filter(s => s.isTwoHex),
+    fallbackSpots.filter(s => !s.isTwoHex)
+  ];
+
   const fisheries = [];
-  const usedSpots = new Set();
-  const portMidPoints = ports.map(p => ({ x: p.x, y: p.y }));
+  const usedVKeys = new Set();
 
-  const twoHexSpots = validSpots.filter(s => s.isTwoHex);
-  const oneHexSpots = validSpots.filter(s => !s.isTwoHex);
-  const candidatePool = twoHexSpots.length >= totalFisheries
-    ? twoHexSpots
-    : [...twoHexSpots, ...oneHexSpots];
-  if (candidatePool.length === 0) return [];
+  function canPlaceSpot(spot, minBadgeDist) {
+    const vk = roundPt(spot.V);
+    if (usedVKeys.has(vk)) return false;
+    return !fisheries.some(f =>
+      Math.hypot(f.x - spot.V.x, f.y - spot.V.y) < 45 ||
+      Math.hypot(f.fx - spot.fx, f.fy - spot.fy) < minBadgeDist
+    );
+  }
 
-  const step = candidatePool.length / totalFisheries;
-  for (let i = 0; i < totalFisheries; i++) {
-    let baseIdx = Math.round(i * step) % candidatePool.length;
-    let bestIdx = null;
-
-    for (let offset = 0; offset < candidatePool.length; offset++) {
-      const idx = (baseIdx + offset) % candidatePool.length;
-      if (usedSpots.has(idx)) continue;
-      const spot = candidatePool[idx];
-      
-      // Validar distancia mínima con puertos existentes
-      const edgeKey = e => {
-        const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-      };
-      const nearPortEdge = ports.some(p =>
-        edgeKey(p) === edgeKey(spot.e1) || edgeKey(p) === edgeKey(spot.e2));
-      if (nearPortEdge) continue;
-
-      const nearPortVertex = ports.some(p => {
-        const d1 = Math.hypot(p.p1.x - spot.V.x, p.p1.y - spot.V.y);
-        const d2 = Math.hypot(p.p2.x - spot.V.x, p.p2.y - spot.V.y);
-        return d1 < 2 || d2 < 2;
-      });
-      if (nearPortVertex) continue;
-
-      const nearFishery = fisheries.some(f => Math.hypot(f.x - spot.V.x, f.y - spot.V.y) < 45);
-      if (nearFishery) continue;
-
-      bestIdx = idx;
-      break;
+  function placeFromPool(pool, minBadgeDist) {
+    if (pool.length === 0 || fisheries.length >= targetCount) return;
+    const remaining = targetCount - fisheries.length;
+    const step = pool.length / remaining;
+    for (let i = 0; i < remaining && fisheries.length < targetCount; i++) {
+      const baseIdx = Math.round(i * step) % pool.length;
+      for (let offset = 0; offset < pool.length; offset++) {
+        const spot = pool[(baseIdx + offset) % pool.length];
+        if (!canPlaceSpot(spot, minBadgeDist)) continue;
+        usedVKeys.add(roundPt(spot.V));
+        fisheries.push({
+          num: shuffledTokens[fisheries.length],
+          x: spot.V.x, y: spot.V.y,
+          outX: spot.outX, outY: spot.outY,
+          fx: spot.fx, fy: spot.fy,
+          p1: spot.outerP1, p2: spot.outerP2, v: spot.V,
+          hexIds: [spot.hId1, spot.hId2],
+          e1: spot.e1, e2: spot.e2
+        });
+        break;
+      }
     }
+  }
 
-    if (bestIdx === null) {
-      continue; // No valid spot without overlap
-    }
-
-    if (bestIdx !== null) {
-      usedSpots.add(bestIdx);
-      const spot = candidatePool[bestIdx];
-      const h1 = hexes[spot.hId1];
-      const h2 = hexes[spot.hId2];
-      const midHx = (h1.x + h2.x) / 2;
-      const midHy = (h1.y + h2.y) / 2;
-      const dirX = spot.V.x - midHx, dirY = spot.V.y - midHy;
-      const len = Math.hypot(dirX, dirY) || 1;
-      fisheries.push({
-        num: shuffledTokens[i],
-        x: spot.V.x, y: spot.V.y,
-        outX: dirX / len, outY: dirY / len,
-        p1: spot.e1.p1, p2: spot.e2.p2, v: spot.V,
-        hexIds: [spot.hId1, spot.hId2],
-        e1: spot.e1, e2: spot.e2
-      });
-    }
+  for (const pool of orderedPools) placeFromPool(pool, 38);
+  if (fisheries.length < targetCount) {
+    for (const pool of orderedPools) placeFromPool(pool, 30);
   }
   return fisheries;
 }
@@ -695,7 +711,7 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
         region.hexIds.forEach(id => numberAssignment[id] = subNum[id] !== undefined ? subNum[id] : null);
       }
 
-      if (ok && fishermenActive && canPlaceInteriorDesert) {
+      if (ok && fishermenActive && templateHasDesert && canPlaceInteriorDesert) {
         const neededLakes = template.playerCount === '6' ? 2 : 1;
         let interiorDeserts = 0, totalDeserts = 0;
         let lakeTouchesWater = false;
@@ -773,38 +789,25 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
       });
     }
 
-    // 2. Restringir caladeros a las regiones especificadas
-    const fisheryAllowedIds = template.fisheryRegions
-      ? template.fisheryRegions.flatMap(r => regionHexIds[r])
-      : (template.portRegions ? template.portRegions.flatMap(r => regionHexIds[r]) : null);
-
-    // 3. Caladeros PRIMERO
-    let fisheries = [];
-    if (fishermenMode === 'full' || fishermenMode === 'fisheries_only') {
-      fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, [], fisheryAllowedIds);
-    }
-
-    // 4. Edge keys bloqueados por caladeros
-    const fisheryBlockedEdges = new Set();
-    fisheries.forEach(f => {
-      if (!f.e1 || !f.e2) return;
-      const k1a = roundPt(f.e1.p1), k1b = roundPt(f.e1.p2);
-      fisheryBlockedEdges.add(k1a < k1b ? k1a + '|' + k1b : k1b + '|' + k1a);
-      const k2a = roundPt(f.e2.p1), k2b = roundPt(f.e2.p2);
-      fisheryBlockedEdges.add(k2a < k2b ? k2a + '|' + k2b : k2b + '|' + k2a);
-    });
-
-    // 5. Puertos DESPUÉS, evitando caladeros
+    // 2. Puertos PRIMERO (siempre obligatorios y sin déficit incluso con caladeros activos)
     const portAllowedIds = template.portRegions ? template.portRegions.flatMap(r => regionHexIds[r]) : null;
-    const ports = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, 
-      { ...opts, blockedEdgeKeys: fisheryBlockedEdges });
+    const ports = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, opts);
 
-    // 6. Verificación de déficit de puertos: assignPorts puede descartar los que no
-    // encuentran una arista válida, así que lo hacemos explícito en el resultado.
+    // 3. Verificación de déficit de puertos
     const expectedPorts = Object.values(template.ports || {}).reduce((a, c) => a + c, 0);
     const portDeficit = Math.max(0, expectedPorts - ports.length);
     if (portDeficit > 0) {
       console.warn(`[generateBoard] ${template.id}: faltan ${portDeficit} de ${expectedPorts} puertos (colocados: ${ports.length}, semilla: ${currentSeed}).`);
+    }
+
+    // 4. Caladeros DESPUÉS, respetando aristas, vértices y espacio visual de todos los puertos
+    const fisheryAllowedIds = template.fisheryRegions
+      ? template.fisheryRegions.flatMap(r => regionHexIds[r])
+      : (template.portRegions ? template.portRegions.flatMap(r => regionHexIds[r]) : null);
+
+    let fisheries = [];
+    if (fishermenMode === 'full' || fishermenMode === 'fisheries_only') {
+      fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, ports, fisheryAllowedIds);
     }
 
     const verticesMap = new Map();

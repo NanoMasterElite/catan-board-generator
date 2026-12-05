@@ -144,10 +144,20 @@ export function isCkCompatibleFamily(famId) {
 export function renderCkModule() {
   const container = document.getElementById('ckModuleContainer');
   const cb = document.getElementById('optCitiesAndKnights');
+  const hint = container ? container.querySelector('.hint') : null;
   const fam = FAMILIES[appState.currentFamilyIdx];
   const compatible = !fam || isCkCompatibleFamily(fam.id);
   if (container) container.style.display = compatible ? 'block' : 'none';
   if (cb && !compatible) cb.checked = false;
+  if (hint && fam) {
+    if (fam.id === 'rumbo' || fam.id === 'desierto') {
+      hint.textContent = '✅ Recomendado con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV';
+    } else if (fam.id === 'oceania' || fam.id === 'islas') {
+      hint.textContent = '⚠ No recomendado por 6.ª ed. (p. 12): niebla o muchas islas potencian a los bárbaros';
+    } else {
+      hint.textContent = '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes';
+    }
+  }
 }
 
 export function renderVariantsModule() {
@@ -345,8 +355,10 @@ export function doGenerate(customSeed) {
   if (opts.citiesAndKnights) {
     const pieceNote = (board.template.seafarers && !board.template.noPirate) ? 'Ladrón y Pirata' : 'Ladrón';
     warningsHtml += ` <span class="badge" style="background:rgba(158,43,31,.15);color:#9E2B1F;font-weight:700;" title="Regla 6.ª ed. C&K: entran en juego tras el primer ataque bárbaro">⚔️ C&K (${pieceNote} en pista bárbara)</span>`;
-    if (board.template.family === 'oceania' || board.template.family === 'islas') {
-      warningsHtml += ` <span class="badge mid" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) desaconseja escenarios de niebla o muchas islas pequeñas">⚠ C&K no recomendado aquí</span>`;
+    if (board.template.family === 'rumbo' || board.template.family === 'desierto') {
+      warningsHtml += ` <span class="badge good" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) recomienda especialmente Rumbo a Nuevas Orillas y A Través del Desierto">✅ Recomendado para C&K</span>`;
+    } else if (board.template.family === 'oceania' || board.template.family === 'islas') {
+      warningsHtml += ` <span class="badge mid" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) desaconseja Oceanía (niebla) y Las Islas (muchas islas pequeñas) porque potencian en exceso a los bárbaros">⚠ C&K no recomendado aquí</span>`;
     }
   }
   if (opts.entreAmigos) {
@@ -435,7 +447,7 @@ export function renderLegend(board) {
     html += `<div class="legend-item" data-terrain="port-generic">⚓ Puerto genérico 3:1</div><div class="legend-item" data-terrain="port-specific">🎯 Puerto específico 2:1</div>`;
   }
   if (board && board.fisheries && board.fisheries.length > 0) {
-    html += `<div class="legend-item">🐟 Caladero de pesca</div>`;
+    html += `<div class="legend-item" data-terrain="fishery">🐟 Caladero de pesca</div>`;
   }
   if (template && Array.isArray(template.rivers) && template.rivers.length > 0) {
     html += `<div class="legend-item">🌉 Río y sitio de puente</div>`;

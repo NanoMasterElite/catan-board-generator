@@ -210,15 +210,22 @@ export function renderBoardSVG(board) {
     </g>`;
   }
 
-  // Renderizado de Caladeros de Pesca (Los Pescadores de Catán)
+  // Renderizado de Caladeros de Pesca (Los Pescadores de Catán — atenuables y resaltables desde la leyenda)
   let fisheriesSvg = '';
+  const hl = appState.highlightedTerrain;
   if (board.fisheries && board.fisheries.length) {
+    const isFishMatch = hl === 'fishery';
+    const isFishDimmed = !!hl && !isFishMatch;
+    const fishOpacity = isFishDimmed ? '0.22' : '1';
+    const fishFilter = isFishMatch ? 'url(#glowSelect)' : 'url(#hexShadow)';
+    const fishStroke = isFishMatch ? '#E0B65A' : '#DCE7EA';
+    const fishStrokeW = isFishMatch ? '2.4' : '1.5';
     board.fisheries.forEach(f => {
       const dist = 32;
       const fx = f.x + f.outX * dist, fy = f.y + f.outY * dist;
       const isRed = (f.num === 6 || f.num === 8);
-      const pips = pipCount(f.num);
 
+      fisheriesSvg += `<g opacity="${fishOpacity}" class="fishery-group">`;
       if (f.p1 && f.p2 && f.v) {
         fisheriesSvg += `<line x1="${f.p1.x.toFixed(1)}" y1="${f.p1.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
         fisheriesSvg += `<line x1="${f.v.x.toFixed(1)}" y1="${f.v.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
@@ -226,18 +233,17 @@ export function renderBoardSVG(board) {
       }
 
       fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})" pointer-events="none">
-        <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="#DCE7EA" stroke-width="1.5" filter="url(#hexShadow)"/>
+        <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}" filter="${fishFilter}"/>
         <text x="0" y="-4" text-anchor="middle" font-size="12">🐟</text>
         <circle cx="0" cy="8" r="9.5" fill="#FAF6EC" stroke="${isRed ? '#9E2B1F' : '#8A7539'}" stroke-width="1.2"/>
         <text x="0" y="12" text-anchor="middle" font-family="Inter,sans-serif" font-size="10.5" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}">${f.num}</text>
-      </g>`;
+      </g></g>`;
     });
   }
 
   // Renderizado de Puertos con Muelles Dobles (resaltables desde la leyenda)
   let portsSvg = '';
   const PORT_ICONS = { generic: '⚓', wood: '🌲', brick: '🧱', sheep: '🐑', wheat: '🌾', ore: '⛰️' };
-  const hl = appState.highlightedTerrain;
   ports.forEach(p => {
     const dist = 34;
     const bx = p.x + p.outX * dist, by = p.y + p.outY * dist;
