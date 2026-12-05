@@ -4,11 +4,177 @@
 import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules } from '../engine/solver.js';
-import { templateHasResource, renderCurrentBoard, clearEditHistory, cancelSwapMode, closeEditModal } from '../renderer/svg.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId } from '../engine/solver.js';
+import { templateHasResource, renderCurrentBoard } from '../renderer/svg.js';
+import { clearEditHistory, cancelSwapMode, closeEditModal } from './boardEditor.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
 
 const GEN_PREFS_KEY = 'catan_gen_prefs';
+const RECENT_MAPS_KEY = 'catan_recent_maps';
+const MAX_RECENT_MAPS = 12;
+
+export async function loadRecentMaps() {
+  const saved = await loadKey(RECENT_MAPS_KEY, []);
+  if (Array.isArray(saved)) {
+    appState.recentMaps = saved
+      .filter(it => it && typeof it.shareSeed === 'string' && it.shareSeed.trim())
+      .slice(0, MAX_RECENT_MAPS);
+  } else {
+    appState.recentMaps = [];
+  }
+  renderRecentMaps();
+}
+
+export function recordRecentMap(board) {
+  if (!board || !board.shareSeed) return;
+  const entry = {
+    shareSeed: board.shareSeed,
+    baseSeed: board.seed || extractBaseSeed(board.shareSeed),
+    templateId: board.templateId || (board.template && board.template.id) || '',
+    label: (board.template && board.template.label) || board.templateId || 'Mapa',
+    ts: Date.now()
+  };
+  appState.recentMaps = [
+    entry,
+    ...appState.recentMaps.filter(it => it.shareSeed !== entry.shareSeed)
+  ].slice(0, MAX_RECENT_MAPS);
+  saveKey(RECENT_MAPS_KEY, appState.recentMaps, { silent: true });
+  renderRecentMaps();
+}
+
+export function clearRecentMaps() {
+  appState.recentMaps = [];
+  saveKey(RECENT_MAPS_KEY, [], { silent: true });
+  renderRecentMaps();
+}
+
+function formatRecentTime(ts) {
+  if (!ts) return '';
+  try {
+    const d = new Date(ts);
+    const now = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    if (sameDay) return `${hh}:${mm}`;
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hh}:${mm}`;
+  } catch (e) {
+    return '';
+  }
+}
+
+export function renderRecentMaps() {
+  if (typeof document === 'undefined') return;
+  const countEl = document.getElementById('recentMapsCount');
+  const listEl = document.getElementById('recentMapsList');
+  const clearBtn = document.getElementById('btnClearRecentMaps');
+  const list = appState.recentMaps || [];
+  if (countEl) countEl.textContent = String(list.length);
+  if (clearBtn) clearBtn.style.display = list.length > 0 ? 'inline-block' : 'none';
+  if (!listEl) return;
+
+  if (list.length === 0) {
+    listEl.innerHTML = '<div class="recent-empty">Aún no hay mapas en el historial.</div>';
+    return;
+  }
+  const curShare = appState.currentBoard?.shareSeed || '';
+  listEl.innerHTML = list.map((it, idx) => {
+    const isCur = it.shareSeed === curShare;
+    const shortSeed = it.baseSeed || extractBaseSeed(it.shareSeed);
+    const timeStr = formatRecentTime(it.ts);
+    return `<button type="button" class="recent-item${isCur ? ' active' : ''}" data-recent-idx="${idx}" title="Cargar ${escapeHtml(it.shareSeed)}">
+      <span class="recent-label">${escapeHtml(it.label)}</span>
+      <span class="recent-meta"><code>${escapeHtml(shortSeed)}</code>${timeStr ? ` · ${escapeHtml(timeStr)}` : ''}</span>
+    </button>`;
+  }).join('');
+
+  listEl.querySelectorAll('[data-recent-idx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.recentIdx, 10);
+      const item = appState.recentMaps[idx];
+      if (item && item.shareSeed) applySeedInput(item.shareSeed);
+    });
+  });
+}
+
+export function updateSidebarSummaries() {
+  if (typeof document === 'undefined') return;
+  const opts = getOpts();
+
+  // Resumen dinámico de Módulos y Puertos
+  const ckVis = document.getElementById('ckModuleContainer')?.style.display !== 'none';
+  const fishVis = document.getElementById('fishermenModuleContainer')?.style.display !== 'none';
+  const portVis = document.getElementById('portPlacementContainer')?.style.display !== 'none';
+  const modulesDetails = document.getElementById('modulesDetails');
+  if (modulesDetails) {
+    modulesDetails.style.display = (ckVis || fishVis || portVis) ? 'block' : 'none';
+  }
+  const modulesMeta = document.getElementById('modulesSummaryMeta');
+  if (modulesMeta) {
+    const parts = [];
+    if (ckVis && opts.citiesAndKnights) parts.push('C&K');
+    if (fishVis && opts.fishermenMode && opts.fishermenMode !== 'none') parts.push('Pescadores');
+    if (portVis) {
+      const tpl = BOARD_TEMPLATES[currentTemplateId()];
+      const isFree = tpl && tpl.family === 'nuevomundo';
+      const pMode = isFree ? 'random' : (opts.portPlacementMode || 'official');
+      parts.push(pMode === 'random' ? (tpl && tpl.framePortLayout ? 'Piezas barajadas' : 'Puertos aleatorios') : 'Puertos oficiales');
+    }
+    modulesMeta.textContent = parts.join(' · ');
+  }
+
+  // Resumen dinámico de Variantes M&B y Mini-expansiones
+  const variantsMeta = document.getElementById('variantsSummaryMeta');
+  if (variantsMeta) {
+    const activeVariants = [
+      opts.entreAmigos,
+      opts.harbormaster,
+      opts.friendlyRobber,
+      opts.eventCards,
+      opts.catanForTwo,
+      opts.helpersOfCatan
+    ].filter(Boolean).length;
+    variantsMeta.textContent = activeVariants > 0 ? `${activeVariants} activa${activeVariants === 1 ? '' : 's'}` : '';
+  }
+
+  // Resumen dinámico de Restricciones avanzadas
+  const restrMeta = document.getElementById('restrictionsSummaryMeta');
+  if (restrMeta) {
+    const activePreset = (typeof document.querySelector === 'function')
+      ? document.querySelector('#presetSeg button.active')
+      : null;
+    const presetTxt = activePreset && typeof activePreset.textContent === 'string' ? activePreset.textContent.trim() : '';
+    restrMeta.textContent = presetTxt || 'Personalizado';
+  }
+}
+
+export function setActiveTopTab(tab) {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('#topTabs button').forEach(b => {
+    const isActive = b.dataset.tab === tab;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+  const mapgenEl = document.getElementById('view-mapgen');
+  const statsEl = document.getElementById('view-stats');
+  if (mapgenEl) mapgenEl.style.display = tab === 'mapgen' ? '' : 'none';
+  if (statsEl) statsEl.style.display = tab === 'stats' ? '' : 'none';
+}
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+}
 
 export function saveGeneratorPrefs() {
   const fam = FAMILIES[appState.currentFamilyIdx];
@@ -352,36 +518,6 @@ export function qualityBadge(score, hasWater) {
   return '<span class="badge low">Irregular</span>';
 }
 
-export function computeRobberHexId(board) {
-  if (board.template.noRobber || board.template.robberOffBoard) return null;
-  if (board.opts && board.opts.citiesAndKnights) {
-    // En 6.ª ed. de Ciudades y Caballeros, el ladrón inicia fuera del tablero (junto a la pista bárbara)
-    return null;
-  }
-  const fishermenActive =
-    board.template.autoFishermen === 'full' ||
-    (board.opts && board.opts.fishermenMode === 'full');
-  if (fishermenActive && board.fisheries && board.fisheries.length > 0) {
-    // En Pescadores de Catán (puro), el ladrón empieza fuera del tablero
-    return null;
-  }
-  if (board.robberHexCoord) {
-    const h = board.hexes.find(hx => hx.q === board.robberHexCoord.q && hx.r === board.robberHexCoord.r);
-    if (h) return h.id;
-  }
-  if (board.template.fixedRobber) {
-    const h = board.hexes.find(hx => hx.q === board.template.fixedRobber.q && hx.r === board.template.fixedRobber.r);
-    if (h) return h.id;
-    return null;
-  }
-  const deserts = board.hexes.filter(h => board.resourceAssignment[h.id] === 'desert');
-  if (deserts.length) return deserts[0].id;
-  const swamps = board.hexes.filter(h => board.resourceAssignment[h.id] === 'swamp');
-  if (swamps.length) return swamps[0].id;
-  const twelve = board.hexes.find(h => board.numberAssignment[h.id] === 12);
-  return twelve ? twelve.id : null;
-}
-
 export function countConnectedGroups(hexIds, adjacency) {
   const idSet = new Set(hexIds);
   const visited = new Set();
@@ -546,12 +682,21 @@ export function renderBoardStats(board) {
     const helperRows = HELPERS_OF_CATAN.map(h =>
       `<div style="margin:2px 0;"><b>${escapeHtml(h.name)}</b> <span style="opacity:.7">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`
     ).join('');
-    helpersBox = `<details style="margin-top:6px;font-size:11px;color:var(--ink-soft)"><summary style="cursor:pointer;font-weight:700;color:var(--ink)">🧑‍🤝‍🧑 Guía rápida: Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</summary><div style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.45);border-radius:6px;line-height:1.35">${helperRows}</div></details>`;
+    helpersBox = `<div class="stats-helpers-block"><div style="font-weight:700;color:var(--ink);margin-bottom:3px;">🧑‍🤝‍🧑 Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</div>${helperRows}</div>`;
   }
-  const extraNotesHtml = extraNotes.length ? `<br><span style="font-size:11px;color:var(--ink-soft)">${extraNotes.join('<br>')}</span>` : '';
-  const fogStackLine = board.template.fogStackNote
-    ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
+  const prepParts = [];
+  if (board.template.fogStackNote) {
+    prepParts.push(`<div>🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</div>`);
+  }
+  if (extraNotes.length) {
+    prepParts.push(extraNotes.map(n => `<div>${n}</div>`).join(''));
+  }
+  if (helpersBox) prepParts.push(helpersBox);
+
+  const prepSectionHtml = prepParts.length
+    ? `<details class="stats-prep"><summary>📜 Preparación y notas del escenario (${prepParts.length})</summary><div class="stats-prep-body">${prepParts.join('')}</div></details>`
     : '';
+
   const portModeSuffix = board.ports && board.ports._isPrintedFrame
     ? (board.ports._isOfficialLayout ? ' (marco oficial)' : ' (piezas barajadas)')
     : (board.ports && board.ports._isOfficialLayout
@@ -562,8 +707,9 @@ export function renderBoardStats(board) {
   const statsEl = document.getElementById('statsBox');
   if (statsEl) {
     statsEl.innerHTML =
-      `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}${fogStackLine}${extraNotesHtml}${helpersBox}`;
+      `<div class="stats-summary"><b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
   }
+  updateSidebarSummaries();
 }
 
 export function onBoardEdited(board) {
@@ -571,7 +717,7 @@ export function onBoardEdited(board) {
   renderLegend(board);
 }
 
-export function doGenerate(customSeed) {
+export function doGenerate(customSeed, { skipHistory = false } = {}) {
   const opts = getOpts();
   const tplId = currentTemplateId();
   const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
@@ -606,6 +752,7 @@ export function doGenerate(customSeed) {
   renderCurrentBoard();
   renderBoardStats(board);
   renderLegend(board);
+  if (!skipHistory) recordRecentMap(board);
   return true;
 }
 
@@ -731,11 +878,9 @@ export function restoreBoardSnapshot(snap, label) {
     return;
   }
 
-  document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mapgen'));
-  document.getElementById('view-mapgen').style.display = '';
-  document.getElementById('view-stats').style.display = 'none';
+  setActiveTopTab('mapgen');
 
-  doGenerate(snap.seed);
+  doGenerate(snap.seed, { skipHistory: true });
   const title = label ? ` (${label})` : '';
   if (!appState.currentBoard || appState.currentBoard.templateId !== snap.templateId) {
     showToast('❌ No se pudo regenerar el mapa de esta partida.', 'error');
@@ -781,6 +926,7 @@ export function syncPresetButtons() {
     });
     btn.classList.toggle('active', matches);
   });
+  updateSidebarSummaries();
 }
 
 export function initMapgenListeners({ onSwitchStatsSub } = {}) {
@@ -795,18 +941,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.shareSeed || appState.currentBoard?.seed || '';
     if (!seed) return;
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(seed);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = seed;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
+      await copyTextToClipboard(seed);
       if (appState.currentBoard && appState.currentBoard.isEdited) {
         showToast(`📋 Semilla copiada: ${seed} · ⚠️ Mapa editado a mano: la semilla regenera el mapa original sin tus ediciones.`, 'warn', 5500);
       } else {
@@ -814,6 +949,62 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
       }
     } catch (err) {
       showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
+    }
+  });
+
+  document.getElementById('btnCopyLink')?.addEventListener('click', async () => {
+    const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.shareSeed || appState.currentBoard?.seed || '';
+    if (!seed) return;
+    const baseHref = (window.location && window.location.href ? window.location.href.split('#')[0] : '');
+    const shareUrl = `${baseHref}#seed=${encodeURIComponent(seed)}`;
+    try {
+      await copyTextToClipboard(shareUrl);
+      if (appState.currentBoard && appState.currentBoard.isEdited) {
+        showToast('🔗 Enlace copiado · ⚠️ Mapa editado a mano: el enlace regenera el mapa base sin tus ediciones.', 'warn', 5500);
+      } else {
+        showToast('🔗 Enlace directo copiado (incluye escenario y opciones).', 'ok', 2800);
+      }
+    } catch (err) {
+      showToast(`No se pudo copiar el enlace. Usa #seed=${seed}`, 'warn', 4000);
+    }
+  });
+
+  document.getElementById('btnClearRecentMaps')?.addEventListener('click', () => {
+    clearRecentMaps();
+    showToast('🕘 Historial de mapas recientes limpiado.', 'info', 2200);
+  });
+
+  // Atajos de teclado del generador y capas (G, H, P, E, +, -, 0)
+  window.addEventListener('keydown', (e) => {
+    const mapgenView = document.getElementById('view-mapgen');
+    if (mapgenView && mapgenView.style.display === 'none') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)) return;
+
+    const k = e.key ? e.key.toLowerCase() : '';
+    if (k === 'g') {
+      e.preventDefault();
+      triggerRandomGenerate();
+    } else if (k === 'h') {
+      e.preventDefault();
+      document.getElementById('btnToggleHeatmap')?.click();
+    } else if (k === 'p') {
+      e.preventDefault();
+      document.getElementById('btnTogglePips')?.click();
+    } else if (k === 'e') {
+      e.preventDefault();
+      document.getElementById('btnToggleEdit')?.click();
+    } else if (k === '+' || k === '=') {
+      e.preventDefault();
+      document.getElementById('btnZoomIn')?.click();
+    } else if (k === '-' || k === '_') {
+      e.preventDefault();
+      document.getElementById('btnZoomOut')?.click();
+    } else if (k === '0') {
+      e.preventDefault();
+      document.getElementById('btnResetView')?.click();
     }
   });
 
@@ -873,11 +1064,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     const tplId = currentTemplateId();
     const tpl = BOARD_TEMPLATES[tplId];
 
-    document.querySelectorAll('#topTabs button').forEach(b => b.classList.remove('active'));
-    const statsTabBtn = document.querySelector('#topTabs button[data-tab="stats"]');
-    if (statsTabBtn) statsTabBtn.classList.add('active');
-    document.getElementById('view-mapgen').style.display = 'none';
-    document.getElementById('view-stats').style.display = '';
+    setActiveTopTab('stats');
 
     appState.pendingBoardSnapshot = makeBoardSnapshot(appState.currentBoard, seed);
     appState.editingGameId = null;
@@ -941,11 +1128,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
 
   document.querySelectorAll('#topTabs button').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#topTabs button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const tab = btn.dataset.tab;
-      document.getElementById('view-mapgen').style.display = tab === 'mapgen' ? '' : 'none';
-      document.getElementById('view-stats').style.display = tab === 'stats' ? '' : 'none';
+      setActiveTopTab(btn.dataset.tab);
     });
   });
 }

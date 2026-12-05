@@ -19,6 +19,7 @@ export const appState = {
   editUndoStack: [],
   editRedoStack: [],
   editShowAllTerrains: false,
+  recentMaps: [],
 
   // Sistema de jugadores, grupos, partidas y respaldos
   players: [],

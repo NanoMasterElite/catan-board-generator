@@ -545,6 +545,181 @@
       border: 1px solid rgba(217, 123, 41, .45);
     }
 
+    /* Accesibilidad: foco visible con teclado */
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    summary:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--brass-light);
+      outline-offset: 2px;
+    }
+
+    .switch input:focus-visible + .slider {
+      outline: 2px solid var(--brass-dark);
+      outline-offset: 2px;
+    }
+
+    /* Resúmenes dinámicos de secciones desplegables */
+    .panel details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .summary-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--ink-soft);
+    }
+
+    .summary-meta:not(:empty) {
+      background: rgba(143, 106, 30, .14);
+      color: var(--brass-dark);
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 700;
+      max-width: 155px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Historial de mapas recientes */
+    .recent-maps-details {
+      margin-top: 8px;
+      background: rgba(0, 0, 0, .035);
+      border: 1px solid rgba(0, 0, 0, .12);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .recent-maps-details > summary {
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      padding: 3px 0;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .recent-item {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 0, 0, .12);
+      background: rgba(255, 255, 255, .6);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      transition: .12s;
+      font-family: var(--font-ui);
+    }
+
+    .recent-item:hover {
+      background: rgba(255, 255, 255, .95);
+      border-color: var(--brass);
+    }
+
+    .recent-item.active {
+      background: rgba(224, 182, 90, .25);
+      border-color: var(--brass-dark);
+    }
+
+    .recent-label {
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .recent-meta {
+      font-size: 10px;
+      color: var(--ink-soft);
+    }
+
+    .recent-empty {
+      font-size: 11px;
+      color: var(--ink-soft);
+      font-style: italic;
+      padding: 4px 2px;
+    }
+
+    .recent-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 6px;
+    }
+
+    .recent-clear {
+      background: none;
+      border: none;
+      color: var(--red-ink);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .recent-clear:hover {
+      background: rgba(158, 43, 31, .12);
+    }
+
+    /* Separación Resumen vs Preparación del escenario */
+    .stats-prep {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(0, 0, 0, .18);
+    }
+
+    .stats-prep > summary {
+      cursor: pointer;
+      user-select: none;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brass-dark);
+    }
+
+    .stats-prep-body {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+    }
+
+    .stats-helpers-block {
+      margin-top: 2px;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, .45);
+      border-radius: 6px;
+      line-height: 1.35;
+    }
+
     .scenario-note {
       margin-top: 10px;
       padding: 9px 11px;
@@ -1362,13 +1537,13 @@
       </div>
     </header>
 
-    <div class="tabbar" id="topTabs">
-      <button data-tab="mapgen" class="active">🗺️ Generador & Mapa Interactivo</button>
-      <button data-tab="stats">👥 Jugadores y Partidas</button>
+    <div class="tabbar" id="topTabs" role="tablist" aria-label="Vistas principales">
+      <button type="button" role="tab" aria-selected="true" aria-controls="view-mapgen" data-tab="mapgen" class="active">🗺️ Generador & Mapa Interactivo</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="view-stats" data-tab="stats">👥 Jugadores y Partidas</button>
     </div>
 
     <!-- ================= VISTA: GENERADOR DE MAPAS ================= -->
-    <div id="view-mapgen">
+    <div id="view-mapgen" role="tabpanel">
       <div class="layout">
         <aside class="panel">
           <div class="section-title">1. Expansión / Modo</div>
@@ -1381,31 +1556,38 @@
           <div class="seg" id="playerCountSeg"></div>
           <div class="scenario-note" id="scenarioNote" style="display:none"></div>
 
-          <div id="ckModuleContainer" style="margin-top:8px;">
-            <div class="section-title">⚔️ Módulo Ciudades y Caballeros</div>
-            <div class="toggle-row">
-              <label class="txt" for="optCitiesAndKnights">Combinar con Ciudades y Caballeros
-                <span class="hint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
-              </label>
-              <label class="switch"><input type="checkbox" id="optCitiesAndKnights"><span class="slider"></span></label>
+          <details id="modulesDetails" open style="margin-top:8px;">
+            <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">
+              <span>🎛️ Módulos y Puertos</span>
+              <span class="summary-right"><span class="summary-meta" id="modulesSummaryMeta"></span><span>▾</span></span>
+            </summary>
+
+            <div id="ckModuleContainer" style="margin-top:4px;">
+              <div class="section-title" style="font-size:11.5px;margin:8px 0 4px;">⚔️ Módulo Ciudades y Caballeros</div>
+              <div class="toggle-row">
+                <label class="txt" for="optCitiesAndKnights">Combinar con Ciudades y Caballeros
+                  <span class="hint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
+                </label>
+                <label class="switch"><input type="checkbox" id="optCitiesAndKnights"><span class="slider"></span></label>
+              </div>
             </div>
-          </div>
 
-          <div id="fishermenModuleContainer">
-            <div class="section-title">🐟 Módulo Pescadores de Catán</div>
-            <div class="fishermen-seg" id="fishermenSeg"></div>
-          </div>
+            <div id="fishermenModuleContainer">
+              <div class="section-title" style="font-size:11.5px;margin:8px 0 4px;">🐟 Módulo Pescadores de Catán</div>
+              <div class="fishermen-seg" id="fishermenSeg"></div>
+            </div>
 
-          <div id="portPlacementContainer" style="margin-top:8px;">
-            <div class="section-title">⚓ Ubicación de Puertos</div>
-            <div class="seg" id="portPlacementSeg"></div>
-            <div class="hint" id="portPlacementHint" style="font-size:11px;color:var(--ink-soft);margin-top:4px;line-height:1.35;"></div>
-          </div>
+            <div id="portPlacementContainer" style="margin-top:4px;">
+              <div class="section-title" style="font-size:11.5px;margin:8px 0 4px;">⚓ Ubicación de Puertos</div>
+              <div class="seg" id="portPlacementSeg"></div>
+              <div class="hint" id="portPlacementHint" style="font-size:11px;color:var(--ink-soft);margin-top:4px;line-height:1.35;"></div>
+            </div>
+          </details>
 
           <details id="variantsModuleContainer" style="margin-top:8px;">
             <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;">
               <span>🧩 Variantes M&amp;B y Mini-expansiones</span>
-              <span style="font-size:11px;opacity:.75;">▾</span>
+              <span class="summary-right"><span class="summary-meta" id="variantsSummaryMeta"></span><span>▾</span></span>
             </summary>
 
             <div class="toggle-row" id="rowOptEntreAmigos">
@@ -1461,7 +1643,7 @@
           <details id="restrictionsDetails" style="margin-top:4px;">
             <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;margin:6px 0;">
               <span>⚙️ Restricciones avanzadas</span>
-              <span style="font-size:11px;opacity:.75;">▾</span>
+              <span class="summary-right"><span class="summary-meta" id="restrictionsSummaryMeta">Equilibrado</span><span>▾</span></span>
             </summary>
 
             <div class="toggle-row">
@@ -1524,10 +1706,22 @@
             <span class="badge edited" id="editedSeedTag" style="display:none;text-transform:none;letter-spacing:0;" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-57-XXXX:base:3r">
-            <button id="btnCopySeed" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
-            <button id="btnApplySeed" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
+            <input type="text" id="seedInput" placeholder="CATAN-57-XXXX:base:3r" aria-label="Semilla de mapa">
+            <button type="button" id="btnCopySeed" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
+            <button type="button" id="btnCopyLink" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
+            <button type="button" id="btnApplySeed" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
           </div>
+
+          <details class="recent-maps-details" id="recentMapsDetails">
+            <summary>
+              <span>🕘 Mapas recientes</span>
+              <span class="summary-right"><span class="summary-meta" id="recentMapsCount">0</span><span>▾</span></span>
+            </summary>
+            <div class="recent-list" id="recentMapsList"></div>
+            <div class="recent-footer">
+              <button type="button" class="recent-clear" id="btnClearRecentMaps" style="display:none">Limpiar historial</button>
+            </div>
+          </details>
 
           <button class="btn btn-primary" id="btnGenerate">🎲 Generar nuevo mapa</button>
           <button class="btn btn-secondary" id="btnDownload">⤓ Descargar como Imagen PNG</button>
@@ -1541,20 +1735,20 @@
           <div class="board-wrap" id="boardWrap">
             <div class="board-toolbar">
               <div class="toolbar-group">
-                <button class="tb-btn tb-btn-primary" id="btnGenerateTop" title="Generar nuevo mapa">🎲 Nuevo</button>
-                <button class="tb-btn" id="btnZoomIn" title="Acercar (Zoom +)">🔍+</button>
-                <button class="tb-btn" id="btnZoomOut" title="Alejar (Zoom -)">🔍-</button>
-                <button class="tb-btn" id="btnResetView" title="Restablecer vista">⟲ Ajustar</button>
+                <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
+                <button type="button" class="tb-btn" id="btnZoomIn" title="Acercar (Atajo: +)">🔍+</button>
+                <button type="button" class="tb-btn" id="btnZoomOut" title="Alejar (Atajo: -)">🔍-</button>
+                <button type="button" class="tb-btn" id="btnResetView" title="Restablecer vista (Atajo: 0)">⟲ Ajustar</button>
               </div>
               <div class="toolbar-group">
-                <button class="tb-btn" id="btnToggleHeatmap" title="Mostrar mapa de calor de probabilidad">🔥 Mapa de
+                <button type="button" class="tb-btn" id="btnToggleHeatmap" title="Mostrar mapa de calor de probabilidad (Atajo: H)">🔥 Mapa de
                   Calor</button>
-                <button class="tb-btn" id="btnTogglePips" title="Mostrar probabilidad en vértices">🎯 Pips
+                <button type="button" class="tb-btn" id="btnTogglePips" title="Mostrar probabilidad en vértices (Atajo: P)">🎯 Pips
                   Intersecciones</button>
-                <button class="tb-btn" id="btnToggleEdit" title="Activar/desactivar edición manual (Esc para salir)">✏️ Modo
+                <button type="button" class="tb-btn" id="btnToggleEdit" title="Activar/desactivar edición manual (Atajo: E · Esc para salir)">✏️ Modo
                   Edición</button>
-                <button class="tb-btn" id="btnUndoEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
-                <button class="tb-btn" id="btnRedoEdit" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
+                <button type="button" class="tb-btn" id="btnUndoEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
+                <button type="button" class="tb-btn" id="btnRedoEdit" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
               </div>
             </div>
 
@@ -1570,7 +1764,7 @@
             <div class="hex-tooltip" id="hexTooltip"></div>
 
             <!-- Modal contextual para editar hexágonos -->
-            <div class="edit-modal" id="editModal" role="dialog" aria-labelledby="editModalTitle">
+            <div class="edit-modal" id="editModal" role="dialog" aria-labelledby="editModalTitle" tabindex="-1">
               <h3><span id="editModalTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" title="Cerrar (Esc)">✕</button></h3>
               <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">CAMBIAR TERRENO</div>
               <div class="edit-grid" id="terrainEditGrid"></div>
@@ -1590,20 +1784,21 @@
 
       <footer>
         Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>
+        Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>
         43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>
         Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.
       </footer>
     </div>
 
     <!-- ================= VISTA: JUGADORES Y PARTIDAS ================= -->
-    <div id="view-stats" style="display:none">
-      <div class="subnav" id="statsSubnav">
-        <button data-sub="players" class="active">Jugadores</button>
-        <button data-sub="groups">Grupos</button>
-        <button data-sub="newgame">Registrar Partida</button>
-        <button data-sub="history">Historial</button>
-        <button data-sub="stats">Estadísticas</button>
-        <button data-sub="backup">💾 Respaldo</button>
+    <div id="view-stats" role="tabpanel" style="display:none">
+      <div class="subnav" id="statsSubnav" role="tablist" aria-label="Secciones de jugadores y partidas">
+        <button type="button" role="tab" aria-selected="true" aria-controls="sub-players" data-sub="players" class="active">Jugadores</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-groups" data-sub="groups">Grupos</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-newgame" data-sub="newgame">Registrar Partida</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-history" data-sub="history">Historial</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-stats" data-sub="stats">Estadísticas</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-backup" data-sub="backup">💾 Respaldo</button>
       </div>
       <div id="sub-players" class="sub-view"></div>
       <div id="sub-groups" class="sub-view" style="display:none"></div>

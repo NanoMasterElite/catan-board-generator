@@ -93,6 +93,14 @@ export function createPRNG(seedStr) {
   };
 }
 
+export function shuffle(arr, rng = Math.random) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+export function poolFromCounts(counts) { const p = []; for (const k in counts) for (let i = 0; i < counts[k]; i++) p.push(k); return p; }
+export function poolFromSequence(sequence) { return sequence.slice(); }
+
 // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
 // haga que una misma semilla produzca un tablero distinto.
 export const GENERATOR_VERSION = '57';

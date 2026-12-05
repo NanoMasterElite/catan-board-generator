@@ -79,6 +79,7 @@ const {
 const {
   generateBoard,
   evaluateBoardRules,
+  computeRobberHexId,
   renderBoardSVG,
   getTemplateTerrains,
   clearEditHistory,
@@ -86,8 +87,12 @@ const {
   undoBoardEdit,
   redoBoardEdit,
   makeBoardSnapshot,
-  setupInteractiveControls,
-  renderBoardStats
+  initBoardEditor,
+  openEditModal,
+  closeEditModal,
+  renderBoardStats,
+  recordRecentMap,
+  clearRecentMaps
 } = sandbox;
 
 const BALANCED = {
@@ -167,7 +172,7 @@ const BALANCED = {
 // 2. applyBoardMutation, Deshacer, Rehacer, SVG rojo de infracción y limpieza de número en desierto/agua
 {
   let editedCalls = 0;
-  setupInteractiveControls({
+  initBoardEditor({
     onBoardEdited: (b) => { editedCalls++; renderBoardStats(b); }
   });
 
@@ -308,4 +313,65 @@ const BALANCED = {
   assert.ok(telas.template.clothVillages.some(v => v.r === 3 && v.c === 1), 'telasCatan4 debe ubicar la aldea de tela [10, 9] en (r=3, c=1)');
 }
 
-console.log('✅ Pruebas de Bloque B (validación en vivo, Deshacer/Rehacer, filtrado de terrenos y SVG) superadas.');
+// 5. Motor: computeRobberHexId integrado en generateBoard
+{
+  const base = generateBoard('base', { ...BALANCED }, 'CATAN-57-ROB1');
+  assert.strictEqual(base.resourceAssignment[base.robberHexId], 'desert', 'En Catán Básico el ladrón debe iniciar en el desierto');
+  const baseCk = generateBoard('base', { ...BALANCED, citiesAndKnights: true }, 'CATAN-57-ROB2');
+  assert.strictEqual(baseCk.robberHexId, null, 'Con Ciudades y Caballeros el ladrón debe iniciar fuera del tablero');
+  const fish = generateBoard('pescadores4', { ...BALANCED, fishermenMode: 'full' }, 'CATAN-57-ROB3');
+  assert.strictEqual(fish.robberHexId, null, 'En Pescadores de Catán el ladrón debe iniciar fuera del tablero');
+  const si = generateBoard('seisIslas', { ...BALANCED }, 'CATAN-57-ROB4');
+  assert.strictEqual(si.numberAssignment[si.robberHexId], 12, 'En Las Seis Islas el ladrón debe iniciar en un 12');
+  assert.strictEqual(computeRobberHexId(si), si.robberHexId);
+}
+
+// 6. Bloque C: historial de mapas recientes, separación Resumen/Preparación y foco del modal
+{
+  clearRecentMaps();
+  assert.strictEqual(appState.recentMaps.length, 0);
+  for (let i = 0; i < 15; i++) {
+    recordRecentMap({
+      shareSeed: `CATAN-57-R${String(i).padStart(3, '0')}:base:3r`,
+      seed: `CATAN-57-R${String(i).padStart(3, '0')}`,
+      templateId: 'base',
+      template: { id: 'base', label: 'Catán Básico (3–4j)' }
+    });
+  }
+  assert.strictEqual(appState.recentMaps.length, 12, 'El historial reciente debe limitarse a 12 mapas');
+  assert.strictEqual(appState.recentMaps[0].baseSeed, 'CATAN-57-R014', 'El mapa más reciente debe quedar primero');
+
+  // Re-registrar uno existente debe moverlo al principio sin duplicarlo
+  recordRecentMap({
+    shareSeed: 'CATAN-57-R005:base:3r',
+    seed: 'CATAN-57-R005',
+    templateId: 'base',
+    template: { id: 'base', label: 'Catán Básico (3–4j)' }
+  });
+  assert.strictEqual(appState.recentMaps.length, 12, 'Re-cargar un mapa reciente no debe crear duplicados');
+  assert.strictEqual(appState.recentMaps[0].baseSeed, 'CATAN-57-R005', 'El mapa recargado debe subir al inicio');
+  assert.strictEqual(getEl('recentMapsCount').textContent, '12');
+
+  // Separación Resumen vs Preparación en #statsBox (Oceanía tiene pilas boca abajo)
+  const oc = generateBoard('oceania4', { ...BALANCED, helpersOfCatan: true }, 'CATAN-57-PREP');
+  oc.shareSeed = 'CATAN-57-PREP:oceania4:3r';
+  renderBoardStats(oc);
+  const statsHtml = getEl('statsBox').innerHTML;
+  assert.ok(statsHtml.includes('class="stats-summary"'), 'statsBox debe incluir el bloque stats-summary');
+  assert.ok(statsHtml.includes('class="stats-prep"'), 'statsBox debe separar pilas/notas en un desplegable stats-prep');
+
+  // Foco en el modal de edición al abrir y restaurar al cerrar
+  appState.currentBoard = oc;
+  let modalFocused = false;
+  let toggleFocused = false;
+  const modalEl = getEl('editModal');
+  modalEl.focus = () => { modalFocused = true; };
+  getEl('terrainEditGrid').querySelector = () => null;
+  getEl('btnToggleEdit').focus = () => { toggleFocused = true; };
+  openEditModal(0, { focus: true });
+  assert.strictEqual(modalFocused, true, 'openEditModal debe mover el foco al modal o su botón activo');
+  closeEditModal({ restoreFocus: true });
+  assert.strictEqual(toggleFocused, true, 'closeEditModal({ restoreFocus: true }) debe devolver el foco al botón de edición');
+}
+
+console.log('✅ Pruebas de Bloques B y C (validación en vivo, Deshacer/Rehacer, historial reciente, foco y SVG) superadas.');

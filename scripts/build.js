@@ -29,9 +29,12 @@ const MODULE_ORDER = [
   'src/templates/explorers_pirates.js',
   'src/templates/normalize.js',
   'src/templates/index.js',
+  'src/engine/ports.js',
+  'src/engine/fisheries.js',
   'src/engine/solver.js',
   'src/renderer/svg.js',
   'src/storage/persistence.js',
+  'src/ui/boardEditor.js',
   'src/ui/mapgen.js',
   'src/ui/stats.js',
   'src/main.js'

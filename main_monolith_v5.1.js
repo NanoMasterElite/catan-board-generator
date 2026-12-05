@@ -99,6 +99,14 @@
       };
     }
 
+    function shuffle(arr, rng = Math.random) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+    function poolFromCounts(counts) { const p = []; for (const k in counts) for (let i = 0; i < counts[k]; i++) p.push(k); return p; }
+    function poolFromSequence(sequence) { return sequence.slice(); }
+
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
     const GENERATOR_VERSION = '57';
@@ -337,6 +345,7 @@
       editUndoStack: [],
       editRedoStack: [],
       editShowAllTerrains: false,
+      recentMaps: [],
 
       // Sistema de jugadores, grupos, partidas y respaldos
       players: [],
@@ -2403,370 +2412,11 @@
       BOARD_TEMPLATES[id] = clone;
     });
 
-    // >>> MODULE: src/engine/solver.js
+    // >>> MODULE: src/engine/ports.js
     // ============================================================
-    // MOTOR CSP DE GENERACIÓN, PUERTOS, CALADEROS Y VALIDACIÓN
+    // MOTOR DE PUERTOS (OFICIALES, PIEZAS IMPRESAS DEL MARCO Y PATRONES)
     // ============================================================
 
-    // ---------- Utilidades de Mezcla ----------
-    function shuffle(arr, rng = Math.random) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; }
-      return a;
-    }
-    function poolFromCounts(counts) { const p = []; for (const k in counts) for (let i = 0; i < counts[k]; i++) p.push(k); return p; }
-    function poolFromSequence(sequence) { return sequence.slice(); }
-    function isRedNumber(n) { return n === 6 || n === 8; }
-    function pipCount(n) { const m = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 }; return m[n] || 0; }
-    function effectivePipCount(n, template) {
-      if (template && template.dualTwoTwelve && n === 12) return 2;
-      return pipCount(n);
-    }
-    function formatNumberToken(n, template) {
-      if (template && template.dualTwoTwelve && n === 12) return '2/12';
-      return String(n);
-    }
-    function getForeignIslandVp(boardId) {
-      if (!boardId) return 2;
-      const tpl = BOARD_TEMPLATES[boardId];
-      if (!tpl) return 2;
-      if (tpl.family === 'rumbo' || tpl.family === 'islas' || tpl.family === 'desierto') return 2;
-      if (tpl.family === 'maravillas' || tpl.family === 'nuevomundo') return 1;
-      if (tpl.family === 'oceania' || tpl.family === 'pueblo' || tpl.family === 'telas' || tpl.family === 'piratas') return 0;
-      return 2;
-    }
-
-    // ---------- MRV Backtracking ----------
-    function assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments) {
-      const noSameAdjacent = opts.noSameAdjacent !== false;
-      const order = hexIds.filter(id => fixedHexes[id] === undefined);
-
-      order.sort((a, b) => {
-        const diff = adjacency[b].length - adjacency[a].length;
-        return diff !== 0 ? diff : (rng() - 0.5);
-      });
-
-      const assignment = {};
-      hexIds.forEach(id => { assignment[id] = fixedHexes[id] !== undefined ? fixedHexes[id] : null; });
-      const guideDeserts = !!(opts._fishermenNeededLakes && (resourceCounts.desert || 0) > 0 && opts._boardHasWater);
-      const getRes = (n) => {
-        if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
-        if (priorAssignments && priorAssignments[n] !== undefined && priorAssignments[n] !== null) return priorAssignments[n];
-        return null;
-      };
-      const isCleanForDesert = (id) => !adjacency[id].some(n => getRes(n) === 'water');
-      // Only populated when guideDeserts is active (G1: zero overhead/change when fishermenActive === false).
-      const placedDeserts = guideDeserts ? hexIds.filter(id => fixedHexes[id] === 'desert') : null;
-      const counts = { ...resourceCounts };
-      hexIds.forEach(id => {
-        if (fixedHexes[id] !== undefined && counts[fixedHexes[id]] !== undefined) {
-          counts[fixedHexes[id]] = Math.max(0, counts[fixedHexes[id]] - 1);
-        }
-      });
-      const totalDesertsInRegion = guideDeserts ? (placedDeserts.length + (counts.desert || 0)) : 0;
-      const neededInterior = guideDeserts ? Math.min(opts._fishermenNeededLakes, totalDesertsInRegion) : 0;
-      const allowsGuidedCandidate = (resource, hexId, idx, neighborResources, curInterior, curCoastal, maxCoastal, remainingDeserts) => {
-        if (resource === 'desert' && neighborResources.has('water')) {
-          return curCoastal < maxCoastal;
-        }
-        if (resource !== 'water') return true;
-        let newlyCoastal = 0;
-        for (const n of adjacency[hexId]) {
-          if (assignment[n] === 'desert' && isCleanForDesert(n)) newlyCoastal++;
-        }
-        if (curCoastal + newlyCoastal > maxCoastal) return false;
-        if (curInterior < neededInterior) {
-          const blocked = new Set(adjacency[hexId]);
-          blocked.add(hexId);
-          let remainClean = 0;
-          for (let k = idx + 1; k < order.length; k++) {
-            const u = order[k];
-            if (!blocked.has(u) && isCleanForDesert(u)) remainClean++;
-          }
-          if (curInterior + Math.min(remainingDeserts, remainClean) < neededInterior) return false;
-        }
-        return true;
-      };
-      let steps = 0;
-
-      function backtrack(idx, curCounts) {
-        steps++;
-        if (steps > stepBudget) return 'BUDGET';
-        if (idx === order.length) return true;
-        const hexId = order[idx];
-        const neighborResources = new Set(
-          adjacency[hexId]
-            .map(n => getRes(n))
-            .filter(v => v !== null)
-        );
-        const candidates = shuffle(Object.keys(curCounts).filter(k => curCounts[k] > 0), rng);
-
-        let curInterior = 0, curCoastal = 0, maxCoastal = 0;
-        if (guideDeserts) {
-          for (const dId of placedDeserts) {
-            if (isCleanForDesert(dId)) curInterior++;
-            else curCoastal++;
-          }
-          maxCoastal = totalDesertsInRegion - neededInterior;
-        }
-
-        for (const resource of candidates) {
-          if (noSameAdjacent && resource !== 'water' && neighborResources.has(resource)) continue;
-          if (guideDeserts && !allowsGuidedCandidate(resource, hexId, idx, neighborResources, curInterior, curCoastal, maxCoastal, curCounts.desert || 0)) {
-            continue;
-          }
-          curCounts[resource]--; assignment[hexId] = resource;
-          if (guideDeserts && resource === 'desert') placedDeserts.push(hexId);
-          const result = backtrack(idx + 1, curCounts);
-          if (result === true) return true;
-          if (guideDeserts && resource === 'desert') placedDeserts.pop();
-          assignment[hexId] = null; curCounts[resource]++;
-          if (result === 'BUDGET') return 'BUDGET';
-        }
-        return false;
-      }
-      const result = backtrack(0, counts);
-      return result === true ? assignment : null;
-    }
-
-    function assignResourcesRegion(hexIds, adjacency, resourceCounts, fixedHexes, opts = {}, rng = Math.random, priorAssignments = null) {
-      const guideRegion = !!(opts._fishermenNeededLakes && ((resourceCounts && resourceCounts.desert) || 0) > 0 && opts._boardHasWater);
-      const stepBudget = opts.stepBudget || 5000;
-      const maxRestarts = guideRegion ? 50 : (opts.maxRestarts || 100);
-      for (let r = 0; r < maxRestarts; r++) {
-        const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments);
-        if (result) return result;
-      }
-      if (guideRegion) return null;
-      const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false }, rng, stepBudget * 2, priorAssignments);
-      if (fallback) fallback._relaxed = true;
-      return fallback;
-    }
-
-    function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers = null) {
-      const noRedAdjacent = opts.noRedAdjacent !== false;
-      const noSameNumberAdjacent = !!opts.noSameNumberAdjacent;
-      const noSameResourceNumber = !!opts.noSameResourceNumber;
-      const noTwoTwelveAdjacent = opts.noTwoTwelveAdjacent !== false;
-      const targetIds = hexIds.filter(id => !NO_NUMBER_TYPES.has(resourceAssignment[id]));
-
-      targetIds.sort((a, b) => {
-        const diff = adjacency[b].length - adjacency[a].length;
-        return diff !== 0 ? diff : (rng() - 0.5);
-      });
-
-      const assignment = {};
-      const getNum = (n) => {
-        if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
-        if (priorNumbers && priorNumbers[n] !== undefined && priorNumbers[n] !== null) return priorNumbers[n];
-        return null;
-      };
-      let steps = 0;
-
-      function backtrack(pos, counts) {
-        steps++;
-        if (steps > stepBudget) return 'BUDGET';
-        if (pos === targetIds.length) return true;
-        const hexId = targetIds[pos];
-        const hexRes = resourceAssignment[hexId];
-        const neighborNums = adjacency[hexId].map(getNum).filter(v => v !== null);
-        const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(Number), rng);
-
-        for (const num of candidates) {
-          if (hexRes === 'gold' && isRedNumber(num) && !opts._allowRedOnGold) continue;
-          if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && (num === 2 || num === 3 || num === 11 || num === 12)) continue;
-          if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && (num === 5 || num === 6 || num === 8 || num === 9)) continue;
-          if (opts._noRedAdjacentToDesert && isRedNumber(num) && adjacency[hexId].some(n => resourceAssignment[n] === 'desert')) continue;
-          let blocked = false;
-          for (const nn of neighborNums) {
-            if (noRedAdjacent && isRedNumber(num) && isRedNumber(nn)) blocked = true;
-            if (noSameNumberAdjacent && nn === num) blocked = true;
-            if (noTwoTwelveAdjacent && ((num === 2 && nn === 12) || (num === 12 && nn === 2))) blocked = true;
-          }
-          if (blocked) continue;
-
-          if (noSameResourceNumber) {
-            for (let i = 0; i < pos; i++) {
-              const prevId = targetIds[i];
-              if (resourceAssignment[prevId] === hexRes && assignment[prevId] === num) {
-                blocked = true;
-                break;
-              }
-            }
-            if (!blocked && priorNumbers) {
-              for (let pid = 0; pid < priorNumbers.length; pid++) {
-                if (priorNumbers[pid] === num && resourceAssignment[pid] === hexRes) {
-                  blocked = true;
-                  break;
-                }
-              }
-            }
-          }
-          if (blocked) continue;
-
-          counts[num]--; assignment[hexId] = num;
-          const result = backtrack(pos + 1, counts);
-          if (result === true) return true;
-          assignment[hexId] = null; counts[num]++;
-          if (result === 'BUDGET') return 'BUDGET';
-        }
-        return false;
-      }
-      const counts = { ...numberCounts };
-      const result = backtrack(0, counts);
-      return result === true ? assignment : null;
-    }
-
-    function assignNumbersRegion(hexIds, adjacency, resourceAssignment, numberCounts, opts = {}, rng = Math.random, priorNumbers = null) {
-      const stepBudget = opts.stepBudget || 5000, maxRestarts = opts.maxRestarts || 100;
-      for (let r = 0; r < maxRestarts; r++) {
-        const result = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers);
-        if (result) return result;
-      }
-      const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false }, rng, stepBudget * 2, priorNumbers);
-      if (fallback) fallback._relaxed = true;
-      return fallback;
-    }
-
-    function pipBadness(vertexMap, numberAssignment, template = null) {
-      const sums = [];
-      vertexMap.forEach(hexIds => {
-        if (hexIds.length < 2) return;
-        let s = 0; hexIds.forEach(id => s += effectivePipCount(numberAssignment[id], template));
-        sums.push(s);
-      });
-      const mean = sums.reduce((a, b) => a + b, 0) / (sums.length || 1);
-      return sums.reduce((a, b) => a + (b - mean) ** 2, 0) / (sums.length || 1);
-    }
-
-    /**
-     * Recalcula el puntaje de equilibrio (pips) y valida reglas rotas en un tablero
-     * (especialmente útil tras ediciones manuales del usuario).
-     */
-    function evaluateBoardRules(board) {
-      if (!board || !Array.isArray(board.hexes)) {
-        return { pipScore: 0, violations: [], violatedHexIds: [] };
-      }
-      const { hexes, adjacency, resourceAssignment, numberAssignment, template } = board;
-      const opts = board.opts || {};
-
-      // 1. Recalcular pipScore idéntico al motor generateBoard
-      const vertexMap = new Map();
-      hexes.forEach(h => hexCorners(h).forEach(c => {
-        const k = roundPt(c);
-        if (!vertexMap.has(k)) vertexMap.set(k, []);
-        vertexMap.get(k).push(h.id);
-      }));
-      let pipScore = pipBadness(vertexMap, numberAssignment, template);
-      if (template && template.fixedNumbers) {
-        const sums = {}, cnts = {};
-        for (let i = 0; i < hexes.length; i++) {
-          const r = resourceAssignment[i], n = numberAssignment[i];
-          if (r && n && !NO_NUMBER_TYPES.has(r)) {
-            sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
-            cnts[r] = (cnts[r] || 0) + 1;
-          }
-        }
-        const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
-        if (avgs.length > 1) {
-          const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
-          const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
-          pipScore += variance * 10;
-        }
-      }
-
-      // 2. Validar reglas activas (adyacencias y restricciones de ficha/terreno)
-      const buckets = {
-        redAdjacent: { code: 'redAdjacent', label: '6 y 8 adyacentes', count: 0, hexSet: new Set() },
-        sameResource: { code: 'sameResource', label: 'Recursos iguales juntos', count: 0, hexSet: new Set() },
-        sameNumber: { code: 'sameNumber', label: 'Números iguales juntos', count: 0, hexSet: new Set() },
-        twoTwelve: { code: 'twoTwelve', label: '2 y 12 adyacentes', count: 0, hexSet: new Set() },
-        sameResourceNumber: { code: 'sameResourceNumber', label: 'Mismo n° en igual recurso', count: 0, hexSet: new Set() },
-        redOnGold: { code: 'redOnGold', label: '6/8 en Río Aurífero', count: 0, hexSet: new Set() }
-      };
-
-      const allowRedGoldHexes = new Set();
-      if (template && Array.isArray(template.regionGroups2) && board.regionHexIds) {
-        template.regionGroups2.forEach(rg => {
-          if (rg.allowRedOnGold && board.regionHexIds[rg.region]) {
-            board.regionHexIds[rg.region].forEach(id => allowRedGoldHexes.add(id));
-          }
-        });
-      }
-
-      const checkRedAdj = opts.noRedAdjacent !== false;
-      const checkSameRes = !!opts.noSameAdjacent;
-      const checkSameNum = !!opts.noSameNumberAdjacent;
-      const checkTwoTwelve = !!opts.noTwoTwelveAdjacent;
-      const checkSameResNum = !!opts.noSameResourceNumber;
-
-      for (let i = 0; i < hexes.length; i++) {
-        const r1 = resourceAssignment[i];
-        const n1 = numberAssignment[i];
-        if (r1 === 'gold' && isRedNumber(n1) && !allowRedGoldHexes.has(i)) {
-          buckets.redOnGold.count++;
-          buckets.redOnGold.hexSet.add(i);
-        }
-        const nbs = (adjacency && adjacency[i]) || [];
-        for (let k = 0; k < nbs.length; k++) {
-          const j = nbs[k];
-          if (j <= i) continue;
-          const r2 = resourceAssignment[j];
-          const n2 = numberAssignment[j];
-          if (checkSameRes && r1 && r1 === r2 && !NO_NUMBER_TYPES.has(r1)) {
-            buckets.sameResource.count++;
-            buckets.sameResource.hexSet.add(i);
-            buckets.sameResource.hexSet.add(j);
-          }
-          if (n1 && n2 && !NO_NUMBER_TYPES.has(r1) && !NO_NUMBER_TYPES.has(r2)) {
-            if (checkRedAdj && isRedNumber(n1) && isRedNumber(n2)) {
-              buckets.redAdjacent.count++;
-              buckets.redAdjacent.hexSet.add(i);
-              buckets.redAdjacent.hexSet.add(j);
-            }
-            if (checkSameNum && n1 === n2) {
-              buckets.sameNumber.count++;
-              buckets.sameNumber.hexSet.add(i);
-              buckets.sameNumber.hexSet.add(j);
-            }
-            if (checkTwoTwelve && ((n1 === 2 && n2 === 12) || (n1 === 12 && n2 === 2))) {
-              buckets.twoTwelve.count++;
-              buckets.twoTwelve.hexSet.add(i);
-              buckets.twoTwelve.hexSet.add(j);
-            }
-          }
-        }
-      }
-
-      if (checkSameResNum) {
-        const seen = new Map();
-        for (let i = 0; i < hexes.length; i++) {
-          const r = resourceAssignment[i], n = numberAssignment[i];
-          if (!r || !n || NO_NUMBER_TYPES.has(r)) continue;
-          const key = `${r}:${n}`;
-          if (!seen.has(key)) seen.set(key, []);
-          seen.get(key).push(i);
-        }
-        seen.forEach(ids => {
-          if (ids.length > 1) {
-            buckets.sameResourceNumber.count++;
-            ids.forEach(id => buckets.sameResourceNumber.hexSet.add(id));
-          }
-        });
-      }
-
-      const violatedSet = new Set();
-      const violations = Object.values(buckets)
-        .filter(b => b.count > 0)
-        .map(b => {
-          b.hexSet.forEach(id => violatedSet.add(id));
-          return { code: b.code, label: b.label, count: b.count, hexIds: [...b.hexSet] };
-        });
-
-      return { pipScore, violations, violatedHexIds: [...violatedSet] };
-    }
-
-    // ---------- Puertos (Oficiales del Reglamento + Aleatorios con Patrones) ----------
     const PORT_DIR_TO_EDGE = { E: 0, SE: 1, SW: 2, W: 3, NW: 4, NE: 5 };
 
     function findTargetWaterHex(edge, hexes, resourceAssignment) {
@@ -3294,55 +2944,11 @@
       return resolveTightPortBadges(bestPorts);
     }
 
-    // ---------- Validación de Islas Independientes (Escenario 2) ----------
-    /**
-     * Valida si la disposición de tierra en el tablero forma la cantidad esperada de islas
-     * independientes (componentes conexas excluyendo mar) y si cada isla cumple con el tamaño mínimo.
-     * 
-     * @param {Array} hexes - Lista de hexágonos del tablero.
-     * @param {Array|Object} resourceAssignment - Mapeo de id de hexágono a tipo de terreno.
-     * @param {number} expectedIslands - Cantidad de islas esperadas (ej. 4 o 6).
-     * @param {number} minSize - Cantidad mínima de hexágonos de tierra por isla.
-     * @returns {boolean} - true si la cantidad de componentes y sus tamaños son válidos, false si no.
-     */
-    function validateIslands(hexes, adjacency, resourceAssignment, expectedIslands, minSize) {
-      // Filtrar únicamente los hexágonos de tierra (excluyendo agua/mar)
-      const landHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
-      const landIds = new Set(landHexes.map(h => h.id));
-      
-      const visited = new Set();
-      const components = [];
+    // >>> MODULE: src/engine/fisheries.js
+    // ============================================================
+    // MOTOR DE CALADEROS DE PESCA (LOS PESCADORES DE CATÁN)
+    // ============================================================
 
-      // Búsqueda en anchura (BFS) para encontrar las componentes conexas (islas de tierra)
-      landHexes.forEach(h => {
-        if (visited.has(h.id)) return;
-        const component = [];
-        const queue = [h.id];
-        visited.add(h.id);
-
-        while (queue.length > 0) {
-          const currId = queue.shift();
-          component.push(currId);
-
-          const neighbors = adjacency[currId] || [];
-          neighbors.forEach(nbId => {
-            if (landIds.has(nbId) && !visited.has(nbId)) {
-              visited.add(nbId);
-              queue.push(nbId);
-            }
-          });
-        }
-        components.push(component);
-      });
-
-      // Validar si el número de islas encontradas coincide exactamente con el esperado
-      if (components.length !== expectedIslands) return false;
-
-      // Validar que cada isla tenga al menos `minSize` hexágonos de recursos
-      return components.every(comp => comp.length >= minSize);
-    }
-
-    // ---------- Asignación de Caladeros de Pesca (Los Pescadores de Catán) ----------
     // Físicamente, cada loseta de caladero tiene forma de "V" (chevron) que encaja
     // ÚNICAMENTE en una muesca costera entre 2 hexágonos adyacentes (nunca en puntas de 1 hex).
     function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null, opts = {}) {
@@ -3555,6 +3161,442 @@
       if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
       if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
       return fisheries;
+    }
+
+    // >>> MODULE: src/engine/solver.js
+    // ============================================================
+    // MOTOR CSP DE GENERACIÓN Y VALIDACIÓN DE TABLEROS
+    // ============================================================
+
+    // ---------- Utilidades de Fichas y Pips ----------
+    function isRedNumber(n) { return n === 6 || n === 8; }
+    function pipCount(n) { const m = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 }; return m[n] || 0; }
+    function effectivePipCount(n, template) {
+      if (template && template.dualTwoTwelve && n === 12) return 2;
+      return pipCount(n);
+    }
+    function formatNumberToken(n, template) {
+      if (template && template.dualTwoTwelve && n === 12) return '2/12';
+      return String(n);
+    }
+    function getForeignIslandVp(boardId) {
+      if (!boardId) return 2;
+      const tpl = BOARD_TEMPLATES[boardId];
+      if (!tpl) return 2;
+      if (tpl.family === 'rumbo' || tpl.family === 'islas' || tpl.family === 'desierto') return 2;
+      if (tpl.family === 'maravillas' || tpl.family === 'nuevomundo') return 1;
+      if (tpl.family === 'oceania' || tpl.family === 'pueblo' || tpl.family === 'telas' || tpl.family === 'piratas') return 0;
+      return 2;
+    }
+
+    // ---------- MRV Backtracking ----------
+    function assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments) {
+      const noSameAdjacent = opts.noSameAdjacent !== false;
+      const order = hexIds.filter(id => fixedHexes[id] === undefined);
+
+      order.sort((a, b) => {
+        const diff = adjacency[b].length - adjacency[a].length;
+        return diff !== 0 ? diff : (rng() - 0.5);
+      });
+
+      const assignment = {};
+      hexIds.forEach(id => { assignment[id] = fixedHexes[id] !== undefined ? fixedHexes[id] : null; });
+      const guideDeserts = !!(opts._fishermenNeededLakes && (resourceCounts.desert || 0) > 0 && opts._boardHasWater);
+      const getRes = (n) => {
+        if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
+        if (priorAssignments && priorAssignments[n] !== undefined && priorAssignments[n] !== null) return priorAssignments[n];
+        return null;
+      };
+      const isCleanForDesert = (id) => !adjacency[id].some(n => getRes(n) === 'water');
+      // Only populated when guideDeserts is active (G1: zero overhead/change when fishermenActive === false).
+      const placedDeserts = guideDeserts ? hexIds.filter(id => fixedHexes[id] === 'desert') : null;
+      const counts = { ...resourceCounts };
+      hexIds.forEach(id => {
+        if (fixedHexes[id] !== undefined && counts[fixedHexes[id]] !== undefined) {
+          counts[fixedHexes[id]] = Math.max(0, counts[fixedHexes[id]] - 1);
+        }
+      });
+      const totalDesertsInRegion = guideDeserts ? (placedDeserts.length + (counts.desert || 0)) : 0;
+      const neededInterior = guideDeserts ? Math.min(opts._fishermenNeededLakes, totalDesertsInRegion) : 0;
+      const allowsGuidedCandidate = (resource, hexId, idx, neighborResources, curInterior, curCoastal, maxCoastal, remainingDeserts) => {
+        if (resource === 'desert' && neighborResources.has('water')) {
+          return curCoastal < maxCoastal;
+        }
+        if (resource !== 'water') return true;
+        let newlyCoastal = 0;
+        for (const n of adjacency[hexId]) {
+          if (assignment[n] === 'desert' && isCleanForDesert(n)) newlyCoastal++;
+        }
+        if (curCoastal + newlyCoastal > maxCoastal) return false;
+        if (curInterior < neededInterior) {
+          const blocked = new Set(adjacency[hexId]);
+          blocked.add(hexId);
+          let remainClean = 0;
+          for (let k = idx + 1; k < order.length; k++) {
+            const u = order[k];
+            if (!blocked.has(u) && isCleanForDesert(u)) remainClean++;
+          }
+          if (curInterior + Math.min(remainingDeserts, remainClean) < neededInterior) return false;
+        }
+        return true;
+      };
+      let steps = 0;
+
+      function backtrack(idx, curCounts) {
+        steps++;
+        if (steps > stepBudget) return 'BUDGET';
+        if (idx === order.length) return true;
+        const hexId = order[idx];
+        const neighborResources = new Set(
+          adjacency[hexId]
+            .map(n => getRes(n))
+            .filter(v => v !== null)
+        );
+        const candidates = shuffle(Object.keys(curCounts).filter(k => curCounts[k] > 0), rng);
+
+        let curInterior = 0, curCoastal = 0, maxCoastal = 0;
+        if (guideDeserts) {
+          for (const dId of placedDeserts) {
+            if (isCleanForDesert(dId)) curInterior++;
+            else curCoastal++;
+          }
+          maxCoastal = totalDesertsInRegion - neededInterior;
+        }
+
+        for (const resource of candidates) {
+          if (noSameAdjacent && resource !== 'water' && neighborResources.has(resource)) continue;
+          if (guideDeserts && !allowsGuidedCandidate(resource, hexId, idx, neighborResources, curInterior, curCoastal, maxCoastal, curCounts.desert || 0)) {
+            continue;
+          }
+          curCounts[resource]--; assignment[hexId] = resource;
+          if (guideDeserts && resource === 'desert') placedDeserts.push(hexId);
+          const result = backtrack(idx + 1, curCounts);
+          if (result === true) return true;
+          if (guideDeserts && resource === 'desert') placedDeserts.pop();
+          assignment[hexId] = null; curCounts[resource]++;
+          if (result === 'BUDGET') return 'BUDGET';
+        }
+        return false;
+      }
+      const result = backtrack(0, counts);
+      return result === true ? assignment : null;
+    }
+
+    function assignResourcesRegion(hexIds, adjacency, resourceCounts, fixedHexes, opts = {}, rng = Math.random, priorAssignments = null) {
+      const guideRegion = !!(opts._fishermenNeededLakes && ((resourceCounts && resourceCounts.desert) || 0) > 0 && opts._boardHasWater);
+      const stepBudget = opts.stepBudget || 5000;
+      const maxRestarts = guideRegion ? 50 : (opts.maxRestarts || 100);
+      for (let r = 0; r < maxRestarts; r++) {
+        const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments);
+        if (result) return result;
+      }
+      if (guideRegion) return null;
+      const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false }, rng, stepBudget * 2, priorAssignments);
+      if (fallback) fallback._relaxed = true;
+      return fallback;
+    }
+
+    function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers = null) {
+      const noRedAdjacent = opts.noRedAdjacent !== false;
+      const noSameNumberAdjacent = !!opts.noSameNumberAdjacent;
+      const noSameResourceNumber = !!opts.noSameResourceNumber;
+      const noTwoTwelveAdjacent = opts.noTwoTwelveAdjacent !== false;
+      const targetIds = hexIds.filter(id => !NO_NUMBER_TYPES.has(resourceAssignment[id]));
+
+      targetIds.sort((a, b) => {
+        const diff = adjacency[b].length - adjacency[a].length;
+        return diff !== 0 ? diff : (rng() - 0.5);
+      });
+
+      const assignment = {};
+      const getNum = (n) => {
+        if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
+        if (priorNumbers && priorNumbers[n] !== undefined && priorNumbers[n] !== null) return priorNumbers[n];
+        return null;
+      };
+      let steps = 0;
+
+      function backtrack(pos, counts) {
+        steps++;
+        if (steps > stepBudget) return 'BUDGET';
+        if (pos === targetIds.length) return true;
+        const hexId = targetIds[pos];
+        const hexRes = resourceAssignment[hexId];
+        const neighborNums = adjacency[hexId].map(getNum).filter(v => v !== null);
+        const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(Number), rng);
+
+        for (const num of candidates) {
+          if (hexRes === 'gold' && isRedNumber(num) && !opts._allowRedOnGold) continue;
+          if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && (num === 2 || num === 3 || num === 11 || num === 12)) continue;
+          if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && (num === 5 || num === 6 || num === 8 || num === 9)) continue;
+          if (opts._noRedAdjacentToDesert && isRedNumber(num) && adjacency[hexId].some(n => resourceAssignment[n] === 'desert')) continue;
+          let blocked = false;
+          for (const nn of neighborNums) {
+            if (noRedAdjacent && isRedNumber(num) && isRedNumber(nn)) blocked = true;
+            if (noSameNumberAdjacent && nn === num) blocked = true;
+            if (noTwoTwelveAdjacent && ((num === 2 && nn === 12) || (num === 12 && nn === 2))) blocked = true;
+          }
+          if (blocked) continue;
+
+          if (noSameResourceNumber) {
+            for (let i = 0; i < pos; i++) {
+              const prevId = targetIds[i];
+              if (resourceAssignment[prevId] === hexRes && assignment[prevId] === num) {
+                blocked = true;
+                break;
+              }
+            }
+            if (!blocked && priorNumbers) {
+              for (let pid = 0; pid < priorNumbers.length; pid++) {
+                if (priorNumbers[pid] === num && resourceAssignment[pid] === hexRes) {
+                  blocked = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (blocked) continue;
+
+          counts[num]--; assignment[hexId] = num;
+          const result = backtrack(pos + 1, counts);
+          if (result === true) return true;
+          assignment[hexId] = null; counts[num]++;
+          if (result === 'BUDGET') return 'BUDGET';
+        }
+        return false;
+      }
+      const counts = { ...numberCounts };
+      const result = backtrack(0, counts);
+      return result === true ? assignment : null;
+    }
+
+    function assignNumbersRegion(hexIds, adjacency, resourceAssignment, numberCounts, opts = {}, rng = Math.random, priorNumbers = null) {
+      const stepBudget = opts.stepBudget || 5000, maxRestarts = opts.maxRestarts || 100;
+      for (let r = 0; r < maxRestarts; r++) {
+        const result = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers);
+        if (result) return result;
+      }
+      const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false }, rng, stepBudget * 2, priorNumbers);
+      if (fallback) fallback._relaxed = true;
+      return fallback;
+    }
+
+    function pipBadness(vertexMap, numberAssignment, template = null) {
+      const sums = [];
+      vertexMap.forEach(hexIds => {
+        if (hexIds.length < 2) return;
+        let s = 0; hexIds.forEach(id => s += effectivePipCount(numberAssignment[id], template));
+        sums.push(s);
+      });
+      const mean = sums.reduce((a, b) => a + b, 0) / (sums.length || 1);
+      return sums.reduce((a, b) => a + (b - mean) ** 2, 0) / (sums.length || 1);
+    }
+
+    /**
+     * Recalcula el puntaje de equilibrio (pips) y valida reglas rotas en un tablero
+     * (especialmente útil tras ediciones manuales del usuario).
+     */
+    function evaluateBoardRules(board) {
+      if (!board || !Array.isArray(board.hexes)) {
+        return { pipScore: 0, violations: [], violatedHexIds: [] };
+      }
+      const { hexes, adjacency, resourceAssignment, numberAssignment, template } = board;
+      const opts = board.opts || {};
+
+      // 1. Recalcular pipScore idéntico al motor generateBoard
+      const vertexMap = new Map();
+      hexes.forEach(h => hexCorners(h).forEach(c => {
+        const k = roundPt(c);
+        if (!vertexMap.has(k)) vertexMap.set(k, []);
+        vertexMap.get(k).push(h.id);
+      }));
+      let pipScore = pipBadness(vertexMap, numberAssignment, template);
+      if (template && template.fixedNumbers) {
+        const sums = {}, cnts = {};
+        for (let i = 0; i < hexes.length; i++) {
+          const r = resourceAssignment[i], n = numberAssignment[i];
+          if (r && n && !NO_NUMBER_TYPES.has(r)) {
+            sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
+            cnts[r] = (cnts[r] || 0) + 1;
+          }
+        }
+        const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
+        if (avgs.length > 1) {
+          const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
+          const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
+          pipScore += variance * 10;
+        }
+      }
+
+      // 2. Validar reglas activas (adyacencias y restricciones de ficha/terreno)
+      const buckets = {
+        redAdjacent: { code: 'redAdjacent', label: '6 y 8 adyacentes', count: 0, hexSet: new Set() },
+        sameResource: { code: 'sameResource', label: 'Recursos iguales juntos', count: 0, hexSet: new Set() },
+        sameNumber: { code: 'sameNumber', label: 'Números iguales juntos', count: 0, hexSet: new Set() },
+        twoTwelve: { code: 'twoTwelve', label: '2 y 12 adyacentes', count: 0, hexSet: new Set() },
+        sameResourceNumber: { code: 'sameResourceNumber', label: 'Mismo n° en igual recurso', count: 0, hexSet: new Set() },
+        redOnGold: { code: 'redOnGold', label: '6/8 en Río Aurífero', count: 0, hexSet: new Set() }
+      };
+
+      const allowRedGoldHexes = new Set();
+      if (template && Array.isArray(template.regionGroups2) && board.regionHexIds) {
+        template.regionGroups2.forEach(rg => {
+          if (rg.allowRedOnGold && board.regionHexIds[rg.region]) {
+            board.regionHexIds[rg.region].forEach(id => allowRedGoldHexes.add(id));
+          }
+        });
+      }
+
+      const checkRedAdj = opts.noRedAdjacent !== false;
+      const checkSameRes = !!opts.noSameAdjacent;
+      const checkSameNum = !!opts.noSameNumberAdjacent;
+      const checkTwoTwelve = !!opts.noTwoTwelveAdjacent;
+      const checkSameResNum = !!opts.noSameResourceNumber;
+
+      for (let i = 0; i < hexes.length; i++) {
+        const r1 = resourceAssignment[i];
+        const n1 = numberAssignment[i];
+        if (r1 === 'gold' && isRedNumber(n1) && !allowRedGoldHexes.has(i)) {
+          buckets.redOnGold.count++;
+          buckets.redOnGold.hexSet.add(i);
+        }
+        const nbs = (adjacency && adjacency[i]) || [];
+        for (let k = 0; k < nbs.length; k++) {
+          const j = nbs[k];
+          if (j <= i) continue;
+          const r2 = resourceAssignment[j];
+          const n2 = numberAssignment[j];
+          if (checkSameRes && r1 && r1 === r2 && !NO_NUMBER_TYPES.has(r1)) {
+            buckets.sameResource.count++;
+            buckets.sameResource.hexSet.add(i);
+            buckets.sameResource.hexSet.add(j);
+          }
+          if (n1 && n2 && !NO_NUMBER_TYPES.has(r1) && !NO_NUMBER_TYPES.has(r2)) {
+            if (checkRedAdj && isRedNumber(n1) && isRedNumber(n2)) {
+              buckets.redAdjacent.count++;
+              buckets.redAdjacent.hexSet.add(i);
+              buckets.redAdjacent.hexSet.add(j);
+            }
+            if (checkSameNum && n1 === n2) {
+              buckets.sameNumber.count++;
+              buckets.sameNumber.hexSet.add(i);
+              buckets.sameNumber.hexSet.add(j);
+            }
+            if (checkTwoTwelve && ((n1 === 2 && n2 === 12) || (n1 === 12 && n2 === 2))) {
+              buckets.twoTwelve.count++;
+              buckets.twoTwelve.hexSet.add(i);
+              buckets.twoTwelve.hexSet.add(j);
+            }
+          }
+        }
+      }
+
+      if (checkSameResNum) {
+        const seen = new Map();
+        for (let i = 0; i < hexes.length; i++) {
+          const r = resourceAssignment[i], n = numberAssignment[i];
+          if (!r || !n || NO_NUMBER_TYPES.has(r)) continue;
+          const key = `${r}:${n}`;
+          if (!seen.has(key)) seen.set(key, []);
+          seen.get(key).push(i);
+        }
+        seen.forEach(ids => {
+          if (ids.length > 1) {
+            buckets.sameResourceNumber.count++;
+            ids.forEach(id => buckets.sameResourceNumber.hexSet.add(id));
+          }
+        });
+      }
+
+      const violatedSet = new Set();
+      const violations = Object.values(buckets)
+        .filter(b => b.count > 0)
+        .map(b => {
+          b.hexSet.forEach(id => violatedSet.add(id));
+          return { code: b.code, label: b.label, count: b.count, hexIds: [...b.hexSet] };
+        });
+
+      return { pipScore, violations, violatedHexIds: [...violatedSet] };
+    }
+
+    // ---------- Posición Inicial del Ladrón ----------
+    function computeRobberHexId(board) {
+      if (!board || !board.template) return null;
+      if (board.template.noRobber || board.template.robberOffBoard) return null;
+      if (board.opts && board.opts.citiesAndKnights) {
+        // En 6.ª ed. de Ciudades y Caballeros, el ladrón inicia fuera del tablero (junto a la pista bárbara)
+        return null;
+      }
+      const fishermenActive =
+        board.template.autoFishermen === 'full' ||
+        (board.opts && board.opts.fishermenMode === 'full');
+      if (fishermenActive && board.fisheries && board.fisheries.length > 0) {
+        // En Pescadores de Catán (puro), el ladrón empieza fuera del tablero
+        return null;
+      }
+      if (board.robberHexCoord) {
+        const h = board.hexes.find(hx => hx.q === board.robberHexCoord.q && hx.r === board.robberHexCoord.r);
+        if (h) return h.id;
+      }
+      if (board.template.fixedRobber) {
+        const h = board.hexes.find(hx => hx.q === board.template.fixedRobber.q && hx.r === board.template.fixedRobber.r);
+        if (h) return h.id;
+        return null;
+      }
+      const deserts = board.hexes.filter(h => board.resourceAssignment[h.id] === 'desert');
+      if (deserts.length) return deserts[0].id;
+      const swamps = board.hexes.filter(h => board.resourceAssignment[h.id] === 'swamp');
+      if (swamps.length) return swamps[0].id;
+      const twelve = board.hexes.find(h => board.numberAssignment[h.id] === 12);
+      return twelve ? twelve.id : null;
+    }
+
+    // ---------- Validación de Islas Independientes (Escenario 2) ----------
+    /**
+     * Valida si la disposición de tierra en el tablero forma la cantidad esperada de islas
+     * independientes (componentes conexas excluyendo mar) y si cada isla cumple con el tamaño mínimo.
+     * 
+     * @param {Array} hexes - Lista de hexágonos del tablero.
+     * @param {Array|Object} resourceAssignment - Mapeo de id de hexágono a tipo de terreno.
+     * @param {number} expectedIslands - Cantidad de islas esperadas (ej. 4 o 6).
+     * @param {number} minSize - Cantidad mínima de hexágonos de tierra por isla.
+     * @returns {boolean} - true si la cantidad de componentes y sus tamaños son válidos, false si no.
+     */
+    function validateIslands(hexes, adjacency, resourceAssignment, expectedIslands, minSize) {
+      // Filtrar únicamente los hexágonos de tierra (excluyendo agua/mar)
+      const landHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+      const landIds = new Set(landHexes.map(h => h.id));
+      
+      const visited = new Set();
+      const components = [];
+
+      // Búsqueda en anchura (BFS) para encontrar las componentes conexas (islas de tierra)
+      landHexes.forEach(h => {
+        if (visited.has(h.id)) return;
+        const component = [];
+        const queue = [h.id];
+        visited.add(h.id);
+
+        while (queue.length > 0) {
+          const currId = queue.shift();
+          component.push(currId);
+
+          const neighbors = adjacency[currId] || [];
+          neighbors.forEach(nbId => {
+            if (landIds.has(nbId) && !visited.has(nbId)) {
+              visited.add(nbId);
+              queue.push(nbId);
+            }
+          });
+        }
+        components.push(component);
+      });
+
+      // Validar si el número de islas encontradas coincide exactamente con el esperado
+      if (components.length !== expectedIslands) return false;
+
+      // Validar que cada isla tenga al menos `minSize` hexágonos de recursos
+      return components.every(comp => comp.length >= minSize);
     }
 
     // ---------- Generación Completa del Tablero ----------
@@ -3921,6 +3963,9 @@
         throw new Error('No se pudo generar un tablero válido con esas restricciones.');
       }
 
+      finalResult.templateId = templateId;
+      finalResult.opts = opts;
+      finalResult.robberHexId = computeRobberHexId(finalResult);
       return finalResult;
     }
 
@@ -4000,180 +4045,6 @@
     // ============================================================
     // RENDERIZADO SVG POR CAPAS E INTERACTIVIDAD DE VISTA PREVIA
     // ============================================================
-
-    let _onBoardEdited = null;
-    let _onToast = null;
-    const MAX_EDIT_HISTORY = 40;
-
-    const ALL_EDIT_TERRAINS = [
-      'wood', 'brick', 'sheep', 'wheat', 'ore', 'desert',
-      'gold', 'lake', 'swamp', 'oasis', 'quarry', 'glassworks',
-      'castle', 'fog', 'fogParrot', 'fogGoose', 'council', 'water'
-    ];
-
-    function getTemplateTerrains(board) {
-      const base = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
-      const allowed = new Set(base);
-      const tpl = board && board.template;
-      if (tpl) {
-        ALL_EDIT_TERRAINS.forEach(t => {
-          if (templateHasResource(tpl, t)) allowed.add(t);
-        });
-        if (tpl.family === 'oceania' || tpl.fogCells) allowed.add('fog');
-        if (tpl.fogStackNote && /\boro\b/i.test(tpl.fogStackNote)) allowed.add('gold');
-        if (tpl.fogStackNote && /\bdesierto/i.test(tpl.fogStackNote)) allowed.add('desert');
-        if (tpl.proceduralIslands || tpl.islands || tpl.waterInPool || tpl.proceduralFixedSizeIslands || tpl.officialArcLayout || tpl.gridMap || tpl.gridVariants) {
-          allowed.add('water');
-        }
-      }
-      if (board && Array.isArray(board.resourceAssignment)) {
-        board.resourceAssignment.forEach(r => {
-          if (r === 'lake2') allowed.add('lake');
-          else if (ALL_EDIT_TERRAINS.includes(r)) allowed.add(r);
-        });
-      }
-      return ALL_EDIT_TERRAINS.filter(t => allowed.has(t));
-    }
-
-    function captureEditSnapshot(board) {
-      return {
-        res: [...board.resourceAssignment],
-        num: [...board.numberAssignment],
-        robberHexId: board.robberHexId,
-        isEdited: !!board.isEdited
-      };
-    }
-
-    function restoreEditSnapshot(board, snap) {
-      board.resourceAssignment = [...snap.res];
-      board.numberAssignment = [...snap.num];
-      board.robberHexId = snap.robberHexId;
-      board.isEdited = !!snap.isEdited;
-    }
-
-    function recomputeBoardAfterEdit(board) {
-      const evalRes = evaluateBoardRules(board);
-      board.ruleViolations = evalRes;
-      board.pipScore = evalRes.pipScore;
-    }
-
-    function updateEditToolbarUI() {
-      if (typeof document === 'undefined') return;
-      const undoBtn = document.getElementById('btnUndoEdit');
-      const redoBtn = document.getElementById('btnRedoEdit');
-      if (undoBtn) {
-        undoBtn.disabled = appState.editUndoStack.length === 0;
-        undoBtn.title = appState.editUndoStack.length > 0
-          ? `Deshacer edición (${appState.editUndoStack.length}) · Ctrl+Z`
-          : 'Nada que deshacer (Ctrl+Z)';
-      }
-      if (redoBtn) {
-        redoBtn.disabled = appState.editRedoStack.length === 0;
-        redoBtn.title = appState.editRedoStack.length > 0
-          ? `Rehacer edición (${appState.editRedoStack.length}) · Ctrl+Y`
-          : 'Nada que rehacer (Ctrl+Y)';
-      }
-    }
-
-    function clearEditHistory() {
-      appState.editUndoStack = [];
-      appState.editRedoStack = [];
-      appState.editShowAllTerrains = false;
-      updateEditToolbarUI();
-    }
-
-    function updateSwapBanner() {
-      if (typeof document === 'undefined') return;
-      const banner = document.getElementById('swapBanner');
-      const textEl = document.getElementById('swapBannerText');
-      if (!banner) return;
-      if (appState.swapHexId === null || !appState.currentBoard) {
-        banner.style.display = 'none';
-        return;
-      }
-      const board = appState.currentBoard;
-      const hex = board.hexes[appState.swapHexId];
-      const res = board.resourceAssignment[appState.swapHexId];
-      const num = board.numberAssignment[appState.swapHexId];
-      const meta = RESOURCE_META[res] || { icon: '⬡', terrain: res || 'Hex' };
-      const numPart = num ? ` (${formatNumberToken(num, board.template)})` : '';
-      const coordPart = hex ? ` [${hex.q}, ${hex.r}]` : '';
-      if (textEl) {
-        textEl.textContent = `🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con ${meta.icon} ${meta.terrain}${numPart}${coordPart}.`;
-      }
-      banner.style.display = 'flex';
-    }
-
-    function cancelSwapMode() {
-      const wasSwapping = appState.swapHexId !== null;
-      appState.swapHexId = null;
-      if (wasSwapping) {
-        appState.selectedHexId = null;
-        updateSwapBanner();
-        renderCurrentBoard();
-      } else {
-        updateSwapBanner();
-      }
-      return wasSwapping;
-    }
-
-    function refreshEditModalIfOpen() {
-      if (typeof document === 'undefined') return;
-      const modal = document.getElementById('editModal');
-      if (modal && modal.style.display === 'block' && appState.selectedHexId !== null && appState.currentBoard) {
-        openEditModal(appState.selectedHexId);
-      }
-    }
-
-    function applyBoardMutation(mutatorFn) {
-      const board = appState.currentBoard;
-      if (!board) return false;
-      const before = captureEditSnapshot(board);
-      const res = mutatorFn(board);
-      if (res === false) return false;
-      const sameRes = before.res.length === board.resourceAssignment.length && before.res.every((v, i) => v === board.resourceAssignment[i]);
-      const sameNum = before.num.length === board.numberAssignment.length && before.num.every((v, i) => v === board.numberAssignment[i]);
-      const sameRobber = before.robberHexId === board.robberHexId;
-      if (sameRes && sameNum && sameRobber) return false;
-
-      appState.editUndoStack.push(before);
-      if (appState.editUndoStack.length > MAX_EDIT_HISTORY) appState.editUndoStack.shift();
-      appState.editRedoStack = [];
-      board.isEdited = true;
-      recomputeBoardAfterEdit(board);
-      updateEditToolbarUI();
-      renderCurrentBoard();
-      if (_onBoardEdited) _onBoardEdited(board);
-      return true;
-    }
-
-    function undoBoardEdit() {
-      const board = appState.currentBoard;
-      if (!board || appState.editUndoStack.length === 0) return false;
-      appState.editRedoStack.push(captureEditSnapshot(board));
-      const prev = appState.editUndoStack.pop();
-      restoreEditSnapshot(board, prev);
-      recomputeBoardAfterEdit(board);
-      updateEditToolbarUI();
-      renderCurrentBoard();
-      refreshEditModalIfOpen();
-      if (_onBoardEdited) _onBoardEdited(board);
-      return true;
-    }
-
-    function redoBoardEdit() {
-      const board = appState.currentBoard;
-      if (!board || appState.editRedoStack.length === 0) return false;
-      appState.editUndoStack.push(captureEditSnapshot(board));
-      const next = appState.editRedoStack.pop();
-      restoreEditSnapshot(board, next);
-      recomputeBoardAfterEdit(board);
-      updateEditToolbarUI();
-      renderCurrentBoard();
-      refreshEditModalIfOpen();
-      if (_onBoardEdited) _onBoardEdited(board);
-      return true;
-    }
 
     function templateHasResource(template, key) {
       if (template.resourceCounts && template.resourceCounts[key]) return true;
@@ -4720,9 +4591,7 @@
 
     function clampZoom(z) { return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)); }
 
-    function setupInteractiveControls({ onBoardEdited, onToast } = {}) {
-      _onBoardEdited = onBoardEdited || null;
-      _onToast = onToast || null;
+    function setupInteractiveControls({ onHexClick } = {}) {
       const viewport = document.getElementById('svgViewport');
       const tooltip = document.getElementById('hexTooltip');
 
@@ -4929,36 +4798,7 @@
         const hexGroup = e.target.closest('[data-hex-id]');
         if (!hexGroup || !appState.currentBoard) return;
         const hexId = parseInt(hexGroup.dataset.hexId, 10);
-
-        if (appState.swapHexId !== null) {
-          if (appState.swapHexId === hexId) {
-            cancelSwapMode();
-            if (_onToast) _onToast('Intercambio cancelado.', 'info', 1800);
-            return;
-          }
-          const fromId = appState.swapHexId;
-          appState.swapHexId = null;
-          appState.selectedHexId = null;
-          updateSwapBanner();
-          const swapped = applyBoardMutation(b => {
-            const r1 = b.resourceAssignment[fromId];
-            const n1 = b.numberAssignment[fromId];
-            b.resourceAssignment[fromId] = b.resourceAssignment[hexId];
-            b.numberAssignment[fromId] = b.numberAssignment[hexId];
-            b.resourceAssignment[hexId] = r1;
-            b.numberAssignment[hexId] = n1;
-            if (b.robberHexId === fromId) b.robberHexId = hexId;
-            else if (b.robberHexId === hexId) b.robberHexId = fromId;
-          });
-          if (swapped && _onToast) _onToast('🔀 Hexágonos intercambiados.', 'ok', 2000);
-          return;
-        }
-
-        if (appState.activeEditMode) {
-          appState.selectedHexId = hexId;
-          openEditModal(hexId);
-          renderCurrentBoard();
-        }
+        if (onHexClick) onHexClick(hexId);
       });
 
       function zoomAtViewportCenter(factor) {
@@ -4985,206 +4825,11 @@
         if (layer) layer.style.display = appState.activePipsOverlay ? '' : 'none';
         else renderCurrentBoard();
       });
-
-      document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
-        closeEditModal();
-        appState.selectedHexId = null;
-        renderCurrentBoard();
-      });
-
-      document.getElementById('btnUndoEdit')?.addEventListener('click', () => {
-        undoBoardEdit();
-      });
-
-      document.getElementById('btnRedoEdit')?.addEventListener('click', () => {
-        redoBoardEdit();
-      });
-
-      document.getElementById('btnCancelSwap')?.addEventListener('click', () => {
-        cancelSwapMode();
-        if (_onToast) _onToast('Intercambio cancelado.', 'info', 1800);
-      });
-
-      document.getElementById('btnToggleEdit').addEventListener('click', (e) => {
-        appState.activeEditMode = !appState.activeEditMode;
-        e.currentTarget.classList.toggle('active', appState.activeEditMode);
-        if (!appState.activeEditMode) {
-          appState.selectedHexId = null;
-          cancelSwapMode();
-          closeEditModal();
-        }
-        renderCurrentBoard();
-      });
-
-      // Cerrar el modal al hacer clic fuera (excepto sobre otro hexágono o botones Deshacer/Rehacer)
-      document.addEventListener('click', (e) => {
-        const modal = document.getElementById('editModal');
-        if (!modal || modal.style.display !== 'block') return;
-        if (e.target.closest('#editModal')) return;
-        if (e.target.closest('[data-hex-id]')) return;
-        if (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit')) return;
-        closeEditModal();
-        appState.selectedHexId = null;
-        renderCurrentBoard();
-      });
-
-      // Atajos de teclado: Esc (cerrar modal / cancelar intercambio / salir de edición) y Ctrl+Z / Ctrl+Y
-      window.addEventListener('keydown', (e) => {
-        const mapgenView = document.getElementById('view-mapgen');
-        if (mapgenView && mapgenView.style.display === 'none') return;
-
-        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-        const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable);
-
-        if (e.key === 'Escape') {
-          const modal = document.getElementById('editModal');
-          if (modal && modal.style.display === 'block') {
-            e.preventDefault();
-            closeEditModal();
-            appState.selectedHexId = null;
-            renderCurrentBoard();
-          } else if (appState.swapHexId !== null) {
-            e.preventDefault();
-            cancelSwapMode();
-            if (_onToast) _onToast('Intercambio cancelado.', 'info', 1800);
-          } else if (appState.activeEditMode) {
-            e.preventDefault();
-            appState.activeEditMode = false;
-            appState.selectedHexId = null;
-            document.getElementById('btnToggleEdit')?.classList.remove('active');
-            renderCurrentBoard();
-          }
-          return;
-        }
-
-        if (isEditable) return;
-
-        const mod = e.ctrlKey || e.metaKey;
-        const key = e.key ? e.key.toLowerCase() : '';
-        if (mod && key === 'z' && !e.shiftKey) {
-          if (appState.editUndoStack.length > 0) {
-            e.preventDefault();
-            undoBoardEdit();
-          }
-        } else if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
-          if (appState.editRedoStack.length > 0) {
-            e.preventDefault();
-            redoBoardEdit();
-          }
-        }
-      });
-
-      updateEditToolbarUI();
     }
 
     function updateViewportTransform() {
       const g = document.getElementById('viewportGroup');
       if (g) g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})`);
-    }
-
-    function openEditModal(hexId) {
-      if (typeof document === 'undefined' || !appState.currentBoard) return;
-      const board = appState.currentBoard;
-      const hex = board.hexes[hexId];
-      if (!hex) return;
-
-      const modal = document.getElementById('editModal');
-      const titleEl = document.getElementById('editModalTitle');
-      const terrainGrid = document.getElementById('terrainEditGrid');
-      const numberGrid = document.getElementById('numberEditGrid');
-      const toggleAllBtn = document.getElementById('btnToggleAllTerrains');
-
-      const curRes = board.resourceAssignment[hexId];
-      const curNum = board.numberAssignment[hexId];
-      const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
-
-      if (titleEl) {
-        titleEl.textContent = `Editar Hex (${hex.q}, ${hex.r})`;
-      }
-
-      const filteredTerrains = getTemplateTerrains(board);
-      const terrainsToShow = appState.editShowAllTerrains ? ALL_EDIT_TERRAINS : filteredTerrains;
-      const curResMatch = curRes === 'lake2' ? 'lake' : curRes;
-
-      terrainGrid.innerHTML = terrainsToShow.map(t => {
-        const activeCls = t === curResMatch ? ' class="active"' : '';
-        return `<button type="button" data-edit-res="${t}"${activeCls}>${RESOURCE_META[t].icon} ${RESOURCE_META[t].terrain}</button>`;
-      }).join('');
-
-      if (toggleAllBtn) {
-        if (filteredTerrains.length >= ALL_EDIT_TERRAINS.length) {
-          toggleAllBtn.style.display = 'none';
-        } else {
-          toggleAllBtn.style.display = 'block';
-          toggleAllBtn.textContent = appState.editShowAllTerrains
-            ? `Mostrar solo del escenario (${filteredTerrains.length})`
-            : `Mostrar todos los terrenos (${ALL_EDIT_TERRAINS.length})`;
-          toggleAllBtn.onclick = () => {
-            appState.editShowAllTerrains = !appState.editShowAllTerrains;
-            openEditModal(hexId);
-          };
-        }
-      }
-
-      const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, null];
-      numberGrid.innerHTML = numbers.map(n => {
-        const key = n === null ? 'none' : String(n);
-        const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
-        const disabledAttr = (isNoNumTerrain && n !== null) ? ' disabled title="Este terreno no lleva ficha numérica"' : '';
-        const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
-        const classAttr = classes ? ` class="${classes}"` : '';
-        const label = n === null ? 'Sin n°' : formatNumberToken(n, board.template);
-        return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
-      }).join('');
-
-      modal.style.display = 'block';
-
-      terrainGrid.querySelectorAll('[data-edit-res]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const nextRes = btn.dataset.editRes;
-          applyBoardMutation(b => {
-            b.resourceAssignment[hexId] = nextRes;
-            if (NO_NUMBER_TYPES.has(nextRes)) b.numberAssignment[hexId] = null;
-          });
-          openEditModal(hexId);
-        });
-      });
-
-      numberGrid.querySelectorAll('[data-edit-num]:not([disabled])').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const val = btn.dataset.editNum;
-          applyBoardMutation(b => {
-            b.numberAssignment[hexId] = val === 'none' ? null : parseInt(val, 10);
-          });
-          openEditModal(hexId);
-        });
-      });
-
-      const robberBtn = document.getElementById('btnMoveRobber');
-      if (robberBtn) {
-        const isHere = board.robberHexId === hexId;
-        robberBtn.textContent = isHere ? '🥷 Ladrón aquí ✓' : '🥷 Mover Ladrón';
-        robberBtn.onclick = () => {
-          applyBoardMutation(b => { b.robberHexId = hexId; });
-          openEditModal(hexId);
-        };
-      }
-
-      const swapBtn = document.getElementById('btnStartSwap');
-      if (swapBtn) {
-        swapBtn.onclick = () => {
-          appState.swapHexId = hexId;
-          closeEditModal();
-          updateSwapBanner();
-          renderCurrentBoard();
-        };
-      }
-    }
-
-    function closeEditModal() {
-      if (typeof document === 'undefined') return;
-      const modal = document.getElementById('editModal');
-      if (modal) modal.style.display = 'none';
     }
 
     function renderCurrentBoard() {
@@ -5497,12 +5142,602 @@
       });
     }
 
+    // >>> MODULE: src/ui/boardEditor.js
+    // ============================================================
+    // EDITOR INTERACTIVO DE TABLERO (HISTORIAL, MODAL, INTERCAMBIO)
+    // ============================================================
+
+    let _onBoardEdited = null;
+    const MAX_EDIT_HISTORY = 40;
+
+    const ALL_EDIT_TERRAINS = [
+      'wood', 'brick', 'sheep', 'wheat', 'ore', 'desert',
+      'gold', 'lake', 'swamp', 'oasis', 'quarry', 'glassworks',
+      'castle', 'fog', 'fogParrot', 'fogGoose', 'council', 'water'
+    ];
+
+    function getTemplateTerrains(board) {
+      const base = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+      const allowed = new Set(base);
+      const tpl = board && board.template;
+      if (tpl) {
+        ALL_EDIT_TERRAINS.forEach(t => {
+          if (templateHasResource(tpl, t)) allowed.add(t);
+        });
+        if (tpl.family === 'oceania' || tpl.fogCells) allowed.add('fog');
+        if (tpl.fogStackNote && /\boro\b/i.test(tpl.fogStackNote)) allowed.add('gold');
+        if (tpl.fogStackNote && /\bdesierto/i.test(tpl.fogStackNote)) allowed.add('desert');
+        if (tpl.proceduralIslands || tpl.islands || tpl.waterInPool || tpl.proceduralFixedSizeIslands || tpl.officialArcLayout || tpl.gridMap || tpl.gridVariants) {
+          allowed.add('water');
+        }
+      }
+      if (board && Array.isArray(board.resourceAssignment)) {
+        board.resourceAssignment.forEach(r => {
+          if (r === 'lake2') allowed.add('lake');
+          else if (ALL_EDIT_TERRAINS.includes(r)) allowed.add(r);
+        });
+      }
+      return ALL_EDIT_TERRAINS.filter(t => allowed.has(t));
+    }
+
+    function captureEditSnapshot(board) {
+      return {
+        res: [...board.resourceAssignment],
+        num: [...board.numberAssignment],
+        robberHexId: board.robberHexId,
+        isEdited: !!board.isEdited
+      };
+    }
+
+    function restoreEditSnapshot(board, snap) {
+      board.resourceAssignment = [...snap.res];
+      board.numberAssignment = [...snap.num];
+      board.robberHexId = snap.robberHexId;
+      board.isEdited = !!snap.isEdited;
+    }
+
+    function recomputeBoardAfterEdit(board) {
+      const evalRes = evaluateBoardRules(board);
+      board.ruleViolations = evalRes;
+      board.pipScore = evalRes.pipScore;
+    }
+
+    function updateEditToolbarUI() {
+      if (typeof document === 'undefined') return;
+      const undoBtn = document.getElementById('btnUndoEdit');
+      const redoBtn = document.getElementById('btnRedoEdit');
+      if (undoBtn) {
+        undoBtn.disabled = appState.editUndoStack.length === 0;
+        undoBtn.title = appState.editUndoStack.length > 0
+          ? `Deshacer edición (${appState.editUndoStack.length}) · Ctrl+Z`
+          : 'Nada que deshacer (Ctrl+Z)';
+      }
+      if (redoBtn) {
+        redoBtn.disabled = appState.editRedoStack.length === 0;
+        redoBtn.title = appState.editRedoStack.length > 0
+          ? `Rehacer edición (${appState.editRedoStack.length}) · Ctrl+Y`
+          : 'Nada que rehacer (Ctrl+Y)';
+      }
+    }
+
+    function clearEditHistory() {
+      appState.editUndoStack = [];
+      appState.editRedoStack = [];
+      appState.editShowAllTerrains = false;
+      updateEditToolbarUI();
+    }
+
+    function updateSwapBanner() {
+      if (typeof document === 'undefined') return;
+      const banner = document.getElementById('swapBanner');
+      const textEl = document.getElementById('swapBannerText');
+      if (!banner) return;
+      if (appState.swapHexId === null || !appState.currentBoard) {
+        banner.style.display = 'none';
+        return;
+      }
+      const board = appState.currentBoard;
+      const hex = board.hexes[appState.swapHexId];
+      const res = board.resourceAssignment[appState.swapHexId];
+      const num = board.numberAssignment[appState.swapHexId];
+      const meta = RESOURCE_META[res] || { icon: '⬡', terrain: res || 'Hex' };
+      const numPart = num ? ` (${formatNumberToken(num, board.template)})` : '';
+      const coordPart = hex ? ` [${hex.q}, ${hex.r}]` : '';
+      if (textEl) {
+        textEl.textContent = `🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con ${meta.icon} ${meta.terrain}${numPart}${coordPart}.`;
+      }
+      banner.style.display = 'flex';
+    }
+
+    function cancelSwapMode() {
+      const wasSwapping = appState.swapHexId !== null;
+      appState.swapHexId = null;
+      if (wasSwapping) {
+        appState.selectedHexId = null;
+        updateSwapBanner();
+        renderCurrentBoard();
+      } else {
+        updateSwapBanner();
+      }
+      return wasSwapping;
+    }
+
+    function refreshEditModalIfOpen() {
+      if (typeof document === 'undefined') return;
+      const modal = document.getElementById('editModal');
+      if (modal && modal.style.display === 'block' && appState.selectedHexId !== null && appState.currentBoard) {
+        openEditModal(appState.selectedHexId, { focus: false });
+      }
+    }
+
+    function applyBoardMutation(mutatorFn) {
+      const board = appState.currentBoard;
+      if (!board) return false;
+      const before = captureEditSnapshot(board);
+      const res = mutatorFn(board);
+      if (res === false) return false;
+      const sameRes = before.res.length === board.resourceAssignment.length && before.res.every((v, i) => v === board.resourceAssignment[i]);
+      const sameNum = before.num.length === board.numberAssignment.length && before.num.every((v, i) => v === board.numberAssignment[i]);
+      const sameRobber = before.robberHexId === board.robberHexId;
+      if (sameRes && sameNum && sameRobber) return false;
+
+      appState.editUndoStack.push(before);
+      if (appState.editUndoStack.length > MAX_EDIT_HISTORY) appState.editUndoStack.shift();
+      appState.editRedoStack = [];
+      board.isEdited = true;
+      recomputeBoardAfterEdit(board);
+      updateEditToolbarUI();
+      renderCurrentBoard();
+      if (_onBoardEdited) _onBoardEdited(board);
+      return true;
+    }
+
+    function undoBoardEdit() {
+      const board = appState.currentBoard;
+      if (!board || appState.editUndoStack.length === 0) return false;
+      appState.editRedoStack.push(captureEditSnapshot(board));
+      const prev = appState.editUndoStack.pop();
+      restoreEditSnapshot(board, prev);
+      recomputeBoardAfterEdit(board);
+      updateEditToolbarUI();
+      renderCurrentBoard();
+      refreshEditModalIfOpen();
+      if (_onBoardEdited) _onBoardEdited(board);
+      return true;
+    }
+
+    function redoBoardEdit() {
+      const board = appState.currentBoard;
+      if (!board || appState.editRedoStack.length === 0) return false;
+      appState.editUndoStack.push(captureEditSnapshot(board));
+      const next = appState.editRedoStack.pop();
+      restoreEditSnapshot(board, next);
+      recomputeBoardAfterEdit(board);
+      updateEditToolbarUI();
+      renderCurrentBoard();
+      refreshEditModalIfOpen();
+      if (_onBoardEdited) _onBoardEdited(board);
+      return true;
+    }
+
+    function handleBoardHexClick(hexId) {
+      if (!appState.currentBoard) return;
+
+      if (appState.swapHexId !== null) {
+        if (appState.swapHexId === hexId) {
+          cancelSwapMode();
+          showToast('Intercambio cancelado.', 'info', 1800);
+          return;
+        }
+        const fromId = appState.swapHexId;
+        appState.swapHexId = null;
+        appState.selectedHexId = null;
+        updateSwapBanner();
+        const swapped = applyBoardMutation(b => {
+          const r1 = b.resourceAssignment[fromId];
+          const n1 = b.numberAssignment[fromId];
+          b.resourceAssignment[fromId] = b.resourceAssignment[hexId];
+          b.numberAssignment[fromId] = b.numberAssignment[hexId];
+          b.resourceAssignment[hexId] = r1;
+          b.numberAssignment[hexId] = n1;
+          if (b.robberHexId === fromId) b.robberHexId = hexId;
+          else if (b.robberHexId === hexId) b.robberHexId = fromId;
+        });
+        if (swapped) showToast('🔀 Hexágonos intercambiados.', 'ok', 2000);
+        return;
+      }
+
+      if (appState.activeEditMode) {
+        appState.selectedHexId = hexId;
+        openEditModal(hexId);
+        renderCurrentBoard();
+      }
+    }
+
+    function openEditModal(hexId, { focus = true } = {}) {
+      if (typeof document === 'undefined' || !appState.currentBoard) return;
+      const board = appState.currentBoard;
+      const hex = board.hexes[hexId];
+      if (!hex) return;
+
+      const modal = document.getElementById('editModal');
+      const titleEl = document.getElementById('editModalTitle');
+      const terrainGrid = document.getElementById('terrainEditGrid');
+      const numberGrid = document.getElementById('numberEditGrid');
+      const toggleAllBtn = document.getElementById('btnToggleAllTerrains');
+
+      const curRes = board.resourceAssignment[hexId];
+      const curNum = board.numberAssignment[hexId];
+      const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
+
+      if (titleEl) {
+        titleEl.textContent = `Editar Hex (${hex.q}, ${hex.r})`;
+      }
+
+      const filteredTerrains = getTemplateTerrains(board);
+      const terrainsToShow = appState.editShowAllTerrains ? ALL_EDIT_TERRAINS : filteredTerrains;
+      const curResMatch = curRes === 'lake2' ? 'lake' : curRes;
+
+      terrainGrid.innerHTML = terrainsToShow.map(t => {
+        const activeCls = t === curResMatch ? ' class="active"' : '';
+        return `<button type="button" data-edit-res="${t}"${activeCls}>${RESOURCE_META[t].icon} ${RESOURCE_META[t].terrain}</button>`;
+      }).join('');
+
+      if (toggleAllBtn) {
+        if (filteredTerrains.length >= ALL_EDIT_TERRAINS.length) {
+          toggleAllBtn.style.display = 'none';
+        } else {
+          toggleAllBtn.style.display = 'block';
+          toggleAllBtn.textContent = appState.editShowAllTerrains
+            ? `Mostrar solo del escenario (${filteredTerrains.length})`
+            : `Mostrar todos los terrenos (${ALL_EDIT_TERRAINS.length})`;
+          toggleAllBtn.onclick = () => {
+            appState.editShowAllTerrains = !appState.editShowAllTerrains;
+            openEditModal(hexId, { focus: false });
+          };
+        }
+      }
+
+      const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, null];
+      numberGrid.innerHTML = numbers.map(n => {
+        const key = n === null ? 'none' : String(n);
+        const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
+        const disabledAttr = (isNoNumTerrain && n !== null) ? ' disabled title="Este terreno no lleva ficha numérica"' : '';
+        const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
+        const classAttr = classes ? ` class="${classes}"` : '';
+        const label = n === null ? 'Sin n°' : formatNumberToken(n, board.template);
+        return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
+      }).join('');
+
+      modal.style.display = 'block';
+
+      terrainGrid.querySelectorAll('[data-edit-res]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const nextRes = btn.dataset.editRes;
+          applyBoardMutation(b => {
+            b.resourceAssignment[hexId] = nextRes;
+            if (NO_NUMBER_TYPES.has(nextRes)) b.numberAssignment[hexId] = null;
+          });
+          openEditModal(hexId, { focus: false });
+        });
+      });
+
+      numberGrid.querySelectorAll('[data-edit-num]:not([disabled])').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.editNum;
+          applyBoardMutation(b => {
+            b.numberAssignment[hexId] = val === 'none' ? null : parseInt(val, 10);
+          });
+          openEditModal(hexId, { focus: false });
+        });
+      });
+
+      const robberBtn = document.getElementById('btnMoveRobber');
+      if (robberBtn) {
+        const isHere = board.robberHexId === hexId;
+        robberBtn.textContent = isHere ? '🥷 Ladrón aquí ✓' : '🥷 Mover Ladrón';
+        robberBtn.onclick = () => {
+          applyBoardMutation(b => { b.robberHexId = hexId; });
+          openEditModal(hexId, { focus: false });
+        };
+      }
+
+      const swapBtn = document.getElementById('btnStartSwap');
+      if (swapBtn) {
+        swapBtn.onclick = () => {
+          appState.swapHexId = hexId;
+          closeEditModal();
+          updateSwapBanner();
+          renderCurrentBoard();
+        };
+      }
+
+      if (focus) {
+        const focusTarget = terrainGrid.querySelector('button.active') || terrainGrid.querySelector('button') || modal;
+        if (focusTarget && typeof focusTarget.focus === 'function') {
+          focusTarget.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    function closeEditModal({ restoreFocus = false } = {}) {
+      if (typeof document === 'undefined') return;
+      const modal = document.getElementById('editModal');
+      const wasOpen = modal && modal.style.display === 'block';
+      if (modal) modal.style.display = 'none';
+      if (restoreFocus && wasOpen) {
+        const toggleBtn = document.getElementById('btnToggleEdit');
+        if (toggleBtn && typeof toggleBtn.focus === 'function') {
+          toggleBtn.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    function initBoardEditor({ onBoardEdited } = {}) {
+      _onBoardEdited = onBoardEdited || null;
+
+      document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
+        closeEditModal({ restoreFocus: true });
+        appState.selectedHexId = null;
+        renderCurrentBoard();
+      });
+
+      document.getElementById('btnUndoEdit')?.addEventListener('click', () => {
+        undoBoardEdit();
+      });
+
+      document.getElementById('btnRedoEdit')?.addEventListener('click', () => {
+        redoBoardEdit();
+      });
+
+      document.getElementById('btnCancelSwap')?.addEventListener('click', () => {
+        cancelSwapMode();
+        showToast('Intercambio cancelado.', 'info', 1800);
+      });
+
+      document.getElementById('btnToggleEdit')?.addEventListener('click', (e) => {
+        appState.activeEditMode = !appState.activeEditMode;
+        e.currentTarget.classList.toggle('active', appState.activeEditMode);
+        if (!appState.activeEditMode) {
+          appState.selectedHexId = null;
+          cancelSwapMode();
+          closeEditModal();
+        }
+        renderCurrentBoard();
+      });
+
+      // Cerrar el modal al hacer clic fuera (excepto sobre otro hexágono o botones Deshacer/Rehacer)
+      document.addEventListener('click', (e) => {
+        const modal = document.getElementById('editModal');
+        if (!modal || modal.style.display !== 'block') return;
+        if (e.target.closest('#editModal')) return;
+        if (e.target.closest('[data-hex-id]')) return;
+        if (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit')) return;
+        closeEditModal();
+        appState.selectedHexId = null;
+        renderCurrentBoard();
+      });
+
+      // Atajos de teclado: Esc (cerrar modal / cancelar intercambio / salir de edición) y Ctrl+Z / Ctrl+Y
+      window.addEventListener('keydown', (e) => {
+        const mapgenView = document.getElementById('view-mapgen');
+        if (mapgenView && mapgenView.style.display === 'none') return;
+
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable);
+
+        if (e.key === 'Escape') {
+          const modal = document.getElementById('editModal');
+          if (modal && modal.style.display === 'block') {
+            e.preventDefault();
+            closeEditModal({ restoreFocus: true });
+            appState.selectedHexId = null;
+            renderCurrentBoard();
+          } else if (appState.swapHexId !== null) {
+            e.preventDefault();
+            cancelSwapMode();
+            showToast('Intercambio cancelado.', 'info', 1800);
+          } else if (appState.activeEditMode) {
+            e.preventDefault();
+            appState.activeEditMode = false;
+            appState.selectedHexId = null;
+            document.getElementById('btnToggleEdit')?.classList.remove('active');
+            renderCurrentBoard();
+          }
+          return;
+        }
+
+        if (isEditable) return;
+
+        const mod = e.ctrlKey || e.metaKey;
+        const key = e.key ? e.key.toLowerCase() : '';
+        if (mod && key === 'z' && !e.shiftKey) {
+          if (appState.editUndoStack.length > 0) {
+            e.preventDefault();
+            undoBoardEdit();
+          }
+        } else if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+          if (appState.editRedoStack.length > 0) {
+            e.preventDefault();
+            redoBoardEdit();
+          }
+        }
+      });
+
+      updateEditToolbarUI();
+    }
+
     // >>> MODULE: src/ui/mapgen.js
     // ============================================================
     // INTERFAZ DEL GENERADOR DE MAPAS Y CONTROLES DE ESCENARIO
     // ============================================================
 
     const GEN_PREFS_KEY = 'catan_gen_prefs';
+    const RECENT_MAPS_KEY = 'catan_recent_maps';
+    const MAX_RECENT_MAPS = 12;
+
+    async function loadRecentMaps() {
+      const saved = await loadKey(RECENT_MAPS_KEY, []);
+      if (Array.isArray(saved)) {
+        appState.recentMaps = saved
+          .filter(it => it && typeof it.shareSeed === 'string' && it.shareSeed.trim())
+          .slice(0, MAX_RECENT_MAPS);
+      } else {
+        appState.recentMaps = [];
+      }
+      renderRecentMaps();
+    }
+
+    function recordRecentMap(board) {
+      if (!board || !board.shareSeed) return;
+      const entry = {
+        shareSeed: board.shareSeed,
+        baseSeed: board.seed || extractBaseSeed(board.shareSeed),
+        templateId: board.templateId || (board.template && board.template.id) || '',
+        label: (board.template && board.template.label) || board.templateId || 'Mapa',
+        ts: Date.now()
+      };
+      appState.recentMaps = [
+        entry,
+        ...appState.recentMaps.filter(it => it.shareSeed !== entry.shareSeed)
+      ].slice(0, MAX_RECENT_MAPS);
+      saveKey(RECENT_MAPS_KEY, appState.recentMaps, { silent: true });
+      renderRecentMaps();
+    }
+
+    function clearRecentMaps() {
+      appState.recentMaps = [];
+      saveKey(RECENT_MAPS_KEY, [], { silent: true });
+      renderRecentMaps();
+    }
+
+    function formatRecentTime(ts) {
+      if (!ts) return '';
+      try {
+        const d = new Date(ts);
+        const now = new Date();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+        if (sameDay) return `${hh}:${mm}`;
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hh}:${mm}`;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function renderRecentMaps() {
+      if (typeof document === 'undefined') return;
+      const countEl = document.getElementById('recentMapsCount');
+      const listEl = document.getElementById('recentMapsList');
+      const clearBtn = document.getElementById('btnClearRecentMaps');
+      const list = appState.recentMaps || [];
+      if (countEl) countEl.textContent = String(list.length);
+      if (clearBtn) clearBtn.style.display = list.length > 0 ? 'inline-block' : 'none';
+      if (!listEl) return;
+
+      if (list.length === 0) {
+        listEl.innerHTML = '<div class="recent-empty">Aún no hay mapas en el historial.</div>';
+        return;
+      }
+      const curShare = appState.currentBoard?.shareSeed || '';
+      listEl.innerHTML = list.map((it, idx) => {
+        const isCur = it.shareSeed === curShare;
+        const shortSeed = it.baseSeed || extractBaseSeed(it.shareSeed);
+        const timeStr = formatRecentTime(it.ts);
+        return `<button type="button" class="recent-item${isCur ? ' active' : ''}" data-recent-idx="${idx}" title="Cargar ${escapeHtml(it.shareSeed)}">
+          <span class="recent-label">${escapeHtml(it.label)}</span>
+          <span class="recent-meta"><code>${escapeHtml(shortSeed)}</code>${timeStr ? ` · ${escapeHtml(timeStr)}` : ''}</span>
+        </button>`;
+      }).join('');
+
+      listEl.querySelectorAll('[data-recent-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.recentIdx, 10);
+          const item = appState.recentMaps[idx];
+          if (item && item.shareSeed) applySeedInput(item.shareSeed);
+        });
+      });
+    }
+
+    function updateSidebarSummaries() {
+      if (typeof document === 'undefined') return;
+      const opts = getOpts();
+
+      // Resumen dinámico de Módulos y Puertos
+      const ckVis = document.getElementById('ckModuleContainer')?.style.display !== 'none';
+      const fishVis = document.getElementById('fishermenModuleContainer')?.style.display !== 'none';
+      const portVis = document.getElementById('portPlacementContainer')?.style.display !== 'none';
+      const modulesDetails = document.getElementById('modulesDetails');
+      if (modulesDetails) {
+        modulesDetails.style.display = (ckVis || fishVis || portVis) ? 'block' : 'none';
+      }
+      const modulesMeta = document.getElementById('modulesSummaryMeta');
+      if (modulesMeta) {
+        const parts = [];
+        if (ckVis && opts.citiesAndKnights) parts.push('C&K');
+        if (fishVis && opts.fishermenMode && opts.fishermenMode !== 'none') parts.push('Pescadores');
+        if (portVis) {
+          const tpl = BOARD_TEMPLATES[currentTemplateId()];
+          const isFree = tpl && tpl.family === 'nuevomundo';
+          const pMode = isFree ? 'random' : (opts.portPlacementMode || 'official');
+          parts.push(pMode === 'random' ? (tpl && tpl.framePortLayout ? 'Piezas barajadas' : 'Puertos aleatorios') : 'Puertos oficiales');
+        }
+        modulesMeta.textContent = parts.join(' · ');
+      }
+
+      // Resumen dinámico de Variantes M&B y Mini-expansiones
+      const variantsMeta = document.getElementById('variantsSummaryMeta');
+      if (variantsMeta) {
+        const activeVariants = [
+          opts.entreAmigos,
+          opts.harbormaster,
+          opts.friendlyRobber,
+          opts.eventCards,
+          opts.catanForTwo,
+          opts.helpersOfCatan
+        ].filter(Boolean).length;
+        variantsMeta.textContent = activeVariants > 0 ? `${activeVariants} activa${activeVariants === 1 ? '' : 's'}` : '';
+      }
+
+      // Resumen dinámico de Restricciones avanzadas
+      const restrMeta = document.getElementById('restrictionsSummaryMeta');
+      if (restrMeta) {
+        const activePreset = (typeof document.querySelector === 'function')
+          ? document.querySelector('#presetSeg button.active')
+          : null;
+        const presetTxt = activePreset && typeof activePreset.textContent === 'string' ? activePreset.textContent.trim() : '';
+        restrMeta.textContent = presetTxt || 'Personalizado';
+      }
+    }
+
+    function setActiveTopTab(tab) {
+      if (typeof document === 'undefined') return;
+      document.querySelectorAll('#topTabs button').forEach(b => {
+        const isActive = b.dataset.tab === tab;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      const mapgenEl = document.getElementById('view-mapgen');
+      const statsEl = document.getElementById('view-stats');
+      if (mapgenEl) mapgenEl.style.display = tab === 'mapgen' ? '' : 'none';
+      if (statsEl) statsEl.style.display = tab === 'stats' ? '' : 'none';
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
 
     function saveGeneratorPrefs() {
       const fam = FAMILIES[appState.currentFamilyIdx];
@@ -5846,36 +6081,6 @@
       return '<span class="badge low">Irregular</span>';
     }
 
-    function computeRobberHexId(board) {
-      if (board.template.noRobber || board.template.robberOffBoard) return null;
-      if (board.opts && board.opts.citiesAndKnights) {
-        // En 6.ª ed. de Ciudades y Caballeros, el ladrón inicia fuera del tablero (junto a la pista bárbara)
-        return null;
-      }
-      const fishermenActive =
-        board.template.autoFishermen === 'full' ||
-        (board.opts && board.opts.fishermenMode === 'full');
-      if (fishermenActive && board.fisheries && board.fisheries.length > 0) {
-        // En Pescadores de Catán (puro), el ladrón empieza fuera del tablero
-        return null;
-      }
-      if (board.robberHexCoord) {
-        const h = board.hexes.find(hx => hx.q === board.robberHexCoord.q && hx.r === board.robberHexCoord.r);
-        if (h) return h.id;
-      }
-      if (board.template.fixedRobber) {
-        const h = board.hexes.find(hx => hx.q === board.template.fixedRobber.q && hx.r === board.template.fixedRobber.r);
-        if (h) return h.id;
-        return null;
-      }
-      const deserts = board.hexes.filter(h => board.resourceAssignment[h.id] === 'desert');
-      if (deserts.length) return deserts[0].id;
-      const swamps = board.hexes.filter(h => board.resourceAssignment[h.id] === 'swamp');
-      if (swamps.length) return swamps[0].id;
-      const twelve = board.hexes.find(h => board.numberAssignment[h.id] === 12);
-      return twelve ? twelve.id : null;
-    }
-
     function countConnectedGroups(hexIds, adjacency) {
       const idSet = new Set(hexIds);
       const visited = new Set();
@@ -6040,12 +6245,21 @@
         const helperRows = HELPERS_OF_CATAN.map(h =>
           `<div style="margin:2px 0;"><b>${escapeHtml(h.name)}</b> <span style="opacity:.7">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`
         ).join('');
-        helpersBox = `<details style="margin-top:6px;font-size:11px;color:var(--ink-soft)"><summary style="cursor:pointer;font-weight:700;color:var(--ink)">🧑‍🤝‍🧑 Guía rápida: Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</summary><div style="margin-top:4px;padding:6px 8px;background:rgba(255,255,255,.45);border-radius:6px;line-height:1.35">${helperRows}</div></details>`;
+        helpersBox = `<div class="stats-helpers-block"><div style="font-weight:700;color:var(--ink);margin-bottom:3px;">🧑‍🤝‍🧑 Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</div>${helperRows}</div>`;
       }
-      const extraNotesHtml = extraNotes.length ? `<br><span style="font-size:11px;color:var(--ink-soft)">${extraNotes.join('<br>')}</span>` : '';
-      const fogStackLine = board.template.fogStackNote
-        ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
+      const prepParts = [];
+      if (board.template.fogStackNote) {
+        prepParts.push(`<div>🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</div>`);
+      }
+      if (extraNotes.length) {
+        prepParts.push(extraNotes.map(n => `<div>${n}</div>`).join(''));
+      }
+      if (helpersBox) prepParts.push(helpersBox);
+
+      const prepSectionHtml = prepParts.length
+        ? `<details class="stats-prep"><summary>📜 Preparación y notas del escenario (${prepParts.length})</summary><div class="stats-prep-body">${prepParts.join('')}</div></details>`
         : '';
+
       const portModeSuffix = board.ports && board.ports._isPrintedFrame
         ? (board.ports._isOfficialLayout ? ' (marco oficial)' : ' (piezas barajadas)')
         : (board.ports && board.ports._isOfficialLayout
@@ -6056,8 +6270,9 @@
       const statsEl = document.getElementById('statsBox');
       if (statsEl) {
         statsEl.innerHTML =
-          `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}${fogStackLine}${extraNotesHtml}${helpersBox}`;
+          `<div class="stats-summary"><b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
       }
+      updateSidebarSummaries();
     }
 
     function onBoardEdited(board) {
@@ -6065,7 +6280,7 @@
       renderLegend(board);
     }
 
-    function doGenerate(customSeed) {
+    function doGenerate(customSeed, { skipHistory = false } = {}) {
       const opts = getOpts();
       const tplId = currentTemplateId();
       const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
@@ -6100,6 +6315,7 @@
       renderCurrentBoard();
       renderBoardStats(board);
       renderLegend(board);
+      if (!skipHistory) recordRecentMap(board);
       return true;
     }
 
@@ -6225,11 +6441,9 @@
         return;
       }
 
-      document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mapgen'));
-      document.getElementById('view-mapgen').style.display = '';
-      document.getElementById('view-stats').style.display = 'none';
+      setActiveTopTab('mapgen');
 
-      doGenerate(snap.seed);
+      doGenerate(snap.seed, { skipHistory: true });
       const title = label ? ` (${label})` : '';
       if (!appState.currentBoard || appState.currentBoard.templateId !== snap.templateId) {
         showToast('❌ No se pudo regenerar el mapa de esta partida.', 'error');
@@ -6275,6 +6489,7 @@
         });
         btn.classList.toggle('active', matches);
       });
+      updateSidebarSummaries();
     }
 
     function initMapgenListeners({ onSwitchStatsSub } = {}) {
@@ -6289,18 +6504,7 @@
         const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.shareSeed || appState.currentBoard?.seed || '';
         if (!seed) return;
         try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(seed);
-          } else {
-            const ta = document.createElement('textarea');
-            ta.value = seed;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-          }
+          await copyTextToClipboard(seed);
           if (appState.currentBoard && appState.currentBoard.isEdited) {
             showToast(`📋 Semilla copiada: ${seed} · ⚠️ Mapa editado a mano: la semilla regenera el mapa original sin tus ediciones.`, 'warn', 5500);
           } else {
@@ -6308,6 +6512,62 @@
           }
         } catch (err) {
           showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
+        }
+      });
+
+      document.getElementById('btnCopyLink')?.addEventListener('click', async () => {
+        const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.shareSeed || appState.currentBoard?.seed || '';
+        if (!seed) return;
+        const baseHref = (window.location && window.location.href ? window.location.href.split('#')[0] : '');
+        const shareUrl = `${baseHref}#seed=${encodeURIComponent(seed)}`;
+        try {
+          await copyTextToClipboard(shareUrl);
+          if (appState.currentBoard && appState.currentBoard.isEdited) {
+            showToast('🔗 Enlace copiado · ⚠️ Mapa editado a mano: el enlace regenera el mapa base sin tus ediciones.', 'warn', 5500);
+          } else {
+            showToast('🔗 Enlace directo copiado (incluye escenario y opciones).', 'ok', 2800);
+          }
+        } catch (err) {
+          showToast(`No se pudo copiar el enlace. Usa #seed=${seed}`, 'warn', 4000);
+        }
+      });
+
+      document.getElementById('btnClearRecentMaps')?.addEventListener('click', () => {
+        clearRecentMaps();
+        showToast('🕘 Historial de mapas recientes limpiado.', 'info', 2200);
+      });
+
+      // Atajos de teclado del generador y capas (G, H, P, E, +, -, 0)
+      window.addEventListener('keydown', (e) => {
+        const mapgenView = document.getElementById('view-mapgen');
+        if (mapgenView && mapgenView.style.display === 'none') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)) return;
+
+        const k = e.key ? e.key.toLowerCase() : '';
+        if (k === 'g') {
+          e.preventDefault();
+          triggerRandomGenerate();
+        } else if (k === 'h') {
+          e.preventDefault();
+          document.getElementById('btnToggleHeatmap')?.click();
+        } else if (k === 'p') {
+          e.preventDefault();
+          document.getElementById('btnTogglePips')?.click();
+        } else if (k === 'e') {
+          e.preventDefault();
+          document.getElementById('btnToggleEdit')?.click();
+        } else if (k === '+' || k === '=') {
+          e.preventDefault();
+          document.getElementById('btnZoomIn')?.click();
+        } else if (k === '-' || k === '_') {
+          e.preventDefault();
+          document.getElementById('btnZoomOut')?.click();
+        } else if (k === '0') {
+          e.preventDefault();
+          document.getElementById('btnResetView')?.click();
         }
       });
 
@@ -6367,11 +6627,7 @@
         const tplId = currentTemplateId();
         const tpl = BOARD_TEMPLATES[tplId];
 
-        document.querySelectorAll('#topTabs button').forEach(b => b.classList.remove('active'));
-        const statsTabBtn = document.querySelector('#topTabs button[data-tab="stats"]');
-        if (statsTabBtn) statsTabBtn.classList.add('active');
-        document.getElementById('view-mapgen').style.display = 'none';
-        document.getElementById('view-stats').style.display = '';
+        setActiveTopTab('stats');
 
         appState.pendingBoardSnapshot = makeBoardSnapshot(appState.currentBoard, seed);
         appState.editingGameId = null;
@@ -6435,11 +6691,7 @@
 
       document.querySelectorAll('#topTabs button').forEach(btn => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('#topTabs button').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          const tab = btn.dataset.tab;
-          document.getElementById('view-mapgen').style.display = tab === 'mapgen' ? '' : 'none';
-          document.getElementById('view-stats').style.display = tab === 'stats' ? '' : 'none';
+          setActiveTopTab(btn.dataset.tab);
         });
       });
     }
@@ -7577,7 +7829,11 @@
     }
 
     function switchStatsSub(sub) {
-      document.querySelectorAll('#statsSubnav button').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      document.querySelectorAll('#statsSubnav button').forEach(b => {
+        const active = b.dataset.sub === sub;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
       ['players', 'groups', 'newgame', 'history', 'stats', 'backup'].forEach(s => {
         document.getElementById('sub-' + s).style.display = s === sub ? '' : 'none';
       });
@@ -7638,6 +7894,7 @@
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }
         await loadGeneratorPrefs();
+        await loadRecentMaps();
         renderExpansionSeg();
         renderFamilySeg();
         renderPlayerCountSeg();
@@ -7645,7 +7902,8 @@
         renderPortPlacementSeg();
         renderCkModule();
         renderVariantsModule();
-        setupInteractiveControls({ onBoardEdited, onToast: showToast });
+        setupInteractiveControls({ onHexClick: handleBoardHexClick });
+        initBoardEditor({ onBoardEdited });
         initMapgenListeners({ onSwitchStatsSub: switchStatsSub });
         initStatsListeners();
         const initialHashSeed = getSeedFromUrlHash();

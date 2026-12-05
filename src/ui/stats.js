@@ -1136,7 +1136,11 @@ export function renderStatsAggView() {
 }
 
 export function switchStatsSub(sub) {
-  document.querySelectorAll('#statsSubnav button').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  document.querySelectorAll('#statsSubnav button').forEach(b => {
+    const active = b.dataset.sub === sub;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
   ['players', 'groups', 'newgame', 'history', 'stats', 'backup'].forEach(s => {
     document.getElementById('sub-' + s).style.display = s === sub ? '' : 'none';
   });

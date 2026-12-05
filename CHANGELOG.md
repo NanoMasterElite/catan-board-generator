@@ -2,6 +2,34 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Bloque C: Accesibilidad, Historial de Mapas Recientes, Atajos y Panel Ordenado (v57)
+- **Accesibilidad básica (`Generador CATAN V5.1.html`, `src/ui/boardEditor.js`, `src/ui/mapgen.js`, `src/ui/stats.js`):**
+  - Foco automático al abrir el modal de edición (`tabindex="-1"`, enfoca el botón activo del terreno y devuelve el foco a `#btnToggleEdit` al cerrar con `Esc` o `✕`).
+  - Roles ARIA semánticos (`role="tablist"`, `role="tab"`, `aria-selected`, `aria-controls`, `role="tabpanel"`) sincronizados en `#topTabs` y `#statsSubnav`.
+  - Estilos `:focus-visible` dorados en botones, controles, switches y desplegables `<summary>`.
+- **Atajos de teclado completos (`src/ui/mapgen.js`, `Generador CATAN V5.1.html`):**
+  - Añadidos `G` (nuevo mapa), `H` (mapa de calor), `P` (pips en intersecciones), `E` (modo edición), `+`/`-`/`0` (zoom y restablecer vista), respetando campos de texto y pestaña activa; mostrados en tooltips y pie de página.
+- **Historial de mapas recientes y enlace compartible (`src/state/appState.js`, `src/ui/mapgen.js`, `src/main.js`, `Generador CATAN V5.1.html`):**
+  - Nuevo desplegable **🕘 Mapas recientes** (`catan_recent_maps` en `localStorage`, últimos 12 mapas sin duplicados, clic para restaurar escenario + opciones + semilla y botón `Limpiar historial`).
+  - Nuevo botón `🔗` junto a `📋` para copiar el enlace directo (`#seed=...`) con escenario y opciones (con aviso si el mapa fue editado a mano).
+- **Panel lateral y cuadro de estadísticas más limpios (`Generador CATAN V5.1.html`, `src/ui/mapgen.js`):**
+  - Agrupación plegable **🎛️ Módulos y Puertos** con etiquetas de estado en vivo en los `<summary>` de Módulos, Variantes (`N activas`) y Restricciones (`Oficial / Equilibrado / Caótico / Personalizado`).
+  - `#statsBox` separado en **Resumen** (siempre visible) y desplegable **📜 Preparación y notas del escenario** (pilas boca abajo, notas de variantes y guía de Los 10 Ayudantes).
+- **Pruebas unitarias (`tests/edit.test.js`):** ampliadas para cubrir historial reciente (deduplicación y tope 12), separación Resumen/Preparación y manejo de foco del modal.
+
+## [2026-12-05] - Refactorización Modular del Motor y Editor (v57 — sin cambios en semillas)
+- **División de `src/engine/solver.js` (1,594 → ~880 líneas):**
+  - Extraído `src/engine/ports.js` (~530 líneas: puertos oficiales, piezas físicas impresas del marco y patrones aleatorios).
+  - Extraído `src/engine/fisheries.js` (~215 líneas: colocación de caladeros en muescas "V").
+  - Movidas `shuffle`, `poolFromCounts` y `poolFromSequence` a `src/config/constants.js` para mantener un grafo de dependencias acíclico.
+- **Lógica de ladrón movida al motor (`src/engine/solver.js`, `src/ui/mapgen.js`):**
+  - `computeRobberHexId` pasa de `ui/mapgen.js` al motor (`solver.js`) y `generateBoard` ya devuelve `robberHexId`, `templateId` y `opts` calculados directamente, cubiertos por pruebas unitarias en `tests/edit.test.js`.
+- **Extracción de `src/ui/boardEditor.js` desde `src/renderer/svg.js` (1,199 → ~795 líneas):**
+  - `svg.js` queda enfocado en renderizado SVG puro, pan/zoom, pellizco, tooltips y capas; toda la edición manual (modal filtrado, historial Deshacer/Rehacer, modo Intercambiar y atajos `Esc`/`Ctrl+Z`/`Ctrl+Y`) vive ahora en `src/ui/boardEditor.js`.
+- **Bundler y normalización de repositorio (`scripts/build.js`, `.gitattributes`, `README.md`):**
+  - `MODULE_ORDER` actualizado a 18 módulos en orden topológico estricto; añadido `.gitattributes` con `* text=auto eol=lf` para evitar avisos CRLF/LF en Windows.
+  - Verificadas las 46/46 huellas deterministas `v57` (43/43 plantillas) sin ninguna alteración de salida.
+
 ## [2026-12-05] - Bloque B: Edición Manual Inteligente, Validación en Vivo, Deshacer/Rehacer y Correcciones Navegantes (v57)
 - **Validación de reglas y recálculo en vivo tras editar (`src/engine/solver.js`, `src/renderer/svg.js`, `src/ui/mapgen.js`):**
   - Nuevo `evaluateBoardRules(board)`: recalcula `pipScore` (equilibrio de intersecciones) y valida todas las reglas activas tras cada cambio manual (`6/8` adyacentes, recursos iguales juntos, números iguales juntos, `2/12` adyacentes, mismo número en igual recurso y `6/8` en Río Aurífero).

@@ -11,8 +11,8 @@ Un generador avanzado, determinista y 100 % offline de mapas para el juego de me
 * **Generación Procedimental Justa (CSP):** Evita concentraciones desbalanceadas de recursos o números rojos (6 y 8) adyacentes con ajustes rápidos (*Oficial / Equilibrado / Caótico*) y restricciones avanzadas personalizables.
 * **43 Plantillas Oficiales 6.ª Ed.:** Marcos hexagonales exactos, metas de Puntos de Victoria dinámicas, caladeros de pesca en muescas "V" de 2 hexágonos, ubicación oficial de puertos o aleatoria por patrones, e islotes/regiones variables.
 * **Renderizado SVG por Capas e Interactivo:** Marco físico del tablero con piezas tipo rompecabezas en las 43 plantillas (costa arenosa en Básico/M&B, mar abierto en Navegantes y pistas de misión en Exploradores y Piratas), zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre fluido 1:1, vista optimizada para móvil, mapa de calor, pips por intersección y resaltado desde la leyenda.
-* **Semillas Autocontenidas y Deterministas:** Cada mapa genera una semilla compartible (ej. `CATAN-57-XXXX:desierto4:3r`) que incluye escenario, número de jugadores y opciones (compatible con semillas antiguas y enlaces `#seed=...`), con botón de copiado rápido compatible con `file://`.
-* **Edición Manual con Validación en Vivo y Deshacer/Rehacer:** Permite cambiar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas e insignia `✏️ Editado`.
+* **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Cada mapa genera una semilla compartible (ej. `CATAN-57-XXXX:desierto4:3r`) que incluye escenario, jugadores y opciones, con botones para copiar semilla (`📋`) o enlace directo (`🔗 #seed=...`), historial persistente de los últimos 12 mapas generados (`🕘 Mapas recientes`) y compatibilidad con semillas antiguas.
+* **Edición Manual, Atajos y Accesibilidad:** Permite editar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas, atajos rápidos (`G`, `H`, `P`, `E`, `+`/`-`/`0`), foco accesible en modal, roles `tablist` y `:focus-visible`.
 * **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones en `localStorage`, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
 * **Registro de Partidas y Estadísticas:** Persistencia local en `localStorage` con jugadores, grupos, tabla de puntuación con columna de jugador fija (*sticky*), fotos de tablero (*snapshots*), migraciones automáticas y respaldos JSON.
 
@@ -45,7 +45,9 @@ catan-board-generator/
 │   ├── state/appState.js           # Estado compartido de UI y sesión
 │   ├── engine/
 │   │   ├── geometry.js             # Coordenadas axiales, adyacencia y marcos
-│   │   └── solver.js               # Motor CSP, puertos oficiales/patrones, caladeros y validación
+│   │   ├── ports.js                # Puertos oficiales, piezas impresas del marco y patrones
+│   │   ├── fisheries.js            # Caladeros de pesca en muescas "V"
+│   │   └── solver.js               # Motor CSP, ladrón inicial, validación y generación
 │   ├── templates/
 │   │   ├── base.js                 # Catán Básico (3–4 y 5–6 jugadores)
 │   │   ├── seafarers.js            # Navegantes 6.ª ed. (Escenarios 1–9)
@@ -53,9 +55,10 @@ catan-board-generator/
 │   │   ├── explorers_pirates.js    # Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–6j)
 │   │   ├── normalize.js            # Normalización de regiones
 │   │   └── index.js                # Registro unificado BOARD_TEMPLATES (43 plantillas)
-│   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), zoom/pan y edición
+│   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), zoom/pan y tooltips
 │   ├── storage/persistence.js      # localStorage, migraciones y respaldos JSON
 │   ├── ui/
+│   │   ├── boardEditor.js          # Edición manual, historial Deshacer/Rehacer, modal e intercambio
 │   │   ├── mapgen.js               # Controles del generador de mapas y leyenda
 │   │   └── stats.js                # Jugadores, grupos, partidas y estadísticas
 │   └── main.js                     # Autodiagnóstico e inicialización
