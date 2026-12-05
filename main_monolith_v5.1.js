@@ -174,8 +174,38 @@
     const HEX_FILL_HEX = { wood: '#2F5233', brick: '#A6541D', sheep: '#8FAE68', wheat: '#D9A62E', ore: '#6B7280', desert: '#DCC898', gold: '#B8860B', castle: '#6E6875', lake: '#185A74', lake2: '#185A74', swamp: '#5E6B4E', oasis: '#B3984C', quarry: '#8A7E72', glassworks: '#507A7E', fog: '#4A5568', fogParrot: '#2D6A4F', fogGoose: '#9A5B13', council: '#1B6B7A', water: '#1B5A70' };
     const HEX_FILL_LIGHT = { wood: '#4A7350', brick: '#C97A3E', sheep: '#ABC989', wheat: '#EFC658', ore: '#9298A2', desert: '#EEDFB8', gold: '#D4AF37', castle: '#8F8894', lake: '#2A7A9E', lake2: '#2A7A9E', swamp: '#7A8C66', oasis: '#CFB56E', quarry: '#A4998E', glassworks: '#6E9BA0', fog: '#718096', fogParrot: '#52B788', fogGoose: '#E69F4E', council: '#38A3B5', water: '#2C7A94' };
 
-    const ZOOM_MIN = 0.85;
-    const ZOOM_MAX = 1.75;
+    const ZOOM_MIN = 0.65;
+    const ZOOM_MAX = 2.5;
+
+    const RESTRICTION_PRESETS = {
+      official: {
+        optNoSameAdjacent: false,
+        optNoRedAdjacent: true,
+        optNoSameNumber: false,
+        optNoSameResourceNumber: false,
+        optNoTwoTwelveAdjacent: false,
+        optPipBalance: false,
+        optRandomPorts: true
+      },
+      balanced: {
+        optNoSameAdjacent: true,
+        optNoRedAdjacent: true,
+        optNoSameNumber: false,
+        optNoSameResourceNumber: false,
+        optNoTwoTwelveAdjacent: true,
+        optPipBalance: true,
+        optRandomPorts: true
+      },
+      chaotic: {
+        optNoSameAdjacent: false,
+        optNoRedAdjacent: false,
+        optNoSameNumber: false,
+        optNoSameResourceNumber: false,
+        optNoTwoTwelveAdjacent: false,
+        optPipBalance: false,
+        optRandomPorts: true
+      }
+    };
 
     const PLAYER_COLORS = ['#B33A3A', '#2E5C8A', '#E8DCC0', '#D97B29', '#3E7A45', '#6B4226', '#7A4B8A', '#33323A'];
     const SCHEMA_VERSION = 2;
@@ -2902,16 +2932,86 @@
       const viewport = document.getElementById('svgViewport');
       const tooltip = document.getElementById('hexTooltip');
 
+      function clientToSvgPoint(clientX, clientY) {
+        const svg = document.getElementById('catanSvg');
+        if (!svg || !svg.getScreenCTM) return null;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return null;
+        const pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        return pt.matrixTransform(ctm.inverse());
+      }
+
+      function getSvgPixelsPerUnit() {
+        const svg = document.getElementById('catanSvg');
+        const ctm = svg && svg.getScreenCTM ? svg.getScreenCTM() : null;
+        return (ctm && ctm.a > 0) ? ctm.a : 1;
+      }
+
+      function zoomAtClientPoint(targetZoom, clientX, clientY) {
+        const oldZoom = appState.viewState.zoom;
+        const newZoom = clampZoom(targetZoom);
+        if (newZoom === oldZoom) return;
+        const pt = clientToSvgPoint(clientX, clientY);
+        if (pt) {
+          const ratio = newZoom / oldZoom;
+          appState.viewState.panX = pt.x - (pt.x - appState.viewState.panX) * ratio;
+          appState.viewState.panY = pt.y - (pt.y - appState.viewState.panY) * ratio;
+        }
+        appState.viewState.zoom = newZoom;
+        updateViewportTransform();
+      }
+
+      function showHexTooltip(hexId, clientX, clientY) {
+        if (!appState.currentBoard) return;
+        const hex = appState.currentBoard.hexes[hexId];
+        if (!hex) return;
+        const res = appState.currentBoard.resourceAssignment[hexId];
+        const num = appState.currentBoard.numberAssignment[hexId];
+        const isRobber = appState.currentBoard.robberHexId === hexId;
+
+        const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
+        let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
+        if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
+        if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
+        html += `<span style="font-size:10px;opacity:.7">Axial: (${hex.q}, ${hex.r})</span>`;
+
+        tooltip.innerHTML = html;
+        tooltip.style.display = 'block';
+        const rect = viewport.getBoundingClientRect();
+        const tw = tooltip.offsetWidth || 160;
+        const th = tooltip.offsetHeight || 70;
+        let left = clientX - rect.left + 14;
+        let top = clientY - rect.top + 14;
+        if (left + tw + 16 > rect.width) left = Math.max(8, clientX - rect.left - tw - 18);
+        if (top + th + 16 > rect.height) top = Math.max(8, clientY - rect.top - th - 18);
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
+      }
+
       // Pointer Events: un mismo código para ratón, lápiz y pantallas táctiles.
-      // 1 dedo/ratón = arrastrar · 2 dedos = pellizcar para hacer zoom.
+      // 1 dedo/ratón = arrastrar (1:1 en unidades SVG) · 2 dedos = pellizcar centrado + pan.
       const activePointers = new Map();
+      let dragStartClient = { x: 0, y: 0 };
+      let dragStartPan = { x: 0, y: 0 };
+      let dragMoved = false;
       let pinchStartDist = 0;
       let pinchStartZoom = 1;
+      let pinchStartMidSvg = null;
+      let pinchStartPan = { x: 0, y: 0 };
+      let longPressTimer = null;
+      let longPressTriggered = false;
+
+      function clearLongPress() {
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+      }
 
       function beginDrag(x, y) {
         appState.viewState.isDragging = true;
-        appState.viewState.startX = x - appState.viewState.panX;
-        appState.viewState.startY = y - appState.viewState.panY;
+        dragStartClient = { x, y };
+        dragStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
+        dragMoved = false;
       }
 
       function pointerDistance() {
@@ -2919,16 +3019,37 @@
         return Math.hypot(a.x - b.x, a.y - b.y);
       }
 
+      function pointerMidpoint() {
+        const [a, b] = [...activePointers.values()];
+        return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+
       viewport.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activePointers.size === 1) {
+          longPressTriggered = false;
+          clearLongPress();
+          const hexGroup = e.target.closest('[data-hex-id]');
+          if (e.pointerType !== 'mouse' && hexGroup && !appState.activeEditMode && appState.swapHexId === null) {
+            const hexId = parseInt(hexGroup.dataset.hexId, 10);
+            const cx = e.clientX, cy = e.clientY;
+            longPressTimer = setTimeout(() => {
+              longPressTriggered = true;
+              appState.viewState.isDragging = false;
+              showHexTooltip(hexId, cx, cy);
+            }, 320);
+          }
           if (e.target.closest('.hex-group') && appState.activeEditMode) return;
           beginDrag(e.clientX, e.clientY);
         } else if (activePointers.size === 2) {
+          clearLongPress();
           appState.viewState.isDragging = false;
           pinchStartDist = pointerDistance();
           pinchStartZoom = appState.viewState.zoom;
+          const mid = pointerMidpoint();
+          pinchStartMidSvg = clientToSvgPoint(mid.x, mid.y);
+          pinchStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
           tooltip.style.display = 'none';
         }
       });
@@ -2937,17 +3058,34 @@
         if (!activePointers.has(e.pointerId)) return;
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activePointers.size >= 2 && pinchStartDist > 0) {
-          appState.viewState.zoom = clampZoom(pinchStartZoom * (pointerDistance() / pinchStartDist));
+          const newZoom = clampZoom(pinchStartZoom * (pointerDistance() / pinchStartDist));
+          const mid = pointerMidpoint();
+          const curMidSvg = clientToSvgPoint(mid.x, mid.y);
+          if (pinchStartMidSvg && curMidSvg) {
+            const ratio = newZoom / pinchStartZoom;
+            appState.viewState.panX = curMidSvg.x - (pinchStartMidSvg.x - pinchStartPan.x) * ratio;
+            appState.viewState.panY = curMidSvg.y - (pinchStartMidSvg.y - pinchStartPan.y) * ratio;
+          }
+          appState.viewState.zoom = newZoom;
           updateViewportTransform();
         } else if (appState.viewState.isDragging) {
-          appState.viewState.panX = e.clientX - appState.viewState.startX;
-          appState.viewState.panY = e.clientY - appState.viewState.startY;
+          const dxPx = e.clientX - dragStartClient.x;
+          const dyPx = e.clientY - dragStartClient.y;
+          if (Math.hypot(dxPx, dyPx) > 6) {
+            dragMoved = true;
+            clearLongPress();
+            tooltip.style.display = 'none';
+          }
+          const scale = getSvgPixelsPerUnit();
+          appState.viewState.panX = dragStartPan.x + dxPx / scale;
+          appState.viewState.panY = dragStartPan.y + dyPx / scale;
           updateViewportTransform();
         }
       });
 
       function endPointer(e) {
         if (!activePointers.has(e.pointerId)) return;
+        clearLongPress();
         activePointers.delete(e.pointerId);
         if (activePointers.size === 1) {
           // Al soltar un dedo del pellizco, se continúa arrastrando con el otro sin saltos.
@@ -2957,40 +3095,32 @@
         } else if (activePointers.size === 0) {
           pinchStartDist = 0;
           appState.viewState.isDragging = false;
+          if (e.pointerType !== 'mouse' && !dragMoved && !longPressTriggered && !appState.activeEditMode && appState.swapHexId === null) {
+            const hexGroup = e.target.closest ? e.target.closest('[data-hex-id]') : null;
+            if (hexGroup) {
+              showHexTooltip(parseInt(hexGroup.dataset.hexId, 10), e.clientX, e.clientY);
+            } else {
+              tooltip.style.display = 'none';
+            }
+          }
         }
       }
       window.addEventListener('pointerup', endPointer);
       window.addEventListener('pointercancel', endPointer);
 
-      // RANGO DE ZOOM ESTRICTAMENTE DELIMITADO (0.82x a 1.75x)
+      // Zoom con rueda centrado en el cursor (rango 0.65x a 2.5x)
       viewport.addEventListener('wheel', (e) => {
         e.preventDefault();
-        const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-        appState.viewState.zoom = clampZoom(appState.viewState.zoom * zoomFactor);
-        updateViewportTransform();
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.91;
+        zoomAtClientPoint(appState.viewState.zoom * zoomFactor, e.clientX, e.clientY);
       }, { passive: false });
 
-      // Hover & Tooltip
+      // Hover & Tooltip (ratón)
       viewport.addEventListener('mousemove', (e) => {
+        if (appState.viewState.isDragging) return;
         const hexGroup = e.target.closest('[data-hex-id]');
         if (hexGroup && appState.currentBoard) {
-          const hexId = parseInt(hexGroup.dataset.hexId, 10);
-          const hex = appState.currentBoard.hexes[hexId];
-          const res = appState.currentBoard.resourceAssignment[hexId];
-          const num = appState.currentBoard.numberAssignment[hexId];
-          const isRobber = appState.currentBoard.robberHexId === hexId;
-
-          const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
-          let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
-          if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
-          if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
-          html += `<span style="font-size:10px;opacity:.7">Axial: (${hex.q}, ${hex.r})</span>`;
-
-          tooltip.innerHTML = html;
-          tooltip.style.display = 'block';
-          const rect = viewport.getBoundingClientRect();
-          tooltip.style.left = (e.clientX - rect.left + 15) + 'px';
-          tooltip.style.top = (e.clientY - rect.top + 15) + 'px';
+          showHexTooltip(parseInt(hexGroup.dataset.hexId, 10), e.clientX, e.clientY);
         } else {
           tooltip.style.display = 'none';
         }
@@ -3024,8 +3154,13 @@
         }
       });
 
-      document.getElementById('btnZoomIn').addEventListener('click', () => { appState.viewState.zoom = clampZoom(appState.viewState.zoom * 1.15); updateViewportTransform(); });
-      document.getElementById('btnZoomOut').addEventListener('click', () => { appState.viewState.zoom = clampZoom(appState.viewState.zoom * 0.85); updateViewportTransform(); });
+      function zoomAtViewportCenter(factor) {
+        const rect = viewport.getBoundingClientRect();
+        zoomAtClientPoint(appState.viewState.zoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      }
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => zoomAtViewportCenter(1.18));
+      document.getElementById('btnZoomOut').addEventListener('click', () => zoomAtViewportCenter(0.85));
       document.getElementById('btnResetView').addEventListener('click', () => { appState.viewState.zoom = 1; appState.viewState.panX = 0; appState.viewState.panY = 0; updateViewportTransform(); });
 
       document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
@@ -3889,6 +4024,7 @@
       renderFishermenSeg();
       renderCkModule();
       renderVariantsModule();
+      syncPresetButtons();
 
       document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mapgen'));
       document.getElementById('view-mapgen').style.display = '';
@@ -3923,11 +4059,60 @@
       showToast(`🗺️ Mapa exacto restaurado${title}.`, 'ok');
     }
 
+    function syncPresetButtons() {
+      const seg = document.getElementById('presetSeg');
+      if (!seg) return;
+      seg.querySelectorAll('button[data-preset]').forEach(btn => {
+        const preset = RESTRICTION_PRESETS[btn.dataset.preset];
+        if (!preset) return;
+        const matches = Object.entries(preset).every(([id, expected]) => {
+          const el = document.getElementById(id);
+          return el ? !!el.checked === !!expected : true;
+        });
+        btn.classList.toggle('active', matches);
+      });
+    }
+
     function initMapgenListeners({ onSwitchStatsSub } = {}) {
       document.getElementById('btnGenerate').addEventListener('click', () => {
         const newSeed = generateRandomSeed();
         document.getElementById('seedInput').value = newSeed;
         doGenerate(newSeed);
+      });
+
+      document.getElementById('btnCopySeed')?.addEventListener('click', async () => {
+        const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.seed || '';
+        if (!seed) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(seed);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = seed;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2500);
+        } catch (err) {
+          showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
+        }
+      });
+
+      document.getElementById('presetSeg')?.querySelectorAll('button[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const preset = RESTRICTION_PRESETS[btn.dataset.preset];
+          if (!preset) return;
+          Object.entries(preset).forEach(([id, val]) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = !!val;
+          });
+          syncPresetButtons();
+          doGenerate();
+        });
       });
 
       document.getElementById('btnApplySeed').addEventListener('click', () => {
@@ -4026,8 +4211,12 @@
       });
 
       Object.keys(OPT_CHECKBOXES).forEach(id => {
-        document.getElementById(id)?.addEventListener('change', () => doGenerate());
+        document.getElementById(id)?.addEventListener('change', () => {
+          syncPresetButtons();
+          doGenerate();
+        });
       });
+      syncPresetButtons();
 
       document.querySelectorAll('#topTabs button').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -4321,7 +4510,7 @@
       </div>
       <div class="form-grid-2" style="margin-top:12px">
         <div><label>Escenario / Reglas Jugadas</label><select id="ngExpansion">${expansionOptions}</select></div>
-        <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-51-XXXX"></div>
+        <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-53-XXXX"></div>
       </div>
       <div class="form-grid-2" style="margin-top:12px">
         <div><label>Grupo (opcional)</label><select id="ngGroup"><option value="">— Elegir jugadores manualmente —</option>${groupOptions}</select></div>

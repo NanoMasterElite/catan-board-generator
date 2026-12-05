@@ -2,6 +2,18 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-04] - UX Bloque 1 (Experiencia Móvil, Zoom Centrado, Presets y Textos 6.ª Ed.)
+### Móvil y Navegación (`Generador CATAN V5.1.html`, `src/renderer/svg.js`)
+- **Tablero primero en móvil (`<=900px`):** `.board-col` se muestra arriba (`order: 1`) antes del panel de controles, con altura adaptable (`min(460px, 56vh)` en móvil y `min(620px, 68vh)` en escritorio) y `touch-action: none` para arrastrar y pellizcar el mapa sin pelear con el scroll.
+- **Tablero fijo en escritorio (`>900px`):** `.board-col` usa `position: sticky; top: 16px;` para ver el mapa en vivo mientras cambias opciones en el panel lateral.
+- **Zoom ampliado (`0.65x` a `2.5x`) y centrado en cursor/pellizco:** la rueda del ratón, el pellizco de 2 dedos y los botones `🔍+`/`🔍-` hacen zoom anclados al cursor, al punto medio táctil o al centro del visor usando `getScreenCTM().inverse()`, y el arrastre sigue al dedo/ratón 1:1 en unidades SVG.
+- **Tooltip táctil:** toque largo (`320 ms`) o toque simple (fuera de modo edición) sobre cualquier hexágono muestra sus datos (terreno, ficha, pips, ladrón y coordenadas) con ajuste automático para no salirse de pantalla.
+
+### Panel Compacto, Presets y Semilla (`src/ui/mapgen.js`, `src/config/constants.js`)
+- **Presets rápidos (`RESTRICTION_PRESETS`):** botones **Oficial / Equilibrado / Caótico** sincronizados con los 7 switches, que ahora viven dentro del desplegable **`⚙️ Restricciones avanzadas`**.
+- **Copiar semilla (`#btnCopySeed`):** botón `📋` junto al campo de semilla con copia al portapapeles (y fallback local para `file://`).
+- **Textos actualizados:** `<title>`, encabezado, footer, placeholders (`CATAN-53-XXXX`) y mayor contraste en `.toggle-row .hint` reflejan las 5 expansiones y 43 plantillas oficiales de 6.ª ed.
+
 ## [2026-12-04] - Fase 5 (Variantes de Mercaderes y Bárbaros + Los Ayudantes de Catán — 100% 6.ª Ed.)
 ### Respaldo previo
 - Se creó respaldo completo antes de la Fase 5 en `catan-backups/catan-v5.3-pre-fase5-2026-12-04.zip`.

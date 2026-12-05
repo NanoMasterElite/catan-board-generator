@@ -1,7 +1,7 @@
 // ============================================================
 // INTERFAZ DEL GENERADOR DE MAPAS Y CONTROLES DE ESCENARIO
 // ============================================================
-import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, generateRandomSeed, parseSeedVersion } from '../config/constants.js';
+import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, generateRandomSeed, parseSeedVersion } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
@@ -484,6 +484,7 @@ export function restoreBoardSnapshot(snap, label) {
   renderFishermenSeg();
   renderCkModule();
   renderVariantsModule();
+  syncPresetButtons();
 
   document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mapgen'));
   document.getElementById('view-mapgen').style.display = '';
@@ -518,11 +519,60 @@ export function restoreBoardSnapshot(snap, label) {
   showToast(`🗺️ Mapa exacto restaurado${title}.`, 'ok');
 }
 
+export function syncPresetButtons() {
+  const seg = document.getElementById('presetSeg');
+  if (!seg) return;
+  seg.querySelectorAll('button[data-preset]').forEach(btn => {
+    const preset = RESTRICTION_PRESETS[btn.dataset.preset];
+    if (!preset) return;
+    const matches = Object.entries(preset).every(([id, expected]) => {
+      const el = document.getElementById(id);
+      return el ? !!el.checked === !!expected : true;
+    });
+    btn.classList.toggle('active', matches);
+  });
+}
+
 export function initMapgenListeners({ onSwitchStatsSub } = {}) {
   document.getElementById('btnGenerate').addEventListener('click', () => {
     const newSeed = generateRandomSeed();
     document.getElementById('seedInput').value = newSeed;
     doGenerate(newSeed);
+  });
+
+  document.getElementById('btnCopySeed')?.addEventListener('click', async () => {
+    const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.seed || '';
+    if (!seed) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(seed);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = seed;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2500);
+    } catch (err) {
+      showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
+    }
+  });
+
+  document.getElementById('presetSeg')?.querySelectorAll('button[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const preset = RESTRICTION_PRESETS[btn.dataset.preset];
+      if (!preset) return;
+      Object.entries(preset).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = !!val;
+      });
+      syncPresetButtons();
+      doGenerate();
+    });
   });
 
   document.getElementById('btnApplySeed').addEventListener('click', () => {
@@ -621,8 +671,12 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
   });
 
   Object.keys(OPT_CHECKBOXES).forEach(id => {
-    document.getElementById(id)?.addEventListener('change', () => doGenerate());
+    document.getElementById(id)?.addEventListener('change', () => {
+      syncPresetButtons();
+      doGenerate();
+    });
   });
+  syncPresetButtons();
 
   document.querySelectorAll('#topTabs button').forEach(btn => {
     btn.addEventListener('click', () => {

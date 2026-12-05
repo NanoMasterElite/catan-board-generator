@@ -284,7 +284,7 @@ export function renderNewGameView() {
   </div>
   <div class="form-grid-2" style="margin-top:12px">
     <div><label>Escenario / Reglas Jugadas</label><select id="ngExpansion">${expansionOptions}</select></div>
-    <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-51-XXXX"></div>
+    <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-53-XXXX"></div>
   </div>
   <div class="form-grid-2" style="margin-top:12px">
     <div><label>Grupo (opcional)</label><select id="ngGroup"><option value="">— Elegir jugadores manualmente —</option>${groupOptions}</select></div>

@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Generador de Mapas de Catán V5.1 - Vista Previa Interactiva</title>
+  <title>Generador de Mapas de Catán (6.ª Ed.) — Vista Previa Interactiva</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
     href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap"
@@ -162,6 +162,9 @@
     .board-col {
       flex: 1 1 600px;
       min-width: 320px;
+      position: sticky;
+      top: 16px;
+      align-self: flex-start;
     }
 
     .section-title {
@@ -339,10 +342,11 @@
 
     .toggle-row .hint {
       display: block;
-      font-size: 10.5px;
-      color: var(--ink-soft);
+      font-size: 11px;
+      color: #463E30;
       font-weight: 400;
-      margin-top: 1px;
+      margin-top: 2px;
+      line-height: 1.35;
     }
 
     .switch {
@@ -605,9 +609,9 @@
 
     .svg-viewport {
       width: 100%;
-      height: 620px;
+      height: min(620px, 68vh);
       cursor: grab;
-      touch-action: pan-y;
+      touch-action: none;
       -webkit-user-select: none;
       user-select: none;
       position: relative;
@@ -1162,12 +1166,24 @@
     }
 
     @media (max-width:900px) {
+      body {
+        padding: 14px 10px 44px;
+      }
+
       .panel {
         flex: 1 1 100%;
+        order: 2;
       }
 
       .board-col {
         flex: 1 1 100%;
+        min-width: 0;
+        position: static;
+        order: 1;
+      }
+
+      .svg-viewport {
+        height: min(460px, 56vh);
       }
 
       .form-grid-2 {
@@ -1189,9 +1205,8 @@
         <path d="M42 23 L25 26 L23 23 L25 20 Z" fill="#7C97A0" opacity=".7" />
       </svg>
       <div>
-        <h1>Generador de Mapas de Catán V5.1</h1>
-        <p>Vista previa interactiva optimizada (Zoom delimitado de 0.85x a 1.75x). Todos los 9 escenarios de Navegantes
-          (3, 4 y 5-6 jugadores), semillas reproducibles y registro de partidas con cálculo automático de Gran Ejército.
+        <h1>Generador de Mapas de Catán</h1>
+        <p>5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.
         </p>
       </div>
     </header>
@@ -1273,64 +1288,77 @@
           </details>
 
           <div class="section-title">Restricciones</div>
-
-          <div class="toggle-row">
-            <label class="txt" for="optNoSameAdjacent">Sin recursos iguales adyacentes
-              <span class="hint">Ningún hexágono toca a otro del mismo tipo</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optNoSameAdjacent" checked><span
-                class="slider"></span></label>
+          <div class="seg" id="presetSeg" style="margin-bottom:8px;">
+            <button data-preset="official" title="Solo evita 6 y 8 adyacentes (reglas base)">Oficial</button>
+            <button data-preset="balanced" class="active" title="Sin recursos iguales juntos, sin 6/8 ni 2/12 adyacentes y balanceo de pips">Equilibrado</button>
+            <button data-preset="chaotic" title="Sin restricciones de adyacencia ni balanceo (azar total)">Caótico</button>
           </div>
 
-          <div class="toggle-row">
-            <label class="txt" for="optNoRedAdjacent">Sin 6 y 8 adyacentes
-              <span class="hint">Evita concentrar las fichas de mayor probabilidad</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optNoRedAdjacent" checked><span
-                class="slider"></span></label>
-          </div>
+          <details id="restrictionsDetails" style="margin-top:4px;">
+            <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;margin:6px 0;">
+              <span>⚙️ Restricciones avanzadas</span>
+              <span style="font-size:11px;opacity:.75;">▾</span>
+            </summary>
 
-          <div class="toggle-row">
-            <label class="txt" for="optNoSameNumber">Sin números iguales adyacentes
-              <span class="hint">Regla adicional, más estricta que la anterior</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optNoSameNumber"><span class="slider"></span></label>
-          </div>
+            <div class="toggle-row">
+              <label class="txt" for="optNoSameAdjacent">Sin recursos iguales adyacentes
+                <span class="hint">Ningún hexágono toca a otro del mismo tipo</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoSameAdjacent" checked><span
+                  class="slider"></span></label>
+            </div>
 
-          <div class="toggle-row">
-            <label class="txt" for="optNoSameResourceNumber">Sin números iguales en el mismo recurso
-              <span class="hint">Evita que dos hexágonos del mismo tipo compartan número</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optNoSameResourceNumber"><span
-                class="slider"></span></label>
-          </div>
+            <div class="toggle-row">
+              <label class="txt" for="optNoRedAdjacent">Sin 6 y 8 adyacentes
+                <span class="hint">Evita concentrar las fichas de mayor probabilidad</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoRedAdjacent" checked><span
+                  class="slider"></span></label>
+            </div>
 
-          <div class="toggle-row">
-            <label class="txt" for="optNoTwoTwelveAdjacent">Evitar 2 y 12 adyacentes
-              <span class="hint">Impide que un hexágono con 2 y uno con 12 compartan lado</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optNoTwoTwelveAdjacent" checked><span
-                class="slider"></span></label>
-          </div>
+            <div class="toggle-row">
+              <label class="txt" for="optNoSameNumber">Sin números iguales adyacentes
+                <span class="hint">Regla adicional, más estricta que la anterior</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoSameNumber"><span class="slider"></span></label>
+            </div>
 
-          <div class="toggle-row">
-            <label class="txt" for="optPipBalance">Distribución equilibrada (pips)
-              <span class="hint">Reparte los puntos de intersección de forma justa</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optPipBalance" checked><span class="slider"></span></label>
-          </div>
+            <div class="toggle-row">
+              <label class="txt" for="optNoSameResourceNumber">Sin números iguales en el mismo recurso
+                <span class="hint">Evita que dos hexágonos del mismo tipo compartan número</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoSameResourceNumber"><span
+                  class="slider"></span></label>
+            </div>
 
-          <div class="toggle-row">
-            <label class="txt" for="optRandomPorts">Puertos aleatorios
-              <span class="hint">Mezcla qué recurso ofrece cada puerto</span>
-            </label>
-            <label class="switch"><input type="checkbox" id="optRandomPorts" checked><span
-                class="slider"></span></label>
-          </div>
+            <div class="toggle-row">
+              <label class="txt" for="optNoTwoTwelveAdjacent">Evitar 2 y 12 adyacentes
+                <span class="hint">Impide que un hexágono con 2 y uno con 12 compartan lado</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoTwoTwelveAdjacent" checked><span
+                  class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <label class="txt" for="optPipBalance">Distribución equilibrada (pips)
+                <span class="hint">Reparte los puntos de intersección de forma justa</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optPipBalance" checked><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <label class="txt" for="optRandomPorts">Puertos aleatorios
+                <span class="hint">Mezcla qué recurso ofrece cada puerto</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optRandomPorts" checked><span
+                  class="slider"></span></label>
+            </div>
+          </details>
 
           <div class="section-title">Semilla de Mapa (Seed)</div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-51-XXXX">
+            <input type="text" id="seedInput" placeholder="CATAN-53-XXXX">
+            <button id="btnCopySeed" title="Copiar semilla al portapapeles">📋</button>
             <button id="btnApplySeed" title="Cargar semilla">Cargar</button>
           </div>
 
@@ -1384,9 +1412,8 @@
       </div>
 
       <footer>
-        Generador de mapas de Catán con vista previa interactiva.<br>
-        Disposiciones oficiales exactas de Navegantes (Los 9 Escenarios oficiales), semillas dinámicas y estadísticas
-        detalladas.<br>
+        Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>
+        43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>
         Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.
       </footer>
     </div>

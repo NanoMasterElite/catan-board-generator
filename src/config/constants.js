@@ -168,8 +168,38 @@ export const RESOURCE_META = {
 export const HEX_FILL_HEX = { wood: '#2F5233', brick: '#A6541D', sheep: '#8FAE68', wheat: '#D9A62E', ore: '#6B7280', desert: '#DCC898', gold: '#B8860B', castle: '#6E6875', lake: '#185A74', lake2: '#185A74', swamp: '#5E6B4E', oasis: '#B3984C', quarry: '#8A7E72', glassworks: '#507A7E', fog: '#4A5568', fogParrot: '#2D6A4F', fogGoose: '#9A5B13', council: '#1B6B7A', water: '#1B5A70' };
 export const HEX_FILL_LIGHT = { wood: '#4A7350', brick: '#C97A3E', sheep: '#ABC989', wheat: '#EFC658', ore: '#9298A2', desert: '#EEDFB8', gold: '#D4AF37', castle: '#8F8894', lake: '#2A7A9E', lake2: '#2A7A9E', swamp: '#7A8C66', oasis: '#CFB56E', quarry: '#A4998E', glassworks: '#6E9BA0', fog: '#718096', fogParrot: '#52B788', fogGoose: '#E69F4E', council: '#38A3B5', water: '#2C7A94' };
 
-export const ZOOM_MIN = 0.85;
-export const ZOOM_MAX = 1.75;
+export const ZOOM_MIN = 0.65;
+export const ZOOM_MAX = 2.5;
+
+export const RESTRICTION_PRESETS = {
+  official: {
+    optNoSameAdjacent: false,
+    optNoRedAdjacent: true,
+    optNoSameNumber: false,
+    optNoSameResourceNumber: false,
+    optNoTwoTwelveAdjacent: false,
+    optPipBalance: false,
+    optRandomPorts: true
+  },
+  balanced: {
+    optNoSameAdjacent: true,
+    optNoRedAdjacent: true,
+    optNoSameNumber: false,
+    optNoSameResourceNumber: false,
+    optNoTwoTwelveAdjacent: true,
+    optPipBalance: true,
+    optRandomPorts: true
+  },
+  chaotic: {
+    optNoSameAdjacent: false,
+    optNoRedAdjacent: false,
+    optNoSameNumber: false,
+    optNoSameResourceNumber: false,
+    optNoTwoTwelveAdjacent: false,
+    optPipBalance: false,
+    optRandomPorts: true
+  }
+};
 
 export const PLAYER_COLORS = ['#B33A3A', '#2E5C8A', '#E8DCC0', '#D97B29', '#3E7A45', '#6B4226', '#7A4B8A', '#33323A'];
 export const SCHEMA_VERSION = 2;

@@ -405,16 +405,86 @@ export function setupInteractiveControls() {
   const viewport = document.getElementById('svgViewport');
   const tooltip = document.getElementById('hexTooltip');
 
+  function clientToSvgPoint(clientX, clientY) {
+    const svg = document.getElementById('catanSvg');
+    if (!svg || !svg.getScreenCTM) return null;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    return pt.matrixTransform(ctm.inverse());
+  }
+
+  function getSvgPixelsPerUnit() {
+    const svg = document.getElementById('catanSvg');
+    const ctm = svg && svg.getScreenCTM ? svg.getScreenCTM() : null;
+    return (ctm && ctm.a > 0) ? ctm.a : 1;
+  }
+
+  function zoomAtClientPoint(targetZoom, clientX, clientY) {
+    const oldZoom = appState.viewState.zoom;
+    const newZoom = clampZoom(targetZoom);
+    if (newZoom === oldZoom) return;
+    const pt = clientToSvgPoint(clientX, clientY);
+    if (pt) {
+      const ratio = newZoom / oldZoom;
+      appState.viewState.panX = pt.x - (pt.x - appState.viewState.panX) * ratio;
+      appState.viewState.panY = pt.y - (pt.y - appState.viewState.panY) * ratio;
+    }
+    appState.viewState.zoom = newZoom;
+    updateViewportTransform();
+  }
+
+  function showHexTooltip(hexId, clientX, clientY) {
+    if (!appState.currentBoard) return;
+    const hex = appState.currentBoard.hexes[hexId];
+    if (!hex) return;
+    const res = appState.currentBoard.resourceAssignment[hexId];
+    const num = appState.currentBoard.numberAssignment[hexId];
+    const isRobber = appState.currentBoard.robberHexId === hexId;
+
+    const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
+    let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
+    if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
+    if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
+    html += `<span style="font-size:10px;opacity:.7">Axial: (${hex.q}, ${hex.r})</span>`;
+
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    const rect = viewport.getBoundingClientRect();
+    const tw = tooltip.offsetWidth || 160;
+    const th = tooltip.offsetHeight || 70;
+    let left = clientX - rect.left + 14;
+    let top = clientY - rect.top + 14;
+    if (left + tw + 16 > rect.width) left = Math.max(8, clientX - rect.left - tw - 18);
+    if (top + th + 16 > rect.height) top = Math.max(8, clientY - rect.top - th - 18);
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+  }
+
   // Pointer Events: un mismo código para ratón, lápiz y pantallas táctiles.
-  // 1 dedo/ratón = arrastrar · 2 dedos = pellizcar para hacer zoom.
+  // 1 dedo/ratón = arrastrar (1:1 en unidades SVG) · 2 dedos = pellizcar centrado + pan.
   const activePointers = new Map();
+  let dragStartClient = { x: 0, y: 0 };
+  let dragStartPan = { x: 0, y: 0 };
+  let dragMoved = false;
   let pinchStartDist = 0;
   let pinchStartZoom = 1;
+  let pinchStartMidSvg = null;
+  let pinchStartPan = { x: 0, y: 0 };
+  let longPressTimer = null;
+  let longPressTriggered = false;
+
+  function clearLongPress() {
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  }
 
   function beginDrag(x, y) {
     appState.viewState.isDragging = true;
-    appState.viewState.startX = x - appState.viewState.panX;
-    appState.viewState.startY = y - appState.viewState.panY;
+    dragStartClient = { x, y };
+    dragStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
+    dragMoved = false;
   }
 
   function pointerDistance() {
@@ -422,16 +492,37 @@ export function setupInteractiveControls() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
+  function pointerMidpoint() {
+    const [a, b] = [...activePointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 1) {
+      longPressTriggered = false;
+      clearLongPress();
+      const hexGroup = e.target.closest('[data-hex-id]');
+      if (e.pointerType !== 'mouse' && hexGroup && !appState.activeEditMode && appState.swapHexId === null) {
+        const hexId = parseInt(hexGroup.dataset.hexId, 10);
+        const cx = e.clientX, cy = e.clientY;
+        longPressTimer = setTimeout(() => {
+          longPressTriggered = true;
+          appState.viewState.isDragging = false;
+          showHexTooltip(hexId, cx, cy);
+        }, 320);
+      }
       if (e.target.closest('.hex-group') && appState.activeEditMode) return;
       beginDrag(e.clientX, e.clientY);
     } else if (activePointers.size === 2) {
+      clearLongPress();
       appState.viewState.isDragging = false;
       pinchStartDist = pointerDistance();
       pinchStartZoom = appState.viewState.zoom;
+      const mid = pointerMidpoint();
+      pinchStartMidSvg = clientToSvgPoint(mid.x, mid.y);
+      pinchStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
       tooltip.style.display = 'none';
     }
   });
@@ -440,17 +531,34 @@ export function setupInteractiveControls() {
     if (!activePointers.has(e.pointerId)) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size >= 2 && pinchStartDist > 0) {
-      appState.viewState.zoom = clampZoom(pinchStartZoom * (pointerDistance() / pinchStartDist));
+      const newZoom = clampZoom(pinchStartZoom * (pointerDistance() / pinchStartDist));
+      const mid = pointerMidpoint();
+      const curMidSvg = clientToSvgPoint(mid.x, mid.y);
+      if (pinchStartMidSvg && curMidSvg) {
+        const ratio = newZoom / pinchStartZoom;
+        appState.viewState.panX = curMidSvg.x - (pinchStartMidSvg.x - pinchStartPan.x) * ratio;
+        appState.viewState.panY = curMidSvg.y - (pinchStartMidSvg.y - pinchStartPan.y) * ratio;
+      }
+      appState.viewState.zoom = newZoom;
       updateViewportTransform();
     } else if (appState.viewState.isDragging) {
-      appState.viewState.panX = e.clientX - appState.viewState.startX;
-      appState.viewState.panY = e.clientY - appState.viewState.startY;
+      const dxPx = e.clientX - dragStartClient.x;
+      const dyPx = e.clientY - dragStartClient.y;
+      if (Math.hypot(dxPx, dyPx) > 6) {
+        dragMoved = true;
+        clearLongPress();
+        tooltip.style.display = 'none';
+      }
+      const scale = getSvgPixelsPerUnit();
+      appState.viewState.panX = dragStartPan.x + dxPx / scale;
+      appState.viewState.panY = dragStartPan.y + dyPx / scale;
       updateViewportTransform();
     }
   });
 
   function endPointer(e) {
     if (!activePointers.has(e.pointerId)) return;
+    clearLongPress();
     activePointers.delete(e.pointerId);
     if (activePointers.size === 1) {
       // Al soltar un dedo del pellizco, se continúa arrastrando con el otro sin saltos.
@@ -460,40 +568,32 @@ export function setupInteractiveControls() {
     } else if (activePointers.size === 0) {
       pinchStartDist = 0;
       appState.viewState.isDragging = false;
+      if (e.pointerType !== 'mouse' && !dragMoved && !longPressTriggered && !appState.activeEditMode && appState.swapHexId === null) {
+        const hexGroup = e.target.closest ? e.target.closest('[data-hex-id]') : null;
+        if (hexGroup) {
+          showHexTooltip(parseInt(hexGroup.dataset.hexId, 10), e.clientX, e.clientY);
+        } else {
+          tooltip.style.display = 'none';
+        }
+      }
     }
   }
   window.addEventListener('pointerup', endPointer);
   window.addEventListener('pointercancel', endPointer);
 
-  // RANGO DE ZOOM ESTRICTAMENTE DELIMITADO (0.82x a 1.75x)
+  // Zoom con rueda centrado en el cursor (rango 0.65x a 2.5x)
   viewport.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-    appState.viewState.zoom = clampZoom(appState.viewState.zoom * zoomFactor);
-    updateViewportTransform();
+    const zoomFactor = e.deltaY < 0 ? 1.1 : 0.91;
+    zoomAtClientPoint(appState.viewState.zoom * zoomFactor, e.clientX, e.clientY);
   }, { passive: false });
 
-  // Hover & Tooltip
+  // Hover & Tooltip (ratón)
   viewport.addEventListener('mousemove', (e) => {
+    if (appState.viewState.isDragging) return;
     const hexGroup = e.target.closest('[data-hex-id]');
     if (hexGroup && appState.currentBoard) {
-      const hexId = parseInt(hexGroup.dataset.hexId, 10);
-      const hex = appState.currentBoard.hexes[hexId];
-      const res = appState.currentBoard.resourceAssignment[hexId];
-      const num = appState.currentBoard.numberAssignment[hexId];
-      const isRobber = appState.currentBoard.robberHexId === hexId;
-
-      const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
-      let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
-      if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
-      if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
-      html += `<span style="font-size:10px;opacity:.7">Axial: (${hex.q}, ${hex.r})</span>`;
-
-      tooltip.innerHTML = html;
-      tooltip.style.display = 'block';
-      const rect = viewport.getBoundingClientRect();
-      tooltip.style.left = (e.clientX - rect.left + 15) + 'px';
-      tooltip.style.top = (e.clientY - rect.top + 15) + 'px';
+      showHexTooltip(parseInt(hexGroup.dataset.hexId, 10), e.clientX, e.clientY);
     } else {
       tooltip.style.display = 'none';
     }
@@ -527,8 +627,13 @@ export function setupInteractiveControls() {
     }
   });
 
-  document.getElementById('btnZoomIn').addEventListener('click', () => { appState.viewState.zoom = clampZoom(appState.viewState.zoom * 1.15); updateViewportTransform(); });
-  document.getElementById('btnZoomOut').addEventListener('click', () => { appState.viewState.zoom = clampZoom(appState.viewState.zoom * 0.85); updateViewportTransform(); });
+  function zoomAtViewportCenter(factor) {
+    const rect = viewport.getBoundingClientRect();
+    zoomAtClientPoint(appState.viewState.zoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => zoomAtViewportCenter(1.18));
+  document.getElementById('btnZoomOut').addEventListener('click', () => zoomAtViewportCenter(0.85));
   document.getElementById('btnResetView').addEventListener('click', () => { appState.viewState.zoom = 1; appState.viewState.panX = 0; appState.viewState.panY = 0; updateViewportTransform(); });
 
   document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
