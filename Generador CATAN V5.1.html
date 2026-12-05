@@ -920,10 +920,31 @@
 
     .data-table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 12px;
       color: var(--ink);
       min-width: 960px;
+    }
+
+    .data-table th:first-child,
+    .data-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: var(--parchment);
+      white-space: nowrap;
+      box-shadow: 4px 0 8px -4px rgba(0, 0, 0, .22);
+      border-right: 1px solid rgba(0, 0, 0, .08);
+    }
+
+    .data-table th:first-child {
+      z-index: 3;
+      background: #ECE1C2;
+    }
+
+    .data-table tr.target-reached td:first-child {
+      background: #E8D59F;
     }
 
     .data-table th {
