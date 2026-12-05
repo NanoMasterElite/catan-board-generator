@@ -565,11 +565,11 @@
       rumboNuevasOrillas3: {
         id: 'rumboNuevasOrillas3', family: 'rumbo', playerCount: '3', seafarers: true, targetVp: 14,
         label: '1. Rumbo a Nuevas Orillas (3 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 8 islotes, 13 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 8 islotes con formas variables en el arco exterior, 13 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el 12.',
         gridMap: [
-          'I I . .',
+          'I I I I',
           '. . . I I',
-          '. M M . I .',
+          '. M M . I I',
           'M M M . I',
           'M M M M . .P',
           'M M M . I',
@@ -577,7 +577,7 @@
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 3, brick: 2, sheep: 4, wheat: 3, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 1, 10: 2, 11: 2 } },
-          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, water: 3 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
@@ -596,11 +596,11 @@
       rumboNuevasOrillas4: {
         id: 'rumboNuevasOrillas4', family: 'rumbo', playerCount: '4', seafarers: true, targetVp: 14,
         label: '1. Rumbo a Nuevas Orillas (4 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (19 isla principal, 9 islotes, 14 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el desierto.',
+        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (19 isla principal, 9 islotes con formas variables en el arco exterior, 14 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el desierto.',
         gridMap: [
-          '. I I . I',
+          'I I I I I',
           '. . . . I I',
-          '. M M M . I .',
+          '. M M M . I I',
           'M M M M . I',
           'M M M M M . .P',
           'M M M M . I',
@@ -608,7 +608,7 @@
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } },
-          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 3 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
@@ -628,19 +628,19 @@
       rumboNuevasOrillas6: {
         id: 'rumboNuevasOrillas6', family: 'rumbo', playerCount: '6', seafarers: true, targetVp: 14,
         label: '1. Rumbo a Nuevas Orillas (5–6 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (30 isla principal, 10 islotes a ambos lados, 16 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña).',
+        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (30 isla principal, 10 islotes con formas variables a ambos lados, 16 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña).',
         gridMap: [
           'I . M M M . I',
-          'I . M M M M . .',
+          'I . M M M M . I',
           'I . M M M M M . I',
           '. M M M M M M .P',
           'I . M M M M M . I',
-          'I . M M M M . .',
+          'I . M M M M . I',
           'I . M M M . I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5, desert: 2 }, numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 } },
-          { region: 'islote', resourceCounts: { gold: 3, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
+          { region: 'islote', resourceCounts: { gold: 3, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
@@ -712,6 +712,42 @@
               'L L . L L',
               'L . .P L'
             ]
+          },
+          {
+            variantName: 'Variante Diagonal (6/4/4/6)',
+            gridMap: [
+              'L L . L',
+              'L L . L L',
+              'L L . . L .',
+              '. . . . .',
+              'L . . L L L',
+              'L L . L L',
+              'L . .P L'
+            ]
+          },
+          {
+            variantName: 'Variante Norte-Sur (5/6/5/4)',
+            gridMap: [
+              'L . . L',
+              'L L . L L',
+              'L L . L L L',
+              '. . . . .',
+              'L L . . L L',
+              'L L . . L',
+              'L . .P L'
+            ]
+          },
+          {
+            variantName: 'Variante Asimétrica B (6/4/6/4)',
+            gridMap: [
+              '. . L L',
+              'L L . L L',
+              'L L . L L .',
+              '. . . . .',
+              'L L L . L L',
+              'L L . . L',
+              'L . .P L'
+            ]
           }
         ],
         regionGroups2: [
@@ -770,6 +806,54 @@
               'L L L . L L',
               'L L . L L',
               'L L .P L'
+            ]
+          },
+          {
+            variantName: 'Variante A (6/6/6/5)',
+            gridMap: [
+              'L L . L',
+              'L L . L L',
+              'L L . L L L',
+              '. . . . .',
+              'L L . . L L',
+              'L L . L L',
+              'L L .P L'
+            ]
+          },
+          {
+            variantName: 'Variante B (5/7/6/5)',
+            gridMap: [
+              'L . L L',
+              'L L . L L',
+              'L L . L L L',
+              '. . . . .',
+              'L L . . L L',
+              'L L . L L',
+              'L L .P L'
+            ]
+          },
+          {
+            variantName: 'Variante Asimétrica (4/7/7/5)',
+            gridMap: [
+              'L . L L',
+              'L . L L L',
+              'L L . L L .',
+              '. . . . .',
+              'L L L . L L',
+              'L L . L L',
+              'L L .P L'
+            ]
+          },
+          {
+            variantName: 'Variante Cruzada (6/6/5/6)',
+            gridMap: [
+              'L L . L',
+              'L L . L L',
+              'L L . L L L',
+              '. . . . .',
+              'L L . L L L',
+              'L L . L L',
+              'L . .P L'
             ]
           }
         ],
@@ -831,6 +915,66 @@
               'L L . . L L . L L',
               'L L . L L . L L',
               'L L . L L . L'
+            ]
+          },
+          {
+            variantName: 'Variante D (6/6/4/6/4/6)',
+            gridMap: [
+              'L L . L L . L',
+              'L L . L L . L L',
+              'L L . L L . . L .',
+              '.P . . . . . . .',
+              'L L . . L . . L L',
+              'L L . L L . L L',
+              'L L . L . L L'
+            ]
+          },
+          {
+            variantName: 'Variante E (5/6/5/6/5/5)',
+            gridMap: [
+              'L L . L L . L',
+              'L L . L L . L L',
+              'L . . L L . L L .',
+              '.P . . . . . . .',
+              'L L . . L L . L L',
+              'L L . L L . L L',
+              'L L . L . L .'
+            ]
+          },
+          {
+            variantName: 'Variante F (6/4/6/5/6/5)',
+            gridMap: [
+              'L L . L . L L',
+              'L L . L L . L L',
+              'L L . L . . L L .',
+              '.P . . . . . . .',
+              '. L . . L L . L L',
+              'L L . L L . L L',
+              'L L . L L . L'
+            ]
+          },
+          {
+            variantName: 'Variante G (5/6/5/6/6/4)',
+            gridMap: [
+              '. L . L L . L',
+              'L L . L L . L L',
+              'L L . L L . L L .',
+              '.P . . . . . . .',
+              'L L . . L L . L L',
+              'L L . L L . L L',
+              'L L . L L . .'
+            ]
+          },
+          {
+            variantName: 'Variante H (5/5/6/5/5/6)',
+            gridMap: [
+              'L L . L . L L',
+              'L L . L L . L L',
+              'L . . L L . L L .',
+              '.P . . . . . . .',
+              '. L . . L L . L L',
+              'L L . L L . L L',
+              'L L . L . L L'
             ]
           }
         ],
@@ -945,19 +1089,19 @@
       desierto3: {
         id: 'desierto3', family: 'desierto', playerCount: '3', seafarers: true, targetVp: 14,
         label: '4. A Través del Desierto (3 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 3 desiertos fijos, 8 regiones inexploradas, 10 mar). Sin 6/8 en ríos auríferos. +2 PV por cada región inexplorada. Fin: 14 PV.',
+        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 3 desiertos fijos, 8 regiones inexploradas con formas variables tras el desierto y en islotes, 10 mar). Sin 6/8 en ríos auríferos. +2 PV por cada región inexplorada. Fin: 14 PV.',
         gridMap: [
           'I D .P I',
           'I DR M . I',
-          'I D M M . .',
+          'I D M M . I',
           '. M M . I',
-          'M M M M . .',
+          'M M M M . I',
           'M M M . I',
           'M M . I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 2, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 2, 5: 1, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1 } },
-          { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1, water: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
@@ -976,19 +1120,19 @@
       desierto4: {
         id: 'desierto4', family: 'desierto', playerCount: '4', seafarers: true, targetVp: 14,
         label: '4. A Través del Desierto (4 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (17 isla principal, 3 desiertos fijos, 10 regiones inexploradas, 12 mar). Sin 6/8 en ríos auríferos. +2 PV por región inexplorada. Fin: 14 PV.',
+        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (17 isla principal, 3 desiertos fijos, 10 regiones inexploradas con formas variables tras el desierto y en islotes, 12 mar). Sin 6/8 en ríos auríferos. +2 PV por región inexplorada. Fin: 14 PV.',
         gridMap: [
           'I D M .P I',
           'I DR M M . I',
           'I D M M M . I',
-          '. M M M . .',
+          '. M M M . I',
           'M M M M . I I',
-          'M M M . . .',
+          'M M M . . I',
           '. M . I I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 5, brick: 4, sheep: 4, wheat: 2, ore: 2 }, numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } },
-          { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1, water: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
@@ -1008,19 +1152,19 @@
       desierto6: {
         id: 'desierto6', family: 'desierto', playerCount: '6', seafarers: true, targetVp: 14,
         label: '4. A Través del Desierto (5–6 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (21 isla principal, cinturón de 5 desiertos, 17 regiones inexploradas, 20 mar). Sin 6/8 en ríos auríferos. Fin: 14 PV.',
+        rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (21 isla principal, cinturón de 5 desiertos, 17 regiones inexploradas con formas variables tras el desierto y en islotes, 20 mar). Sin 6/8 en ríos auríferos. Fin: 14 PV.',
         gridMap: [
-          'I I I . I I I I',
-          'I I D D DR D D . .',
+          'I I I I I I I I',
+          'I I D D DR D D . I',
           '. . . M M M M . . I',
-          'M M M M M M M . .',
+          'M M M M M M M . I',
           'M M M M M M M . . I',
           'M M . . . . . I I',
-          'M . I I . I .P I'
+          'M . I I I I .P I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, brick: 5, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 2 } },
-          { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
+          { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3, water: 4 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
@@ -4586,8 +4730,13 @@
 
         islandLine = `${sizes.length} islas separadas por mar${varStr} · `;
       } else if (board.template.family === 'rumbo') {
-        const n = board.regionHexIds.islote ? countConnectedGroups(board.regionHexIds.islote, board.adjacency) : 0;
+        const landIslotes = (board.regionHexIds.islote || []).filter(id => board.resourceAssignment[id] && board.resourceAssignment[id] !== 'water');
+        const n = landIslotes.length ? countConnectedGroups(landIslotes, board.adjacency) : 0;
         islandLine = `Isla principal + ${n} islote${n === 1 ? '' : 's'} · `;
+      } else if (board.template.family === 'desierto') {
+        const landIslotes = (board.regionHexIds.islote || []).filter(id => board.resourceAssignment[id] && board.resourceAssignment[id] !== 'water');
+        const n = landIslotes.length ? countConnectedGroups(landIslotes, board.adjacency) : 0;
+        islandLine = `Isla principal + desierto + ${n} región${n === 1 ? '' : 'es'} inexplorada${n === 1 ? '' : 's'} · `;
       } else if (board.template.family === 'oceania') {
         islandLine = `2 islas principales + ${fogs} niebla (tierra ignota) · `;
       } else if (board.template.explorersPirates) {

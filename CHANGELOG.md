@@ -2,6 +2,13 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Variabilidad de Formas de Islotes e Islas en Navegantes
+- **Arcos y regiones inexploradas variables (`src/templates/seafarers.js`):**
+  - *1. Rumbo a Nuevas Orillas (3j, 4j, 5–6j)*: recuperada la mezcla de `water` en el arco/flancos de `islote` (`water: 3 / 3 / 2`), manteniendo el canal de mar de 1 hexágono, los puertos oficiales, los caladeros en "V" y los conteos exactos de 6.ª edición.
+  - *4. A Través del Desierto (3j, 4j, 5–6j)*: recuperada la mezcla de `water` en `islote` (`water: 2 / 2 / 4`) para variar dinámicamente tanto las áreas tras el desierto como los islotes exteriores, conservando fijos la isla principal, el cinturón de desiertos y los puertos oficiales.
+  - *2. Las Cuatro / Seis Islas (3j, 4j, 5–6j)*: ampliadas las variantes de formas de islas independientes de 3 a 6 (3j), 7 (4j) y 8 (5–6j), manteniendo siempre la Variante 0 oficial con sus puertos oficiales.
+- **Resumen del tablero (`src/ui/mapgen.js`):** el contador de islotes y regiones inexploradas filtra ahora las casillas de mar para reflejar exactamente los grupos de tierra generados en cada semilla.
+
 ## [2026-12-05] - Puertos Oficiales en Navegantes, Randomización por Patrones y Variabilidad en Caladeros
 - **Ubicación oficial de puertos en los 9 escenarios de Navegantes 6.ª ed. (`src/templates/seafarers.js`, `src/engine/solver.js`):**
   - Se transcribieron y verificaron contra los PDFs oficiales de 6.ª ed. (3–4j y 5–6j) las 184 posiciones exactas de puertos (`officialPorts`) para los 20 escenarios de Navegantes 1–8 (*Rumbo a Nuevas Orillas*, *Las 4/6 Islas*, *Oceanía*, *A Través del Desierto*, *El Pueblo Perdido*, *Telas para Catán*, *Las Islas Piratas* y *Las Maravillas Catanas*), junto con el ajuste visual `badgeDist` para pares en un mismo hex de mar (p. ej. *Oceanía* 3j).

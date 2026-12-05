@@ -378,8 +378,13 @@ export function doGenerate(customSeed) {
 
     islandLine = `${sizes.length} islas separadas por mar${varStr} · `;
   } else if (board.template.family === 'rumbo') {
-    const n = board.regionHexIds.islote ? countConnectedGroups(board.regionHexIds.islote, board.adjacency) : 0;
+    const landIslotes = (board.regionHexIds.islote || []).filter(id => board.resourceAssignment[id] && board.resourceAssignment[id] !== 'water');
+    const n = landIslotes.length ? countConnectedGroups(landIslotes, board.adjacency) : 0;
     islandLine = `Isla principal + ${n} islote${n === 1 ? '' : 's'} · `;
+  } else if (board.template.family === 'desierto') {
+    const landIslotes = (board.regionHexIds.islote || []).filter(id => board.resourceAssignment[id] && board.resourceAssignment[id] !== 'water');
+    const n = landIslotes.length ? countConnectedGroups(landIslotes, board.adjacency) : 0;
+    islandLine = `Isla principal + desierto + ${n} región${n === 1 ? '' : 'es'} inexplorada${n === 1 ? '' : 's'} · `;
   } else if (board.template.family === 'oceania') {
     islandLine = `2 islas principales + ${fogs} niebla (tierra ignota) · `;
   } else if (board.template.explorersPirates) {
