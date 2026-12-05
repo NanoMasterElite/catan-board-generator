@@ -101,7 +101,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '54';
+    const GENERATOR_VERSION = '56';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -360,7 +360,7 @@
       rows.forEach((len, r) => {
         const rowXStart = (maxLen - len) * (HEX_WIDTH / 2);
         const y = r * ROW_SPACING;
-        for (let c = 0; c < len; c++) hexes.push({ id: id++, x: rowXStart + c * HEX_WIDTH, y, q: c - Math.floor(len / 2), r });
+        for (let c = 0; c < len; c++) hexes.push({ id: id++, x: rowXStart + c * HEX_WIDTH, y, q: c - Math.floor(len / 2), r, _rc: [r, c] });
       });
       return hexes;
     }
@@ -617,16 +617,317 @@
       return duplicates;
     }
 
+    // ---------- Geometría del Marco Físico del Tablero (todas las expansiones) ----------
+    const FRAME_SQRT3_2 = Math.sqrt(3) / 2;
+    const FRAME_NORMALS_6 = [
+      { name: 'N',  nx: 0,              ny: -1 },
+      { name: 'NE', nx: FRAME_SQRT3_2,  ny: -0.5 },
+      { name: 'SE', nx: FRAME_SQRT3_2,  ny: 0.5 },
+      { name: 'S',  nx: 0,              ny: 1 },
+      { name: 'SW', nx: -FRAME_SQRT3_2, ny: 0.5 },
+      { name: 'NW', nx: -FRAME_SQRT3_2, ny: -0.5 }
+    ];
+    const FRAME_NORMALS_8 = [
+      { name: 'N',  nx: 0,              ny: -1 },
+      { name: 'NE', nx: FRAME_SQRT3_2,  ny: -0.5 },
+      { name: 'E',  nx: 1,              ny: 0 },
+      { name: 'SE', nx: FRAME_SQRT3_2,  ny: 0.5 },
+      { name: 'S',  nx: 0,              ny: 1 },
+      { name: 'SW', nx: -FRAME_SQRT3_2, ny: 0.5 },
+      { name: 'W',  nx: -1,             ny: 0 },
+      { name: 'NW', nx: -FRAME_SQRT3_2, ny: -0.5 }
+    ];
+
+    function extractOrderedLoopPoints(loop) {
+      if (!loop || loop.length === 0) return [];
+      const pts = [];
+      let prev = loop[0].p1;
+      let cur = loop[0].p2;
+      if (loop.length > 1) {
+        const k1 = roundPt(loop[0].p1), k2 = roundPt(loop[0].p2);
+        const n1 = roundPt(loop[1].p1), n2 = roundPt(loop[1].p2);
+        if (k1 === n1 || k1 === n2) {
+          prev = loop[0].p2;
+          cur = loop[0].p1;
+        }
+      }
+      pts.push(prev);
+      let curKey = roundPt(cur);
+      for (let i = 1; i < loop.length; i++) {
+        pts.push(cur);
+        const e = loop[i];
+        const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
+        cur = (k1 === curKey) ? e.p2 : e.p1;
+        curKey = roundPt(cur);
+      }
+      return pts;
+    }
+
+    function rayHitPolygon(origin, dirX, dirY, poly) {
+      let bestT = Infinity;
+      let bestPt = null;
+      const n = poly.length;
+      for (let i = 0; i < n; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % n];
+        const sx = b.x - a.x, sy = b.y - a.y;
+        const denom = dirX * sy - dirY * sx;
+        if (Math.abs(denom) < 1e-7) continue;
+        const dx = a.x - origin.x, dy = a.y - origin.y;
+        const t = (dx * sy - dy * sx) / denom;
+        const u = (dx * dirY - dy * dirX) / denom;
+        if (t > 1e-4 && u >= -1e-4 && u <= 1 + 1e-4 && t < bestT) {
+          bestT = t;
+          bestPt = { x: origin.x + t * dirX, y: origin.y + t * dirY };
+        }
+      }
+      return bestPt;
+    }
+
+    /**
+     * Calcula el polígono exterior del marco, el recorte interior dentado y las uniones
+     * tipo rompecabezas de las piezas del marco para cualquiera de las 43 plantillas.
+     */
+    function computeBoardFrame(hexes, template = {}) {
+      if (!hexes || hexes.length === 0) return null;
+      const isSeafarers = !!template.seafarers;
+      const isEP = !!template.explorersPirates;
+      const kind = isSeafarers ? 'seafarers' : (isEP ? 'ep' : 'island');
+      const depth = 104;
+      const normals = isSeafarers ? FRAME_NORMALS_8 : FRAME_NORMALS_6;
+
+      const planes = normals.map(side => {
+        let maxP = -Infinity;
+        for (let i = 0; i < hexes.length; i++) {
+          const p = side.nx * hexes[i].x + side.ny * hexes[i].y;
+          if (p > maxP) maxP = p;
+        }
+        return { ...side, d: maxP + depth };
+      });
+
+      // Intersección de semiplanos consecutivos → vértices del marco exterior en orden horario
+      const m = planes.length;
+      const outerVertices = [];
+      for (let i = 0; i < m; i++) {
+        const p1 = planes[(i + m - 1) % m];
+        const p2 = planes[i];
+        const det = p1.nx * p2.ny - p1.ny * p2.nx;
+        const x = (p1.d * p2.ny - p2.d * p1.ny) / det;
+        const y = (p1.nx * p2.d - p2.nx * p1.d) / det;
+        outerVertices.push({ x, y });
+      }
+
+      const sides = {};
+      const sidesList = [];
+      for (let i = 0; i < m; i++) {
+        const a = outerVertices[i];
+        const b = outerVertices[(i + 1) % m];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const sideObj = { name: planes[i].name, a, b, nx: planes[i].nx, ny: planes[i].ny, len };
+        sides[planes[i].name] = sideObj;
+        sidesList.push(sideObj);
+      }
+
+      const loops = buildBoundaryLoops(hexes);
+      const innerPoints = loops.length ? extractOrderedLoopPoints(loops[0]) : [];
+
+      // Uniones entre piezas físicas del marco (con pestañas de rompecabezas)
+      const seams = [];
+      const addSeam = (sideName, t, flip = 1) => {
+        const s = sides[sideName];
+        if (!s || innerPoints.length < 3) return;
+        const pOut = { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
+        const pIn = rayHitPolygon(pOut, -s.nx, -s.ny, innerPoints);
+        if (pIn) seams.push({ pOut, pIn, side: sideName, flip });
+      };
+
+      const addSeamFromHexCorner = (r, c, cornerIdx, sideName, flip = 1) => {
+        const s = sides[sideName];
+        if (!s) return;
+        const h = hexes.find(hx => hx._rc && hx._rc[0] === r && hx._rc[1] === c);
+        if (!h) return;
+        const pIn = hexCorner(h.x, h.y, cornerIdx);
+        // Proyectar perpendicularmente hacia la arista exterior del lado `sideName`
+        const plane = planes.find(p => p.name === sideName);
+        if (!plane) return;
+        const tOut = plane.d - (plane.nx * pIn.x + plane.ny * pIn.y);
+        if (tOut <= 4) return;
+        const pOut = { x: pIn.x + plane.nx * tOut, y: pIn.y + plane.ny * tOut };
+        seams.push({ pOut, pIn, side: sideName, flip });
+      };
+
+      if (kind === 'island') {
+        const nHex = hexes.length;
+        if (nHex <= 19) {
+          // Catán Básico 3–4j y M&B 3–4j: 6 piezas físicas exactas (alternando 2 puertos / 1 puerto)
+          addSeamFromHexCorner(0, 0, 4, 'NW', 1);  // Unión 6–6
+          addSeamFromHexCorner(0, 2, 5, 'N', -1);  // Unión 1–1
+          addSeamFromHexCorner(2, 4, 0, 'NE', 1);  // Unión 2–2
+          addSeamFromHexCorner(4, 2, 1, 'SE', -1); // Unión 3–3
+          addSeamFromHexCorner(4, 0, 2, 'S', 1);   // Unión 4–4
+          addSeamFromHexCorner(2, 0, 3, 'SW', -1); // Unión 5–5
+        } else if (nHex <= 30) {
+          // Extensión 5–6j y M&B 1–4 5–6j: 6 piezas base + 4 extensiones diagonales de 1 hex = 10 piezas
+          addSeamFromHexCorner(0, 0, 4, 'NW', 1);  // Unión 6–6
+          addSeamFromHexCorner(0, 2, 5, 'N', -1);  // Unión 1–1
+          addSeamFromHexCorner(2, 4, 0, 'NE', 1);  // Ext. NE (arriba)
+          addSeamFromHexCorner(3, 5, 0, 'NE', -1); // Unión 2–2 / Ext. NE (abajo)
+          addSeamFromHexCorner(5, 3, 1, 'SE', 1);  // Ext. SE 2:1 oveja (arriba)
+          addSeamFromHexCorner(6, 2, 1, 'SE', -1); // Unión 3–3 / Ext. SE (abajo)
+          addSeamFromHexCorner(6, 0, 2, 'S', 1);   // Unión 4–4
+          addSeamFromHexCorner(4, 0, 3, 'SW', -1); // Ext. SW 3:1 (abajo)
+          addSeamFromHexCorner(3, 0, 3, 'SW', 1);  // Unión 5–5 / Ext. SW (arriba)
+          addSeamFromHexCorner(1, 0, 4, 'NW', -1); // Ext. NW (arriba)
+        } else {
+          // M&B 5–6j Escenario 5 (37 hex): 6 base + 4 ext. 5–6j + 2 ext. M&B Norte/Sur = 12 piezas
+          addSeamFromHexCorner(0, 0, 4, 'NW', 1);
+          addSeamFromHexCorner(0, 2, 5, 'N', -1);
+          addSeamFromHexCorner(0, 3, 5, 'N', 1);
+          addSeamFromHexCorner(2, 5, 0, 'NE', -1);
+          addSeamFromHexCorner(3, 6, 0, 'NE', 1);
+          addSeamFromHexCorner(5, 4, 1, 'SE', -1);
+          addSeamFromHexCorner(6, 3, 1, 'SE', 1);
+          addSeamFromHexCorner(6, 1, 2, 'S', -1);
+          addSeamFromHexCorner(6, 0, 2, 'S', 1);
+          addSeamFromHexCorner(4, 0, 3, 'SW', -1);
+          addSeamFromHexCorner(3, 0, 3, 'SW', 1);
+          addSeamFromHexCorner(1, 0, 4, 'NW', -1);
+        }
+      } else if (kind === 'seafarers') {
+        // Marco de Navegantes (Base volteado + piezas rectas de Navegantes y 5–6j)
+        const topLenHex = Math.max(4, Math.round(sides.N.len / HEX_WIDTH));
+        const horizFracs = topLenHex <= 4
+          ? [0.16, 0.50, 0.84]
+          : topLenHex <= 5
+            ? [0.14, 0.42, 0.70, 0.88]
+            : topLenHex <= 6
+              ? [0.12, 0.36, 0.64, 0.88]
+              : [0.10, 0.30, 0.50, 0.70, 0.90];
+        horizFracs.forEach((t, i) => {
+          addSeam('N', t, i % 2 === 0 ? 1 : -1);
+          addSeam('S', 1 - t, i % 2 === 0 ? -1 : 1);
+        });
+        // Uniones en los extremos Oeste y Este (desplazadas levemente para dejar libre la bahía central del pirata)
+        addSeam('E', 0.72, 1);
+        addSeam('W', 0.72, -1);
+        addSeam('NE', 0.50, 1);
+        addSeam('SE', 0.50, -1);
+        addSeam('SW', 0.50, 1);
+        addSeam('NW', 0.50, -1);
+      } else if (kind === 'ep') {
+        // Marco de Exploradores y Piratas (piezas rectas + extremos oeste/este + pistas de misión)
+        const topLenHex = Math.max(6, Math.round(sides.N.len / HEX_WIDTH));
+        const hasLairs = Array.isArray(template.missions) && template.missions.includes('lairs');
+        const nSegs = Math.max(3, Math.round(topLenHex / 2.2));
+        if (hasLairs) {
+          // Deja intacta la pieza de 3 hex de la pista Guaridas Piratas (t = 0.55..0.96)
+          [0.16, 0.36, 0.54, 0.96].forEach((t, i) => addSeam('N', t, i % 2 === 0 ? 1 : -1));
+        } else {
+          for (let i = 1; i < nSegs; i++) addSeam('N', i / nSegs, i % 2 === 0 ? 1 : -1);
+        }
+        for (let i = 1; i < nSegs; i++) {
+          addSeam('S', i / nSegs, i % 2 === 0 ? -1 : 1);
+        }
+        ['NE', 'SE', 'SW', 'NW'].forEach((s, i) => {
+          addSeam(s, 0.14, i % 2 === 0 ? 1 : -1);
+          addSeam(s, 0.86, i % 2 === 0 ? -1 : 1);
+        });
+      }
+
+      return {
+        kind,
+        coastline: kind === 'island',
+        outerVertices,
+        innerPoints,
+        sides,
+        sidesList,
+        seams,
+        depth
+      };
+    }
+
+    /** Calcula la posición (x, y) del barco pirata cuando inicia sobre el marco oficial del tablero. */
+    function getFramePiratePos(frame, anchor) {
+      if (!frame || !anchor) return null;
+      const sidePoint = (sideName, t, inset = 34) => {
+        const s = frame.sides[sideName];
+        if (!s) return null;
+        const mx = s.a.x + (s.b.x - s.a.x) * t;
+        const my = s.a.y + (s.b.y - s.a.y) * t;
+        return { x: mx - s.nx * inset, y: my - s.ny * inset };
+      };
+      switch (anchor) {
+        case 'E': return sidePoint('E', 0.48, 42);
+        case 'W': return sidePoint('W', 0.52, 42);
+        case 'S': return sidePoint('S', 0.50, 26);
+        case 'S_RIGHT': return sidePoint('S', 0.28, 26);
+        case 'SE_CORNER': return sidePoint('S', 0.12, 28);
+        case 'N_LEFT': return sidePoint('N', 0.25, 26);
+        default: return sidePoint('E', 0.50, 38);
+      }
+    }
+
     // >>> MODULE: src/templates/base.js
     // ============================================================
     // PLANTILLAS: CATÁN BÁSICO (3–4 Y 5–6 JUGADORES)
     // ============================================================
+
+    // Las 6 piezas físicas del marco de Catán Básico 6.ª ed. (CN3081, págs. 4–5 y 11)
+    // Cada pieza cubre exactamente 5 aristas costeras en sentido horario y tiene puertos impresos inseparables.
+    const BASE_FRAME_PIECES = [
+      { id: 'B1', ports: [{ offset: 0, type: 'generic' }, { offset: 3, type: 'sheep' }] },
+      { id: 'B2', ports: [{ offset: 2, type: 'generic' }] },
+      { id: 'B3', ports: [{ offset: 0, type: 'generic' }, { offset: 3, type: 'brick' }] },
+      { id: 'B4', ports: [{ offset: 2, type: 'wood' }] },
+      { id: 'B5', ports: [{ offset: 0, type: 'generic' }, { offset: 3, type: 'wheat' }] },
+      { id: 'B6', ports: [{ offset: 2, type: 'ore' }] }
+    ];
+
+    // Las 4 piezas pequeñas de extensión de Catán 5–6 Jugadores 6.ª ed. (CN3082, págs. 2 y 4 · 2 aristas c/u)
+    const EXT56_FRAME_PIECES = [
+      { id: 'X_blank1',  ports: [] },
+      { id: 'X_sheep',   ports: [{ offset: 0, type: 'sheep' }] },
+      { id: 'X_generic', ports: [{ offset: 1, type: 'generic' }] },
+      { id: 'X_blank2',  ports: [] }
+    ];
+
+    // Las 2 piezas pequeñas adicionales sin puerto de Mercaderes y Bárbaros 5–6j (CN3090, pág. 10–11 · 2 aristas c/u)
+    const TB6_EXTRA_FRAME_PIECES = [
+      { id: 'TB_blank1', ports: [] },
+      { id: 'TB_blank2', ports: [] }
+    ];
+
+    const FRAME_LAYOUT_BASE4 = {
+      startEdge: { r: 0, c: 0, dir: 'NW' },
+      slots: ['base', 'base', 'base', 'base', 'base', 'base'],
+      basePieces: BASE_FRAME_PIECES,
+      extPieces: [],
+      fixedOrder: ['B1', 'B2', 'B3', 'B4', 'B5', 'B6']
+    };
+
+    const FRAME_LAYOUT_BASE6 = {
+      startEdge: { r: 0, c: 0, dir: 'NW' },
+      slots: ['base', 'base', 'ext', 'base', 'ext', 'base', 'base', 'ext', 'base', 'ext'],
+      basePieces: BASE_FRAME_PIECES,
+      extPieces: EXT56_FRAME_PIECES,
+      fixedOrder: ['B1', 'B2', 'X_blank1', 'B3', 'X_sheep', 'B4', 'B5', 'X_generic', 'B6', 'X_blank2']
+    };
+
+    const FRAME_LAYOUT_TB6_37 = {
+      startEdge: { r: 0, c: 0, dir: 'NW' },
+      slots: ['base', 'ext', 'base', 'ext', 'base', 'ext', 'base', 'ext', 'base', 'ext', 'base', 'ext'],
+      basePieces: BASE_FRAME_PIECES,
+      extPieces: [...EXT56_FRAME_PIECES, ...TB6_EXTRA_FRAME_PIECES],
+      fixedOrder: ['B6', 'TB_blank1', 'B1', 'X_blank1', 'B2', 'X_sheep', 'B4', 'TB_blank2', 'B3', 'X_blank2', 'B5', 'X_generic']
+    };
+
     const BASE_TEMPLATES = {
       base: {
         id: 'base', family: 'clasico', playerCount: '4', label: 'Catán Básico (3–4 jugadores)', targetVp: 10,
         rows: [3, 4, 5, 4, 3],
         resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 },
         numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       extension56: {
@@ -634,6 +935,7 @@
         rows: [3, 4, 5, 6, 5, 4, 3],
         resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5, desert: 2 },
         numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE6,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       }
     };
@@ -646,20 +948,21 @@
       // ---------- ESCENARIO 1: RUMBO A NUEVAS ORILLAS (6.ª ED. 2025: 35 / 42 / 56 HEX) ----------
       rumboNuevasOrillas3: {
         id: 'rumboNuevasOrillas3', family: 'rumbo', playerCount: '3', seafarers: true, targetVp: 14,
+        pirateOnFrame: 'E',
         label: '1. Rumbo a Nuevas Orillas (3 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 8 islotes con formas variables en el arco exterior, 13 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 8 islotes con formas variables en el arco exterior, 13 mar). El pirata inicia en el marco este. Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el 12.',
         gridMap: [
           'I I I I',
           '. . . I I',
           '. M M . I I',
           'M M M . I',
-          'M M M M . .P',
+          'M M M M . I',
           'M M M . I',
           'M M . I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 3, brick: 2, sheep: 4, wheat: 3, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 1, 10: 2, 11: 2 } },
-          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, water: 3 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, water: 4 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
@@ -677,20 +980,21 @@
       },
       rumboNuevasOrillas4: {
         id: 'rumboNuevasOrillas4', family: 'rumbo', playerCount: '4', seafarers: true, targetVp: 14,
+        pirateOnFrame: 'E',
         label: '1. Rumbo a Nuevas Orillas (4 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (19 isla principal, 9 islotes con formas variables en el arco exterior, 14 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el desierto.',
+        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (19 isla principal, 9 islotes con formas variables en el arco exterior, 14 mar). El pirata inicia en el marco este. Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña). El ladrón inicia en el desierto.',
         gridMap: [
           'I I I I I',
           '. . . . I I',
           '. M M M . I I',
           'M M M M . I',
-          'M M M M M . .P',
+          'M M M M M . I',
           'M M M M . I',
           'M M M . I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } },
-          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 3 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 4 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
@@ -709,13 +1013,14 @@
       },
       rumboNuevasOrillas6: {
         id: 'rumboNuevasOrillas6', family: 'rumbo', playerCount: '6', seafarers: true, targetVp: 14,
+        pirateOnFrame: 'E',
         label: '1. Rumbo a Nuevas Orillas (5–6 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (30 isla principal, 10 islotes con formas variables a ambos lados, 16 mar). Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña).',
+        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (30 isla principal, 10 islotes con formas variables a ambos lados, 16 mar). El pirata inicia en el marco este. Meta: 14 PV (+2 PV por primer poblado en cada isla pequeña).',
         gridMap: [
           'I . M M M . I',
           'I . M M M M . I',
           'I . M M M M M . I',
-          '. M M M M M M .P',
+          '. M M M M M M .',
           'I . M M M M M . I',
           'I . M M M M . I',
           'I . M M M . I'
@@ -745,8 +1050,9 @@
       // ---------- ESCENARIO 2: LAS ISLAS (6.ª ED. 2025: 35 / 35 / 56 HEX) ----------
       tresIslas: {
         id: 'tresIslas', family: 'islas', playerCount: '3', seafarers: true, noDesert: true, noLowOnWoodSheep: true, targetVp: 13,
+        pirateOnFrame: 'S',
         label: '2. Las Cuatro Islas (3 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (20 tierra en 4 islas, 15 mar). Meta: 13 PV (+2 PV por isla inexplorada). Regla variable 6.ª ed.: Bosques y Pastos no reciben 2, 3, 11 ni 12. El ladrón inicia en el 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (20 tierra en 4 islas, 15 mar). El pirata inicia en el marco sur. Meta: 13 PV (+2 PV por isla inexplorada). Regla variable 6.ª ed.: Bosques y Pastos no reciben 2, 3, 11 ni 12. El ladrón inicia en el 12.',
         gridVariants: [
           {
             variantName: 'Reglamento Oficial (6/4/6/4)',
@@ -757,7 +1063,7 @@
               '. . . . .',
               'L L L . L L',
               'L L . L L',
-              'L . .P .'
+              'L . . .'
             ],
             officialPorts: [
               { r: 2, c: 0, dir: 'NW', type: 'generic' },
@@ -780,7 +1086,7 @@
               '. . . . .',
               'L L . . L L',
               'L L . L L',
-              'L . .P L'
+              'L . . L'
             ]
           },
           {
@@ -792,7 +1098,7 @@
               '. . . . .',
               'L L . . L L',
               'L L . L L',
-              'L . .P L'
+              'L . . L'
             ]
           },
           {
@@ -804,7 +1110,7 @@
               '. . . . .',
               'L . . L L L',
               'L L . L L',
-              'L . .P L'
+              'L . . L'
             ]
           },
           {
@@ -816,7 +1122,7 @@
               '. . . . .',
               'L L . . L L',
               'L L . . L',
-              'L . .P L'
+              'L . . L'
             ]
           },
           {
@@ -828,7 +1134,7 @@
               '. . . . .',
               'L L L . L L',
               'L L . . L',
-              'L . .P L'
+              'L . . L'
             ]
           }
         ],
@@ -840,8 +1146,9 @@
       },
       cuatroIslas: {
         id: 'cuatroIslas', family: 'islas', playerCount: '4', seafarers: true, noDesert: true, noLowOnWoodSheep: true, targetVp: 13,
+        pirateOnFrame: 'S',
         label: '2. Las Cuatro Islas (4 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (23 tierra en 4 islas, 12 mar). Meta: 13 PV (+2 PV por isla inexplorada). Regla variable 6.ª ed.: Bosques y Pastos no reciben 2, 3, 11 ni 12. El ladrón inicia en el 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (23 tierra en 4 islas, 12 mar). El pirata inicia en el marco sur. Meta: 13 PV (+2 PV por isla inexplorada). Regla variable 6.ª ed.: Bosques y Pastos no reciben 2, 3, 11 ni 12. El ladrón inicia en el 12.',
         gridVariants: [
           {
             variantName: 'Reglamento Oficial (4/8/7/4)',
@@ -852,7 +1159,7 @@
               '. . L . .',
               'L L . . L L',
               'L L L . L',
-              'L L .P L'
+              'L L . L'
             ],
             officialPorts: [
               { r: 1, c: 0, dir: 'W',  type: 'wheat' },
@@ -875,7 +1182,7 @@
               '. . . . .',
               'L L L . L L',
               'L L . L L',
-              'L L .P L'
+              'L L . L'
             ]
           },
           {
@@ -887,7 +1194,7 @@
               '. . . . .',
               'L L L . L L',
               'L L . L L',
-              'L L .P L'
+              'L L . L'
             ]
           },
           {
@@ -899,7 +1206,7 @@
               '. . . . .',
               'L L . . L L',
               'L L . L L',
-              'L L .P L'
+              'L L . L'
             ]
           },
           {
@@ -911,7 +1218,7 @@
               '. . . . .',
               'L L . . L L',
               'L L . L L',
-              'L L .P L'
+              'L L . L'
             ]
           },
           {
@@ -923,7 +1230,7 @@
               '. . . . .',
               'L L L . L L',
               'L L . L L',
-              'L L .P L'
+              'L L . L'
             ]
           },
           {
@@ -935,7 +1242,7 @@
               '. . . . .',
               'L L . L L L',
               'L L . L L',
-              'L . .P L'
+              'L . . L'
             ]
           }
         ],
@@ -947,8 +1254,9 @@
       },
       seisIslas: {
         id: 'seisIslas', family: 'islas', playerCount: '6', seafarers: true, noDesert: true, noLowOnWoodSheep: true, targetVp: 13,
+        pirateOnFrame: 'W',
         label: '2. Las Seis Islas (5–6 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (32 tierra en 6 islas independientes, 24 mar). Meta: 13 PV (+2 PV por isla inexplorada). Regla variable: Bosques y Pastos no reciben 2, 3, 11 ni 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (32 tierra en 6 islas independientes, 24 mar). El pirata inicia en el marco oeste. Meta: 13 PV (+2 PV por isla inexplorada). Regla variable: Bosques y Pastos no reciben 2, 3, 11 ni 12.',
         gridVariants: [
           {
             variantName: 'Reglamento Oficial (6/5/5/5/5/6)',
@@ -956,7 +1264,7 @@
               'L L . L . L L',
               'L L . L L . L L',
               'L L . L L . . L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               '. L . . L L . L L',
               'L L . L L . L L',
               'L L . L . L L'
@@ -981,7 +1289,7 @@
               'L L . L . L L',
               'L L . L L . L L',
               'L . . L L . L L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               'L L . . L L . L L',
               'L L . L L . L L',
               'L L . L . L .'
@@ -993,7 +1301,7 @@
               'L L . L L . L',
               'L L . L L . L L',
               'L . . L . . L L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               'L L . . L L . L L',
               'L L . L L . L L',
               'L L . L L . L'
@@ -1005,7 +1313,7 @@
               'L L . L L . L',
               'L L . L L . L L',
               'L L . L L . . L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               'L L . . L . . L L',
               'L L . L L . L L',
               'L L . L . L L'
@@ -1017,7 +1325,7 @@
               'L L . L L . L',
               'L L . L L . L L',
               'L . . L L . L L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               'L L . . L L . L L',
               'L L . L L . L L',
               'L L . L . L .'
@@ -1029,7 +1337,7 @@
               'L L . L . L L',
               'L L . L L . L L',
               'L L . L . . L L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               '. L . . L L . L L',
               'L L . L L . L L',
               'L L . L L . L'
@@ -1041,7 +1349,7 @@
               '. L . L L . L',
               'L L . L L . L L',
               'L L . L L . L L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               'L L . . L L . L L',
               'L L . L L . L L',
               'L L . L L . .'
@@ -1053,7 +1361,7 @@
               'L L . L . L L',
               'L L . L L . L L',
               'L . . L L . L L .',
-              '.P . . . . . . .',
+              '. . . . . . . .',
               '. L . . L L . L L',
               'L L . L L . L L',
               'L L . L . L L'
@@ -1071,8 +1379,9 @@
       // ---------- ESCENARIO 3: OCEANÍA / THE FOG ISLANDS (6.ª ED. 2025: 42 / 42 / 56 HEX) ----------
       oceania3: {
         id: 'oceania3', family: 'oceania', playerCount: '3', seafarers: true, targetVp: 12,
+        pirateOnFrame: 'SE_CORNER',
         label: '3. Oceanía (3 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (14 tierra, 12 niebla, 16 mar). Fin: 12 PV. Al alcanzar niebla con barco/carretera, se revela 1 hexágono boca abajo y (si es tierra) 1 ficha numérica + 1 recurso inmediato. El ladrón inicia en el 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (14 tierra, 12 niebla, 16 mar). El pirata inicia en el marco sureste. Fin: 12 PV. Al alcanzar niebla con barco/carretera, se revela 1 hexágono boca abajo y (si es tierra) 1 ficha numérica + 1 recurso inmediato. El ladrón inicia en el 12.',
         fogStackNote: '12 hexes (2 mar, 2 oro, 2 colinas, 1 bosque, 1 pasto, 2 campos, 2 montañas) + 10 fichas (3×2, 4, 5, 6, 8, 9, 10, 11, 12)',
         gridMap: [
           'F F . M M',
@@ -1081,7 +1390,7 @@
           'M M . F . M',
           '. M M . F . .',
           'M M . F F .',
-          'M . F F .P'
+          'M . F F .'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 2, brick: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 2, 10: 1, 11: 2, 12: 1 } }
@@ -1102,8 +1411,9 @@
       },
       oceania4: {
         id: 'oceania4', family: 'oceania', playerCount: '4', seafarers: true, targetVp: 12,
+        pirateOnFrame: 'S_RIGHT',
         label: '3. Oceanía (4 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (17 tierra, 12 niebla, 13 mar). Fin: 12 PV. El ladrón inicia en el 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (17 tierra, 12 niebla, 13 mar). El pirata inicia en el marco sur. Fin: 12 PV. El ladrón inicia en el 12.',
         fogStackNote: '12 hexes (2 mar, 2 oro, 2 colinas, 1 bosque, 1 pasto, 2 campos, 2 montañas) + 10 fichas (3, 4, 5, 6, 8, 9, 10, 11×2, 12)',
         gridMap: [
           'F . M M M',
@@ -1112,7 +1422,7 @@
           'M . F F . M',
           'M M . F F . M',
           'M M . F F .',
-          'M M .P F F'
+          'M M . F F'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 3, brick: 3, ore: 3 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1, 12: 1 } }
@@ -1134,8 +1444,9 @@
       },
       oceania6: {
         id: 'oceania6', family: 'oceania', playerCount: '6', seafarers: true, targetVp: 12,
+        pirateOnFrame: 'S',
         label: '3. Oceanía (5–6 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (24 tierra, 18 niebla, 14 mar). Fin: 12 PV. La pila boca abajo incluye 1 desierto. El ladrón inicia en un 12.',
+        rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (24 tierra, 18 niebla, 14 mar). El pirata inicia en el marco sur. Fin: 12 PV. La pila boca abajo incluye 1 desierto. El ladrón inicia en un 12.',
         fogStackNote: '18 hexes (3 mar, 3 oro, 2 colinas, 2 bosques, 2 pastos, 2 campos, 3 montañas, 1 desierto) + 14 fichas (2×2, 3×2, 4, 5×2, 6, 8, 9, 10, 11×2, 12)',
         gridMap: [
           'M . F F . M M',
@@ -1144,7 +1455,7 @@
           'M M . F F . M M',
           'M M . F F F . M M',
           'M M . F F F . M',
-          'M M .P F F . M'
+          'M M . F F . M'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 5, sheep: 5, wheat: 5, brick: 5, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 3, 5: 2, 6: 3, 8: 3, 9: 3, 10: 3, 11: 2, 12: 2 } }
@@ -1170,10 +1481,11 @@
       // ---------- ESCENARIO 4: A TRAVÉS DEL DESIERTO (6.ª ED. 2025: 35 / 42 / 63 HEX) ----------
       desierto3: {
         id: 'desierto3', family: 'desierto', playerCount: '3', seafarers: true, targetVp: 14,
+        pirateOnFrame: 'N_LEFT',
         label: '4. A Través del Desierto (3 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 3 desiertos fijos, 8 regiones inexploradas con formas variables tras el desierto y en islotes, 10 mar). Sin 6/8 en ríos auríferos. +2 PV por cada región inexplorada. Fin: 14 PV.',
+        rulesNote: 'Marco oficial 6.ª ed. de 35 hexágonos (14 isla principal, 3 desiertos fijos, 8 regiones inexploradas con formas variables tras el desierto y en islotes, 10 mar). El pirata inicia en el marco norte. Sin 6/8 en ríos auríferos. +2 PV por cada región inexplorada. Fin: 14 PV.',
         gridMap: [
-          'I D .P I',
+          'I D . I',
           'I DR M . I',
           'I D M M . I',
           '. M M . I',
@@ -1201,10 +1513,11 @@
       },
       desierto4: {
         id: 'desierto4', family: 'desierto', playerCount: '4', seafarers: true, targetVp: 14,
+        pirateOnFrame: 'N_LEFT',
         label: '4. A Través del Desierto (4 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (17 isla principal, 3 desiertos fijos, 10 regiones inexploradas con formas variables tras el desierto y en islotes, 12 mar). Sin 6/8 en ríos auríferos. +2 PV por región inexplorada. Fin: 14 PV.',
+        rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (17 isla principal, 3 desiertos fijos, 10 regiones inexploradas con formas variables tras el desierto y en islotes, 12 mar). El pirata inicia en el marco norte. Sin 6/8 en ríos auríferos. +2 PV por región inexplorada. Fin: 14 PV.',
         gridMap: [
-          'I D M .P I',
+          'I D M . I',
           'I DR M M . I',
           'I D M M M . I',
           '. M M M . I',
@@ -1583,6 +1896,7 @@
 
       unNuevoMundo4: {
         id: 'unNuevoMundo4', family: 'nuevomundo', playerCount: '4', seafarers: true, noDesert: true, targetVp: 12,
+        pirateOnFrame: 'W',
         label: '9. Un Nuevo Mundo (3–4 jugadores)',
         rulesNote: 'Marco oficial 6.ª ed. de 42 hexágonos (23 tierra, 19 mar, sin desierto). Todos los hexágonos y fichas se mezclan al azar; 10 puertos (5 genéricos + 5 específicos). +1 PV por primer poblado en isla inexplorada. Fin: 12 PV.',
         gridMap: [
@@ -1603,6 +1917,7 @@
 
       unNuevoMundo6: {
         id: 'unNuevoMundo6', family: 'nuevomundo', playerCount: '6', seafarers: true, targetVp: 12,
+        pirateOnFrame: 'W',
         label: '9. Un Nuevo Mundo (5–6 jugadores)',
         rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (35 recursos, 4 ríos auríferos, 3 desiertos, 21 mar). Mezcla libre de todo el archipiélago; 11 puertos. Sin 6/8 en ríos auríferos. +1 PV por isla inexplorada. Fin: 12 PV.',
         gridMap: [
@@ -1626,6 +1941,7 @@
     // ============================================================
     // PLANTILLAS: MERCADERES Y BÁRBAROS (ESCENARIOS 1–5)
     // ============================================================
+
     const TB_TEMPLATES = {
       // ---------- ESCENARIOS DE MERCADERES Y BÁRBAROS (1 AL 5) ----------
       pescadores4: {
@@ -1636,6 +1952,7 @@
         fixedHexes: {},
         resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 },
         numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1647,6 +1964,7 @@
         fixedHexes: {},
         resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5, desert: 2 },
         numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE6,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -1659,6 +1977,7 @@
         fixedHexes: { 3: 'ore', 8: 'brick', 13: 'sheep', 17: 'swamp', 5: 'ore', 10: 'brick', 15: 'swamp' },
         resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 4, ore: 3 },
         numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1671,6 +1990,7 @@
         fixedHexes: { 13: 'ore', 19: 'brick', 24: 'sheep', 28: 'swamp', 8: 'ore', 4: 'brick', 1: 'swamp', 15: 'ore', 16: 'sheep', 17: 'sheep' },
         resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5 },
         numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE6,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -1682,6 +2002,7 @@
         fixedHexes: { 9: 'oasis' },
         resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3 },
         numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1693,6 +2014,7 @@
         fixedHexes: { 8: 'oasis', 21: 'oasis' },
         resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5 },
         numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE6,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -1710,6 +2032,7 @@
           { region: 'coastal', resourceCounts: { brick: 2, wood: 2, sheep: 3, wheat: 2, ore: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } },
           { region: 'inner', priority: 1, resourceCounts: { brick: 1, wood: 1, sheep: 1, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } }
         ],
+        framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1727,6 +2050,7 @@
           { region: 'coastal', resourceCounts: { brick: 3, wood: 3, sheep: 2, wheat: 2, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 2, 10: 1, 11: 1, 12: 1 } },
           { region: 'inner', priority: 1, resourceCounts: { brick: 2, wood: 2, sheep: 3, wheat: 4, ore: 3 }, numberCounts: { 3: 2, 4: 2, 5: 1, 6: 2, 8: 2, 9: 1, 10: 2, 11: 2 } }
         ],
+        framePortLayout: FRAME_LAYOUT_BASE6,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -1738,6 +2062,7 @@
         fixedHexes: { 2: 'quarry', 7: 'castle', 18: 'glassworks' },
         resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3 },
         numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1749,6 +2074,7 @@
         fixedHexes: { 0: 'quarry', 3: 'glassworks', 5: 'desert', 15: 'glassworks', 18: 'castle', 21: 'quarry', 31: 'desert', 33: 'quarry', 36: 'glassworks' },
         resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5 },
         numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+        framePortLayout: FRAME_LAYOUT_TB6_37,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       }
     };
@@ -2337,6 +2663,133 @@
       return !hexes.some(hx => resourceAssignment[hx.id] === 'water' && Math.hypot(hx.x - targetX, hx.y - targetY) < 36);
     }
 
+    function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, rng = Math.random, opts = {}) {
+      if (!frameLayout || !Array.isArray(frameLayout.slots)) return null;
+      const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+      const boundaryLoops = buildBoundaryLoops(allLandHexes);
+      if (boundaryLoops.length !== 1) return null;
+
+      const loop = boundaryLoops[0];
+      const edgeKey = (p1, p2) => {
+        const k1 = roundPt(p1), k2 = roundPt(p2);
+        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+      };
+
+      // Orientar el bucle costero en sentido horario (área con signo > 0 en coordenadas SVG donde +y apunta abajo)
+      const orderedVerts = [];
+      if (loop.length > 0) {
+        let prev = loop[0].p1, cur = loop[0].p2;
+        if (loop.length > 1) {
+          const k1 = roundPt(loop[0].p1), n1 = roundPt(loop[1].p1), n2 = roundPt(loop[1].p2);
+          if (k1 === n1 || k1 === n2) { prev = loop[0].p2; cur = loop[0].p1; }
+        }
+        orderedVerts.push(prev);
+        let curKey = roundPt(cur);
+        for (let i = 1; i < loop.length; i++) {
+          orderedVerts.push(cur);
+          const e = loop[i];
+          cur = (roundPt(e.p1) === curKey) ? e.p2 : e.p1;
+          curKey = roundPt(cur);
+        }
+      }
+      let signedArea2 = 0;
+      for (let i = 0; i < orderedVerts.length; i++) {
+        const a = orderedVerts[i], b = orderedVerts[(i + 1) % orderedVerts.length];
+        signedArea2 += (a.x * b.y - b.x * a.y);
+      }
+      const cwEdges = signedArea2 >= 0 ? loop.slice() : loop.slice().reverse();
+
+      // Localizar la arista inicial exacta del marco (p. ej. (0,0) NW)
+      const startSpec = frameLayout.startEdge;
+      const startHex = hexes.find(h => h._rc && h._rc[0] === startSpec.r && h._rc[1] === startSpec.c);
+      if (!startHex) return null;
+      const startEi = PORT_DIR_TO_EDGE[startSpec.dir];
+      const startCorners = hexCorners(startHex);
+      const startKey = edgeKey(startCorners[startEi], startCorners[(startEi + 1) % 6]);
+      const startIdx = cwEdges.findIndex(e => edgeKey(e.p1, e.p2) === startKey);
+      if (startIdx === -1) return null;
+
+      const rotatedEdges = [...cwEdges.slice(startIdx), ...cwEdges.slice(0, startIdx)];
+      const expectedEdgeCount = frameLayout.slots.reduce((sum, kind) => sum + (kind === 'base' ? 5 : 2), 0);
+      if (rotatedEdges.length !== expectedEdgeCount) return null;
+
+      const pieceById = new Map();
+      [...(frameLayout.basePieces || []), ...(frameLayout.extPieces || [])].forEach(p => pieceById.set(p.id, p));
+
+      const shufflePieces = opts.portPlacementMode === 'random';
+      let chosenPieces = null;
+
+      if (!shufflePieces) {
+        chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+      } else {
+        // Montaje variable oficial 6.ª ed.: baraja las piezas físicas completas del marco
+        // (6 piezas base entre sí, y extensiones pequeñas entre sí), garantizando 0 vértices compartidos entre puertos.
+        for (let attempt = 0; attempt < 40; attempt++) {
+          const basePool = shuffle(frameLayout.basePieces || [], rng);
+          const extPool = shuffle(frameLayout.extPieces || [], rng);
+          let bi = 0, ei = 0;
+          const cand = frameLayout.slots.map(kind => (kind === 'base' ? basePool[bi++] : extPool[ei++]));
+
+          // Comprobar que ningún puerto de una pieza quede inmediatamente adyacente (mismo vértice) a otro
+          let edgeOffset = 0;
+          const usedIndices = [];
+          let clash = false;
+          for (let s = 0; s < cand.length; s++) {
+            const piece = cand[s];
+            const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
+            for (const p of piece.ports) {
+              usedIndices.push(edgeOffset + p.offset);
+            }
+            edgeOffset += slotLen;
+          }
+          const n = rotatedEdges.length;
+          const idxSet = new Set(usedIndices);
+          for (const idx of usedIndices) {
+            if (idxSet.has((idx + 1) % n)) { clash = true; break; }
+          }
+          if (!clash) {
+            chosenPieces = cand;
+            break;
+          }
+        }
+        if (!chosenPieces) {
+          chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+        }
+      }
+
+      const ports = [];
+      let cursor = 0;
+      for (let s = 0; s < chosenPieces.length; s++) {
+        const piece = chosenPieces[s];
+        const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
+        for (const pSpec of piece.ports) {
+          const e = rotatedEdges[cursor + pSpec.offset];
+          if (!e) return null;
+          const h = hexes[e.hexIds[0]];
+          const midX = (e.p1.x + e.p2.x) / 2, midY = (e.p1.y + e.p2.y) / 2;
+          const dirX = midX - h.x, dirY = midY - h.y;
+          const len = Math.hypot(dirX, dirY) || 1;
+          ports.push({
+            type: pSpec.type,
+            x: midX, y: midY,
+            outX: dirX / len, outY: dirY / len,
+            hexIds: [h.id],
+            p1: e.p1, p2: e.p2,
+            badgeDist: 34,
+            framePieceId: piece.id,
+            isOfficial: !shufflePieces
+          });
+        }
+        cursor += slotLen;
+      }
+
+      ports._relaxLevel = 0;
+      ports._isOfficialLayout = !shufflePieces;
+      ports._isPrintedFrame = true;
+      ports._framePieceOrder = chosenPieces.map(p => p.id);
+      return ports;
+    }
+
     function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef, portCounts, rng = Math.random, opts = {}) {
       if (!Array.isArray(officialPortsDef) || officialPortsDef.length === 0) return null;
       const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
@@ -2850,17 +3303,20 @@
 
       const fisheries = [];
       const usedEdges = new Set();
+      const usedInnerVertices = new Set();
       const usedVertices = new Set();
 
-      function canPlaceSpot(spot, minBadgeDist) {
+      function canPlaceSpot(spot, minBadgeDist, allowSharedOuterVertex = false) {
         if (usedEdges.has(spot.ek1) || usedEdges.has(spot.ek2)) return false;
-        if (spot.vKeys.some(vk => usedVertices.has(vk))) return false;
+        if (usedInnerVertices.has(spot.vKeys[1])) return false;
+        if (!allowSharedOuterVertex && spot.vKeys.some(vk => usedVertices.has(vk))) return false;
         return !fisheries.some(f => Math.hypot(f.fx - spot.fx, f.fy - spot.fy) < minBadgeDist);
       }
 
       function addFishery(spot) {
         usedEdges.add(spot.ek1);
         usedEdges.add(spot.ek2);
+        usedInnerVertices.add(spot.vKeys[1]);
         spot.vKeys.forEach(vk => usedVertices.add(vk));
         fisheries.push({
           num: shuffledTokens[fisheries.length],
@@ -2890,7 +3346,7 @@
         return count;
       }
 
-      function placeFromPool(pool, minBadgeDist, maxToPlace = Infinity, randomShuffle = false) {
+      function placeFromPool(pool, minBadgeDist, maxToPlace = Infinity, randomShuffle = false, allowSharedOuterVertex = false) {
         if (pool.length === 0 || fisheries.length >= targetCount || maxToPlace <= 0) return;
         const goal = Math.min(targetCount - fisheries.length, maxToPlace);
         let placed = 0;
@@ -2912,7 +3368,7 @@
               if (placed >= goal || fisheries.length >= targetCount) break;
               while (bucket.length > 0) {
                 const spot = bucket.pop();
-                if (!canPlaceSpot(spot, minBadgeDist)) continue;
+                if (!canPlaceSpot(spot, minBadgeDist, allowSharedOuterVertex)) continue;
                 addFishery(spot);
                 placed++;
                 progressed = true;
@@ -2934,7 +3390,7 @@
             const delta = offset === 0 ? 0 : ((offset % 2 === 1 ? 1 : -1) * Math.ceil(offset / 2));
             const idx = ((baseIdx + delta * dirSign) % m + m) % m;
             const spot = pool[idx];
-            if (!canPlaceSpot(spot, minBadgeDist)) continue;
+            if (!canPlaceSpot(spot, minBadgeDist, allowSharedOuterVertex)) continue;
             addFishery(spot);
             placed++;
             break;
@@ -2965,8 +3421,9 @@
 
       placeFromPool(primaryValleys, 38, targetCount, false);
       if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 38, targetCount - fisheries.length, true);
-      if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false);
-      if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
+      if (fisheries.length < targetCount) placeFromPool(primaryValleys, 38, targetCount - fisheries.length, false, true);
+      if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
+      if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
       return fisheries;
     }
 
@@ -3218,7 +3675,15 @@
         let ports = [];
         let fisheries = [];
 
-        if (wantOfficialPorts) {
+        if (template.framePortLayout) {
+          const framePorts = assignPrintedFramePorts(hexes, best.resourceAssignment, template.framePortLayout, rng, portOpts);
+          if (framePorts && framePorts.length === expectedPorts) {
+            ports = framePorts;
+            if (wantFisheries) {
+              fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, ports, fisheryAllowedIds, fisheryOpts);
+            }
+          }
+        } else if (wantOfficialPorts) {
           const offPorts = assignOfficialPorts(hexes, best.resourceAssignment, officialPortsDef, template.ports, rng, portOpts);
           if (offPorts && offPorts.length === expectedPorts) {
             ports = offPorts;
@@ -3432,22 +3897,142 @@
       return best;
     }
 
+    function buildPuzzleSeamPath(pOut, pIn, flip = 1) {
+      const dx = pIn.x - pOut.x, dy = pIn.y - pOut.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 12) return `M ${pOut.x.toFixed(1)},${pOut.y.toFixed(1)} L ${pIn.x.toFixed(1)},${pIn.y.toFixed(1)}`;
+      const ux = dx / len, uy = dy / len;
+      // Vector perpendicular para la pestaña del rompecabezas
+      const px = -uy * flip, py = ux * flip;
+      const tabStart = Math.max(8, len * 0.34);
+      const tabEnd = Math.min(len - 8, len * 0.66);
+      const tabMid = (tabStart + tabEnd) / 2;
+      const tabDepth = Math.min(11, Math.max(7, len * 0.16));
+      const neck = (tabEnd - tabStart) * 0.18;
+
+      const pt = (along, perp = 0) => `${(pOut.x + ux * along + px * perp).toFixed(1)},${(pOut.y + uy * along + py * perp).toFixed(1)}`;
+      return [
+        `M ${pt(0)}`,
+        `L ${pt(tabStart)}`,
+        `C ${pt(tabStart + neck, 0)} ${pt(tabStart - neck * 0.6, tabDepth)} ${pt(tabMid, tabDepth)}`,
+        `C ${pt(tabEnd + neck * 0.6, tabDepth)} ${pt(tabEnd - neck, 0)} ${pt(tabEnd)}`,
+        `L ${pt(len)}`
+      ].join(' ');
+    }
+
+    function renderMissionTrackOnSide(side, label, icon, color, startT, endT, dots) {
+      if (!side) return '';
+      const x1 = side.a.x + (side.b.x - side.a.x) * startT;
+      const y1 = side.a.y + (side.b.y - side.a.y) * startT;
+      const x2 = side.a.x + (side.b.x - side.a.x) * endT;
+      const y2 = side.a.y + (side.b.y - side.a.y) * endT;
+      const cx = (x1 + x2) / 2 - side.nx * 24;
+      const cy = (y1 + y2) / 2 - side.ny * 24;
+      const segLen = Math.hypot(x2 - x1, y2 - y1);
+      let angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+      if (angle > 90 || angle < -90) angle += 180;
+      const trackW = Math.min(segLen - 26, Math.max(130, segLen * 0.82));
+      const halfW = trackW / 2;
+      let dotsSvg = '';
+      for (let i = 0; i < dots; i++) {
+        const dx = -halfW + 34 + ((trackW - 48) * i) / Math.max(1, dots - 1);
+        dotsSvg += `<circle cx="${dx.toFixed(1)}" cy="4.5" r="4.2" fill="#FBF3DC" stroke="${color}" stroke-width="1.2"/>`;
+      }
+      return `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${angle.toFixed(1)})" pointer-events="none">
+        <rect x="${(-halfW).toFixed(1)}" y="-13" width="${trackW.toFixed(1)}" height="26" rx="7" fill="rgba(10,36,52,0.82)" stroke="${color}" stroke-width="1.6"/>
+        <text x="${(-halfW + 14).toFixed(1)}" y="4.5" text-anchor="middle" font-size="12">${icon}</text>
+        <text x="${(-halfW + 30).toFixed(1)}" y="-4" font-family="Inter,sans-serif" font-size="6.8" font-weight="800" letter-spacing="0.5" fill="#F6EFDA">${label}</text>
+        ${dotsSvg}
+      </g>`;
+    }
+
+    function renderBoardFrameSVG(board, frame) {
+      if (!frame || !frame.outerVertices.length) return '';
+      const outerPath = 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z';
+      const innerPath = frame.innerPoints.length
+        ? 'M ' + frame.innerPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
+        : '';
+      const ringPath = innerPath ? `${outerPath} ${innerPath}` : outerPath;
+
+      let svg = '';
+      // Base del marco con sombra exterior y degradado marino oficial
+      svg += `<path d="${ringPath}" fill="url(#grad-frame-sea)" fill-rule="evenodd" filter="url(#frameShadow)"/>`;
+      svg += `<path d="${ringPath}" fill="url(#frameWavePattern)" fill-rule="evenodd" opacity="0.28" pointer-events="none"/>`;
+
+      // Costa arenosa impresa en el marco frontal (Catán Básico, 5–6j y Mercaderes y Bárbaros)
+      if (frame.coastline && innerPath) {
+        svg += `<g clip-path="url(#clip-frame-ring)" pointer-events="none">
+          <path d="${innerPath}" fill="none" stroke="#B7E4F4" stroke-width="20" stroke-linejoin="round" opacity="0.48"/>
+          <path d="${innerPath}" fill="none" stroke="#E8D6A2" stroke-width="11.5" stroke-linejoin="round" opacity="0.95"/>
+          <path d="${innerPath}" fill="none" stroke="#C5A96A" stroke-width="3.2" stroke-linejoin="round" opacity="0.9"/>
+        </g>`;
+      } else if (innerPath) {
+        // Borde interior limpio del marco de mar abierto (Navegantes y E&P)
+        svg += `<path d="${innerPath}" fill="none" stroke="#093852" stroke-width="2" stroke-linejoin="round" opacity="0.7" pointer-events="none"/>`;
+      }
+
+      // Uniones de piezas tipo rompecabezas
+      frame.seams.forEach(s => {
+        const d = buildPuzzleSeamPath(s.pOut, s.pIn, s.flip);
+        svg += `<path d="${d}" fill="none" stroke="#7AD2F4" stroke-width="2.2" opacity="0.22" stroke-linecap="round" pointer-events="none"/>`;
+        svg += `<path d="${d}" fill="none" stroke="#06293E" stroke-width="1.35" opacity="0.65" stroke-linecap="round" pointer-events="none"/>`;
+      });
+
+      // Pistas de misión integradas en el marco de Exploradores y Piratas
+      if (frame.kind === 'ep' && board.template && Array.isArray(board.template.missions)) {
+        const is56 = board.template.playerCount === '6';
+        const dots = is56 ? 8 : 6;
+        if (board.template.missions.includes('lairs')) {
+          svg += renderMissionTrackOnSide(frame.sides.N, 'GUARIDAS PIRATAS', '🏴‍☠️', '#E0B65A', 0.56, 0.96, dots);
+        }
+        if (board.template.missions.includes('fish')) {
+          svg += renderMissionTrackOnSide(frame.sides.NE, 'PECES PARA CATÁN', '🐟', '#38BDF8', 0.16, 0.84, dots);
+        }
+        if (board.template.missions.includes('spices')) {
+          svg += renderMissionTrackOnSide(frame.sides.SE, 'ESPECIAS PARA CATÁN', '🌶️', '#4ADE80', 0.16, 0.84, dots);
+        }
+      }
+
+      // Bisel y contorno exterior del marco
+      svg += `<path d="${outerPath}" fill="none" stroke="#62C2E8" stroke-width="1.6" opacity="0.35" stroke-linejoin="round" pointer-events="none"/>`;
+      svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="2.8" stroke-linejoin="round" pointer-events="none"/>`;
+      return svg;
+    }
+
     function renderBoardSVG(board) {
       const { hexes, resourceAssignment, numberAssignment, ports } = board;
+      const frame = computeBoardFrame(hexes, board.template);
       const xs = hexes.map(h => h.x), ys = hexes.map(h => h.y);
-      const margin = SIZE * 2.6;
+      if (frame && frame.outerVertices.length) {
+        frame.outerVertices.forEach(p => { xs.push(p.x); ys.push(p.y); });
+      }
+      const margin = SIZE * 0.9;
       const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
       const minY = Math.min(...ys) - margin, maxY = Math.max(...ys) + margin;
       const w = maxX - minX, h = maxY - minY;
+
+      const frameOuterPath = frame && frame.outerVertices.length
+        ? 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
+        : '';
+      const frameInnerPath = frame && frame.innerPoints.length
+        ? 'M ' + frame.innerPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
+        : '';
 
       let defs = '<defs>';
       Object.keys(HEX_FILL_HEX).forEach(res => {
         defs += `<radialGradient id="grad-${res}" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="${HEX_FILL_LIGHT[res]}"/><stop offset="100%" stop-color="${HEX_FILL_HEX[res]}"/></radialGradient>`;
       });
+      defs += `<linearGradient id="grad-frame-sea" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#1E82B5"/><stop offset="50%" stop-color="#146797"/><stop offset="100%" stop-color="#0E4E76"/></linearGradient>`;
+      defs += `<pattern id="frameWavePattern" width="44" height="22" patternUnits="userSpaceOnUse"><path d="M 0 11 Q 11 6 22 11 T 44 11" fill="none" stroke="#8AD8F8" stroke-width="1.1" opacity="0.55"/></pattern>`;
+      if (frameOuterPath && frameInnerPath) {
+        defs += `<clipPath id="clip-frame-ring"><path d="${frameOuterPath} ${frameInnerPath}" clip-rule="evenodd"/></clipPath>`;
+      }
       defs += `<radialGradient id="grad-token" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#FBF3DC"/><stop offset="100%" stop-color="#E7D6A8"/></radialGradient>`;
+      defs += `<filter id="frameShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.48"/></filter>`;
       defs += `<filter id="hexShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/></filter>`;
       defs += `<filter id="glowSelect" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E0B65A" flood-opacity="0.9"/></filter>`;
       defs += '</defs>';
+      const frameSvg = renderBoardFrameSVG(board, frame);
 
       // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
       const riverSegmentsByHex = new Map();
@@ -3765,9 +4350,10 @@
       // Renderizado del Ladrón / Pirata
       let pirateSvg = '';
       if (board.template.seafarers && !board.template.noPirate && !(board.opts && board.opts.citiesAndKnights)) {
-        const pirateHex = pickPirateWaterHex(hexes, resourceAssignment, board.template, board.pirateHexCoord);
-        const cx = pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length;
-        const cy = pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length;
+        const framePirate = board.template.pirateOnFrame ? getFramePiratePos(frame, board.template.pirateOnFrame) : null;
+        const pirateHex = framePirate ? null : pickPirateWaterHex(hexes, resourceAssignment, board.template, board.pirateHexCoord);
+        const cx = framePirate ? framePirate.x : (pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length);
+        const cy = framePirate ? framePirate.y : (pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length);
         pirateSvg = `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})" pointer-events="none">
       <ellipse cx="0" cy="7" rx="16" ry="3.2" fill="#000" opacity="0.3"/>
       <path d="M-14,4 L14,4 L9,11 L-9,11 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
@@ -3807,6 +4393,7 @@
     ${defs}
     <g id="viewportGroup" transform="translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})">
       <rect x="${minX - 500}" y="${minY - 500}" width="${w + 1000}" height="${h + 1000}" fill="#0d3542"/>
+      <g id="layer-frame">${frameSvg}</g>
       <g id="layer-water">${waterSvg}</g>
       <g id="layer-ports">${portsSvg}</g>
       <g id="layer-fisheries">${fisheriesSvg}</g>
@@ -4625,18 +5212,32 @@
       if (container) container.style.display = expectedPorts > 0 ? 'block' : 'none';
       if (expectedPorts === 0) return;
 
-      const hasOfficial = !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
+      const hasPrintedFrame = !!(tpl && tpl.framePortLayout);
+      const hasOfficial = hasPrintedFrame || !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
       const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
       const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
 
+      const officialLabel = hasPrintedFrame ? '📜 Marco oficial' : '📜 Oficial';
+      const randomLabel = hasPrintedFrame ? '🎲 Barajar piezas' : '🎲 Aleatorios (Patrones)';
+      const officialTitle = hasPrintedFrame
+        ? 'Orden fijo de las piezas físicas del marco según el reglamento 6.ª ed.'
+        : (hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco');
+      const randomTitle = hasPrintedFrame
+        ? 'Montaje variable 6.ª ed.: baraja las piezas completas del marco sin separar sus puertos impresos'
+        : 'Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior';
+
       el.innerHTML = `
-        <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco'}">📜 Oficial</button>
-        <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior">🎲 Aleatorios (Patrones)</button>
+        <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${officialTitle}">${officialLabel}</button>
+        <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="${randomTitle}">${randomLabel}</button>
       `;
 
       if (hint) {
         if (isFreeNewWorld) {
           hint.textContent = 'Reglamento 6.ª ed. (Un Nuevo Mundo): archipiélago libre, siempre coloca puertos aleatorios con ≥1 arista de separación.';
+        } else if (hasPrintedFrame && mode === 'official') {
+          hint.textContent = 'Montaje fijo 6.ª ed.: piezas del marco en su orden oficial con los puertos impresos intactos.';
+        } else if (hasPrintedFrame && mode === 'random') {
+          hint.textContent = 'Montaje variable 6.ª ed.: baraja las piezas físicas del marco manteniendo inseparables los puertos impresos en cada pieza (p. ej. Arcilla 2:1 + 3:1).';
         } else if (mode === 'official' && hasOfficial) {
           hint.textContent = 'Posiciones exactas del reglamento oficial 6.ª ed. · Puedes mezclar o fijar los tipos 2:1 / 3:1 en Restricciones avanzadas.';
         } else if (mode === 'official') {
@@ -4983,9 +5584,11 @@
       const fogStackLine = board.template.fogStackNote
         ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
         : '';
-      const portModeSuffix = board.ports && board.ports._isOfficialLayout
-        ? ' (oficiales)'
-        : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : '');
+      const portModeSuffix = board.ports && board.ports._isPrintedFrame
+        ? (board.ports._isOfficialLayout ? ' (marco oficial)' : ' (piezas barajadas)')
+        : (board.ports && board.ports._isOfficialLayout
+          ? ' (oficiales)'
+          : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : ''));
       const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
       document.getElementById('statsBox').innerHTML =
         `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;

@@ -263,6 +263,133 @@ export function isOuterFrameEdge(edge, hexes, resourceAssignment) {
   return !hexes.some(hx => resourceAssignment[hx.id] === 'water' && Math.hypot(hx.x - targetX, hx.y - targetY) < 36);
 }
 
+export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, rng = Math.random, opts = {}) {
+  if (!frameLayout || !Array.isArray(frameLayout.slots)) return null;
+  const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+  const boundaryLoops = buildBoundaryLoops(allLandHexes);
+  if (boundaryLoops.length !== 1) return null;
+
+  const loop = boundaryLoops[0];
+  const edgeKey = (p1, p2) => {
+    const k1 = roundPt(p1), k2 = roundPt(p2);
+    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+  };
+
+  // Orientar el bucle costero en sentido horario (área con signo > 0 en coordenadas SVG donde +y apunta abajo)
+  const orderedVerts = [];
+  if (loop.length > 0) {
+    let prev = loop[0].p1, cur = loop[0].p2;
+    if (loop.length > 1) {
+      const k1 = roundPt(loop[0].p1), n1 = roundPt(loop[1].p1), n2 = roundPt(loop[1].p2);
+      if (k1 === n1 || k1 === n2) { prev = loop[0].p2; cur = loop[0].p1; }
+    }
+    orderedVerts.push(prev);
+    let curKey = roundPt(cur);
+    for (let i = 1; i < loop.length; i++) {
+      orderedVerts.push(cur);
+      const e = loop[i];
+      cur = (roundPt(e.p1) === curKey) ? e.p2 : e.p1;
+      curKey = roundPt(cur);
+    }
+  }
+  let signedArea2 = 0;
+  for (let i = 0; i < orderedVerts.length; i++) {
+    const a = orderedVerts[i], b = orderedVerts[(i + 1) % orderedVerts.length];
+    signedArea2 += (a.x * b.y - b.x * a.y);
+  }
+  const cwEdges = signedArea2 >= 0 ? loop.slice() : loop.slice().reverse();
+
+  // Localizar la arista inicial exacta del marco (p. ej. (0,0) NW)
+  const startSpec = frameLayout.startEdge;
+  const startHex = hexes.find(h => h._rc && h._rc[0] === startSpec.r && h._rc[1] === startSpec.c);
+  if (!startHex) return null;
+  const startEi = PORT_DIR_TO_EDGE[startSpec.dir];
+  const startCorners = hexCorners(startHex);
+  const startKey = edgeKey(startCorners[startEi], startCorners[(startEi + 1) % 6]);
+  const startIdx = cwEdges.findIndex(e => edgeKey(e.p1, e.p2) === startKey);
+  if (startIdx === -1) return null;
+
+  const rotatedEdges = [...cwEdges.slice(startIdx), ...cwEdges.slice(0, startIdx)];
+  const expectedEdgeCount = frameLayout.slots.reduce((sum, kind) => sum + (kind === 'base' ? 5 : 2), 0);
+  if (rotatedEdges.length !== expectedEdgeCount) return null;
+
+  const pieceById = new Map();
+  [...(frameLayout.basePieces || []), ...(frameLayout.extPieces || [])].forEach(p => pieceById.set(p.id, p));
+
+  const shufflePieces = opts.portPlacementMode === 'random';
+  let chosenPieces = null;
+
+  if (!shufflePieces) {
+    chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+  } else {
+    // Montaje variable oficial 6.ª ed.: baraja las piezas físicas completas del marco
+    // (6 piezas base entre sí, y extensiones pequeñas entre sí), garantizando 0 vértices compartidos entre puertos.
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const basePool = shuffle(frameLayout.basePieces || [], rng);
+      const extPool = shuffle(frameLayout.extPieces || [], rng);
+      let bi = 0, ei = 0;
+      const cand = frameLayout.slots.map(kind => (kind === 'base' ? basePool[bi++] : extPool[ei++]));
+
+      // Comprobar que ningún puerto de una pieza quede inmediatamente adyacente (mismo vértice) a otro
+      let edgeOffset = 0;
+      const usedIndices = [];
+      let clash = false;
+      for (let s = 0; s < cand.length; s++) {
+        const piece = cand[s];
+        const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
+        for (const p of piece.ports) {
+          usedIndices.push(edgeOffset + p.offset);
+        }
+        edgeOffset += slotLen;
+      }
+      const n = rotatedEdges.length;
+      const idxSet = new Set(usedIndices);
+      for (const idx of usedIndices) {
+        if (idxSet.has((idx + 1) % n)) { clash = true; break; }
+      }
+      if (!clash) {
+        chosenPieces = cand;
+        break;
+      }
+    }
+    if (!chosenPieces) {
+      chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+    }
+  }
+
+  const ports = [];
+  let cursor = 0;
+  for (let s = 0; s < chosenPieces.length; s++) {
+    const piece = chosenPieces[s];
+    const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
+    for (const pSpec of piece.ports) {
+      const e = rotatedEdges[cursor + pSpec.offset];
+      if (!e) return null;
+      const h = hexes[e.hexIds[0]];
+      const midX = (e.p1.x + e.p2.x) / 2, midY = (e.p1.y + e.p2.y) / 2;
+      const dirX = midX - h.x, dirY = midY - h.y;
+      const len = Math.hypot(dirX, dirY) || 1;
+      ports.push({
+        type: pSpec.type,
+        x: midX, y: midY,
+        outX: dirX / len, outY: dirY / len,
+        hexIds: [h.id],
+        p1: e.p1, p2: e.p2,
+        badgeDist: 34,
+        framePieceId: piece.id,
+        isOfficial: !shufflePieces
+      });
+    }
+    cursor += slotLen;
+  }
+
+  ports._relaxLevel = 0;
+  ports._isOfficialLayout = !shufflePieces;
+  ports._isPrintedFrame = true;
+  ports._framePieceOrder = chosenPieces.map(p => p.id);
+  return ports;
+}
+
 export function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef, portCounts, rng = Math.random, opts = {}) {
   if (!Array.isArray(officialPortsDef) || officialPortsDef.length === 0) return null;
   const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
@@ -776,17 +903,20 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
 
   const fisheries = [];
   const usedEdges = new Set();
+  const usedInnerVertices = new Set();
   const usedVertices = new Set();
 
-  function canPlaceSpot(spot, minBadgeDist) {
+  function canPlaceSpot(spot, minBadgeDist, allowSharedOuterVertex = false) {
     if (usedEdges.has(spot.ek1) || usedEdges.has(spot.ek2)) return false;
-    if (spot.vKeys.some(vk => usedVertices.has(vk))) return false;
+    if (usedInnerVertices.has(spot.vKeys[1])) return false;
+    if (!allowSharedOuterVertex && spot.vKeys.some(vk => usedVertices.has(vk))) return false;
     return !fisheries.some(f => Math.hypot(f.fx - spot.fx, f.fy - spot.fy) < minBadgeDist);
   }
 
   function addFishery(spot) {
     usedEdges.add(spot.ek1);
     usedEdges.add(spot.ek2);
+    usedInnerVertices.add(spot.vKeys[1]);
     spot.vKeys.forEach(vk => usedVertices.add(vk));
     fisheries.push({
       num: shuffledTokens[fisheries.length],
@@ -816,7 +946,7 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
     return count;
   }
 
-  function placeFromPool(pool, minBadgeDist, maxToPlace = Infinity, randomShuffle = false) {
+  function placeFromPool(pool, minBadgeDist, maxToPlace = Infinity, randomShuffle = false, allowSharedOuterVertex = false) {
     if (pool.length === 0 || fisheries.length >= targetCount || maxToPlace <= 0) return;
     const goal = Math.min(targetCount - fisheries.length, maxToPlace);
     let placed = 0;
@@ -838,7 +968,7 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
           if (placed >= goal || fisheries.length >= targetCount) break;
           while (bucket.length > 0) {
             const spot = bucket.pop();
-            if (!canPlaceSpot(spot, minBadgeDist)) continue;
+            if (!canPlaceSpot(spot, minBadgeDist, allowSharedOuterVertex)) continue;
             addFishery(spot);
             placed++;
             progressed = true;
@@ -860,7 +990,7 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
         const delta = offset === 0 ? 0 : ((offset % 2 === 1 ? 1 : -1) * Math.ceil(offset / 2));
         const idx = ((baseIdx + delta * dirSign) % m + m) % m;
         const spot = pool[idx];
-        if (!canPlaceSpot(spot, minBadgeDist)) continue;
+        if (!canPlaceSpot(spot, minBadgeDist, allowSharedOuterVertex)) continue;
         addFishery(spot);
         placed++;
         break;
@@ -891,8 +1021,9 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
 
   placeFromPool(primaryValleys, 38, targetCount, false);
   if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 38, targetCount - fisheries.length, true);
-  if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false);
-  if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
+  if (fisheries.length < targetCount) placeFromPool(primaryValleys, 38, targetCount - fisheries.length, false, true);
+  if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
+  if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
   return fisheries;
 }
 
@@ -1144,7 +1275,15 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
     let ports = [];
     let fisheries = [];
 
-    if (wantOfficialPorts) {
+    if (template.framePortLayout) {
+      const framePorts = assignPrintedFramePorts(hexes, best.resourceAssignment, template.framePortLayout, rng, portOpts);
+      if (framePorts && framePorts.length === expectedPorts) {
+        ports = framePorts;
+        if (wantFisheries) {
+          fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, ports, fisheryAllowedIds, fisheryOpts);
+        }
+      }
+    } else if (wantOfficialPorts) {
       const offPorts = assignOfficialPorts(hexes, best.resourceAssignment, officialPortsDef, template.ports, rng, portOpts);
       if (offPorts && offPorts.length === expectedPorts) {
         ports = offPorts;

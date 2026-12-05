@@ -190,18 +190,32 @@ export function renderPortPlacementSeg() {
   if (container) container.style.display = expectedPorts > 0 ? 'block' : 'none';
   if (expectedPorts === 0) return;
 
-  const hasOfficial = !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
+  const hasPrintedFrame = !!(tpl && tpl.framePortLayout);
+  const hasOfficial = hasPrintedFrame || !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
   const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
   const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
 
+  const officialLabel = hasPrintedFrame ? '📜 Marco oficial' : '📜 Oficial';
+  const randomLabel = hasPrintedFrame ? '🎲 Barajar piezas' : '🎲 Aleatorios (Patrones)';
+  const officialTitle = hasPrintedFrame
+    ? 'Orden fijo de las piezas físicas del marco según el reglamento 6.ª ed.'
+    : (hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco');
+  const randomTitle = hasPrintedFrame
+    ? 'Montaje variable 6.ª ed.: baraja las piezas completas del marco sin separar sus puertos impresos'
+    : 'Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior';
+
   el.innerHTML = `
-    <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco'}">📜 Oficial</button>
-    <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior">🎲 Aleatorios (Patrones)</button>
+    <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${officialTitle}">${officialLabel}</button>
+    <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="${randomTitle}">${randomLabel}</button>
   `;
 
   if (hint) {
     if (isFreeNewWorld) {
       hint.textContent = 'Reglamento 6.ª ed. (Un Nuevo Mundo): archipiélago libre, siempre coloca puertos aleatorios con ≥1 arista de separación.';
+    } else if (hasPrintedFrame && mode === 'official') {
+      hint.textContent = 'Montaje fijo 6.ª ed.: piezas del marco en su orden oficial con los puertos impresos intactos.';
+    } else if (hasPrintedFrame && mode === 'random') {
+      hint.textContent = 'Montaje variable 6.ª ed.: baraja las piezas físicas del marco manteniendo inseparables los puertos impresos en cada pieza (p. ej. Arcilla 2:1 + 3:1).';
     } else if (mode === 'official' && hasOfficial) {
       hint.textContent = 'Posiciones exactas del reglamento oficial 6.ª ed. · Puedes mezclar o fijar los tipos 2:1 / 3:1 en Restricciones avanzadas.';
     } else if (mode === 'official') {
@@ -548,9 +562,11 @@ export function doGenerate(customSeed) {
   const fogStackLine = board.template.fogStackNote
     ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
     : '';
-  const portModeSuffix = board.ports && board.ports._isOfficialLayout
-    ? ' (oficiales)'
-    : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : '');
+  const portModeSuffix = board.ports && board.ports._isPrintedFrame
+    ? (board.ports._isOfficialLayout ? ' (marco oficial)' : ' (piezas barajadas)')
+    : (board.ports && board.ports._isOfficialLayout
+      ? ' (oficiales)'
+      : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : ''));
   const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
   document.getElementById('statsBox').innerHTML =
     `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;

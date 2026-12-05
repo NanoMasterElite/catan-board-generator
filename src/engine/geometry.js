@@ -10,7 +10,7 @@ export function buildHexes(rows) {
   rows.forEach((len, r) => {
     const rowXStart = (maxLen - len) * (HEX_WIDTH / 2);
     const y = r * ROW_SPACING;
-    for (let c = 0; c < len; c++) hexes.push({ id: id++, x: rowXStart + c * HEX_WIDTH, y, q: c - Math.floor(len / 2), r });
+    for (let c = 0; c < len; c++) hexes.push({ id: id++, x: rowXStart + c * HEX_WIDTH, y, q: c - Math.floor(len / 2), r, _rc: [r, c] });
   });
   return hexes;
 }
@@ -265,4 +265,254 @@ export function detectDuplicateCells(hexes) {
     seen.add(key);
   }
   return duplicates;
+}
+
+// ---------- Geometría del Marco Físico del Tablero (todas las expansiones) ----------
+const FRAME_SQRT3_2 = Math.sqrt(3) / 2;
+const FRAME_NORMALS_6 = [
+  { name: 'N',  nx: 0,              ny: -1 },
+  { name: 'NE', nx: FRAME_SQRT3_2,  ny: -0.5 },
+  { name: 'SE', nx: FRAME_SQRT3_2,  ny: 0.5 },
+  { name: 'S',  nx: 0,              ny: 1 },
+  { name: 'SW', nx: -FRAME_SQRT3_2, ny: 0.5 },
+  { name: 'NW', nx: -FRAME_SQRT3_2, ny: -0.5 }
+];
+const FRAME_NORMALS_8 = [
+  { name: 'N',  nx: 0,              ny: -1 },
+  { name: 'NE', nx: FRAME_SQRT3_2,  ny: -0.5 },
+  { name: 'E',  nx: 1,              ny: 0 },
+  { name: 'SE', nx: FRAME_SQRT3_2,  ny: 0.5 },
+  { name: 'S',  nx: 0,              ny: 1 },
+  { name: 'SW', nx: -FRAME_SQRT3_2, ny: 0.5 },
+  { name: 'W',  nx: -1,             ny: 0 },
+  { name: 'NW', nx: -FRAME_SQRT3_2, ny: -0.5 }
+];
+
+function extractOrderedLoopPoints(loop) {
+  if (!loop || loop.length === 0) return [];
+  const pts = [];
+  let prev = loop[0].p1;
+  let cur = loop[0].p2;
+  if (loop.length > 1) {
+    const k1 = roundPt(loop[0].p1), k2 = roundPt(loop[0].p2);
+    const n1 = roundPt(loop[1].p1), n2 = roundPt(loop[1].p2);
+    if (k1 === n1 || k1 === n2) {
+      prev = loop[0].p2;
+      cur = loop[0].p1;
+    }
+  }
+  pts.push(prev);
+  let curKey = roundPt(cur);
+  for (let i = 1; i < loop.length; i++) {
+    pts.push(cur);
+    const e = loop[i];
+    const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
+    cur = (k1 === curKey) ? e.p2 : e.p1;
+    curKey = roundPt(cur);
+  }
+  return pts;
+}
+
+function rayHitPolygon(origin, dirX, dirY, poly) {
+  let bestT = Infinity;
+  let bestPt = null;
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % n];
+    const sx = b.x - a.x, sy = b.y - a.y;
+    const denom = dirX * sy - dirY * sx;
+    if (Math.abs(denom) < 1e-7) continue;
+    const dx = a.x - origin.x, dy = a.y - origin.y;
+    const t = (dx * sy - dy * sx) / denom;
+    const u = (dx * dirY - dy * dirX) / denom;
+    if (t > 1e-4 && u >= -1e-4 && u <= 1 + 1e-4 && t < bestT) {
+      bestT = t;
+      bestPt = { x: origin.x + t * dirX, y: origin.y + t * dirY };
+    }
+  }
+  return bestPt;
+}
+
+/**
+ * Calcula el polígono exterior del marco, el recorte interior dentado y las uniones
+ * tipo rompecabezas de las piezas del marco para cualquiera de las 43 plantillas.
+ */
+export function computeBoardFrame(hexes, template = {}) {
+  if (!hexes || hexes.length === 0) return null;
+  const isSeafarers = !!template.seafarers;
+  const isEP = !!template.explorersPirates;
+  const kind = isSeafarers ? 'seafarers' : (isEP ? 'ep' : 'island');
+  const depth = 104;
+  const normals = isSeafarers ? FRAME_NORMALS_8 : FRAME_NORMALS_6;
+
+  const planes = normals.map(side => {
+    let maxP = -Infinity;
+    for (let i = 0; i < hexes.length; i++) {
+      const p = side.nx * hexes[i].x + side.ny * hexes[i].y;
+      if (p > maxP) maxP = p;
+    }
+    return { ...side, d: maxP + depth };
+  });
+
+  // Intersección de semiplanos consecutivos → vértices del marco exterior en orden horario
+  const m = planes.length;
+  const outerVertices = [];
+  for (let i = 0; i < m; i++) {
+    const p1 = planes[(i + m - 1) % m];
+    const p2 = planes[i];
+    const det = p1.nx * p2.ny - p1.ny * p2.nx;
+    const x = (p1.d * p2.ny - p2.d * p1.ny) / det;
+    const y = (p1.nx * p2.d - p2.nx * p1.d) / det;
+    outerVertices.push({ x, y });
+  }
+
+  const sides = {};
+  const sidesList = [];
+  for (let i = 0; i < m; i++) {
+    const a = outerVertices[i];
+    const b = outerVertices[(i + 1) % m];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const sideObj = { name: planes[i].name, a, b, nx: planes[i].nx, ny: planes[i].ny, len };
+    sides[planes[i].name] = sideObj;
+    sidesList.push(sideObj);
+  }
+
+  const loops = buildBoundaryLoops(hexes);
+  const innerPoints = loops.length ? extractOrderedLoopPoints(loops[0]) : [];
+
+  // Uniones entre piezas físicas del marco (con pestañas de rompecabezas)
+  const seams = [];
+  const addSeam = (sideName, t, flip = 1) => {
+    const s = sides[sideName];
+    if (!s || innerPoints.length < 3) return;
+    const pOut = { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
+    const pIn = rayHitPolygon(pOut, -s.nx, -s.ny, innerPoints);
+    if (pIn) seams.push({ pOut, pIn, side: sideName, flip });
+  };
+
+  const addSeamFromHexCorner = (r, c, cornerIdx, sideName, flip = 1) => {
+    const s = sides[sideName];
+    if (!s) return;
+    const h = hexes.find(hx => hx._rc && hx._rc[0] === r && hx._rc[1] === c);
+    if (!h) return;
+    const pIn = hexCorner(h.x, h.y, cornerIdx);
+    // Proyectar perpendicularmente hacia la arista exterior del lado `sideName`
+    const plane = planes.find(p => p.name === sideName);
+    if (!plane) return;
+    const tOut = plane.d - (plane.nx * pIn.x + plane.ny * pIn.y);
+    if (tOut <= 4) return;
+    const pOut = { x: pIn.x + plane.nx * tOut, y: pIn.y + plane.ny * tOut };
+    seams.push({ pOut, pIn, side: sideName, flip });
+  };
+
+  if (kind === 'island') {
+    const nHex = hexes.length;
+    if (nHex <= 19) {
+      // Catán Básico 3–4j y M&B 3–4j: 6 piezas físicas exactas (alternando 2 puertos / 1 puerto)
+      addSeamFromHexCorner(0, 0, 4, 'NW', 1);  // Unión 6–6
+      addSeamFromHexCorner(0, 2, 5, 'N', -1);  // Unión 1–1
+      addSeamFromHexCorner(2, 4, 0, 'NE', 1);  // Unión 2–2
+      addSeamFromHexCorner(4, 2, 1, 'SE', -1); // Unión 3–3
+      addSeamFromHexCorner(4, 0, 2, 'S', 1);   // Unión 4–4
+      addSeamFromHexCorner(2, 0, 3, 'SW', -1); // Unión 5–5
+    } else if (nHex <= 30) {
+      // Extensión 5–6j y M&B 1–4 5–6j: 6 piezas base + 4 extensiones diagonales de 1 hex = 10 piezas
+      addSeamFromHexCorner(0, 0, 4, 'NW', 1);  // Unión 6–6
+      addSeamFromHexCorner(0, 2, 5, 'N', -1);  // Unión 1–1
+      addSeamFromHexCorner(2, 4, 0, 'NE', 1);  // Ext. NE (arriba)
+      addSeamFromHexCorner(3, 5, 0, 'NE', -1); // Unión 2–2 / Ext. NE (abajo)
+      addSeamFromHexCorner(5, 3, 1, 'SE', 1);  // Ext. SE 2:1 oveja (arriba)
+      addSeamFromHexCorner(6, 2, 1, 'SE', -1); // Unión 3–3 / Ext. SE (abajo)
+      addSeamFromHexCorner(6, 0, 2, 'S', 1);   // Unión 4–4
+      addSeamFromHexCorner(4, 0, 3, 'SW', -1); // Ext. SW 3:1 (abajo)
+      addSeamFromHexCorner(3, 0, 3, 'SW', 1);  // Unión 5–5 / Ext. SW (arriba)
+      addSeamFromHexCorner(1, 0, 4, 'NW', -1); // Ext. NW (arriba)
+    } else {
+      // M&B 5–6j Escenario 5 (37 hex): 6 base + 4 ext. 5–6j + 2 ext. M&B Norte/Sur = 12 piezas
+      addSeamFromHexCorner(0, 0, 4, 'NW', 1);
+      addSeamFromHexCorner(0, 2, 5, 'N', -1);
+      addSeamFromHexCorner(0, 3, 5, 'N', 1);
+      addSeamFromHexCorner(2, 5, 0, 'NE', -1);
+      addSeamFromHexCorner(3, 6, 0, 'NE', 1);
+      addSeamFromHexCorner(5, 4, 1, 'SE', -1);
+      addSeamFromHexCorner(6, 3, 1, 'SE', 1);
+      addSeamFromHexCorner(6, 1, 2, 'S', -1);
+      addSeamFromHexCorner(6, 0, 2, 'S', 1);
+      addSeamFromHexCorner(4, 0, 3, 'SW', -1);
+      addSeamFromHexCorner(3, 0, 3, 'SW', 1);
+      addSeamFromHexCorner(1, 0, 4, 'NW', -1);
+    }
+  } else if (kind === 'seafarers') {
+    // Marco de Navegantes (Base volteado + piezas rectas de Navegantes y 5–6j)
+    const topLenHex = Math.max(4, Math.round(sides.N.len / HEX_WIDTH));
+    const horizFracs = topLenHex <= 4
+      ? [0.16, 0.50, 0.84]
+      : topLenHex <= 5
+        ? [0.14, 0.42, 0.70, 0.88]
+        : topLenHex <= 6
+          ? [0.12, 0.36, 0.64, 0.88]
+          : [0.10, 0.30, 0.50, 0.70, 0.90];
+    horizFracs.forEach((t, i) => {
+      addSeam('N', t, i % 2 === 0 ? 1 : -1);
+      addSeam('S', 1 - t, i % 2 === 0 ? -1 : 1);
+    });
+    // Uniones en los extremos Oeste y Este (desplazadas levemente para dejar libre la bahía central del pirata)
+    addSeam('E', 0.72, 1);
+    addSeam('W', 0.72, -1);
+    addSeam('NE', 0.50, 1);
+    addSeam('SE', 0.50, -1);
+    addSeam('SW', 0.50, 1);
+    addSeam('NW', 0.50, -1);
+  } else if (kind === 'ep') {
+    // Marco de Exploradores y Piratas (piezas rectas + extremos oeste/este + pistas de misión)
+    const topLenHex = Math.max(6, Math.round(sides.N.len / HEX_WIDTH));
+    const hasLairs = Array.isArray(template.missions) && template.missions.includes('lairs');
+    const nSegs = Math.max(3, Math.round(topLenHex / 2.2));
+    if (hasLairs) {
+      // Deja intacta la pieza de 3 hex de la pista Guaridas Piratas (t = 0.55..0.96)
+      [0.16, 0.36, 0.54, 0.96].forEach((t, i) => addSeam('N', t, i % 2 === 0 ? 1 : -1));
+    } else {
+      for (let i = 1; i < nSegs; i++) addSeam('N', i / nSegs, i % 2 === 0 ? 1 : -1);
+    }
+    for (let i = 1; i < nSegs; i++) {
+      addSeam('S', i / nSegs, i % 2 === 0 ? -1 : 1);
+    }
+    ['NE', 'SE', 'SW', 'NW'].forEach((s, i) => {
+      addSeam(s, 0.14, i % 2 === 0 ? 1 : -1);
+      addSeam(s, 0.86, i % 2 === 0 ? -1 : 1);
+    });
+  }
+
+  return {
+    kind,
+    coastline: kind === 'island',
+    outerVertices,
+    innerPoints,
+    sides,
+    sidesList,
+    seams,
+    depth
+  };
+}
+
+/** Calcula la posición (x, y) del barco pirata cuando inicia sobre el marco oficial del tablero. */
+export function getFramePiratePos(frame, anchor) {
+  if (!frame || !anchor) return null;
+  const sidePoint = (sideName, t, inset = 34) => {
+    const s = frame.sides[sideName];
+    if (!s) return null;
+    const mx = s.a.x + (s.b.x - s.a.x) * t;
+    const my = s.a.y + (s.b.y - s.a.y) * t;
+    return { x: mx - s.nx * inset, y: my - s.ny * inset };
+  };
+  switch (anchor) {
+    case 'E': return sidePoint('E', 0.48, 42);
+    case 'W': return sidePoint('W', 0.52, 42);
+    case 'S': return sidePoint('S', 0.50, 26);
+    case 'S_RIGHT': return sidePoint('S', 0.28, 26);
+    case 'SE_CORNER': return sidePoint('S', 0.12, 28);
+    case 'N_LEFT': return sidePoint('N', 0.25, 26);
+    default: return sidePoint('E', 0.50, 38);
+  }
 }

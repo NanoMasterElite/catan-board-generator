@@ -2,6 +2,25 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Marcos Físicos de Tablero (6.ª Ed.), Puertos Impresos en Base/M&B y Barco Pirata (v56)
+- **Puertos impresos inseparables en las piezas físicas del marco de Catán Básico, 5–6j y M&B (`src/templates/base.js`, `src/templates/traders_barbarians.js`, `src/engine/geometry.js`, `src/engine/solver.js`, `src/ui/mapgen.js`):**
+  - Modeladas las piezas físicas reales del reglamento 6.ª ed.: las **6 piezas base** (`B1`: `3:1 + Oveja`, `B2`: `3:1`, `B3`: `3:1 + Arcilla`, `B4`: `Madera`, `B5`: `3:1 + Trigo`, `B6`: `Mineral`), las **4 extensiones 5–6j** (`2 en blanco`, `Oveja 2:1`, `3:1`) y las **2 extensiones sin puerto de M&B 5–6j** (`CN3081`, `CN3082`, `CN3090`).
+  - Nuevo `assignPrintedFramePorts`: en **📜 Marco oficial** coloca las piezas en el orden fijo del reglamento; en **🎲 Barajar piezas** aplica el montaje variable oficial barajando las piezas físicas completas sin separar nunca los puertos impresos de cada pieza y garantizando 0 vértices compartidos.
+  - `buildHexes` ahora registra `_rc: [r, c]` y `computeBoardFrame` alinea las 6 / 10 / 12 uniones tipo rompecabezas exactamente a los límites entre piezas para que ninguna unión corte un puerto.
+  - En `assignFisheries`, añadida pasada de respaldo que permite compartir vértice exterior (nunca aristas ni vértice interior `V`) cuando faltan caladeros, garantizando los 6/6 caladeros en `pescadores4` y los 8/8 en `pescadores6` tanto en marco fijo como con piezas barajadas (`CN3090 p. 5`).
+- **Marcos físicos renderizados en las 43 plantillas (`src/engine/geometry.js`, `src/renderer/svg.js`):**
+  - Nueva capa `<g id="layer-frame">` generada geométricamente por `computeBoardFrame` con uniones de piezas tipo rompecabezas, sombra exterior y textura marina:
+    - **Catán Básico y M&B 3–4j (19 hex):** hexágono de 6 piezas con costa arenosa y espuma impresas alrededor del recorte interior.
+    - **Extensión 5–6j y M&B 1–4 5–6j (30 hex):** 10 piezas (6 base + 4 extensiones diagonales de 1 hex) con costa arenosa.
+    - **M&B Escenario 5 5–6j (37 hex):** 12 piezas (6 base + 4 ext. 5–6j + 2 ext. norte/sur de M&B) con costa arenosa.
+    - **Navegantes 1–9 (35–63 hex):** marco azul marino volteado en octágono truncado con costados verticales Oeste/Este (fiel a los reglamentos 6.ª ed.).
+    - **Exploradores y Piratas 1–5 (51–97 hex):** marco azul hexagonal alargado con pistas de misión integradas en los tramos del marco (`🏴‍☠️ Guaridas Piratas`, `🐟 Peces para Catán` y `🌶️ Especias para Catán`).
+- **Corrección del barco pirata sobre el marco (`src/templates/seafarers.js`, `src/engine/geometry.js`, `src/renderer/svg.js`):**
+  - Reubicado el barco pirata sobre el marco exterior (`pirateOnFrame`) en los 13 escenarios de Navegantes donde el reglamento oficial 6.ª ed. lo coloca en el marco (*Rumbo a Nuevas Orillas* 3j/4j/5–6j, *Las Cuatro/Seis Islas* 3j/4j/5–6j, *Oceanía* 3j/4j/5–6j, *A Través del Desierto* 3j/4j y *Un Nuevo Mundo* 3–4j/5–6j).
+  - En *Rumbo a Nuevas Orillas* 3j (`(4,5)`) y 4j (`(4,6)`), la casilla que antes estaba fijada como agua `.P` vuelve a integrarse al arco `islote` (`water: 4`), recuperando la aleatorización completa de todo el arco exterior sin alterar los conteos oficiales.
+- **Bump de versión y pruebas (`src/config/constants.js`, `tests/determinism.test.js`):**
+  - `GENERATOR_VERSION` `'54'` → `'56'`, nuevas huellas deterministas y verificación automática de marcos, puertos impresos Base/M&B y posición del pirata en las 43 plantillas.
+
 ## [2026-12-05] - Bloque A: Semillas Autocontenidas (v54), Snapshots Seguros, Preferencias y Acceso Móvil
 - **Versión del motor y pruebas de huella (`src/config/constants.js`, `tests/determinism.test.js`):**
   - `GENERATOR_VERSION` sube de `'53'` a `'54'` para reflejar los cambios previos en puertos oficiales/patrones, caladeros en "V" y variabilidad de islotes.

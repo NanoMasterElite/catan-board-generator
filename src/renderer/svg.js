@@ -3,7 +3,7 @@
 // ============================================================
 import { SIZE, NO_NUMBER_TYPES, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOOM_MIN, ZOOM_MAX } from '../config/constants.js';
 import { appState } from '../state/appState.js';
-import { axialToPixel, hexCorners, roundPt } from '../engine/geometry.js';
+import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
 import { pipCount, effectivePipCount, formatNumberToken } from '../engine/solver.js';
 
 export function templateHasResource(template, key) {
@@ -32,22 +32,142 @@ export function pickPirateWaterHex(hexes, resourceAssignment, template, pirateCo
   return best;
 }
 
+function buildPuzzleSeamPath(pOut, pIn, flip = 1) {
+  const dx = pIn.x - pOut.x, dy = pIn.y - pOut.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 12) return `M ${pOut.x.toFixed(1)},${pOut.y.toFixed(1)} L ${pIn.x.toFixed(1)},${pIn.y.toFixed(1)}`;
+  const ux = dx / len, uy = dy / len;
+  // Vector perpendicular para la pestaña del rompecabezas
+  const px = -uy * flip, py = ux * flip;
+  const tabStart = Math.max(8, len * 0.34);
+  const tabEnd = Math.min(len - 8, len * 0.66);
+  const tabMid = (tabStart + tabEnd) / 2;
+  const tabDepth = Math.min(11, Math.max(7, len * 0.16));
+  const neck = (tabEnd - tabStart) * 0.18;
+
+  const pt = (along, perp = 0) => `${(pOut.x + ux * along + px * perp).toFixed(1)},${(pOut.y + uy * along + py * perp).toFixed(1)}`;
+  return [
+    `M ${pt(0)}`,
+    `L ${pt(tabStart)}`,
+    `C ${pt(tabStart + neck, 0)} ${pt(tabStart - neck * 0.6, tabDepth)} ${pt(tabMid, tabDepth)}`,
+    `C ${pt(tabEnd + neck * 0.6, tabDepth)} ${pt(tabEnd - neck, 0)} ${pt(tabEnd)}`,
+    `L ${pt(len)}`
+  ].join(' ');
+}
+
+function renderMissionTrackOnSide(side, label, icon, color, startT, endT, dots) {
+  if (!side) return '';
+  const x1 = side.a.x + (side.b.x - side.a.x) * startT;
+  const y1 = side.a.y + (side.b.y - side.a.y) * startT;
+  const x2 = side.a.x + (side.b.x - side.a.x) * endT;
+  const y2 = side.a.y + (side.b.y - side.a.y) * endT;
+  const cx = (x1 + x2) / 2 - side.nx * 24;
+  const cy = (y1 + y2) / 2 - side.ny * 24;
+  const segLen = Math.hypot(x2 - x1, y2 - y1);
+  let angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  if (angle > 90 || angle < -90) angle += 180;
+  const trackW = Math.min(segLen - 26, Math.max(130, segLen * 0.82));
+  const halfW = trackW / 2;
+  let dotsSvg = '';
+  for (let i = 0; i < dots; i++) {
+    const dx = -halfW + 34 + ((trackW - 48) * i) / Math.max(1, dots - 1);
+    dotsSvg += `<circle cx="${dx.toFixed(1)}" cy="4.5" r="4.2" fill="#FBF3DC" stroke="${color}" stroke-width="1.2"/>`;
+  }
+  return `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${angle.toFixed(1)})" pointer-events="none">
+    <rect x="${(-halfW).toFixed(1)}" y="-13" width="${trackW.toFixed(1)}" height="26" rx="7" fill="rgba(10,36,52,0.82)" stroke="${color}" stroke-width="1.6"/>
+    <text x="${(-halfW + 14).toFixed(1)}" y="4.5" text-anchor="middle" font-size="12">${icon}</text>
+    <text x="${(-halfW + 30).toFixed(1)}" y="-4" font-family="Inter,sans-serif" font-size="6.8" font-weight="800" letter-spacing="0.5" fill="#F6EFDA">${label}</text>
+    ${dotsSvg}
+  </g>`;
+}
+
+function renderBoardFrameSVG(board, frame) {
+  if (!frame || !frame.outerVertices.length) return '';
+  const outerPath = 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z';
+  const innerPath = frame.innerPoints.length
+    ? 'M ' + frame.innerPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
+    : '';
+  const ringPath = innerPath ? `${outerPath} ${innerPath}` : outerPath;
+
+  let svg = '';
+  // Base del marco con sombra exterior y degradado marino oficial
+  svg += `<path d="${ringPath}" fill="url(#grad-frame-sea)" fill-rule="evenodd" filter="url(#frameShadow)"/>`;
+  svg += `<path d="${ringPath}" fill="url(#frameWavePattern)" fill-rule="evenodd" opacity="0.28" pointer-events="none"/>`;
+
+  // Costa arenosa impresa en el marco frontal (Catán Básico, 5–6j y Mercaderes y Bárbaros)
+  if (frame.coastline && innerPath) {
+    svg += `<g clip-path="url(#clip-frame-ring)" pointer-events="none">
+      <path d="${innerPath}" fill="none" stroke="#B7E4F4" stroke-width="20" stroke-linejoin="round" opacity="0.48"/>
+      <path d="${innerPath}" fill="none" stroke="#E8D6A2" stroke-width="11.5" stroke-linejoin="round" opacity="0.95"/>
+      <path d="${innerPath}" fill="none" stroke="#C5A96A" stroke-width="3.2" stroke-linejoin="round" opacity="0.9"/>
+    </g>`;
+  } else if (innerPath) {
+    // Borde interior limpio del marco de mar abierto (Navegantes y E&P)
+    svg += `<path d="${innerPath}" fill="none" stroke="#093852" stroke-width="2" stroke-linejoin="round" opacity="0.7" pointer-events="none"/>`;
+  }
+
+  // Uniones de piezas tipo rompecabezas
+  frame.seams.forEach(s => {
+    const d = buildPuzzleSeamPath(s.pOut, s.pIn, s.flip);
+    svg += `<path d="${d}" fill="none" stroke="#7AD2F4" stroke-width="2.2" opacity="0.22" stroke-linecap="round" pointer-events="none"/>`;
+    svg += `<path d="${d}" fill="none" stroke="#06293E" stroke-width="1.35" opacity="0.65" stroke-linecap="round" pointer-events="none"/>`;
+  });
+
+  // Pistas de misión integradas en el marco de Exploradores y Piratas
+  if (frame.kind === 'ep' && board.template && Array.isArray(board.template.missions)) {
+    const is56 = board.template.playerCount === '6';
+    const dots = is56 ? 8 : 6;
+    if (board.template.missions.includes('lairs')) {
+      svg += renderMissionTrackOnSide(frame.sides.N, 'GUARIDAS PIRATAS', '🏴‍☠️', '#E0B65A', 0.56, 0.96, dots);
+    }
+    if (board.template.missions.includes('fish')) {
+      svg += renderMissionTrackOnSide(frame.sides.NE, 'PECES PARA CATÁN', '🐟', '#38BDF8', 0.16, 0.84, dots);
+    }
+    if (board.template.missions.includes('spices')) {
+      svg += renderMissionTrackOnSide(frame.sides.SE, 'ESPECIAS PARA CATÁN', '🌶️', '#4ADE80', 0.16, 0.84, dots);
+    }
+  }
+
+  // Bisel y contorno exterior del marco
+  svg += `<path d="${outerPath}" fill="none" stroke="#62C2E8" stroke-width="1.6" opacity="0.35" stroke-linejoin="round" pointer-events="none"/>`;
+  svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="2.8" stroke-linejoin="round" pointer-events="none"/>`;
+  return svg;
+}
+
 export function renderBoardSVG(board) {
   const { hexes, resourceAssignment, numberAssignment, ports } = board;
+  const frame = computeBoardFrame(hexes, board.template);
   const xs = hexes.map(h => h.x), ys = hexes.map(h => h.y);
-  const margin = SIZE * 2.6;
+  if (frame && frame.outerVertices.length) {
+    frame.outerVertices.forEach(p => { xs.push(p.x); ys.push(p.y); });
+  }
+  const margin = SIZE * 0.9;
   const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
   const minY = Math.min(...ys) - margin, maxY = Math.max(...ys) + margin;
   const w = maxX - minX, h = maxY - minY;
+
+  const frameOuterPath = frame && frame.outerVertices.length
+    ? 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
+    : '';
+  const frameInnerPath = frame && frame.innerPoints.length
+    ? 'M ' + frame.innerPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
+    : '';
 
   let defs = '<defs>';
   Object.keys(HEX_FILL_HEX).forEach(res => {
     defs += `<radialGradient id="grad-${res}" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="${HEX_FILL_LIGHT[res]}"/><stop offset="100%" stop-color="${HEX_FILL_HEX[res]}"/></radialGradient>`;
   });
+  defs += `<linearGradient id="grad-frame-sea" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#1E82B5"/><stop offset="50%" stop-color="#146797"/><stop offset="100%" stop-color="#0E4E76"/></linearGradient>`;
+  defs += `<pattern id="frameWavePattern" width="44" height="22" patternUnits="userSpaceOnUse"><path d="M 0 11 Q 11 6 22 11 T 44 11" fill="none" stroke="#8AD8F8" stroke-width="1.1" opacity="0.55"/></pattern>`;
+  if (frameOuterPath && frameInnerPath) {
+    defs += `<clipPath id="clip-frame-ring"><path d="${frameOuterPath} ${frameInnerPath}" clip-rule="evenodd"/></clipPath>`;
+  }
   defs += `<radialGradient id="grad-token" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#FBF3DC"/><stop offset="100%" stop-color="#E7D6A8"/></radialGradient>`;
+  defs += `<filter id="frameShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.48"/></filter>`;
   defs += `<filter id="hexShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/></filter>`;
   defs += `<filter id="glowSelect" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E0B65A" flood-opacity="0.9"/></filter>`;
   defs += '</defs>';
+  const frameSvg = renderBoardFrameSVG(board, frame);
 
   // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
   const riverSegmentsByHex = new Map();
@@ -365,9 +485,10 @@ export function renderBoardSVG(board) {
   // Renderizado del Ladrón / Pirata
   let pirateSvg = '';
   if (board.template.seafarers && !board.template.noPirate && !(board.opts && board.opts.citiesAndKnights)) {
-    const pirateHex = pickPirateWaterHex(hexes, resourceAssignment, board.template, board.pirateHexCoord);
-    const cx = pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length;
-    const cy = pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length;
+    const framePirate = board.template.pirateOnFrame ? getFramePiratePos(frame, board.template.pirateOnFrame) : null;
+    const pirateHex = framePirate ? null : pickPirateWaterHex(hexes, resourceAssignment, board.template, board.pirateHexCoord);
+    const cx = framePirate ? framePirate.x : (pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length);
+    const cy = framePirate ? framePirate.y : (pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length);
     pirateSvg = `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})" pointer-events="none">
   <ellipse cx="0" cy="7" rx="16" ry="3.2" fill="#000" opacity="0.3"/>
   <path d="M-14,4 L14,4 L9,11 L-9,11 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
@@ -407,6 +528,7 @@ export function renderBoardSVG(board) {
 ${defs}
 <g id="viewportGroup" transform="translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})">
   <rect x="${minX - 500}" y="${minY - 500}" width="${w + 1000}" height="${h + 1000}" fill="#0d3542"/>
+  <g id="layer-frame">${frameSvg}</g>
   <g id="layer-water">${waterSvg}</g>
   <g id="layer-ports">${portsSvg}</g>
   <g id="layer-fisheries">${fisheriesSvg}</g>

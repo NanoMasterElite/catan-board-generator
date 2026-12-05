@@ -1,6 +1,8 @@
 // ============================================================
 // PLANTILLAS: MERCADERES Y BÁRBAROS (ESCENARIOS 1–5)
 // ============================================================
+import { FRAME_LAYOUT_BASE4, FRAME_LAYOUT_BASE6, FRAME_LAYOUT_TB6_37 } from './base.js';
+
 export const TB_TEMPLATES = {
   // ---------- ESCENARIOS DE MERCADERES Y BÁRBAROS (1 AL 5) ----------
   pescadores4: {
@@ -11,6 +13,7 @@ export const TB_TEMPLATES = {
     fixedHexes: {},
     resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 },
     numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+    framePortLayout: FRAME_LAYOUT_BASE4,
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -22,6 +25,7 @@ export const TB_TEMPLATES = {
     fixedHexes: {},
     resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5, desert: 2 },
     numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+    framePortLayout: FRAME_LAYOUT_BASE6,
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -34,6 +38,7 @@ export const TB_TEMPLATES = {
     fixedHexes: { 3: 'ore', 8: 'brick', 13: 'sheep', 17: 'swamp', 5: 'ore', 10: 'brick', 15: 'swamp' },
     resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 4, ore: 3 },
     numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+    framePortLayout: FRAME_LAYOUT_BASE4,
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -46,6 +51,7 @@ export const TB_TEMPLATES = {
     fixedHexes: { 13: 'ore', 19: 'brick', 24: 'sheep', 28: 'swamp', 8: 'ore', 4: 'brick', 1: 'swamp', 15: 'ore', 16: 'sheep', 17: 'sheep' },
     resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5 },
     numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+    framePortLayout: FRAME_LAYOUT_BASE6,
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -57,6 +63,7 @@ export const TB_TEMPLATES = {
     fixedHexes: { 9: 'oasis' },
     resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3 },
     numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+    framePortLayout: FRAME_LAYOUT_BASE4,
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -68,6 +75,7 @@ export const TB_TEMPLATES = {
     fixedHexes: { 8: 'oasis', 21: 'oasis' },
     resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5 },
     numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+    framePortLayout: FRAME_LAYOUT_BASE6,
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -85,6 +93,7 @@ export const TB_TEMPLATES = {
       { region: 'coastal', resourceCounts: { brick: 2, wood: 2, sheep: 3, wheat: 2, ore: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } },
       { region: 'inner', priority: 1, resourceCounts: { brick: 1, wood: 1, sheep: 1, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } }
     ],
+    framePortLayout: FRAME_LAYOUT_BASE4,
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -102,6 +111,7 @@ export const TB_TEMPLATES = {
       { region: 'coastal', resourceCounts: { brick: 3, wood: 3, sheep: 2, wheat: 2, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 2, 10: 1, 11: 1, 12: 1 } },
       { region: 'inner', priority: 1, resourceCounts: { brick: 2, wood: 2, sheep: 3, wheat: 4, ore: 3 }, numberCounts: { 3: 2, 4: 2, 5: 1, 6: 2, 8: 2, 9: 1, 10: 2, 11: 2 } }
     ],
+    framePortLayout: FRAME_LAYOUT_BASE6,
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -113,6 +123,7 @@ export const TB_TEMPLATES = {
     fixedHexes: { 2: 'quarry', 7: 'castle', 18: 'glassworks' },
     resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3 },
     numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 },
+    framePortLayout: FRAME_LAYOUT_BASE4,
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -124,6 +135,7 @@ export const TB_TEMPLATES = {
     fixedHexes: { 0: 'quarry', 3: 'glassworks', 5: 'desert', 15: 'glassworks', 18: 'castle', 21: 'quarry', 31: 'desert', 33: 'quarry', 36: 'glassworks' },
     resourceCounts: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5 },
     numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
+    framePortLayout: FRAME_LAYOUT_TB6_37,
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   }
 };
