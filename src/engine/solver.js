@@ -255,10 +255,22 @@ export function findTargetWaterHex(edge, hexes, resourceAssignment) {
 
 export function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds, rng = Math.random, opts = {}) {
   const blockedEdgeKeys = opts.blockedEdgeKeys || new Set();
-  const allowed = allowedHexIds ? new Set(allowedHexIds) : new Set(hexes.filter(h => resourceAssignment[h.id] !== 'water').map(h => h.id));
-  const landHexes = hexes.filter(h => allowed.has(h.id));
-  const boundaryLoops = buildBoundaryLoops(landHexes);
-  const flat = boundaryLoops.flat();
+  const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+  const allowed = allowedHexIds ? new Set(allowedHexIds) : new Set(allLandHexes.map(h => h.id));
+  // Construir el contorno usando TODA la tierra/desierto/niebla (no solo `allowed`),
+  // así jamás se colocan puertos en aristas internas colindantes con desiertos u otras regiones.
+  const boundaryLoops = buildBoundaryLoops(allLandHexes);
+  const flat = boundaryLoops.flat().filter(e => {
+    if (!allowed.has(e.hexIds[0])) return false;
+    const mx = (e.p1.x + e.p2.x) / 2;
+    const my = (e.p1.y + e.p2.y) / 2;
+    const h = hexes[e.hexIds[0]];
+    const dirX = mx - h.x, dirY = my - h.y;
+    const len = Math.hypot(dirX, dirY) || 1;
+    const drawX = mx + (dirX / len) * 34;
+    const drawY = my + (dirY / len) * 34;
+    return !allLandHexes.some(lh => Math.hypot(lh.x - drawX, lh.y - drawY) < 42);
+  });
   const totalPorts = Object.values(portCounts).reduce((a, b) => a + b, 0);
   const n = flat.length;
   if (n === 0) return [];
@@ -431,12 +443,8 @@ export function validateIslands(hexes, adjacency, resourceAssignment, expectedIs
 // ---------- Asignación de Caladeros de Pesca (Los Pescadores de Catán) ----------
 export function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null) {
   const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
-  const landHexes = hexes.filter(h => 
-    resourceAssignment[h.id] && 
-    resourceAssignment[h.id] !== 'water' &&
-    (!allowed || allowed.has(h.id))
-  );
-  const boundaryLoops = buildBoundaryLoops(landHexes);
+  const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+  const boundaryLoops = buildBoundaryLoops(allLandHexes);
   
   const validSpots = [];
   boundaryLoops.forEach(loop => {
@@ -445,6 +453,7 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
       const e1 = loop[(i - 1 + n) % n];
       const e2 = loop[i];
       if (!e1.hexIds.length || !e2.hexIds.length) continue;
+      if (allowed && (!allowed.has(e1.hexIds[0]) || !allowed.has(e2.hexIds[0]))) continue;
 
       // Vértice compartido entre e1 y e2
       const k1a = roundPt(e1.p1), k1b = roundPt(e1.p2);

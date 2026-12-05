@@ -234,20 +234,34 @@ export function renderBoardSVG(board) {
     });
   }
 
-  // Renderizado de Puertos con Muelles Dobles
+  // Renderizado de Puertos con Muelles Dobles (resaltables desde la leyenda)
   let portsSvg = '';
   const PORT_ICONS = { generic: '⚓', wood: '🌲', brick: '🧱', sheep: '🐑', wheat: '🌾', ore: '⛰️' };
+  const hl = appState.highlightedTerrain;
   ports.forEach(p => {
     const dist = 34;
     const bx = p.x + p.outX * dist, by = p.y + p.outY * dist;
     const fillColor = p.type === 'generic' ? '#C0912E' : HEX_FILL_HEX[p.type];
+    const isPortMatch = !hl
+      ? false
+      : (hl === 'port-generic' ? p.type === 'generic'
+        : hl === 'port-specific' ? p.type !== 'generic'
+        : p.type === hl);
+    const isPortDimmed = !!hl && !isPortMatch;
+    const portOpacity = isPortDimmed ? '0.22' : '1';
+    const badgeFilter = isPortMatch ? 'url(#glowSelect)' : 'url(#hexShadow)';
+    const badgeStroke = isPortMatch ? '#E0B65A' : '#1c1712';
+    const badgeStrokeW = isPortMatch ? '2.6' : '1.6';
+
+    portsSvg += `<g opacity="${portOpacity}" class="port-group" data-port-type="${p.type}">`;
     if (p.p1 && p.p2) {
-      portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>`;
-      portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>`;
+      portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
+      portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
     }
-    portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="#1c1712" stroke-width="1.6" filter="url(#hexShadow)"/>`;
+    portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${badgeStroke}" stroke-width="${badgeStrokeW}" filter="${badgeFilter}"/>`;
     portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
     portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="#1c1712">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
+    portsSvg += `</g>`;
   });
 
   // Capas especiales de escenarios de Navegantes 5–8 (Aldeas de Tela, Pueblo Perdido, Ruta Pirata, Maravillas)

@@ -432,7 +432,7 @@ export function renderLegend(board) {
   if (template && template.explorersPirates) {
     html += `<div class="legend-item">🟢 Costa inicial de Asentamiento Portuario</div>`;
   } else {
-    html += `<div class="legend-item">⚓ Puerto genérico 3:1</div><div class="legend-item">🎯 Puerto específico 2:1</div>`;
+    html += `<div class="legend-item" data-terrain="port-generic">⚓ Puerto genérico 3:1</div><div class="legend-item" data-terrain="port-specific">🎯 Puerto específico 2:1</div>`;
   }
   if (board && board.fisheries && board.fisheries.length > 0) {
     html += `<div class="legend-item">🐟 Caladero de pesca</div>`;

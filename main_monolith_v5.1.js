@@ -1856,10 +1856,22 @@
 
     function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds, rng = Math.random, opts = {}) {
       const blockedEdgeKeys = opts.blockedEdgeKeys || new Set();
-      const allowed = allowedHexIds ? new Set(allowedHexIds) : new Set(hexes.filter(h => resourceAssignment[h.id] !== 'water').map(h => h.id));
-      const landHexes = hexes.filter(h => allowed.has(h.id));
-      const boundaryLoops = buildBoundaryLoops(landHexes);
-      const flat = boundaryLoops.flat();
+      const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+      const allowed = allowedHexIds ? new Set(allowedHexIds) : new Set(allLandHexes.map(h => h.id));
+      // Construir el contorno usando TODA la tierra/desierto/niebla (no solo `allowed`),
+      // así jamás se colocan puertos en aristas internas colindantes con desiertos u otras regiones.
+      const boundaryLoops = buildBoundaryLoops(allLandHexes);
+      const flat = boundaryLoops.flat().filter(e => {
+        if (!allowed.has(e.hexIds[0])) return false;
+        const mx = (e.p1.x + e.p2.x) / 2;
+        const my = (e.p1.y + e.p2.y) / 2;
+        const h = hexes[e.hexIds[0]];
+        const dirX = mx - h.x, dirY = my - h.y;
+        const len = Math.hypot(dirX, dirY) || 1;
+        const drawX = mx + (dirX / len) * 34;
+        const drawY = my + (dirY / len) * 34;
+        return !allLandHexes.some(lh => Math.hypot(lh.x - drawX, lh.y - drawY) < 42);
+      });
       const totalPorts = Object.values(portCounts).reduce((a, b) => a + b, 0);
       const n = flat.length;
       if (n === 0) return [];
@@ -2032,12 +2044,8 @@
     // ---------- Asignación de Caladeros de Pesca (Los Pescadores de Catán) ----------
     function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null) {
       const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
-      const landHexes = hexes.filter(h => 
-        resourceAssignment[h.id] && 
-        resourceAssignment[h.id] !== 'water' &&
-        (!allowed || allowed.has(h.id))
-      );
-      const boundaryLoops = buildBoundaryLoops(landHexes);
+      const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+      const boundaryLoops = buildBoundaryLoops(allLandHexes);
       
       const validSpots = [];
       boundaryLoops.forEach(loop => {
@@ -2046,6 +2054,7 @@
           const e1 = loop[(i - 1 + n) % n];
           const e2 = loop[i];
           if (!e1.hexIds.length || !e2.hexIds.length) continue;
+          if (allowed && (!allowed.has(e1.hexIds[0]) || !allowed.has(e2.hexIds[0]))) continue;
 
           // Vértice compartido entre e1 y e2
           const k1a = roundPt(e1.p1), k1b = roundPt(e1.p2);
@@ -2761,20 +2770,34 @@
         });
       }
 
-      // Renderizado de Puertos con Muelles Dobles
+      // Renderizado de Puertos con Muelles Dobles (resaltables desde la leyenda)
       let portsSvg = '';
       const PORT_ICONS = { generic: '⚓', wood: '🌲', brick: '🧱', sheep: '🐑', wheat: '🌾', ore: '⛰️' };
+      const hl = appState.highlightedTerrain;
       ports.forEach(p => {
         const dist = 34;
         const bx = p.x + p.outX * dist, by = p.y + p.outY * dist;
         const fillColor = p.type === 'generic' ? '#C0912E' : HEX_FILL_HEX[p.type];
+        const isPortMatch = !hl
+          ? false
+          : (hl === 'port-generic' ? p.type === 'generic'
+            : hl === 'port-specific' ? p.type !== 'generic'
+            : p.type === hl);
+        const isPortDimmed = !!hl && !isPortMatch;
+        const portOpacity = isPortDimmed ? '0.22' : '1';
+        const badgeFilter = isPortMatch ? 'url(#glowSelect)' : 'url(#hexShadow)';
+        const badgeStroke = isPortMatch ? '#E0B65A' : '#1c1712';
+        const badgeStrokeW = isPortMatch ? '2.6' : '1.6';
+
+        portsSvg += `<g opacity="${portOpacity}" class="port-group" data-port-type="${p.type}">`;
         if (p.p1 && p.p2) {
-          portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>`;
-          portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>`;
+          portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
+          portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
         }
-        portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="#1c1712" stroke-width="1.6" filter="url(#hexShadow)"/>`;
+        portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${badgeStroke}" stroke-width="${badgeStrokeW}" filter="${badgeFilter}"/>`;
         portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
         portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="#1c1712">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
+        portsSvg += `</g>`;
       });
 
       // Capas especiales de escenarios de Navegantes 5–8 (Aldeas de Tela, Pueblo Perdido, Ruta Pirata, Maravillas)
@@ -3972,7 +3995,7 @@
       if (template && template.explorersPirates) {
         html += `<div class="legend-item">🟢 Costa inicial de Asentamiento Portuario</div>`;
       } else {
-        html += `<div class="legend-item">⚓ Puerto genérico 3:1</div><div class="legend-item">🎯 Puerto específico 2:1</div>`;
+        html += `<div class="legend-item" data-terrain="port-generic">⚓ Puerto genérico 3:1</div><div class="legend-item" data-terrain="port-specific">🎯 Puerto específico 2:1</div>`;
       }
       if (board && board.fisheries && board.fisheries.length > 0) {
         html += `<div class="legend-item">🐟 Caladero de pesca</div>`;
