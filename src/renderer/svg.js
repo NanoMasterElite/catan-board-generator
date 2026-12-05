@@ -221,8 +221,9 @@ export function renderBoardSVG(board) {
     const fishStroke = isFishMatch ? '#E0B65A' : '#DCE7EA';
     const fishStrokeW = isFishMatch ? '2.4' : '1.5';
     board.fisheries.forEach(f => {
-      const dist = 32;
-      const fx = f.x + f.outX * dist, fy = f.y + f.outY * dist;
+      const dist = 44;
+      const fx = typeof f.fx === 'number' ? f.fx : (f.x + f.outX * dist);
+      const fy = typeof f.fy === 'number' ? f.fy : (f.y + f.outY * dist);
       const isRed = (f.num === 6 || f.num === 8);
 
       fisheriesSvg += `<g opacity="${fishOpacity}" class="fishery-group">`;

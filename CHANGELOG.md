@@ -2,6 +2,17 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Correcciones de Mapa, Caladeros en "V", Puertos y Columna Sticky
+- **Caladeros de pesca estrictamente en muescas "V" de 2 hexágonos (`src/engine/solver.js`, `src/renderer/svg.js`):**
+  - Se eliminó la colocación en puntas convexas de 1 solo hexágono (físicamente imposible en el juego de mesa); cada caladero ahora ocupa una muesca costera real en "V" entre 2 hexágonos adyacentes, con sus 3 vértices (`outerP1`, `V`, `outerP2`) y 2 aristas exclusivas frente a otros caladeros y sin solapamiento con tierra ni puertos.
+  - Coordinación puertos + caladeros en `generateBoard` (reserva muescas "V" respetando todos los puertos sin déficit y cae a puertos-primero en costas muy ajustadas como `desierto6`), verificado al 100% en 340 tableros (34 escenarios × 2 modos × 5 semillas: 0 déficits, 0 puntas de 1 hex, 0 choques).
+  - Distancia visual de la ficha ajustada a `44 px` desde `V` para quedar bien centrada en el mar frente a la "V", y atenuación/resaltado interactivo desde `🐟 Caladero de pesca` en la leyenda.
+- **Puertos y geometría (`src/engine/solver.js`, `src/templates/seafarers.js`, `src/ui/mapgen.js`):**
+  - `assignPorts` ahora construye el contorno con toda la tierra/desierto/niebla antes de filtrar regiones (elimina puertos ocultos sobre desiertos en *A Través del Desierto*) y los puertos `3:1`/`2:1` se resaltan desde la leyenda.
+  - Recorrida a la izquierda la fila central (`r=3`) de *El Pueblo Perdido* 3–4j (`puebloPerdido4`).
+  - Indicadores oficiales de 6.ª ed. (pág. 12) para Ciudades y Caballeros + Navegantes (`✅ Recomendado` en *Rumbo a Nuevas Orillas* y *A Través del Desierto*; `⚠ No recomendado` en *Oceanía* y *Las Islas*).
+- **UX de Registro de Partidas y Estadísticas (`Generador CATAN V5.1.html`):** columna `JUGADOR` fija a la izquierda (`position: sticky; left: 0`) al desplazar tablas horizontalmente.
+
 ## [2026-12-04] - UX Bloque 1 (Experiencia Móvil, Zoom Centrado, Presets y Textos 6.ª Ed.)
 ### Móvil y Navegación (`Generador CATAN V5.1.html`, `src/renderer/svg.js`)
 - **Tablero primero en móvil (`<=900px`):** `.board-col` se muestra arriba (`order: 1`) antes del panel de controles, con altura adaptable (`min(460px, 56vh)` en móvil y `min(620px, 68vh)` en escritorio) y `touch-action: none` para arrastrar y pellizcar el mapa sin pelear con el scroll.
