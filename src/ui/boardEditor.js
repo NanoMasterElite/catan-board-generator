@@ -320,15 +320,20 @@ export function openEditModal(hexId, { focus = true } = {}) {
   }
 }
 
-export function closeEditModal({ restoreFocus = false } = {}) {
+export function closeEditModal({ restoreFocus = false, hexId = null } = {}) {
   if (typeof document === 'undefined') return;
   const modal = document.getElementById('editModal');
   const wasOpen = modal && modal.style.display === 'block';
+  const lastHexId = hexId !== null ? hexId : (appState.selectedHexId !== null ? appState.selectedHexId : appState.focusedHexId);
   if (modal) modal.style.display = 'none';
   if (restoreFocus && wasOpen) {
-    const toggleBtn = document.getElementById('btnToggleEdit');
-    if (toggleBtn && typeof toggleBtn.focus === 'function') {
-      toggleBtn.focus({ preventScroll: true });
+    const vp = document.getElementById('svgViewport');
+    const hexEl = (appState.activeEditMode && lastHexId !== null && vp && typeof vp.querySelector === 'function')
+      ? vp.querySelector(`[data-hex-id="${lastHexId}"]`)
+      : null;
+    const fallback = hexEl || document.getElementById('btnToggleEdit');
+    if (fallback && typeof fallback.focus === 'function') {
+      fallback.focus({ preventScroll: true });
     }
   }
 }
@@ -337,9 +342,10 @@ export function initBoardEditor({ onBoardEdited } = {}) {
   _onBoardEdited = onBoardEdited || null;
 
   document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
-    closeEditModal({ restoreFocus: true });
+    const lastHexId = appState.selectedHexId;
     appState.selectedHexId = null;
     renderCurrentBoard();
+    closeEditModal({ restoreFocus: true, hexId: lastHexId });
   });
 
   document.getElementById('btnUndoEdit')?.addEventListener('click', () => {
@@ -367,12 +373,14 @@ export function initBoardEditor({ onBoardEdited } = {}) {
   });
 
   // Cerrar el modal al hacer clic fuera (excepto sobre otro hexágono o botones Deshacer/Rehacer)
+  document.getElementById('editModal')?.addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', (e) => {
     const modal = document.getElementById('editModal');
     if (!modal || modal.style.display !== 'block') return;
-    if (e.target.closest('#editModal')) return;
-    if (e.target.closest('[data-hex-id]')) return;
-    if (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit')) return;
+    if (e.target && typeof document.contains === 'function' && !document.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('#editModal')) return;
+    if (e.target.closest && e.target.closest('[data-hex-id]')) return;
+    if (e.target.closest && (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit'))) return;
     closeEditModal();
     appState.selectedHexId = null;
     renderCurrentBoard();
@@ -390,9 +398,10 @@ export function initBoardEditor({ onBoardEdited } = {}) {
       const modal = document.getElementById('editModal');
       if (modal && modal.style.display === 'block') {
         e.preventDefault();
-        closeEditModal({ restoreFocus: true });
+        const lastHexId = appState.selectedHexId;
         appState.selectedHexId = null;
         renderCurrentBoard();
+        closeEditModal({ restoreFocus: true, hexId: lastHexId });
       } else if (appState.swapHexId !== null) {
         e.preventDefault();
         cancelSwapMode();

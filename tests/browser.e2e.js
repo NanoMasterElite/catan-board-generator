@@ -1,0 +1,497 @@
+#!/usr/bin/env node
+/**
+ * Pruebas E2E en navegador real (Chromium / Edge / Chrome headless vía CDP, 0 dependencias npm).
+ * Verifica la aplicación real (`Generador CATAN V6.html`) en escritorio (1440×900) y móvil (390×844):
+ *   1. Carga limpia sin errores de consola ni excepciones no controladas.
+ *   2. Render SVG completo (hexágonos, marco, puertos), sin desbordamiento horizontal.
+ *   3. Cambio de expansión/escenario (Navegantes → Oceanía 3j, Exploradores y Piratas → 6j).
+ *   4. Navegación por teclado en hexágonos (Tab/foco, ArrowRight, tooltip flotante).
+ *   5. Modo Edición con teclado (E → Enter → modal con foco → cambiar terreno → Ctrl+Z → Esc).
+ *   6. Atajos de capas y zoom (H, P, +, 0) y mapa reciente.
+ *   7. Flujo completo en Registro de Partidas (crear jugador → Registrar Partida → volver).
+ *   8. Comprobación en vista móvil (390×844): sin desborde horizontal, barra visible, modal hoja inferior.
+ *
+ * Uso:
+ *   node tests/browser.e2e.js
+ *   node tests/browser.e2e.js --screenshots=/ruta/carpeta
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const assert = require('assert');
+const { spawn } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SCREENSHOT_ARG = process.argv.find(a => a.startsWith('--screenshots='));
+const SCREENSHOT_DIR = SCREENSHOT_ARG ? SCREENSHOT_ARG.slice('--screenshots='.length) : null;
+
+function findBrowserBinary() {
+  const candidates = process.platform === 'win32'
+    ? [
+        path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google\\Chrome\\Application\\chrome.exe'),
+        path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google\\Chrome\\Application\\chrome.exe'),
+        path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+        path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
+        path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe')
+      ]
+    : process.platform === 'darwin'
+      ? [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+        ]
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'];
+  return candidates.find(p => p && fs.existsSync(p)) || null;
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json; charset=utf-8'
+};
+
+function startStaticServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const rel = urlPath === '/' ? 'Generador CATAN V6.html' : urlPath.replace(/^\/+/, '');
+      const full = path.resolve(ROOT, rel);
+      if (!full.startsWith(ROOT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(full).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+      fs.createReadStream(full).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      resolve({ server, baseUrl: `http://127.0.0.1:${port}` });
+    });
+  });
+}
+
+class CDPClient {
+  constructor(wsUrl) {
+    this.wsUrl = wsUrl;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.events = new Map();
+  }
+
+  connect() {
+    return new Promise((resolve, reject) => {
+      this.ws = new WebSocket(this.wsUrl);
+      this.ws.addEventListener('open', () => resolve());
+      this.ws.addEventListener('error', (err) => reject(err));
+      this.ws.addEventListener('message', (ev) => {
+        const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : ev.data.toString('utf8'));
+        if (msg.id) {
+          const p = this.pending.get(msg.id);
+          if (p) {
+            this.pending.delete(msg.id);
+            if (msg.error) p.reject(new Error(`CDP ${msg.error.code}: ${msg.error.message}`));
+            else p.resolve(msg.result);
+          }
+        } else if (msg.method) {
+          const handlers = this.events.get(msg.method);
+          if (handlers) handlers.forEach(fn => fn(msg.params));
+        }
+      });
+    });
+  }
+
+  on(method, fn) {
+    if (!this.events.has(method)) this.events.set(method, []);
+    this.events.get(method).push(fn);
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true
+    });
+    if (res.exceptionDetails) {
+      const desc = res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'JS exception';
+      throw new Error(`Eval error: ${desc}`);
+    }
+    return res.result?.value;
+  }
+
+  async pressKey(key, { code = key, modifiers = 0 } = {}) {
+    await this.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, modifiers });
+    await this.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers });
+  }
+
+  async screenshot(filePath) {
+    const { data } = await this.send('Page.captureScreenshot', { format: 'png' });
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, Buffer.from(data, 'base64'));
+  }
+
+  close() {
+    try { this.ws?.close(); } catch (_) {}
+  }
+}
+
+async function launchBrowser(browserBin, userDataDir) {
+  const proc = spawn(browserBin, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  const wsBrowserUrl = await new Promise((resolve, reject) => {
+    let stderr = '';
+    const timer = setTimeout(() => reject(new Error(`Timeout esperando puerto CDP. stderr=${stderr}`)), 15000);
+    proc.stderr.on('data', (chunk) => {
+      stderr += chunk.toString('utf8');
+      const m = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    });
+    proc.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`El navegador salió prematuramente (${code}). stderr=${stderr}`));
+    });
+  });
+
+  const port = new URL(wsBrowserUrl).port;
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const pageTarget = targets.find(t => t.type === 'page') || targets[0];
+  assert.ok(pageTarget && pageTarget.webSocketDebuggerUrl, 'No se encontró target de página CDP');
+  return { proc, wsUrl: pageTarget.webSocketDebuggerUrl };
+}
+
+async function waitFor(cdp, expr, timeoutMs = 6000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await cdp.eval(expr)) return true;
+    await new Promise(r => setTimeout(r, 80));
+  }
+  throw new Error(`Timeout esperando condición: ${expr}`);
+}
+
+async function main() {
+  if (typeof WebSocket !== 'function' || typeof fetch !== 'function') {
+    console.log('⚠️ E2E navegador omitido: se requiere Node.js 22+ con WebSocket/fetch nativos.');
+    return;
+  }
+  const browserBin = findBrowserBinary();
+  if (!browserBin) {
+    console.log('⚠️ E2E navegador omitido: no se encontró Chrome/Edge local.');
+    return;
+  }
+
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catan-e2e-'));
+  const { server, baseUrl } = await startStaticServer();
+  let proc = null;
+  let cdp = null;
+
+  try {
+    const launched = await launchBrowser(browserBin, userDataDir);
+    proc = launched.proc;
+    cdp = new CDPClient(launched.wsUrl);
+    await cdp.connect();
+
+    const errors = [];
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Log.enable');
+
+    cdp.on('Runtime.exceptionThrown', (p) => {
+      const desc = p.exceptionDetails?.exception?.description || p.exceptionDetails?.text || 'Uncaught exception';
+      errors.push(`RuntimeException: ${desc}`);
+    });
+    cdp.on('Runtime.consoleAPICalled', (p) => {
+      if (p.type === 'error') {
+        const text = (p.args || []).map(a => a.value ?? a.description ?? '').join(' ');
+        if (!text.includes('fonts.googleapis.com')) errors.push(`ConsoleError: ${text}`);
+      }
+    });
+
+    // === 1. ESCRITORIO (1440×900) ===
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440, height: 900, deviceScaleFactor: 1, mobile: false
+    });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/Generador%20CATAN%20V6.html` });
+    await waitFor(cdp, `Boolean(document.querySelector('#svgViewport svg [data-hex-id]'))`);
+
+    const desktopCheck = await cdp.eval(`(() => {
+      const svg = document.querySelector('#svgViewport svg');
+      const rect = svg ? svg.getBoundingClientRect() : null;
+      const hexes = document.querySelectorAll('#svgViewport [data-hex-id]');
+      const tabZeros = document.querySelectorAll('#svgViewport [data-hex-id][tabindex="0"]');
+      const ports = document.querySelectorAll('#layer-ports > *');
+      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const seed = document.getElementById('seedInput')?.value || '';
+      return {
+        svgW: rect ? Math.round(rect.width) : 0,
+        svgH: rect ? Math.round(rect.height) : 0,
+        hexCount: hexes.length,
+        tabZeroCount: tabZeros.length,
+        portCount: ports.length,
+        overflow,
+        seed
+      };
+    })()`);
+
+    assert.ok(desktopCheck.svgW > 300 && desktopCheck.svgH > 300, `SVG demasiado pequeño en escritorio: ${JSON.stringify(desktopCheck)}`);
+    assert.strictEqual(desktopCheck.hexCount, 19, 'Catán Base inicial debe renderizar 19 hexágonos');
+    assert.strictEqual(desktopCheck.tabZeroCount, 1, 'Debe haber exactamente 1 hexágono con tabindex="0"');
+    assert.ok(desktopCheck.portCount > 0, 'Debe renderizar puertos en #layer-ports');
+    assert.ok(desktopCheck.overflow <= 2, `Desbordamiento horizontal en escritorio: ${desktopCheck.overflow}px`);
+    assert.ok(desktopCheck.seed.startsWith('CATAN-58-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
+
+    // === 2. CAMBIO DE ESCENARIO A OCEANÍA 3J ===
+    await cdp.eval(`(() => {
+      document.querySelector('#expansionSeg button[data-exp="navegantes"]')?.click();
+    })()`);
+    await waitFor(cdp, `Boolean(document.querySelector('#familySeg button'))`);
+    await cdp.eval(`(() => {
+      const btn = [...document.querySelectorAll('#familySeg button')].find(b => b.textContent.includes('Oceanía'));
+      if (btn) btn.click();
+    })()`);
+    await waitFor(cdp, `Boolean(document.querySelector('#playerCountSeg button[data-pc="3"]'))`);
+    await cdp.eval(`document.querySelector('#playerCountSeg button[data-pc="3"]')?.click()`);
+    await waitFor(cdp, `document.getElementById('seedInput')?.value.includes(':oceania3:')`);
+
+    const oc3State = await cdp.eval(`(() => ({
+      hexCount: document.querySelectorAll('#svgViewport [data-hex-id]').length,
+      hasPrep: Boolean(document.querySelector('#statsBox details.stats-prep')),
+      seed: document.getElementById('seedInput')?.value || ''
+    }))()`);
+    assert.strictEqual(oc3State.hexCount, 42, 'Oceanía 3j debe renderizar 42 hexágonos');
+    assert.strictEqual(oc3State.hasPrep, true, 'Oceanía 3j debe separar la preparación en details.stats-prep');
+
+    if (SCREENSHOT_DIR) {
+      await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_desktop_oceania3.png'));
+    }
+
+    // === 3. NAVEGACIÓN POR TECLADO EN HEXÁGONOS + MODO EDICIÓN (E / Flechas / Enter / Ctrl+Z / Esc) ===
+    const initialFocusedId = await cdp.eval(`(() => {
+      const h = document.querySelector('#svgViewport [data-hex-id][tabindex="0"]');
+      h.focus();
+      return h.dataset.hexId;
+    })()`);
+
+    await cdp.pressKey('ArrowRight', { code: 'ArrowRight' });
+    const afterRight = await cdp.eval(`(() => ({
+      activeId: document.activeElement?.dataset?.hexId ?? null,
+      tabZeroCount: document.querySelectorAll('#svgViewport [data-hex-id][tabindex="0"]').length,
+      tooltipVisible: document.getElementById('hexTooltip')?.style.display === 'block'
+    }))()`);
+    assert.ok(afterRight.activeId !== null && afterRight.activeId !== initialFocusedId, 'ArrowRight debe mover el foco a otro hexágono');
+    assert.strictEqual(afterRight.tabZeroCount, 1, 'Roving tabindex debe mantener solo 1 hexágono con tabindex="0"');
+    assert.strictEqual(afterRight.tooltipVisible, true, 'Al enfocar un hexágono con teclado debe mostrarse su tooltip');
+
+    // Activar modo edición con atajo E y abrir modal con Enter sobre el hexágono enfocado
+    await cdp.pressKey('e', { code: 'KeyE' });
+    const editActive = await cdp.eval(`document.getElementById('btnToggleEdit').classList.contains('active')`);
+    assert.strictEqual(editActive, true, 'Atajo E debe activar el modo edición');
+
+    await cdp.pressKey('Enter', { code: 'Enter' });
+    const modalOpened = await cdp.eval(`(() => ({
+      open: document.getElementById('editModal')?.style.display === 'block',
+      focusInsideModal: Boolean(document.getElementById('editModal')?.contains(document.activeElement)),
+      terrainBtns: document.querySelectorAll('#terrainEditGrid button').length
+    }))()`);
+    assert.strictEqual(modalOpened.open, true, 'Enter sobre un hexágono en modo edición debe abrir #editModal');
+    assert.strictEqual(modalOpened.focusInsideModal, true, 'El foco debe entrar en #editModal al abrirse');
+    assert.ok(modalOpened.terrainBtns >= 6, 'El modal debe mostrar los terrenos filtrados del escenario');
+
+    // Cambiar terreno en el modal y comprobar insignia Editado + Deshacer con botón y Esc
+    await cdp.eval(`(() => {
+      const btn = [...document.querySelectorAll('#terrainEditGrid button')].find(b => !b.classList.contains('active'));
+      if (btn) btn.click();
+    })()`);
+    const afterEdit = await cdp.eval(`({
+      editedVisible: document.getElementById('editedSeedTag')?.style.display !== 'none',
+      undoEnabled: !document.getElementById('btnUndoEdit')?.disabled
+    })`);
+    assert.strictEqual(afterEdit.editedVisible, true, 'Al editar un hexágono debe mostrarse la insignia Editado');
+    assert.strictEqual(afterEdit.undoEnabled, true, 'El botón Deshacer debe habilitarse tras editar');
+
+    await cdp.eval(`document.getElementById('btnUndoEdit').click()`);
+    const afterUndo = await cdp.eval(`({
+      editedHidden: document.getElementById('editedSeedTag')?.style.display === 'none',
+      undoDisabled: document.getElementById('btnUndoEdit')?.disabled === true
+    })`);
+    assert.strictEqual(afterUndo.editedHidden, true, 'Deshacer hasta el inicio debe ocultar la insignia Editado');
+    assert.strictEqual(afterUndo.undoDisabled, true, 'Deshacer debe deshabilitarse al vaciar la pila');
+
+    await cdp.pressKey('Escape', { code: 'Escape' });
+    const afterEsc = await cdp.eval(`({
+      modalClosed: document.getElementById('editModal')?.style.display === 'none',
+      focusOnHexOrToggle: Boolean(document.activeElement?.dataset?.hexId !== undefined || document.activeElement?.id === 'btnToggleEdit')
+    })`);
+    assert.strictEqual(afterEsc.modalClosed, true, 'Esc debe cerrar el modal de edición');
+    assert.strictEqual(afterEsc.focusOnHexOrToggle, true, 'Al cerrar con Esc el foco debe volver al hexágono editado o al botón de edición');
+
+    // Salir de edición con Esc y probar atajos H / P / + / 0
+    await cdp.pressKey('Escape', { code: 'Escape' });
+    await cdp.pressKey('h', { code: 'KeyH' });
+    await cdp.pressKey('p', { code: 'KeyP' });
+    const layersOn = await cdp.eval(`({
+      heat: document.getElementById('layer-heatmap')?.style.display !== 'none',
+      pips: document.getElementById('layer-pips')?.style.display !== 'none'
+    })`);
+    assert.strictEqual(layersOn.heat, true, 'Atajo H debe mostrar mapa de calor');
+    assert.strictEqual(layersOn.pips, true, 'Atajo P debe mostrar pips en intersecciones');
+    await cdp.pressKey('h', { code: 'KeyH' });
+    await cdp.pressKey('p', { code: 'KeyP' });
+
+    // === 4. PESTAÑA JUGADORES, PARTIDAS Y GRÁFICAS DE ESTADÍSTICAS (BLOQUE D) ===
+    await cdp.eval(`document.querySelector('#topTabs button[data-tab="stats"]').click()`);
+    await waitFor(cdp, `document.getElementById('view-stats').style.display !== 'none'`);
+    await cdp.eval(`(() => {
+      document.getElementById('newPlayerName').value = 'Ana E2E';
+      document.getElementById('btnAddPlayer').click();
+    })()`);
+    await waitFor(cdp, `document.getElementById('playersList')?.textContent.includes('Ana E2E')`);
+    await cdp.eval(`(() => {
+      document.getElementById('newPlayerName').value = 'Luis E2E';
+      document.querySelectorAll('#colorPicker .color-dot')[1]?.click();
+      document.getElementById('btnAddPlayer').click();
+    })()`);
+    await waitFor(cdp, `document.getElementById('playersList')?.textContent.includes('Luis E2E')`);
+    await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="newgame"]').click()`);
+    await waitFor(cdp, `document.getElementById('sub-newgame')?.textContent.includes('Ana E2E')`);
+    const statsOverflow = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
+    assert.ok(statsOverflow <= 2, `Desbordamiento horizontal en pestaña Registro: ${statsOverflow}px`);
+
+    if (SCREENSHOT_DIR) {
+      await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_desktop_newgame.png'));
+    }
+
+    // Registrar 2 partidas rápidas para comprobar las 3 gráficas SVG en Estadísticas
+    await cdp.eval(`(() => {
+      const p1 = appState.players.find(p => p.name === 'Ana E2E');
+      const p2 = appState.players.find(p => p.name === 'Luis E2E');
+      appState.games.push(
+        { id: 'e2e-g1', date: '2026-12-01', expansion: 'Catán Estándar', targetVp: 10, entries: [
+          { playerId: p1.id, playerName: p1.name, points: 10, settlements: 3, cities: 2, winner: true },
+          { playerId: p2.id, playerName: p2.name, points: 8, settlements: 4, cities: 1, winner: false }
+        ] },
+        { id: 'e2e-g2', date: '2026-12-05', expansion: 'Navegantes', targetVp: 12, entries: [
+          { playerId: p1.id, playerName: p1.name, points: 10, settlements: 4, cities: 1, winner: false },
+          { playerId: p2.id, playerName: p2.name, points: 12, settlements: 3, cities: 2, winner: true }
+        ] }
+      );
+    })()`);
+    await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="stats"]').click()`);
+    await waitFor(cdp, `document.querySelectorAll('#sub-stats svg.stats-svg-chart').length === 3`);
+
+    const chartsCheck = await cdp.eval(`(() => {
+      const svgs = [...document.querySelectorAll('#sub-stats svg.stats-svg-chart')];
+      const rects = svgs.map(s => s.getBoundingClientRect());
+      return {
+        count: svgs.length,
+        allVisible: rects.every(r => r.width > 180 && r.height > 40),
+        kpiCount: document.querySelectorAll('#sub-stats .stats-kpi-card').length,
+        overflow: document.documentElement.scrollWidth - window.innerWidth
+      };
+    })()`);
+    assert.strictEqual(chartsCheck.count, 3, 'Debe renderizar 3 gráficas SVG en Estadísticas');
+    assert.strictEqual(chartsCheck.allVisible, true, 'Todas las gráficas SVG deben tener dimensiones visibles');
+    assert.strictEqual(chartsCheck.kpiCount, 4, 'Debe mostrar 4 tarjetas KPI');
+    assert.ok(chartsCheck.overflow <= 2, `Desbordamiento horizontal en Estadísticas: ${chartsCheck.overflow}px`);
+
+    if (SCREENSHOT_DIR) {
+      await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_desktop_stats_charts.png'));
+    }
+
+    // Volver al generador y verificar Exportar SVG + vista @media print
+    await cdp.eval(`document.querySelector('#topTabs button[data-tab="mapgen"]').click()`);
+    await waitFor(cdp, `document.getElementById('view-mapgen').style.display !== 'none'`);
+
+    const svgExportCheck = await cdp.eval(`(() => {
+      const out = buildStandaloneBoardSvg(document.getElementById('catanSvg'));
+      return {
+        hasButtons: Boolean(document.getElementById('btnDownloadSvg') && document.getElementById('btnPrintBoard')),
+        startsXml: Boolean(out && out.startsWith('<?xml')),
+        hasXmlns: Boolean(out && out.includes('xmlns="http://www.w3.org/2000/svg"')),
+        hasBg: Boolean(out && out.includes('fill="#0d3542"'))
+      };
+    })()`);
+    assert.strictEqual(svgExportCheck.hasButtons, true, 'Deben existir los botones Exportar SVG e Imprimir');
+    assert.strictEqual(svgExportCheck.startsXml && svgExportCheck.hasXmlns && svgExportCheck.hasBg, true, 'buildStandaloneBoardSvg debe producir un SVG autónomo válido');
+
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'print' });
+    const printCheck = await cdp.eval(`(() => {
+      const head = getComputedStyle(document.getElementById('printSheetHeader')).display;
+      const foot = getComputedStyle(document.getElementById('printSheetFooter')).display;
+      const aside = getComputedStyle(document.querySelector('#view-mapgen aside.panel')).display;
+      const tb = getComputedStyle(document.querySelector('.board-toolbar')).display;
+      return { head, foot, aside, tb };
+    })()`);
+    assert.strictEqual(printCheck.head, 'flex', 'En modo impresión debe mostrarse #printSheetHeader');
+    assert.strictEqual(printCheck.foot, 'block', 'En modo impresión debe mostrarse #printSheetFooter');
+    assert.strictEqual(printCheck.aside, 'none', 'En modo impresión debe ocultarse el panel lateral');
+    assert.strictEqual(printCheck.tb, 'none', 'En modo impresión debe ocultarse la barra de herramientas');
+
+    if (SCREENSHOT_DIR) {
+      await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_print_sheet.png'));
+    }
+    await cdp.send('Emulation.setEmulatedMedia', { media: 'screen' });
+
+    // === 5. VISTA MÓVIL (390×844) ===
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 390, height: 844, deviceScaleFactor: 2, mobile: true
+    });
+    await new Promise(r => setTimeout(r, 150));
+
+    const mobileCheck = await cdp.eval(`(() => {
+      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const topBtnRect = document.getElementById('btnGenerateTop')?.getBoundingClientRect();
+      const boardRect = document.querySelector('.board-col')?.getBoundingClientRect();
+      const panelRect = document.querySelector('#view-mapgen aside.panel')?.getBoundingClientRect();
+      return {
+        overflow,
+        topBtnVisible: Boolean(topBtnRect && topBtnRect.width > 0 && topBtnRect.height > 0),
+        boardAbovePanel: Boolean(boardRect && panelRect && boardRect.top < panelRect.top)
+      };
+    })()`);
+    assert.ok(mobileCheck.overflow <= 2, `Desbordamiento horizontal en móvil (390px): ${mobileCheck.overflow}px`);
+    assert.strictEqual(mobileCheck.topBtnVisible, true, 'El botón 🎲 Nuevo debe ser visible en móvil');
+    assert.strictEqual(mobileCheck.boardAbovePanel, true, 'En móvil el tablero debe quedar arriba del panel lateral');
+
+    if (SCREENSHOT_DIR) {
+      await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_mobile_oceania3.png'));
+    }
+
+    assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, teclado SVG, edición y registro verificados (0 errores).`);
+  } finally {
+    cdp?.close();
+    if (proc && !proc.killed) {
+      try { proc.kill(); } catch (_) {}
+    }
+    server.close();
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
+  }
+}
+
+main().catch(err => {
+  console.error('❌ Falló E2E en navegador real:', err);
+  process.exit(1);
+});

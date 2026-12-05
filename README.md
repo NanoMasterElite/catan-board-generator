@@ -10,11 +10,11 @@ Un generador avanzado, determinista y 100 % offline de mapas para el juego de me
 
 * **Generación Procedimental Justa (CSP):** Evita concentraciones desbalanceadas de recursos o números rojos (6 y 8) adyacentes con ajustes rápidos (*Oficial / Equilibrado / Caótico*) y restricciones avanzadas personalizables.
 * **43 Plantillas Oficiales 6.ª Ed.:** Marcos hexagonales exactos, metas de Puntos de Victoria dinámicas, caladeros de pesca en muescas "V" de 2 hexágonos, ubicación oficial de puertos o aleatoria por patrones, e islotes/regiones variables.
-* **Renderizado SVG por Capas e Interactivo:** Marco físico del tablero con piezas tipo rompecabezas en las 43 plantillas (costa arenosa en Básico/M&B, mar abierto en Navegantes y pistas de misión en Exploradores y Piratas), zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre fluido 1:1, vista optimizada para móvil, mapa de calor, pips por intersección y resaltado desde la leyenda.
+* **Renderizado SVG por Capas, Exportación e Impresión:** Marco físico del tablero con piezas tipo rompecabezas en las 43 plantillas (costa arenosa en Básico/M&B, mar abierto en Navegantes y pistas de misión en Exploradores y Piratas), zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre fluido 1:1, exportación en **PNG**, **SVG vectorial** y **hoja de impresión / PDF** (`@media print` con preparación del escenario), vista optimizada para móvil, mapa de calor, pips por intersección y resaltado desde la leyenda.
 * **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Cada mapa genera una semilla compartible (ej. `CATAN-58-XXXX:desierto4:3r`) que incluye escenario, jugadores y opciones, con botones para copiar semilla (`📋`) o enlace directo (`🔗 #seed=...`), historial persistente de los últimos 12 mapas generados (`🕘 Mapas recientes`) y compatibilidad con semillas antiguas.
-* **Edición Manual, Atajos y Accesibilidad:** Permite editar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas, atajos rápidos (`G`, `H`, `P`, `E`, `+`/`-`/`0`), foco accesible en modal, roles `tablist` y `:focus-visible`.
+* **Edición Manual, Atajos y Accesibilidad:** Permite editar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas, atajos rápidos (`G`, `H`, `P`, `E`, `+`/`-`/`0`), navegación de hexágonos SVG con teclado (`Tab`, flechas y `Enter`/`Espacio`), foco accesible en modal, roles `tablist` y `:focus-visible`.
 * **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones en `localStorage`, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
-* **Registro de Partidas y Estadísticas:** Persistencia local en `localStorage` con jugadores, grupos, tabla de puntuación con columna de jugador fija (*sticky*), fotos de tablero (*snapshots*), migraciones automáticas y respaldos JSON.
+* **Registro de Partidas y Estadísticas con Gráficas:** Persistencia local en `localStorage` con jugadores, grupos, gráficas SVG nativas (KPIs, tasa de victoria, rendimiento promedio y evolución por partida), tabla de puntuación con columna de jugador fija (*sticky*), fotos de tablero (*snapshots*), migraciones automáticas y respaldos JSON.
 
 ## 🧠 Arquitectura y Algoritmos
 
@@ -69,7 +69,8 @@ catan-board-generator/
     ├── determinism.test.js         # Huellas deterministas (43 plantillas), semillas y snapshots
     ├── edit.test.js                # Edición manual, validación en vivo y Deshacer/Rehacer
     ├── selftest.js                 # validateTemplates() + generación de las 43 plantillas
-    └── columns.test.js             # Reglas de expansiones y columnas de estadísticas
+    ├── columns.test.js             # Reglas de expansiones y columnas de estadísticas
+    └── browser.e2e.js              # Pruebas E2E en navegador real (escritorio + móvil vía CDP)
 ```
 
 Después de editar archivos en `src/`, recompila y verifica con:

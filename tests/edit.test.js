@@ -81,6 +81,7 @@ const {
   evaluateBoardRules,
   computeRobberHexId,
   renderBoardSVG,
+  findDirectionalHex,
   getTemplateTerrains,
   clearEditHistory,
   applyBoardMutation,
@@ -91,6 +92,8 @@ const {
   openEditModal,
   closeEditModal,
   renderBoardStats,
+  buildStandaloneBoardSvg,
+  buildStatsChartsHtml,
   recordRecentMap,
   clearRecentMaps
 } = sandbox;
@@ -374,4 +377,70 @@ const BALANCED = {
   assert.strictEqual(toggleFocused, true, 'closeEditModal({ restoreFocus: true }) debe devolver el foco al botón de edición');
 }
 
-console.log('✅ Pruebas de Bloques B y C (validación en vivo, Deshacer/Rehacer, historial reciente, foco y SVG) superadas.');
+// 7. Bloque E: navegación por teclado en hexágonos SVG y limpieza de estilos inline
+{
+  appState.focusedHexId = null;
+  appState.selectedHexId = null;
+  const baseBoard = generateBoard('base', { ...BALANCED }, 'CATAN-58-KEY1');
+  const svgStr = renderBoardSVG(baseBoard);
+  const tabZeroCount = (svgStr.match(/tabindex="0"/g) || []).length;
+  const tabNegCount = (svgStr.match(/tabindex="-1"/g) || []).length;
+  assert.strictEqual(tabZeroCount, 1, 'Debe haber exactamente 1 hexágono con tabindex="0" (roving tabindex)');
+  assert.strictEqual(tabNegCount, baseBoard.hexes.length - 1, 'Los demás hexágonos deben llevar tabindex="-1"');
+  assert.ok(svgStr.includes('role="button"') && svgStr.includes('aria-label="'), 'Los hexágonos SVG deben incluir role="button" y aria-label descriptivo');
+  assert.ok(!svgStr.includes('style="pointer-events:none"'), 'El SVG no debe usar style="pointer-events:none" inline');
+
+  // Navegación espacial con flechas desde el hexágono central (id 9 en Catán Base 19 hex)
+  const centerHex = baseBoard.hexes.find(h => h.q === 0 && h.r === 2) || baseBoard.hexes[9];
+  const rightHex = findDirectionalHex(baseBoard.hexes, centerHex, 'ArrowRight');
+  const leftHex = findDirectionalHex(baseBoard.hexes, centerHex, 'ArrowLeft');
+  const downHex = findDirectionalHex(baseBoard.hexes, centerHex, 'ArrowDown');
+  const upHex = findDirectionalHex(baseBoard.hexes, centerHex, 'ArrowUp');
+  assert.ok(rightHex && rightHex.x > centerHex.x, 'ArrowRight debe mover al hexágono a la derecha');
+  assert.ok(leftHex && leftHex.x < centerHex.x, 'ArrowLeft debe mover al hexágono a la izquierda');
+  assert.ok(downHex && downHex.y > centerHex.y, 'ArrowDown debe mover al hexágono inferior');
+  assert.ok(upHex && upHex.y < centerHex.y, 'ArrowUp debe mover al hexágono superior');
+
+  // Verificar que Generador CATAN V6.html solo conserva style="display:none" en elementos conmutados por JS
+  const htmlText = fs.readFileSync(path.join(ROOT, 'Generador CATAN V6.html'), 'utf8');
+  const bodyOnly = htmlText.slice(htmlText.indexOf('<body>'));
+  const nonDisplayInline = [...bodyOnly.matchAll(/style="([^"]+)"/g)]
+    .map(m => m[1].trim())
+    .filter(s => s !== 'display:none');
+  assert.deepStrictEqual(nonDisplayInline, [], `No debe haber estilos inline estáticos en Generador CATAN V6.html: ${nonDisplayInline.join(' | ')}`);
+}
+
+// 8. Bloque D: exportación SVG limpia, hoja de impresión y gráficas SVG de estadísticas
+{
+  const oc = generateBoard('oceania3', { ...BALANCED }, 'CATAN-58-EXP1');
+  oc.shareSeed = 'CATAN-58-EXP1:oceania3:3r';
+  renderBoardStats(oc);
+  assert.ok(getEl('printSheetHeader').innerHTML.includes('Oceanía'), 'printSheetHeader debe incluir el nombre del escenario');
+  assert.ok(getEl('printSheetHeader').innerHTML.includes('CATAN-58-EXP1:oceania3:3r'), 'printSheetHeader debe incluir la semilla');
+  assert.ok(getEl('printSheetFooter').innerHTML.includes('Pilas boca abajo'), 'printSheetFooter debe incluir pilas boca abajo en Oceanía');
+
+  const rawSvg = renderBoardSVG(oc).replace('transform="translate(0,0) scale(1)"', 'transform="translate(55,-30) scale(1.9)"');
+  const standalone = buildStandaloneBoardSvg(rawSvg);
+  assert.ok(standalone.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'El SVG exportado debe llevar cabecera XML');
+  assert.ok(standalone.includes('xmlns="http://www.w3.org/2000/svg"'), 'El SVG exportado debe declarar xmlns SVG');
+  assert.ok(standalone.includes('fill="#0d3542"'), 'El SVG exportado debe incluir fondo marino');
+  assert.ok(standalone.includes('transform="translate(0,0) scale(1)"'), 'El SVG exportado debe restablecer zoom/pan');
+
+  const p1 = { id: 'p1', name: 'Ana', color: '#C83E2B' };
+  const p2 = { id: 'p2', name: 'Luis', color: '#2B6CB0' };
+  const sampleStats = [
+    { player: p1, stats: { gamesPlayed: 2, wins: 2, winPct: 100, goalPct: 105, avgPoints: 10.5 } },
+    { player: p2, stats: { gamesPlayed: 2, wins: 0, winPct: 0, goalPct: 75, avgPoints: 7.5 } }
+  ];
+  const sampleGames = [
+    { date: '2026-12-01', expansion: 'Catán Estándar', targetVp: 10, entries: [{ playerId: 'p1', points: 10, winner: true }, { playerId: 'p2', points: 7, winner: false }] },
+    { date: '2026-12-05', expansion: 'Navegantes', targetVp: 12, entries: [{ playerId: 'p1', points: 13, winner: true }, { playerId: 'p2', points: 9, winner: false }] }
+  ];
+  assert.strictEqual(buildStatsChartsHtml(sampleStats, []), '', 'Sin partidas no debe renderizar gráficas vacías');
+  const chartsHtml = buildStatsChartsHtml(sampleStats, sampleGames);
+  assert.ok(chartsHtml.includes('stats-kpi-strip'), 'Debe renderizar la tira de KPIs');
+  assert.strictEqual((chartsHtml.match(/class="stats-svg-chart"/g) || []).length, 3, 'Con ≥2 partidas debe renderizar las 3 gráficas SVG (victorias, rendimiento y evolución)');
+  assert.ok(chartsHtml.includes('<path d="M '), 'La gráfica de evolución debe dibujar trazos de línea SVG');
+}
+
+console.log('✅ Pruebas de Bloques B, C, D y E (validación, edición, historial, gráficas SVG, exportación/impresión y teclado) superadas.');

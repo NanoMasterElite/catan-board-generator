@@ -284,7 +284,7 @@ export function renderFamilySeg() {
   el.innerHTML = filtered.map(f => `
     <button data-idx="${f.globalIdx}" class="${appState.currentFamilyIdx === f.globalIdx ? 'active' : ''}">
       ${f.label}
-      <span style="font-weight:400;opacity:.7;display:block;font-size:10.5px;margin-top:1px;">${f.sublabel}</span>
+      <span class="scenario-sublabel">${f.sublabel}</span>
     </button>
   `).join('');
 
@@ -430,7 +430,7 @@ export function renderPlayerCountSeg() {
   const tpl = BOARD_TEMPLATES[currentTemplateId()];
   if (tpl && tpl.rulesNote) {
     noteBox.style.display = 'block';
-    noteBox.innerHTML = '<b style="color:var(--ink)">📜 Notas del escenario:</b> ' + tpl.rulesNote;
+    noteBox.innerHTML = '<b class="scenario-note-lead">📜 Notas del escenario:</b> ' + tpl.rulesNote;
   } else {
     noteBox.style.display = 'none';
   }
@@ -610,7 +610,7 @@ export function renderBoardStats(board) {
       ? (board.template.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros')
       : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
   const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster);
-  const targetVpBadge = `<span class="badge" style="background:rgba(224,182,90,.3);color:var(--brass-dark);font-weight:700;margin-left:4px;" title="Meta de Puntos de Victoria">🎯 Meta: ${effectiveVp} PV</span>`;
+  const targetVpBadge = `<span class="badge badge-vp" title="Meta de Puntos de Victoria">🎯 Meta: ${effectiveVp} PV</span>`;
 
   const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
   const portsShortfall = expectedPorts - board.ports.length;
@@ -626,7 +626,7 @@ export function renderBoardStats(board) {
   });
   if (opts.citiesAndKnights) {
     const pieceNote = (board.template.seafarers && !board.template.noPirate) ? 'Ladrón y Pirata' : 'Ladrón';
-    warningsHtml += ` <span class="badge" style="background:rgba(158,43,31,.15);color:#9E2B1F;font-weight:700;" title="Regla 6.ª ed. C&K: entran en juego tras el primer ataque bárbaro">⚔️ C&K (${pieceNote} en pista bárbara)</span>`;
+    warningsHtml += ` <span class="badge badge-ck" title="Regla 6.ª ed. C&K: entran en juego tras el primer ataque bárbaro">⚔️ C&K (${pieceNote} en pista bárbara)</span>`;
     if (board.template.family === 'rumbo' || board.template.family === 'desierto') {
       warningsHtml += ` <span class="badge good" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) recomienda especialmente Rumbo a Nuevas Orillas y A Través del Desierto">✅ Recomendado para C&K</span>`;
     } else if (board.template.family === 'oceania' || board.template.family === 'islas') {
@@ -634,22 +634,22 @@ export function renderBoardStats(board) {
     }
   }
   if (opts.entreAmigos) {
-    warningsHtml += ` <span class="badge" style="background:rgba(62,122,69,.18);color:#2d6333;font-weight:700;" title="Mini-expansión Entre Amigos (Frenemies): +1 PV a la meta; fichas de favor por buenas acciones">🤝 Entre Amigos (+1 PV)</span>`;
+    warningsHtml += ` <span class="badge badge-green" title="Mini-expansión Entre Amigos (Frenemies): +1 PV a la meta; fichas de favor por buenas acciones">🤝 Entre Amigos (+1 PV)</span>`;
   }
   if (opts.harbormaster) {
-    warningsHtml += ` <span class="badge" style="background:rgba(46,92,138,.18);color:#2E5C8A;font-weight:700;" title="Capitán de Puerto (Harbors of Catan): +1 PV a la meta; +2 PV al tener ≥3 PV en puertos">⚓ Capitán (+1 PV)</span>`;
+    warningsHtml += ` <span class="badge badge-blue" title="Capitán de Puerto (Harbors of Catan): +1 PV a la meta; +2 PV al tener ≥3 PV en puertos">⚓ Capitán (+1 PV)</span>`;
   }
   if (opts.friendlyRobber) {
-    warningsHtml += ` <span class="badge" style="background:rgba(62,122,69,.18);color:#2d6333;font-weight:700;" title="El ladrón no puede afectar a jugadores con 2 PV o menos">🤝 Ladrón Amigable</span>`;
+    warningsHtml += ` <span class="badge badge-green" title="El ladrón no puede afectar a jugadores con 2 PV o menos">🤝 Ladrón Amigable</span>`;
   }
   if (opts.eventCards) {
-    warningsHtml += ` <span class="badge" style="background:rgba(122,75,138,.18);color:#5B2E6B;font-weight:700;" title="Mazo de 37 cartas de evento reemplaza los dados (5 cartas bajo Año Nuevo)">🃏 Cartas de Evento</span>`;
+    warningsHtml += ` <span class="badge badge-purple" title="Mazo de 37 cartas de evento reemplaza los dados (5 cartas bajo Año Nuevo)">🃏 Cartas de Evento</span>`;
   }
   if (opts.catanForTwo) {
-    warningsHtml += ` <span class="badge" style="background:rgba(217,123,41,.2);color:#8F4A0E;font-weight:700;" title="2 jugadores + 2 neutrales + 20 fichas de comercio + 2 tiradas distintas/turno">👥 Catán para Dos</span>`;
+    warningsHtml += ` <span class="badge badge-amber" title="2 jugadores + 2 neutrales + 20 fichas de comercio + 2 tiradas distintas/turno">👥 Catán para Dos</span>`;
   }
   if (opts.helpersOfCatan) {
-    warningsHtml += ` <span class="badge" style="background:rgba(27,107,122,.2);color:#14525E;font-weight:700;" title="10 cartas reversibles A/B (A1–A6 inicial + 4 en expositor)">🧑‍🤝‍🧑 Ayudantes</span>`;
+    warningsHtml += ` <span class="badge badge-teal" title="10 cartas reversibles A/B (A1–A6 inicial + 4 en expositor)">🧑‍🤝‍🧑 Ayudantes</span>`;
     if (opts.citiesAndKnights || board.template.explorersPirates) {
       warningsHtml += ` <span class="badge mid" title="Candamir y Vincent usan cartas de desarrollo/caballeros del juego base; retíralos o adáptalos con C&K o E&P">⚠ Ayudantes: revisar Candamir/Vincent</span>`;
     }
@@ -680,9 +680,9 @@ export function renderBoardStats(board) {
   let helpersBox = '';
   if (opts.helpersOfCatan) {
     const helperRows = HELPERS_OF_CATAN.map(h =>
-      `<div style="margin:2px 0;"><b>${escapeHtml(h.name)}</b> <span style="opacity:.7">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`
+      `<div class="helper-row"><b>${escapeHtml(h.name)}</b> <span class="helper-slot">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`
     ).join('');
-    helpersBox = `<div class="stats-helpers-block"><div style="font-weight:700;color:var(--ink);margin-bottom:3px;">🧑‍🤝‍🧑 Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</div>${helperRows}</div>`;
+    helpersBox = `<div class="stats-helpers-block"><div class="helpers-title">🧑‍🤝‍🧑 Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</div>${helperRows}</div>`;
   }
   const prepParts = [];
   if (board.template.fogStackNote) {
@@ -703,13 +703,74 @@ export function renderBoardStats(board) {
       ? ' (oficiales)'
       : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : ''));
   const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
-  const seedNote = board.isEdited ? ' <span style="font-size:10.5px;color:#8F4A0E">(semilla base, sin ediciones manuales)</span>' : '';
+  const seedNote = board.isEdited ? ' <span class="seed-edited-note">(semilla base, sin ediciones manuales)</span>' : '';
   const statsEl = document.getElementById('statsBox');
   if (statsEl) {
     statsEl.innerHTML =
       `<div class="stats-summary"><b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
   }
+  const printHead = document.getElementById('printSheetHeader');
+  if (printHead) {
+    const editedLbl = board.isEdited ? ' · ✏️ Editado' : '';
+    printHead.innerHTML =
+      `<div class="print-sheet-title">${escapeHtml(board.template.label)}</div>` +
+      `<div class="print-sheet-meta"><b>Meta: ${effectiveVp} PV</b> · Semilla: <code>${escapeHtml(shareSeed)}</code>${editedLbl}</div>`;
+  }
+  const printFoot = document.getElementById('printSheetFooter');
+  if (printFoot) {
+    const footLines = [];
+    footLines.push(`<div><b>Resumen:</b> ${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}</div>`);
+    if (board.template.rulesNote) {
+      footLines.push(`<div><b>Reglas del escenario:</b> ${escapeHtml(board.template.rulesNote)}</div>`);
+    }
+    if (board.template.fogStackNote) {
+      footLines.push(`<div><b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, ' · ')}</div>`);
+    }
+    if (extraNotes.length) {
+      extraNotes.forEach(n => footLines.push(`<div>${n}</div>`));
+    }
+    if (opts.helpersOfCatan) {
+      const hNames = HELPERS_OF_CATAN.map(h => `${h.name} (${h.slot})`).join(' · ');
+      footLines.push(`<div><b>Los 10 Ayudantes:</b> ${escapeHtml(hNames)}</div>`);
+    }
+    printFoot.innerHTML = footLines.join('');
+  }
   updateSidebarSummaries();
+}
+
+export function buildStandaloneBoardSvg(svgEl) {
+  if (!svgEl) return null;
+  let raw = '';
+  if (typeof svgEl.cloneNode === 'function' && typeof XMLSerializer !== 'undefined') {
+    const clone = svgEl.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const vg = clone.querySelector ? clone.querySelector('#viewportGroup') : null;
+    if (vg) vg.setAttribute('transform', 'translate(0,0) scale(1)');
+    if (clone.querySelectorAll) {
+      clone.querySelectorAll('[tabindex]').forEach(el => el.removeAttribute('tabindex'));
+      clone.querySelectorAll('[role="button"]').forEach(el => el.removeAttribute('role'));
+    }
+    raw = new XMLSerializer().serializeToString(clone);
+  } else if (typeof svgEl === 'string') {
+    raw = svgEl;
+  } else {
+    return null;
+  }
+  if (!raw.includes('xmlns="http://www.w3.org/2000/svg"')) {
+    raw = raw.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  }
+  raw = raw.replace(/transform="translate\([^)]*\)\s*scale\([^)]*\)"/, 'transform="translate(0,0) scale(1)"');
+  const vbMatch = raw.match(/viewBox="([^"]+)"/);
+  if (vbMatch) {
+    const [vx, vy, vw, vh] = vbMatch[1].trim().split(/\s+/);
+    const bgRect = `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#0d3542"/>`;
+    if (raw.includes('</defs>')) {
+      raw = raw.replace('</defs>', `</defs>${bgRect}`);
+    } else {
+      raw = raw.replace(/<svg[^>]*>/, m => `${m}${bgRect}`);
+    }
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${raw}`;
 }
 
 export function onBoardEdited(board) {
@@ -1057,6 +1118,24 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
       URL.revokeObjectURL(url);
     };
     img.src = url;
+  });
+
+  document.getElementById('btnDownloadSvg')?.addEventListener('click', () => {
+    const svgEl = document.getElementById('catanSvg');
+    const standalone = buildStandaloneBoardSvg(svgEl);
+    if (!standalone) return;
+    const blob = new Blob([standalone], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.svg`;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('⤓ Mapa vectorial SVG descargado.', 'ok', 2200);
+  });
+
+  document.getElementById('btnPrintBoard')?.addEventListener('click', () => {
+    if (typeof window.print === 'function') window.print();
   });
 
   document.getElementById('btnRegisterFromSeed')?.addEventListener('click', () => {

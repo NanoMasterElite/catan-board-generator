@@ -2,6 +2,30 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Bloque D: Gráficas SVG en Estadísticas, Exportación SVG y Vista de Impresión / PDF (V6 / v58)
+- **Gráficas SVG nativas en Estadísticas (`src/ui/stats.js`, `Generador CATAN V6.html`):**
+  - Añadida tira de 4 indicadores KPI (partidas totales, líder en victorias, % meta promedio y modo favorito) y 3 gráficas vectoriales 100 % offline sin librerías externas (`buildStatsChartsHtml`):
+    - **🏆 Tasa de Victoria** (barras horizontales con color por jugador y relación `victorias/partidas`).
+    - **🎯 Rendimiento Promedio** (`% Meta PV` con línea de referencia en `100%` y promedio de PV).
+    - **📈 Evolución de % Meta PV** (gráfica de líneas de las últimas 15 partidas con marcadores de victoria y tooltips nativos).
+- **Exportación SVG vectorial y hoja imprimible (`src/ui/mapgen.js`, `Generador CATAN V6.html`):**
+  - Nueva barra compacta de 3 acciones (`⤓ PNG`, `⤓ SVG`, `🖨️ Imprimir`): `buildStandaloneBoardSvg` genera un `.svg` autónomo con `xmlns`, fondo marino y zoom/pan restablecido a `1x`.
+  - Nueva hoja `@media print` (`#printSheetHeader` + tablero completo centrado sin zoom + leyenda + `#printSheetFooter` con meta de PV, semilla, reglas del escenario, pilas boca abajo y variantes activas), ocultando barras y controles para imprimir o guardar como PDF en una sola página.
+- **Pruebas automatizadas (`tests/edit.test.js`, `tests/browser.e2e.js`):**
+  - Añadidas pruebas unitarias y E2E en navegador real para las 3 gráficas SVG, la exportación SVG y la emulación `@media print`.
+
+## [2026-12-05] - Bloque E: Limpieza CSS, Navegación de Hexágonos con Teclado y Pruebas E2E en Navegador Real (V6 / v58)
+- **Navegación accesible por teclado en hexágonos SVG (`src/renderer/svg.js`, `src/ui/boardEditor.js`, `src/state/appState.js`, `Generador CATAN V6.html`):**
+  - Implementado patrón WAI-ARIA *roving tabindex* (`tabindex="0"` en el hexágono activo, `tabindex="-1"` en los demás), `role="button"` y `aria-label` descriptivo (terreno, número, ladrón y coordenadas axiales) en todos los hexágonos de tierra y mar, con halo dorado `:focus-visible`.
+  - Añadida navegación espacial con teclas de dirección (`ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown` vía `findDirectionalHex`), apertura del modal/tooltip con `Enter`/`Espacio`, preservación del foco al re-renderizar y restauración del foco al hexágono editado al cerrar el modal con `Esc` o `✕`.
+- **Limpieza de estilos en línea y pulido móvil (`Generador CATAN V6.html`, `src/ui/mapgen.js`, `src/ui/stats.js`, `src/renderer/svg.js`):**
+  - Migrados los estilos estáticos `style="..."` del HTML y los templates JS (insignias de variantes, banners de edición, encabezados de `<details>`, subetiquetas del modal y tooltips) a clases CSS reutilizables, dejando únicamente estados dinámicos de visibilidad y colores de datos.
+  - Corregido el ajuste responsivo de `.toolbar-group` (`flex-wrap: wrap`) y `.tb-btn` (`white-space: nowrap`) para que los botones de la barra superior no se aplasten en pantallas móviles de 390 px.
+- **Corrección detectada por E2E real (`src/ui/boardEditor.js`):**
+  - Al pulsar un botón de terreno o número dentro de `#editModal`, la regeneración de `innerHTML` desconectaba el botón del DOM antes de que el clic llegara a `document`, cerrando el modal como si fuera un clic externo. Corregido deteniendo la propagación dentro de `#editModal` y verificando `document.contains(e.target)`.
+- **Pruebas E2E en navegador real sin dependencias (`tests/browser.e2e.js`, `tests/run_all.js`, `tests/edit.test.js`):**
+  - Nueva suite E2E sobre Chromium/Chrome/Edge headless vía CDP (Node nativo, 0 dependencias npm) que verifica `Generador CATAN V6.html` en escritorio (`1440×900`) y móvil (`390×844`): render SVG, cambio de escenario (`oceania3`), navegación con teclado, edición manual + deshacer + `Esc`, capas `H`/`P`, flujo de registro de jugadores/partidas y cero errores de consola ni desbordamientos horizontales.
+
 ## [2026-12-05] - Corrección de Conteo Exacto de Piezas del Marco (6.ª Ed.) y Alineación de Oceanía 3j (v58)
 - **Piezas físicas exactas en los marcos de Navegantes y Exploradores y Piratas (`src/engine/geometry.js`):**
   - Reemplazadas las fracciones aproximadas de `computeBoardFrame` por el recorrido exacto en aristas sobre el perímetro horario del tablero (`addSeamsByEdgeLengths`), reflejando las piezas reales de cartón de los reglamentos 6.ª ed. (`CN3083`, `CN3084`, `CN3085`, `CN3086`):

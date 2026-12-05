@@ -14,6 +14,7 @@ export const appState = {
   activePipsOverlay: false,
   activeEditMode: false,
   selectedHexId: null,
+  focusedHexId: null,
   swapHexId: null,
   highlightedTerrain: null,
   editUndoStack: [],

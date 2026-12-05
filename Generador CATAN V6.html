@@ -759,6 +759,7 @@
     .toolbar-group {
       display: flex;
       gap: 6px;
+      flex-wrap: wrap;
       align-items: center;
     }
 
@@ -776,6 +777,7 @@
       display: flex;
       align-items: center;
       gap: 5px;
+      white-space: nowrap;
     }
 
     .tb-btn:hover {
@@ -1474,6 +1476,309 @@
       cursor: pointer;
     }
 
+    /* Clases utilitarias y de componentes (migradas desde estilos inline) */
+    .sidebar-details { margin-top: 8px; }
+    .sidebar-details--tight { margin-top: 4px; }
+    .details-summary {
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .details-summary--spaced { margin: 8px 0 4px; }
+    .details-summary--compact { margin: 6px 0; }
+    .module-block { margin-top: 4px; }
+    .section-subtitle { font-size: 11.5px; margin: 8px 0 4px; }
+    .section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .section-title-compact { margin-top: 2px; font-size: 11px; }
+    .port-hint { font-size: 11px; color: var(--ink-soft); margin-top: 4px; line-height: 1.35; }
+    .badge-edited-seed { text-transform: none; letter-spacing: 0; }
+    .badge-vp { background: rgba(224, 182, 90, .3); color: var(--brass-dark); font-weight: 700; margin-left: 4px; }
+    .badge-seed { background: rgba(224, 182, 90, .22); color: var(--brass-dark); font-family: monospace; font-weight: 700; }
+    .badge-ck { background: rgba(158, 43, 31, .15); color: #9E2B1F; font-weight: 700; }
+    .badge-green { background: rgba(62, 122, 69, .18); color: #2d6333; font-weight: 700; }
+    .badge-blue { background: rgba(46, 92, 138, .18); color: #2E5C8A; font-weight: 700; }
+    .badge-purple { background: rgba(122, 75, 138, .18); color: #5B2E6B; font-weight: 700; }
+    .badge-amber { background: rgba(217, 123, 41, .2); color: #8F4A0E; font-weight: 700; }
+    .badge-teal { background: rgba(27, 107, 122, .2); color: #14525E; font-weight: 700; }
+    .badge-fish { background: rgba(122, 60, 30, .18); color: #8A3A1A; font-weight: 700; }
+    .scenario-sublabel { font-weight: 400; opacity: .7; display: block; font-size: 10.5px; margin-top: 1px; }
+    .scenario-note-lead { color: var(--ink); }
+    .helpers-title { font-weight: 700; color: var(--ink); margin-bottom: 3px; }
+    .helper-row { margin: 2px 0; }
+    .helper-slot { opacity: .7; }
+    .seed-edited-note { font-size: 10.5px; color: #8F4A0E; }
+    .modal-sublabel { font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-bottom: 4px; }
+    .btn-modal-robber { background: var(--brass-light); color: #2A1B05; }
+    .btn-modal-swap { background: rgba(0, 0, 0, .1); color: var(--ink); }
+    .tooltip-violation { color: #FCA5A5; font-weight: 700; }
+    .tooltip-axial { font-size: 10px; opacity: .7; }
+    .edit-banner {
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      background: rgba(224, 182, 90, .18);
+      border: 1px solid var(--brass-light);
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .edit-banner--game { margin-bottom: 14px; padding: 9px 13px; }
+    .edit-banner-title { font-weight: 700; color: var(--brass-dark); font-size: 13px; }
+    .edit-banner-cancel {
+      background: rgba(0, 0, 0, .08);
+      border: none;
+      border-radius: 5px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 11.5px;
+    }
+    .panel-narrow { max-width: 520px; }
+    .panel-wide { max-width: 980px; flex: 1 1 100%; }
+    .inline-actions { display: flex; gap: 6px; align-items: center; }
+    .inline-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .form-actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+    .rules-grid-2 { margin-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-icon-sm { font-size: 13px; }
+    .btn-save-game { max-width: 260px; }
+    .label-row { display: flex; justify-content: space-between; align-items: center; }
+    .vp-inline-badge { font-size: 11px; color: var(--brass-dark); font-weight: 700; }
+    .stat-sub-pct { font-size: 11px; opacity: .75; font-weight: 600; }
+    .stat-sub-built { font-size: 11px; opacity: .85; color: var(--brass-dark); font-weight: 700; }
+    .cell-center { text-align: center; }
+    .cell-center-bold { text-align: center; font-weight: 700; }
+    .sort-th-active { color: var(--brass-dark); font-weight: 800; }
+    .flex-1 { flex: 1; }
+    .mt-6 { margin-top: 6px; }
+    .mt-10 { margin-top: 10px; }
+    .mt-12 { margin-top: 12px; }
+    .mt-16 { margin-top: 16px; }
+    .mb-8 { margin-bottom: 8px; }
+    .mb-12 { margin-bottom: 12px; }
+    .mb-14 { margin-bottom: 14px; }
+
+    /* Foco accesible por teclado en hexágonos del tablero SVG */
+    .hex-group,
+    .hex-water {
+      outline: none;
+    }
+    .hex-group:focus-visible > polygon,
+    .hex-water:focus-visible {
+      stroke: #FFD166;
+      stroke-width: 4;
+      filter: drop-shadow(0 0 6px rgba(255, 209, 102, .95));
+    }
+
+    /* Bloque D: Gráficas SVG en Estadísticas */
+    .stats-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stats-kpi-card {
+      background: linear-gradient(180deg, var(--parchment), var(--parchment-2));
+      border: 1px solid var(--parchment-edge);
+      border-radius: 11px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    }
+    .stats-kpi-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--ink-soft);
+    }
+    .stats-kpi-value {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stats-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .stats-chart-card {
+      background: linear-gradient(180deg, var(--parchment), var(--parchment-2));
+      border: 1px solid var(--parchment-edge);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .22);
+    }
+    .stats-chart-card--wide {
+      grid-column: 1 / -1;
+    }
+    .stats-chart-card--wide .stats-svg-chart {
+      max-height: 220px;
+    }
+    .stats-chart-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .stats-svg-chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .stats-chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--ink);
+    }
+    .stats-chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+    }
+
+    /* Bloque D: Fila de exportación (PNG / SVG / Imprimir) y hoja de impresión */
+    .export-btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .export-btn-row .btn {
+      margin-top: 0;
+      padding: 9px 6px;
+      font-size: 12px;
+    }
+    .print-sheet-header,
+    .print-sheet-footer {
+      display: none;
+    }
+
+    @media (max-width:760px) {
+      .stats-charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      @page {
+        size: auto;
+        margin: 10mm;
+      }
+      body {
+        background: #fff !important;
+        color: #1c1712 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      header,
+      #topTabs,
+      aside.panel,
+      .board-toolbar,
+      .board-error-banner,
+      .swap-banner,
+      .hex-tooltip,
+      .edit-modal,
+      .toast-host,
+      #view-stats,
+      footer {
+        display: none !important;
+      }
+      .page,
+      .layout,
+      .board-col {
+        max-width: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      .print-sheet-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        border-bottom: 2px solid #8F6A1E;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+      }
+      .print-sheet-title {
+        font-family: var(--font-display);
+        font-size: 18px;
+        font-weight: 700;
+        color: #1c1712;
+      }
+      .print-sheet-meta {
+        font-size: 11px;
+        color: #4a4236;
+        text-align: right;
+      }
+      .board-wrap {
+        background: #fff !important;
+        border: 1px solid #d4c8a8 !important;
+        box-shadow: none !important;
+        padding: 6px !important;
+        border-radius: 8px !important;
+      }
+      .svg-viewport {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: 162mm !important;
+        background: #0d3542 !important;
+        border-radius: 6px !important;
+        overflow: hidden !important;
+      }
+      .svg-viewport svg {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 160mm !important;
+      }
+      #viewportGroup {
+        transform: none !important;
+      }
+      .legend {
+        margin-top: 8px !important;
+        gap: 8px !important;
+        justify-content: center !important;
+        color: #1c1712 !important;
+      }
+      .legend-item {
+        background: #f5efe0 !important;
+        border: 1px solid #d4c8a8 !important;
+        color: #1c1712 !important;
+      }
+      .print-sheet-footer {
+        display: block !important;
+        margin-top: 10px;
+        padding: 8px 10px;
+        border: 1px solid #c9b98a;
+        border-radius: 6px;
+        background: #faf6eb;
+        font-size: 10.5px;
+        line-height: 1.45;
+        color: #2A2620;
+      }
+      .print-sheet-footer b {
+        color: #1c1712;
+      }
+    }
+
     @media (max-width:600px) {
       .backup-stats {
         grid-template-columns: repeat(2, 1fr);
@@ -1556,14 +1861,14 @@
           <div class="seg" id="playerCountSeg"></div>
           <div class="scenario-note" id="scenarioNote" style="display:none"></div>
 
-          <details id="modulesDetails" open style="margin-top:8px;">
-            <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">
+          <details id="modulesDetails" class="sidebar-details" open>
+            <summary class="section-title details-summary details-summary--spaced">
               <span>🎛️ Módulos y Puertos</span>
               <span class="summary-right"><span class="summary-meta" id="modulesSummaryMeta"></span><span>▾</span></span>
             </summary>
 
-            <div id="ckModuleContainer" style="margin-top:4px;">
-              <div class="section-title" style="font-size:11.5px;margin:8px 0 4px;">⚔️ Módulo Ciudades y Caballeros</div>
+            <div id="ckModuleContainer" class="module-block">
+              <div class="section-title section-subtitle">⚔️ Módulo Ciudades y Caballeros</div>
               <div class="toggle-row">
                 <label class="txt" for="optCitiesAndKnights">Combinar con Ciudades y Caballeros
                   <span class="hint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
@@ -1573,19 +1878,19 @@
             </div>
 
             <div id="fishermenModuleContainer">
-              <div class="section-title" style="font-size:11.5px;margin:8px 0 4px;">🐟 Módulo Pescadores de Catán</div>
+              <div class="section-title section-subtitle">🐟 Módulo Pescadores de Catán</div>
               <div class="fishermen-seg" id="fishermenSeg"></div>
             </div>
 
-            <div id="portPlacementContainer" style="margin-top:4px;">
-              <div class="section-title" style="font-size:11.5px;margin:8px 0 4px;">⚓ Ubicación de Puertos</div>
+            <div id="portPlacementContainer" class="module-block">
+              <div class="section-title section-subtitle">⚓ Ubicación de Puertos</div>
               <div class="seg" id="portPlacementSeg"></div>
-              <div class="hint" id="portPlacementHint" style="font-size:11px;color:var(--ink-soft);margin-top:4px;line-height:1.35;"></div>
+              <div class="hint port-hint" id="portPlacementHint"></div>
             </div>
           </details>
 
-          <details id="variantsModuleContainer" style="margin-top:8px;">
-            <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+          <details id="variantsModuleContainer" class="sidebar-details">
+            <summary class="section-title details-summary">
               <span>🧩 Variantes M&amp;B y Mini-expansiones</span>
               <span class="summary-right"><span class="summary-meta" id="variantsSummaryMeta"></span><span>▾</span></span>
             </summary>
@@ -1634,14 +1939,14 @@
           </details>
 
           <div class="section-title">Restricciones</div>
-          <div class="seg" id="presetSeg" style="margin-bottom:8px;">
+          <div class="seg mb-8" id="presetSeg">
             <button data-preset="official" title="Solo evita 6 y 8 adyacentes (reglas base)">Oficial</button>
             <button data-preset="balanced" class="active" title="Sin recursos iguales juntos, sin 6/8 ni 2/12 adyacentes y balanceo de pips">Equilibrado</button>
             <button data-preset="chaotic" title="Sin restricciones de adyacencia ni balanceo (azar total)">Caótico</button>
           </div>
 
-          <details id="restrictionsDetails" style="margin-top:4px;">
-            <summary class="section-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;justify-content:space-between;align-items:center;margin:6px 0;">
+          <details id="restrictionsDetails" class="sidebar-details--tight">
+            <summary class="section-title details-summary details-summary--compact">
               <span>⚙️ Restricciones avanzadas</span>
               <span class="summary-right"><span class="summary-meta" id="restrictionsSummaryMeta">Equilibrado</span><span>▾</span></span>
             </summary>
@@ -1701,9 +2006,9 @@
             </div>
           </details>
 
-          <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div class="section-title section-title-row">
             <span>Semilla de Mapa (Seed)</span>
-            <span class="badge edited" id="editedSeedTag" style="display:none;text-transform:none;letter-spacing:0;" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
+            <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
             <input type="text" id="seedInput" placeholder="CATAN-58-XXXX:base:3r" aria-label="Semilla de mapa">
@@ -1724,14 +2029,19 @@
           </details>
 
           <button class="btn btn-primary" id="btnGenerate">🎲 Generar nuevo mapa</button>
-          <button class="btn btn-secondary" id="btnDownload">⤓ Descargar como Imagen PNG</button>
-          <button class="btn btn-secondary" id="btnRegisterFromSeed" style="margin-top:6px;"
+          <div class="export-btn-row">
+            <button type="button" class="btn btn-secondary" id="btnDownload" title="Descargar imagen PNG en alta resolución (1600×1200)">⤓ PNG</button>
+            <button type="button" class="btn btn-secondary" id="btnDownloadSvg" title="Descargar mapa vectorial limpio en formato SVG">⤓ SVG</button>
+            <button type="button" class="btn btn-secondary" id="btnPrintBoard" title="Imprimir hoja de mesa o guardar como PDF">🖨️ Imprimir</button>
+          </div>
+          <button class="btn btn-secondary mt-6" id="btnRegisterFromSeed"
             title="Registrar partida usando este escenario y semilla">📝 Registrar partida con este mapa</button>
 
           <div class="stats" id="statsBox">Generando…</div>
         </aside>
 
         <div class="board-col">
+          <div class="print-sheet-header" id="printSheetHeader"></div>
           <div class="board-wrap" id="boardWrap">
             <div class="board-toolbar">
               <div class="toolbar-group">
@@ -1766,25 +2076,26 @@
             <!-- Modal contextual para editar hexágonos -->
             <div class="edit-modal" id="editModal" role="dialog" aria-labelledby="editModalTitle" tabindex="-1">
               <h3><span id="editModalTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" title="Cerrar (Esc)">✕</button></h3>
-              <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">CAMBIAR TERRENO</div>
+              <div class="modal-sublabel">CAMBIAR TERRENO</div>
               <div class="edit-grid" id="terrainEditGrid"></div>
               <button type="button" class="edit-toggle-all" id="btnToggleAllTerrains"></button>
-              <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">CAMBIAR NÚMERO</div>
+              <div class="modal-sublabel">CAMBIAR NÚMERO</div>
               <div class="edit-grid" id="numberEditGrid"></div>
               <div class="edit-actions">
-                <button type="button" style="background:var(--brass-light);color:#2A1B05" id="btnMoveRobber">🥷 Mover Ladrón</button>
-                <button type="button" style="background:rgba(0,0,0,.1);color:var(--ink)" id="btnStartSwap">🔀 Intercambiar</button>
+                <button type="button" class="btn-modal-robber" id="btnMoveRobber">🥷 Mover Ladrón</button>
+                <button type="button" class="btn-modal-swap" id="btnStartSwap">🔀 Intercambiar</button>
               </div>
             </div>
           </div>
 
           <div class="legend" id="legend"></div>
+          <div class="print-sheet-footer" id="printSheetFooter"></div>
         </div>
       </div>
 
       <footer>
         Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>
-        Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>
+        Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>
         43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>
         Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.
       </footer>

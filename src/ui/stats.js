@@ -14,18 +14,18 @@ export function renderPlayersView() {
   if (appState.editingPlayerId && !editPlayer) appState.editingPlayerId = null;
 
   const editBanner = editPlayer ? `
-    <div style="margin-bottom:12px;padding:8px 12px;background:rgba(224,182,90,.18);border:1px solid var(--brass-light);border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-weight:700;color:var(--brass-dark);font-size:13px;">✏️ Editando jugador</span>
-      <button id="btnCancelEditPlayer" style="background:rgba(0,0,0,.08);border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-weight:700;color:var(--ink);font-size:11.5px;">✕ Cancelar</button>
+    <div class="edit-banner">
+      <span class="edit-banner-title">✏️ Editando jugador</span>
+      <button type="button" id="btnCancelEditPlayer" class="edit-banner-cancel">✕ Cancelar</button>
     </div>` : '';
 
   el.innerHTML = `
-<div class="panel" style="max-width:520px">
+<div class="panel panel-narrow">
   ${editBanner}
   <div class="section-title">${editPlayer ? 'Editar jugador' : 'Añadir jugador'}</div>
   <div class="form-row"><input type="text" id="newPlayerName" placeholder="Nombre del jugador" maxlength="40"></div>
-  <div class="section-title" style="margin-top:2px;font-size:11px;">Color</div>
-  <div class="color-picker" id="colorPicker" style="margin-bottom:14px"></div>
+  <div class="section-title section-title-compact">Color</div>
+  <div class="color-picker mb-14" id="colorPicker"></div>
   <button class="btn btn-primary" id="btnAddPlayer">${editPlayer ? '💾 Guardar cambios' : '+ Añadir jugador'}</button>
 </div>
 <div class="list-cards" id="playersList"></div>`;
@@ -73,9 +73,9 @@ export function renderPlayersView() {
   listEl.innerHTML = appState.players.map(p => `
 <div class="list-card">
   <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
-  <span class="list-card-name" style="flex:1">${escapeHtml(p.name)}</span>
-  <div style="display:flex;gap:6px;align-items:center;">
-    <button class="btn-icon" data-edit-player="${escapeHtml(p.id)}" title="Editar jugador" style="font-size:13px">✏️</button>
+  <span class="list-card-name flex-1">${escapeHtml(p.name)}</span>
+  <div class="inline-actions">
+    <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="Editar jugador">✏️</button>
     <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="Eliminar">✕</button>
   </div>
 </div>`).join('');
@@ -103,9 +103,9 @@ export function renderGroupsView() {
   if (appState.editingGroupId && !editGroup) appState.editingGroupId = null;
 
   const editBanner = editGroup ? `
-    <div style="margin-bottom:12px;padding:8px 12px;background:rgba(224,182,90,.18);border:1px solid var(--brass-light);border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-weight:700;color:var(--brass-dark);font-size:13px;">✏️ Editando grupo</span>
-      <button id="btnCancelEditGroup" style="background:rgba(0,0,0,.08);border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-weight:700;color:var(--ink);font-size:11.5px;">✕ Cancelar</button>
+    <div class="edit-banner">
+      <span class="edit-banner-title">✏️ Editando grupo</span>
+      <button type="button" id="btnCancelEditGroup" class="edit-banner-cancel">✕ Cancelar</button>
     </div>` : '';
 
   const memberOptions = appState.players.length === 0
@@ -116,13 +116,13 @@ export function renderGroupsView() {
     }).join('');
 
   el.innerHTML = `
-<div class="panel" style="max-width:520px">
+<div class="panel panel-narrow">
   ${editBanner}
   <div class="section-title">${editGroup ? 'Editar grupo' : 'Crear grupo'}</div>
-  <input type="text" id="newGroupName" placeholder="Nombre del grupo (ej. Noches de juego)" maxlength="60" style="margin-bottom:12px" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
-  <div class="section-title" style="margin-top:2px;font-size:11px;">Miembros</div>
+  <input type="text" id="newGroupName" class="mb-12" placeholder="Nombre del grupo (ej. Noches de juego)" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
+  <div class="section-title section-title-compact">Miembros</div>
   <div id="groupMembersPicker" class="checkbox-list">${memberOptions}</div>
-  <button class="btn btn-primary" id="btnAddGroup" style="margin-top:10px">${editGroup ? '💾 Guardar cambios' : '+ Crear grupo'}</button>
+  <button class="btn btn-primary mt-10" id="btnAddGroup">${editGroup ? '💾 Guardar cambios' : '+ Crear grupo'}</button>
   <div class="inline-message" id="groupFormMsg"></div>
 </div>
 <div class="list-cards" id="groupsList"></div>`;
@@ -157,9 +157,9 @@ export function renderGroupsView() {
   listEl.innerHTML = appState.groups.map(g => {
     const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : '(eliminado)'; }).join(', ');
     return `<div class="list-card">
-  <div style="flex:1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
-  <div style="display:flex;gap:6px;align-items:center;">
-    <button class="btn-icon" data-edit-group="${escapeHtml(g.id)}" title="Editar grupo" style="font-size:13px">✏️</button>
+  <div class="flex-1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
+  <div class="inline-actions">
+    <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="Editar grupo">✏️</button>
     <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="Eliminar">✕</button>
   </div>
 </div>`;
@@ -269,39 +269,39 @@ export function renderNewGameView() {
   const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
 
   const editBanner = editGame ? `
-    <div style="margin-bottom:14px;padding:9px 13px;background:rgba(224,182,90,.18);border:1px solid var(--brass-light);border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-weight:700;color:var(--brass-dark);font-size:13px;">✏️ Editando partida registrada (${escapeHtml(editGame.date || 'Sin fecha')})</span>
-      <button id="btnCancelEdit" style="background:rgba(0,0,0,.08);border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-weight:700;color:var(--ink);font-size:11.5px;">✕ Cancelar edición</button>
+    <div class="edit-banner edit-banner--game">
+      <span class="edit-banner-title">✏️ Editando partida registrada (${escapeHtml(editGame.date || 'Sin fecha')})</span>
+      <button type="button" id="btnCancelEdit" class="edit-banner-cancel">✕ Cancelar edición</button>
     </div>` : '';
 
   el.innerHTML = `
-<div class="panel" style="max-width:980px;flex:1 1 100%">
+<div class="panel panel-wide">
   ${editBanner}
   <div class="section-title">Datos de la partida</div>
   <div class="form-grid-2">
     <div><label>Fecha</label><input type="date" id="ngDate"></div>
     <div><label>Tablero usado</label><select id="ngBoard"><option value="">(sin especificar)</option>${boardOptions}</select></div>
   </div>
-  <div class="form-grid-2" style="margin-top:12px">
+  <div class="form-grid-2 mt-12">
     <div><label>Escenario / Reglas Jugadas</label><select id="ngExpansion">${expansionOptions}</select></div>
-    <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-53-XXXX"></div>
+    <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-58-XXXX"></div>
   </div>
-  <div class="form-grid-2" style="margin-top:12px">
+  <div class="form-grid-2 mt-12">
     <div><label>Grupo (opcional)</label><select id="ngGroup"><option value="">— Elegir jugadores manualmente —</option>${groupOptions}</select></div>
     <div>
-      <label style="display:flex;justify-content:space-between;align-items:center;">
+      <label class="label-row">
         <span>🎯 Meta de Puntos de Victoria</span>
-        <span id="targetVpBadge" style="font-size:11px;color:var(--brass-dark);font-weight:700;"></span>
+        <span id="targetVpBadge" class="vp-inline-badge"></span>
       </label>
       <input type="number" id="ngTargetVp" min="5" max="30" value="10">
     </div>
   </div>
 
-  <div class="section-title" style="margin-top:16px">Jugadores en esta partida</div>
+  <div class="section-title mt-16">Jugadores en esta partida</div>
   <div id="ngPlayerPicker" class="checkbox-list"></div>
 
-  <div class="section-title" id="ngRulesTitle" style="margin-top:16px">Reglas, Variantes y Mini-expansiones</div>
-  <div class="checkbox-list" id="ngRulesList" style="margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+  <div class="section-title mt-16" id="ngRulesTitle">Reglas, Variantes y Mini-expansiones</div>
+  <div class="checkbox-list rules-grid-2" id="ngRulesList">
     <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">⚓ Capitán de Puerto (+1 PV a la meta, vale 2 PV)</label>
     <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">🤝 Miniexpansión Entre amigos (+1 PV)</label>
     <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">🐟 Pescadores de Catán (incluye Bota Vieja)</label>
@@ -311,10 +311,10 @@ export function renderNewGameView() {
     <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">🧑‍🤝‍🧑 Los Ayudantes de Catán</label>
   </div>
 
-  <div class="section-title" style="margin-top:16px">Estadísticas por jugador</div>
+  <div class="section-title mt-16">Estadísticas por jugador</div>
   <div id="ngStatsTable"></div>
-  <div style="display:flex;gap:10px;align-items:center;margin-top:14px;">
-    <button class="btn btn-primary" id="btnSaveGame" style="max-width:260px">${editGame ? '💾 Actualizar partida' : '💾 Guardar partida'}</button>
+  <div class="form-actions">
+    <button class="btn btn-primary btn-save-game" id="btnSaveGame">${editGame ? '💾 Actualizar partida' : '💾 Guardar partida'}</button>
   </div>
   <div class="inline-message" id="newGameMsg"></div>
 </div>`;
@@ -505,8 +505,8 @@ export function renderNewGameView() {
       { key: 'portCaptain', label: '⚓ Capitán', type: 'checkbox', def: false, title: 'Capitán de Puerto (2 VP)', className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
       { key: 'points', label: 'Puntos Totales', type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
       { key: 'goalPct', label: '% Meta', type: 'readonly', title: 'Porcentaje de puntos alcanzados respecto a la meta de victoria',
-        renderTh: (col) => `<th title="${col.title}" style="text-align:center;">${col.label}</th>`,
-        renderTd: () => `<td style="text-align:center;font-weight:700;" class="ng-goal-pct">0%</td>`
+        renderTh: (col) => `<th title="${col.title}" class="cell-center">${col.label}</th>`,
+        renderTd: () => `<td class="cell-center-bold ng-goal-pct">0%</td>`
       },
       { key: 'winner', label: '🏆 Ganador', type: 'checkbox', def: false, tdStyle: 'text-align:center' }
     ];
@@ -913,22 +913,22 @@ export function renderHistoryView() {
   el.innerHTML = sorted.map(g => `
 <div class="game-card">
   <div class="game-card-head">
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div class="inline-badges">
       <b>${escapeHtml(g.date || 'Sin fecha')}</b>
       ${g.expansion ? ` <span class="badge good">${escapeHtml(g.expansion)}</span>` : ''}
       ${g.boardLabel ? ` <span class="badge mid">${escapeHtml(g.boardLabel)}</span>` : ''}
-      ${g.entreAmigos ? ` <span class="badge" style="background:rgba(62,122,69,.18);color:#2d6333;font-weight:700;">🤝 Entre amigos</span>` : ''}
-      ${g.botaVieja ? ` <span class="badge" style="background:rgba(122,60,30,.18);color:#8A3A1A;font-weight:700;">🐟 Pescadores</span>` : ''}
-      ${g.friendlyRobber ? ` <span class="badge" style="background:rgba(62,122,69,.16);color:#2d6333;font-weight:700;">🤝 Ladrón Amigable</span>` : ''}
-      ${g.eventCards ? ` <span class="badge" style="background:rgba(122,75,138,.16);color:#5B2E6B;font-weight:700;">🃏 Eventos</span>` : ''}
-      ${g.catanForTwo ? ` <span class="badge" style="background:rgba(217,123,41,.18);color:#8F4A0E;font-weight:700;">👥 Para Dos</span>` : ''}
-      ${g.helpersOfCatan ? ` <span class="badge" style="background:rgba(27,107,122,.18);color:#14525E;font-weight:700;">🧑‍🤝‍🧑 Ayudantes</span>` : ''}
-      <span class="badge" style="background:rgba(46,92,138,.18);color:#2E5C8A;font-weight:700;" title="Meta de victoria">🎯 ${g.targetVp || 10} PV</span>
-      ${g.seed ? ` <span class="badge" style="background:rgba(224,182,90,.22);color:var(--brass-dark);font-family:monospace;font-weight:700;" title="Semilla de mapa">🎲 ${escapeHtml(g.seed)}</span>` : ''}
+      ${g.entreAmigos ? ` <span class="badge badge-green">🤝 Entre amigos</span>` : ''}
+      ${g.botaVieja ? ` <span class="badge badge-fish">🐟 Pescadores</span>` : ''}
+      ${g.friendlyRobber ? ` <span class="badge badge-green">🤝 Ladrón Amigable</span>` : ''}
+      ${g.eventCards ? ` <span class="badge badge-purple">🃏 Eventos</span>` : ''}
+      ${g.catanForTwo ? ` <span class="badge badge-amber">👥 Para Dos</span>` : ''}
+      ${g.helpersOfCatan ? ` <span class="badge badge-teal">🧑‍🤝‍🧑 Ayudantes</span>` : ''}
+      <span class="badge badge-blue" title="Meta de victoria">🎯 ${g.targetVp || 10} PV</span>
+      ${g.seed ? ` <span class="badge badge-seed" title="Semilla de mapa">🎲 ${escapeHtml(g.seed)}</span>` : ''}
     </div>
-    <div style="display:flex;gap:6px;align-items:center;">
-      ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon" data-view-map="${escapeHtml(g.id)}" title="${g.boardSnapshot ? 'Ver el mapa exacto de esta partida' : 'Regenerar el mapa desde la semilla (aproximado)'}" style="font-size:13px">🗺️</button>` : ''}
-      <button class="btn-icon" data-edit-game="${escapeHtml(g.id)}" title="Editar partida" style="font-size:13px">✏️</button>
+    <div class="inline-actions">
+      ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${g.boardSnapshot ? 'Ver el mapa exacto de esta partida' : 'Regenerar el mapa desde la semilla (aproximado)'}">🗺️</button>` : ''}
+      <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="Editar partida">✏️</button>
       <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="Eliminar">✕</button>
     </div>
   </div>
@@ -943,7 +943,7 @@ export function renderHistoryView() {
     const ciu = e.cities || 0;
     const met = e.metropolis || 0;
     const built = isCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
-    let details = `${pts} PV <span style="font-size:11px;opacity:0.75;font-weight:600;" title="Meta de victoria: ${personalTarget} PV ${e.botaVieja ? '(con Bota Vieja +1)' : ''} (${pct}%)">(${pct}%)</span> · ${pob} <span style="font-size:11px;opacity:0.8;color:var(--brass-dark);" title="${pob} en mesa (${built} construidos en total)">(${built})</span> pob · ${ciu} ${isEP ? 'asent. port.' : 'ciu'}`;
+    let details = `${pts} PV <span class="stat-sub-pct" title="Meta de victoria: ${personalTarget} PV ${e.botaVieja ? '(con Bota Vieja +1)' : ''} (${pct}%)">(${pct}%)</span> · ${pob} <span class="stat-sub-built" title="${pob} en mesa (${built} construidos en total)">(${built})</span> pob · ${ciu} ${isEP ? 'asent. port.' : 'ciu'}`;
     if (e.missionVp) details += ` · 🧭 ${e.missionVp} PV mis.`;
     if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses} bono${e.missionBonuses === 1 ? '' : 's'}`;
     if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
@@ -1042,6 +1042,157 @@ export function computePlayerStats(playerId) {
   };
 }
 
+export function buildStatsChartsHtml(playerStats, games = []) {
+  const active = playerStats.filter(item => item.stats.gamesPlayed > 0);
+  if (!active.length || !games.length) return '';
+
+  const totalGames = games.length;
+  const byWins = [...active].sort((a, b) => (b.stats.wins - a.stats.wins) || (b.stats.winPct - a.stats.winPct));
+  const byWinPct = [...active].sort((a, b) => (b.stats.winPct - a.stats.winPct) || (b.stats.wins - a.stats.wins));
+  const byGoal = [...active].sort((a, b) => (b.stats.goalPct - a.stats.goalPct) || (b.stats.avgPoints - a.stats.avgPoints));
+
+  const expCounts = new Map();
+  games.forEach(g => {
+    const label = g.expansion || 'Catán Estándar';
+    expCounts.set(label, (expCounts.get(label) || 0) + 1);
+  });
+  const topExp = [...expCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const avgGoalAll = active.reduce((acc, x) => acc + x.stats.goalPct, 0) / active.length;
+  const topLeader = byWins[0];
+
+  const kpiHtml = `<div class="stats-kpi-strip">
+    <div class="stats-kpi-card"><span class="stats-kpi-label">Partidas</span><b class="stats-kpi-value">${totalGames}</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">Líder en victorias</span><b class="stats-kpi-value">${escapeHtml(topLeader.player.name)} (${topLeader.stats.wins})</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">% Meta promedio</span><b class="stats-kpi-value">${avgGoalAll.toFixed(1)}%</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">Modo favorito</span><b class="stats-kpi-value">${escapeHtml(topExp ? topExp[0] : '—')}</b></div>
+  </div>`;
+
+  // 1. Gráfica horizontal: % de victorias
+  const barRowH = 28;
+  const barPadTop = 10;
+  const labelW = 108;
+  const trackW = 190;
+  const valW = 86;
+  const barW = labelW + trackW + valW;
+  const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null) => {
+    const h = barPadTop + rows.length * barRowH + 8;
+    let body = '';
+    if (refLinePct !== null && maxPct > 0) {
+      const rx = labelW + (refLinePct / maxPct) * trackW;
+      body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
+    }
+    rows.forEach((item, idx) => {
+      const y = barPadTop + idx * barRowH;
+      const pct = Math.max(0, Math.min(maxPct, getPct(item)));
+      const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
+      const color = sanitizeColor(item.player.color);
+      const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
+      body += `<text x="${labelW - 8}" y="${y + 15}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
+      body += `<rect x="${labelW}" y="${y + 4}" width="${trackW}" height="15" rx="4" fill="rgba(42,38,32,0.09)"/>`;
+      if (fillW > 0) {
+        body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.9"/>`;
+      }
+      body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(getValText(item))}</text>`;
+    });
+    return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="Gráfica de barras">${body}</svg>`;
+  };
+
+  const winChartSvg = buildBarSvg(
+    byWinPct,
+    x => x.stats.winPct,
+    x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
+    100,
+    null
+  );
+
+  const maxGoal = Math.max(110, ...byGoal.map(x => Math.ceil(x.stats.goalPct / 10) * 10));
+  const goalChartSvg = buildBarSvg(
+    byGoal,
+    x => x.stats.goalPct,
+    x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} PV`,
+    maxGoal,
+    100
+  );
+
+  // 2. Gráfica de tendencia: evolución de % Meta PV por partida (últimas 15 partidas)
+  let trendCardHtml = '';
+  if (games.length >= 2) {
+    const chrono = [...games]
+      .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+      .slice(-15);
+    const padL = 44, padR = 20, padT = 16, padB = 26;
+    const plotW = 740, plotH = 158;
+    const svgW = padL + plotW + padR;
+    const svgH = padT + plotH + padB;
+
+    const series = active.map(({ player }) => {
+      const pts = [];
+      chrono.forEach((g, idx) => {
+        const entry = g.entries.find(e => e.playerId === player.id);
+        if (!entry) return;
+        const target = (g.targetVp || 10) + (entry.botaVieja ? 1 : 0);
+        const pct = target > 0 ? ((entry.points || 0) / target) * 100 : 0;
+        pts.push({ idx, pct, points: entry.points || 0, date: g.date || `#${idx + 1}`, winner: !!entry.winner });
+      });
+      return { player, pts };
+    }).filter(s => s.pts.length > 0);
+
+    const maxY = Math.max(110, ...series.flatMap(s => s.pts.map(p => Math.ceil(p.pct / 10) * 10)));
+    const xAt = (idx) => padL + (chrono.length === 1 ? plotW / 2 : (idx / (chrono.length - 1)) * plotW);
+    const yAt = (val) => padT + plotH - (Math.max(0, Math.min(maxY, val)) / maxY) * plotH;
+
+    let grid = '';
+    [0, 50, 100].forEach(tick => {
+      if (tick > maxY) return;
+      const y = yAt(tick);
+      const isGoal = tick === 100;
+      grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isGoal ? '#8F6A1E' : 'rgba(42,38,32,0.14)'}" stroke-width="${isGoal ? '1.3' : '1'}" ${isGoal ? 'stroke-dasharray="4,3"' : ''}/>`;
+      grid += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="${isGoal ? '#8F6A1E' : '#5B5240'}" font-weight="${isGoal ? '700' : '500'}">${tick}%</text>`;
+    });
+
+    chrono.forEach((g, idx) => {
+      if (chrono.length > 8 && idx !== 0 && idx !== chrono.length - 1 && idx % 2 !== 0) return;
+      const x = xAt(idx);
+      const lbl = g.date ? g.date.slice(5) : `#${idx + 1}`;
+      grid += `<text x="${x.toFixed(1)}" y="${svgH - 6}" text-anchor="middle" font-size="9.5" fill="#5B5240">${escapeHtml(lbl)}</text>`;
+    });
+
+    let lines = '';
+    series.forEach(({ player, pts }) => {
+      const color = sanitizeColor(player.color);
+      if (pts.length >= 2) {
+        const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(p.idx).toFixed(1)},${yAt(p.pct).toFixed(1)}`).join(' ');
+        lines += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>`;
+      }
+      pts.forEach(p => {
+        lines += `<circle cx="${xAt(p.idx).toFixed(1)}" cy="${yAt(p.pct).toFixed(1)}" r="${p.winner ? '4.4' : '3.2'}" fill="${color}" stroke="${p.winner ? '#FFFDF5' : 'none'}" stroke-width="1.4"><title>${escapeHtml(player.name)} (${escapeHtml(p.date)}): ${p.points} PV (${p.pct.toFixed(0)}%)${p.winner ? ' 🏆' : ''}</title></circle>`;
+      });
+    });
+
+    const legendHtml = series.map(({ player }) =>
+      `<span class="stats-chart-legend-item"><span class="color-dot" style="background:${sanitizeColor(player.color)}"></span>${escapeHtml(player.name)}</span>`
+    ).join('');
+
+    trendCardHtml = `<div class="stats-chart-card stats-chart-card--wide">
+      <div class="stats-chart-title">📈 Evolución de % Meta PV (últimas ${chrono.length} partidas)</div>
+      <svg class="stats-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Evolución de porcentaje de meta por partida">${grid}${lines}</svg>
+      <div class="stats-chart-legend">${legendHtml}</div>
+    </div>`;
+  }
+
+  return `${kpiHtml}<div class="stats-charts-grid">
+    <div class="stats-chart-card">
+      <div class="stats-chart-title">🏆 Tasa de Victoria</div>
+      ${winChartSvg}
+    </div>
+    <div class="stats-chart-card">
+      <div class="stats-chart-title">🎯 Rendimiento Promedio (% Meta · PV)</div>
+      ${goalChartSvg}
+    </div>
+    ${trendCardHtml}
+  </div>`;
+}
+
 export function renderStatsAggView() {
   const el = document.getElementById('sub-stats');
   if (appState.players.length === 0) { el.innerHTML = '<div class="empty-state">Añade jugadores y registra partidas para ver estadísticas.</div>'; return; }
@@ -1071,11 +1222,13 @@ export function renderStatsAggView() {
   const thSort = (key, label, title = '') => {
     const isActive = appState.statsSortKey === key;
     const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
-    const activeStyle = isActive ? 'color:var(--brass-dark);font-weight:800;' : '';
-    return `<th data-sort-key="${key}" title="${title || 'Haz clic para ordenar'}" style="${activeStyle}">${label}${arrow}</th>`;
+    const activeClass = isActive ? ' class="sort-th-active"' : '';
+    return `<th data-sort-key="${key}" title="${title || 'Haz clic para ordenar'}"${activeClass}>${label}${arrow}</th>`;
   };
 
-  el.innerHTML = `<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
+  const chartsHtml = buildStatsChartsHtml(playerStats, appState.games);
+
+  el.innerHTML = `${chartsHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
 <thead>
   <tr>
     ${thSort('name', 'Jugador')}
@@ -1111,7 +1264,7 @@ export function renderStatsAggView() {
       <td>${s.gamesPlayed}</td><td>${s.wins}</td><td>${s.winPct.toFixed(0)}%</td>
       <td><b>${s.goalPct.toFixed(1)}%</b></td>
       <td>${s.avgPoints.toFixed(1)}</td>
-      <td>${s.totalCities}</td><td>${s.totalSettlements} <span style="font-size:11px;font-weight:700;color:var(--brass-dark);" title="${s.totalSettlements} en mesa (${s.totalSettlementsBuilt} construidos en total)">(${s.totalSettlementsBuilt})</span></td>
+      <td>${s.totalCities}</td><td>${s.totalSettlements} <span class="stat-sub-built" title="${s.totalSettlements} en mesa (${s.totalSettlementsBuilt} construidos en total)">(${s.totalSettlementsBuilt})</span></td>
       <td>${s.totalMetropolis}</td><td>${s.totalCampeador}</td><td>${s.totalEntreAmigos || 0}</td><td>${s.totalForeignIslands}</td>
       <td>${s.totalMerchants}</td><td>${s.totalImprenta}</td><td>${s.totalConstitucion}</td>
       <td>${s.totalKnights}</td><td>${s.totalMonopolies}</td><td>${s.totalInventions}</td><td>${s.totalRoadCards || 0}</td><td>${s.totalVpDev}</td>

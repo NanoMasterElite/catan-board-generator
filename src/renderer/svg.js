@@ -217,6 +217,20 @@ export function renderBoardSVG(board) {
 
   const forbidMidSet = new Set(board.forbidMidHexIds || []);
   const violatedSet = new Set((board.ruleViolations && board.ruleViolations.violatedHexIds) || []);
+  const firstLandHex = hexes.find(h => resourceAssignment[h.id] !== 'water') || hexes[0];
+  const activeTabHexId = (appState.focusedHexId !== null && hexes[appState.focusedHexId])
+    ? appState.focusedHexId
+    : ((appState.selectedHexId !== null && hexes[appState.selectedHexId]) ? appState.selectedHexId : (firstLandHex ? firstLandHex.id : 0));
+
+  function buildHexAriaLabel(hex, res, num) {
+    const meta = RESOURCE_META[res] || { terrain: res || 'Hexágono' };
+    const parts = [meta.terrain];
+    if (num && !NO_NUMBER_TYPES.has(res)) parts.push(`número ${formatNumberToken(num, board.template)}`);
+    if (board.robberHexId === hex.id) parts.push('Ladrón aquí');
+    parts.push(`axial ${hex.q}, ${hex.r}`);
+    return parts.join(', ');
+  }
+
   let waterSvg = '', hexesSvg = '', heatmapSvg = '';
   hexes.forEach(hex => {
     const res = resourceAssignment[hex.id];
@@ -226,11 +240,13 @@ export function renderBoardSVG(board) {
     const isForbidMid = forbidMidSet.has(hex.id);
     const isViolated = violatedSet.has(hex.id);
     const isDimmed = appState.highlightedTerrain && appState.highlightedTerrain !== res;
+    const tabIdxAttr = hex.id === activeTabHexId ? '0' : '-1';
 
     if (res === 'water') {
       const wStroke = isSelected ? '#E0B65A' : '#0A2A35';
       const wStrokeW = isSelected ? '3.2' : '1';
-      waterSvg += `<polygon points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${isDimmed ? .25 : .9}" data-hex-id="${hex.id}"/>`;
+      const wLabel = buildHexAriaLabel(hex, res, null);
+      waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${isDimmed ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
       return;
     }
 
@@ -240,7 +256,8 @@ export function renderBoardSVG(board) {
 
     const strokeColor = isSelected ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : '#1c1712'))));
     const strokeWidth = isSelected ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : '2.2')));
-    hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}">`;
+    const ariaLabel = buildHexAriaLabel(hex, res, num);
+    hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
     hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
 
     if (res === 'gold') {
@@ -262,8 +279,8 @@ export function renderBoardSVG(board) {
     }
 
     const labelFill = (res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712';
-    hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" style="pointer-events:none">${RESOURCE_META[res].icon}</text>`;
-    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" style="pointer-events:none">${RESOURCE_META[res].terrain}</text>`;
+    hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
+    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${RESOURCE_META[res].terrain}</text>`;
 
     if (res === 'council') {
       hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -318,7 +335,7 @@ export function renderBoardSVG(board) {
       hexesSvg += `<polygon points="${points}" fill="none" stroke="#EF4444" stroke-width="3.6" stroke-dasharray="7,4" stroke-linejoin="round" pointer-events="none"/>`;
     }
     if (window.DEBUG_COORDS) {
-      hexesSvg += `<text x="${hex.x}" y="${hex.y + 42}" text-anchor="middle" font-size="9" font-family="monospace" fill="#FFD700" style="pointer-events:none">${hex.q},${hex.r}</text>`;
+      hexesSvg += `<text x="${hex.x}" y="${hex.y + 42}" text-anchor="middle" font-size="9" font-family="monospace" fill="#FFD700" pointer-events="none">${hex.q},${hex.r}</text>`;
     }
     if (window.DEBUG_REGIONS) {
       const regionColors = { main: '#FF6B6B', islote: '#4ECDC4', water: '#1B5A70', fog: '#718096', land: '#FFD700' };
@@ -600,8 +617,8 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
     if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
     if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
-    if (hexViolations.length) html += `<span style="color:#FCA5A5;font-weight:700">⚠️ ${hexViolations.map(v => v.label).join(' · ')}</span><br>`;
-    html += `<span style="font-size:10px;opacity:.7">Axial: (${hex.q}, ${hex.r})</span>`;
+    if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => v.label).join(' · ')}</span><br>`;
+    html += `<span class="tooltip-axial">Axial: (${hex.q}, ${hex.r})</span>`;
 
     tooltip.innerHTML = html;
     tooltip.style.display = 'block';
@@ -758,7 +775,56 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     const hexGroup = e.target.closest('[data-hex-id]');
     if (!hexGroup || !appState.currentBoard) return;
     const hexId = parseInt(hexGroup.dataset.hexId, 10);
+    appState.focusedHexId = hexId;
     if (onHexClick) onHexClick(hexId);
+  });
+
+  // Navegación accesible por teclado en hexágonos (tabindex itinerante + flechas + Enter/Espacio)
+  viewport.addEventListener('focusin', (e) => {
+    const hexEl = e.target && e.target.closest ? e.target.closest('[data-hex-id]') : null;
+    if (!hexEl || !appState.currentBoard) return;
+    const hexId = parseInt(hexEl.dataset.hexId, 10);
+    appState.focusedHexId = hexId;
+    viewport.querySelectorAll('[data-hex-id]').forEach(el => {
+      el.setAttribute('tabindex', el === hexEl ? '0' : '-1');
+    });
+    if (typeof hexEl.getBoundingClientRect === 'function') {
+      const r = hexEl.getBoundingClientRect();
+      showHexTooltip(hexId, r.left + r.width / 2, r.top + r.height / 2);
+    }
+  });
+
+  viewport.addEventListener('focusout', (e) => {
+    if (!e.relatedTarget || !viewport.contains(e.relatedTarget)) {
+      tooltip.style.display = 'none';
+    }
+  });
+
+  viewport.addEventListener('keydown', (e) => {
+    const hexEl = e.target && e.target.closest ? e.target.closest('[data-hex-id]') : null;
+    if (!hexEl || !appState.currentBoard) return;
+    const hexId = parseInt(hexEl.dataset.hexId, 10);
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (appState.activeEditMode || appState.swapHexId !== null) {
+        if (onHexClick) onHexClick(hexId);
+      } else if (typeof hexEl.getBoundingClientRect === 'function') {
+        const r = hexEl.getBoundingClientRect();
+        showHexTooltip(hexId, r.left + r.width / 2, r.top + r.height / 2);
+      }
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const curHex = appState.currentBoard.hexes[hexId];
+      const nextHex = findDirectionalHex(appState.currentBoard.hexes, curHex, e.key);
+      if (nextHex) {
+        const nextEl = viewport.querySelector(`[data-hex-id="${nextHex.id}"]`);
+        if (nextEl && typeof nextEl.focus === 'function') {
+          nextEl.focus({ preventScroll: true });
+        }
+      }
+    }
   });
 
   function zoomAtViewportCenter(factor) {
@@ -787,6 +853,32 @@ export function setupInteractiveControls({ onHexClick } = {}) {
   });
 }
 
+export function findDirectionalHex(hexes, currentHex, directionKey) {
+  if (!hexes || !currentHex) return null;
+  let best = null;
+  let bestScore = Infinity;
+  for (const h of hexes) {
+    if (h.id === currentHex.id) continue;
+    const dx = h.x - currentHex.x;
+    const dy = h.y - currentHex.y;
+    let score = Infinity;
+    if (directionKey === 'ArrowRight' && dx > 12) {
+      score = dx + Math.abs(dy) * 2.5;
+    } else if (directionKey === 'ArrowLeft' && dx < -12) {
+      score = -dx + Math.abs(dy) * 2.5;
+    } else if (directionKey === 'ArrowDown' && dy > 12) {
+      score = dy + Math.abs(dx) * 1.4;
+    } else if (directionKey === 'ArrowUp' && dy < -12) {
+      score = -dy + Math.abs(dx) * 1.4;
+    }
+    if (score < bestScore) {
+      bestScore = score;
+      best = h;
+    }
+  }
+  return best;
+}
+
 export function updateViewportTransform() {
   const g = document.getElementById('viewportGroup');
   if (g) g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})`);
@@ -795,5 +887,14 @@ export function updateViewportTransform() {
 export function renderCurrentBoard() {
   if (typeof document === 'undefined' || !appState.currentBoard) return;
   const vp = document.getElementById('svgViewport');
-  if (vp) vp.innerHTML = renderBoardSVG(appState.currentBoard);
+  if (!vp) return;
+  const active = document.activeElement;
+  const focusedHexId = (active && typeof vp.contains === 'function' && vp.contains(active) && active.dataset && active.dataset.hexId !== undefined)
+    ? active.dataset.hexId
+    : null;
+  vp.innerHTML = renderBoardSVG(appState.currentBoard);
+  if (focusedHexId !== null && typeof vp.querySelector === 'function') {
+    const nextEl = vp.querySelector(`[data-hex-id="${focusedHexId}"]`);
+    if (nextEl && typeof nextEl.focus === 'function') nextEl.focus({ preventScroll: true });
+  }
 }
