@@ -2,6 +2,22 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Bloque A: Semillas Autocontenidas (v54), Snapshots Seguros, Preferencias y Acceso Móvil
+- **Versión del motor y pruebas de huella (`src/config/constants.js`, `tests/determinism.test.js`):**
+  - `GENERATOR_VERSION` sube de `'53'` a `'54'` para reflejar los cambios previos en puertos oficiales/patrones, caladeros en "V" y variabilidad de islotes.
+  - Nueva prueba de huella determinista (`tests/determinism.test.js`) integrada en `tests/run_all.js`: verifica hashes SHA-256 de 11 escenarios/modos clave contra `GENERATOR_VERSION`, la codificación/decodificación de semillas y la compatibilidad de snapshots.
+- **Semillas autocontenidas + soporte `#hash` (`src/config/constants.js`, `src/ui/mapgen.js`, `src/main.js`):**
+  - `encodeShareSeed` / `decodeShareSeed` empaquetan semilla base + `templateId` + opciones (14 switches + modo de puertos + modo de pescadores) en un código compacto (`CATAN-54-XXXX:escenario:flags`), manteniendo 100 % compatibilidad con semillas antiguas (`CATAN-53-XXXX`), semillas personalizadas y enlaces `#seed=...` / `#t=...&o=...&s=...`.
+  - El campo `#seedInput` también carga al pulsar `Enter`.
+- **Corrección de restauración de snapshots (`src/ui/mapgen.js`, `src/storage/persistence.js`):**
+  - `restoreBoardSnapshot` ahora restaura `portPlacementMode` (`renderPortPlacementSeg()`) y preserva los terrenos, números y posición del ladrón exactos de snapshots de versiones anteriores (p. ej. v53 → v54) cuando la geometría coincide, mostrando aviso solo por posibles diferencias de puertos/caladeros.
+- **UX móvil, preferencias y errores visibles (`Generador CATAN V5.1.html`, `src/ui/mapgen.js`, `src/main.js`):**
+  - Nuevo botón `🎲 Nuevo` (`#btnGenerateTop`) en `.board-toolbar` para regenerar sin bajar al final del panel en móvil.
+  - Persistencia automática de preferencias del generador en `localStorage` (`catan_gen_prefs`: expansión, escenario, jugadores, módulos, puertos y restricciones).
+  - Errores de generación ahora se muestran además en un aviso flotante (`showToast`) y en `#boardErrorBanner` sobre el tablero.
+- **Organización del repositorio (`scripts/`, `tests/`, `.gitignore`, `README.md`):**
+  - Separación de `scripts/build.js` (ahora con `--standalone` → `dist/Generador_CATAN_Movil_TodoEnUno.html`) y `tests/` (`run_all.js`, `determinism.test.js`, `selftest.js`, `columns.test.js`); retirados `legacy/`, `audit_pase1.py` y `audit_pase2.js`.
+
 ## [2026-12-05] - Variabilidad de Formas de Islotes e Islas en Navegantes
 - **Arcos y regiones inexploradas variables (`src/templates/seafarers.js`):**
   - *1. Rumbo a Nuevas Orillas (3j, 4j, 5–6j)*: recuperada la mezcla de `water` en el arco/flancos de `islote` (`water: 3 / 3 / 2`), manteniendo el canal de mar de 1 hexágono, los puertos oficiales, los caladeros en "V" y los conteos exactos de 6.ª edición.

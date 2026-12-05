@@ -2,10 +2,12 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const jsCode = fs.readFileSync(path.join(__dirname, '../main_monolith_v5.1.js'), 'utf-8');
+const ROOT = path.resolve(__dirname, '..');
+const jsCode = fs.readFileSync(path.join(ROOT, 'main_monolith_v5.1.js'), 'utf8');
 
 // Test 1: getAvailableExpansions
 const getAvailableExpMatch = jsCode.match(/function getAvailableExpansions\(boardId\) \{([\s\S]*?)\n      \}/);
+if (!getAvailableExpMatch) throw new Error('getAvailableExpansions definition not found!');
 const funcBody = getAvailableExpMatch[1];
 
 const sandbox = {
@@ -60,7 +62,6 @@ function testColumns(isCyC, isNav, isOceania, useEA, useBV, usePC, isEP = false)
 
   const activeCols = COLUMNS.filter(c => !c.when || c.when());
 
-  // Check knights column
   const knightsCol = activeCols.find(c => c.key === 'knights');
   if (!isCyC && !isEP) {
     if (!knightsCol) throw new Error('Knights column should be present when !isCyC && !isEP');
@@ -69,7 +70,6 @@ function testColumns(isCyC, isNav, isOceania, useEA, useBV, usePC, isEP = false)
     if (knightsCol) throw new Error('Knights column should be omitted when isCyC || isEP');
   }
 
-  // Check longest road column
   const lrCol = activeCols.find(c => c.key === 'longestRoad');
   if (!isEP) {
     if (!lrCol) throw new Error('Longest road column should be present');
@@ -80,7 +80,6 @@ function testColumns(isCyC, isNav, isOceania, useEA, useBV, usePC, isEP = false)
     if (!activeCols.find(c => c.key === 'missionBonuses')) throw new Error('missionBonuses column missing in E&P');
   }
 
-  // Verify that optional columns only appear when their flags are true
   const eaCol = activeCols.find(c => c.key === 'entreAmigos');
   if (useEA !== !!eaCol) throw new Error(`entreAmigos mismatch: expected ${useEA}, got ${!!eaCol}`);
 
@@ -101,4 +100,4 @@ console.log('Active columns (Ciudades y Caballeros):', testColumns(true, false, 
 console.log('Active columns (CyC + Navegantes):', testColumns(true, true, false, false, false, false));
 console.log('Active columns (Exploradores y Piratas):', testColumns(false, false, false, false, false, false, true));
 
-console.log('ALL TESTS PASSED! Columns, inputs, and expansion rules are verified.');
+console.log('✅ ALL TESTS PASSED! Columns, inputs, and expansion rules are verified.');

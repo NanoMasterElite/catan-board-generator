@@ -4,5 +4,7 @@ node_modules/
 Thumbs.db
 *.tmp
 __pycache__/
+dist/
+Generador_CATAN_Movil_TodoEnUno.html
 catan-backups/
 reglamentos/

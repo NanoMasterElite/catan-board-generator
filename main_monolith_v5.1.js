@@ -101,7 +101,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '53';
+    const GENERATOR_VERSION = '54';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -110,10 +110,92 @@
       return s;
     }
 
-    /** Devuelve la versión incluida en una semilla (`CATAN-51-XXXX` → '51') o null si es antigua (`CATAN-XXXX`). */
+    /** Devuelve la versión incluida en una semilla (`CATAN-54-XXXX` o `CATAN-54-XXXX:tpl:flags` → '54') o null si es antigua (`CATAN-XXXX`). */
     function parseSeedVersion(seed) {
       const m = /^CATAN-(\d+)-/i.exec(String(seed || '').trim());
       return m ? m[1] : null;
+    }
+
+    const SHARE_OPT_BITS = [
+      'noSameAdjacent',
+      'noRedAdjacent',
+      'noSameNumberAdjacent',
+      'noSameResourceNumber',
+      'noTwoTwelveAdjacent',
+      'pipBalance',
+      'randomPorts',
+      'citiesAndKnights',
+      'entreAmigos',
+      'harbormaster',
+      'friendlyRobber',
+      'eventCards',
+      'catanForTwo',
+      'helpersOfCatan'
+    ];
+    const FISHERMEN_MODES = ['none', 'full', 'fisheries_only', 'lakes_only'];
+
+    /** Extrae solo la semilla base (sin `:templateId:flags`) para alimentar el PRNG de forma estable. */
+    function extractBaseSeed(rawSeed) {
+      const s = String(rawSeed || '').trim();
+      const m = /^([^:\s]+):([A-Za-z0-9_]+):([0-9a-z]+)$/i.exec(s);
+      return m ? m[1] : s;
+    }
+
+    /** Codifica semilla base + escenario + opciones en un código compacto autocontenido (`CATAN-54-XXXX:desierto4:2b`). */
+    function encodeShareSeed(baseSeed, templateId, opts = {}) {
+      const cleanBase = extractBaseSeed(baseSeed);
+      if (!cleanBase || !templateId) return cleanBase;
+      let mask = 0;
+      SHARE_OPT_BITS.forEach((key, idx) => {
+        if (opts[key]) mask |= (1 << idx);
+      });
+      if (opts.portPlacementMode === 'random') mask |= (1 << SHARE_OPT_BITS.length);
+      const fishIdx = Math.max(0, FISHERMEN_MODES.indexOf(opts.fishermenMode || 'none'));
+      mask |= (fishIdx << (SHARE_OPT_BITS.length + 1));
+      return `${cleanBase}:${templateId}:${mask.toString(36)}`;
+    }
+
+    /**
+     * Decodifica una semilla autocontenida (`CATAN-54-XXXX:tpl:flags`), un enlace `#seed=...` / `#t=...&o=...&s=...`,
+     * o una semilla simple/antigua (`CATAN-53-XXXX`) manteniendo compatibilidad total hacia atrás.
+     */
+    function decodeShareSeed(rawInput) {
+      let s = String(rawInput || '').trim();
+      if (!s) return { baseSeed: '', templateId: null, opts: null, isShareCode: false };
+
+      // Permitir pegar enlaces completos o fragmentos URL (#seed=... o #t=...&o=...&s=...)
+      const hashIdx = s.indexOf('#');
+      if (hashIdx !== -1) {
+        const hash = s.slice(hashIdx + 1);
+        const params = new URLSearchParams(hash);
+        if (params.get('seed')) {
+          s = params.get('seed').trim();
+        } else if (params.get('s')) {
+          const pSeed = params.get('s').trim();
+          const pTpl = (params.get('t') || '').trim();
+          const pOpts = (params.get('o') || '').trim();
+          s = (pTpl && pOpts) ? `${pSeed}:${pTpl}:${pOpts}` : pSeed;
+        }
+      }
+
+      const m = /^([^:\s]+):([A-Za-z0-9_]+):([0-9a-z]+)$/i.exec(s);
+      if (!m) {
+        return { baseSeed: s, templateId: null, opts: null, isShareCode: false };
+      }
+      const baseSeed = m[1];
+      const templateId = m[2];
+      const mask = parseInt(m[3].toLowerCase(), 36);
+      if (!Number.isFinite(mask) || mask < 0) {
+        return { baseSeed: s, templateId: null, opts: null, isShareCode: false };
+      }
+      const opts = {};
+      SHARE_OPT_BITS.forEach((key, idx) => {
+        opts[key] = Boolean((mask >> idx) & 1);
+      });
+      opts.portPlacementMode = ((mask >> SHARE_OPT_BITS.length) & 1) ? 'random' : 'official';
+      const fishIdx = (mask >> (SHARE_OPT_BITS.length + 1)) & 3;
+      opts.fishermenMode = FISHERMEN_MODES[fishIdx] || 'none';
+      return { baseSeed, templateId, opts, isShareCode: true };
     }
 
     // Distribución base (18 fichas) para escalar a cualquier cantidad de hex numerables
@@ -4233,7 +4315,8 @@
         v: GENERATOR_VERSION,
         templateId: board.templateId,
         seed: board.seed,
-        inputSeed: inputSeed || board.seed,
+        shareSeed: board.shareSeed || null,
+        inputSeed: inputSeed || board.shareSeed || board.seed,
         opts: board.opts || null,
         res: [...board.resourceAssignment],
         num: [...board.numberAssignment],
@@ -4360,6 +4443,69 @@
     // INTERFAZ DEL GENERADOR DE MAPAS Y CONTROLES DE ESCENARIO
     // ============================================================
 
+    const GEN_PREFS_KEY = 'catan_gen_prefs';
+
+    function saveGeneratorPrefs() {
+      const fam = FAMILIES[appState.currentFamilyIdx];
+      const opts = {};
+      Object.entries(OPT_CHECKBOXES).forEach(([elId, key]) => {
+        const el = document.getElementById(elId);
+        if (el) opts[key] = !!el.checked;
+      });
+      saveKey(GEN_PREFS_KEY, {
+        v: 1,
+        expansion: appState.currentExpansion,
+        familyId: fam ? fam.id : 'clasico',
+        playerCount: appState.currentPlayerCount,
+        fishermenMode: appState.currentFishermenMode,
+        portPlacementMode: appState.currentPortPlacementMode,
+        opts
+      }, { silent: true });
+    }
+
+    async function loadGeneratorPrefs() {
+      const prefs = await loadKey(GEN_PREFS_KEY, null);
+      if (!prefs || typeof prefs !== 'object') return false;
+      if (prefs.expansion && EXPANSIONS.some(e => e.id === prefs.expansion)) {
+        appState.currentExpansion = prefs.expansion;
+      }
+      if (prefs.familyId) {
+        const idx = FAMILIES.findIndex(f => f.id === prefs.familyId && f.expansion === appState.currentExpansion);
+        if (idx !== -1) appState.currentFamilyIdx = idx;
+      }
+      const fam = FAMILIES[appState.currentFamilyIdx];
+      if (prefs.playerCount && fam && fam.variants[prefs.playerCount]) {
+        appState.currentPlayerCount = prefs.playerCount;
+      }
+      if (FISHERMEN_MODES.includes(prefs.fishermenMode)) {
+        appState.currentFishermenMode = prefs.fishermenMode;
+      }
+      if (prefs.portPlacementMode === 'official' || prefs.portPlacementMode === 'random') {
+        appState.currentPortPlacementMode = prefs.portPlacementMode;
+      }
+      if (prefs.opts && typeof prefs.opts === 'object') {
+        Object.entries(OPT_CHECKBOXES).forEach(([elId, key]) => {
+          const el = document.getElementById(elId);
+          if (el && key in prefs.opts) el.checked = !!prefs.opts[key];
+        });
+      }
+      return true;
+    }
+
+    function showBoardError(message) {
+      const banner = document.getElementById('boardErrorBanner');
+      if (!banner) return;
+      banner.textContent = '⚠️ ' + message;
+      banner.style.display = 'block';
+    }
+
+    function hideBoardError() {
+      const banner = document.getElementById('boardErrorBanner');
+      if (!banner) return;
+      banner.style.display = 'none';
+      banner.textContent = '';
+    }
+
     function currentTemplateId() {
       const fam = FAMILIES[appState.currentFamilyIdx];
       return fam.variants[appState.currentPlayerCount] || fam.variants['4'] || Object.values(fam.variants)[0];
@@ -4393,6 +4539,7 @@
           renderPortPlacementSeg();
           renderCkModule();
           renderVariantsModule();
+          saveGeneratorPrefs();
           doGenerate();
         });
       });
@@ -4419,6 +4566,7 @@
           renderPortPlacementSeg();
           renderCkModule();
           renderVariantsModule();
+          saveGeneratorPrefs();
           doGenerate();
         });
       });
@@ -4460,6 +4608,7 @@
         btn.addEventListener('click', () => {
           appState.currentFishermenMode = btn.dataset.mode;
           renderFishermenSeg();
+          saveGeneratorPrefs();
           doGenerate();
         });
       });
@@ -4510,6 +4659,7 @@
         btn.addEventListener('click', () => {
           appState.currentPortPlacementMode = btn.dataset.pm;
           renderPortPlacementSeg();
+          saveGeneratorPrefs();
           doGenerate();
         });
       });
@@ -4528,7 +4678,7 @@
         <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>5–6 jugadores</button>
       `;
       el.querySelectorAll('button:not([disabled])').forEach(btn => {
-        btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); doGenerate(); });
+        btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
       });
 
       const noteBox = document.getElementById('scenarioNote');
@@ -4672,20 +4822,27 @@
     function doGenerate(customSeed) {
       const opts = getOpts();
       const tplId = currentTemplateId();
-      const seed = customSeed || generateRandomSeed();
-      document.getElementById('seedInput').value = seed;
+      const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
+      hideBoardError();
 
       let board;
-      try { board = generateBoard(tplId, opts, seed); }
-      catch (e) { 
-        document.getElementById('statsBox').innerHTML = '⚠️ ' + (escapeHtml(e.message) || 'No se pudo generar un tablero válido.'); 
-        return; 
+      try { board = generateBoard(tplId, opts, baseSeed); }
+      catch (e) {
+        const errMsg = e.message || 'No se pudo generar un tablero válido.';
+        document.getElementById('statsBox').innerHTML = '⚠️ ' + escapeHtml(errMsg);
+        showBoardError(errMsg);
+        showToast('⚠️ ' + errMsg, 'error', 6500);
+        return false;
       }
 
+      const shareSeed = encodeShareSeed(baseSeed, tplId, opts);
       board.templateId = tplId;
       board.opts = opts;
+      board.shareSeed = shareSeed;
       board.robberHexId = computeRobberHexId(board);
       appState.currentBoard = board;
+      const seedInputEl = document.getElementById('seedInput');
+      if (seedInputEl) seedInputEl.value = shareSeed;
 
       renderCurrentBoard();
 
@@ -4831,9 +4988,10 @@
         : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : '');
       const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
       document.getElementById('statsBox').innerHTML =
-        `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(seed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;
+        `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;
 
       renderLegend(board);
+      return true;
     }
 
     function renderLegend(board) {
@@ -4896,28 +5054,67 @@
       });
     }
 
-    function restoreBoardSnapshot(snap, label) {
-      const famIdx = FAMILIES.findIndex(f => Object.values(f.variants).includes(snap.templateId));
-      if (famIdx === -1) { showToast('❌ El escenario de esta partida ya no existe en el generador.', 'error'); return; }
+    function applyTemplateAndOpts(templateId, opts) {
+      const famIdx = FAMILIES.findIndex(f => Object.values(f.variants).includes(templateId));
+      if (famIdx === -1) return false;
       const fam = FAMILIES[famIdx];
       appState.currentExpansion = fam.expansion;
       appState.currentFamilyIdx = famIdx;
-      appState.currentPlayerCount = Object.keys(fam.variants).find(k => fam.variants[k] === snap.templateId) || appState.currentPlayerCount;
-      if (snap.opts) {
+      appState.currentPlayerCount = Object.keys(fam.variants).find(k => fam.variants[k] === templateId) || appState.currentPlayerCount;
+      if (opts) {
         Object.entries(OPT_CHECKBOXES).forEach(([elId, key]) => {
           const el = document.getElementById(elId);
-          if (el && key in snap.opts) el.checked = !!snap.opts[key];
+          if (el && key in opts) el.checked = !!opts[key];
         });
-        const tpl = BOARD_TEMPLATES[snap.templateId];
-        appState.currentFishermenMode = snap.opts.fishermenMode || (tpl && tpl.autoFishermen ? 'lakes_only' : 'none');
+        const tpl = BOARD_TEMPLATES[templateId];
+        appState.currentPortPlacementMode = opts.portPlacementMode === 'random' ? 'random' : 'official';
+        appState.currentFishermenMode = FISHERMEN_MODES.includes(opts.fishermenMode)
+          ? opts.fishermenMode
+          : (tpl && tpl.autoFishermen ? tpl.autoFishermen : 'none');
       }
       renderExpansionSeg();
       renderFamilySeg();
       renderPlayerCountSeg();
       renderFishermenSeg();
+      renderPortPlacementSeg();
       renderCkModule();
       renderVariantsModule();
       syncPresetButtons();
+      return true;
+    }
+
+    function getSeedFromUrlHash() {
+      const hash = (window.location && window.location.hash) || '';
+      if (!hash || hash.length < 2) return null;
+      const params = new URLSearchParams(hash.slice(1));
+      if (params.get('seed') || params.get('s')) return hash;
+      return null;
+    }
+
+    function applySeedInput(rawInput, { fromUrl = false } = {}) {
+      const decoded = decodeShareSeed(rawInput);
+      if (!decoded.baseSeed) return false;
+      if (decoded.templateId) {
+        const applied = applyTemplateAndOpts(decoded.templateId, decoded.opts);
+        if (!applied) {
+          showToast(`⚠️ El escenario "${decoded.templateId}" de esta semilla no existe en el generador.`, 'warn', 6000);
+        }
+      }
+      const ok = doGenerate(decoded.baseSeed);
+      const v = parseSeedVersion(decoded.baseSeed);
+      if (v && v !== GENERATOR_VERSION) {
+        showToast(`⚠️ Esta semilla se creó con la versión ${v} del generador (actual: ${GENERATOR_VERSION}). El mapa puede no ser idéntico al original.`, 'warn', 8000);
+      } else if (ok && decoded.isShareCode && !fromUrl) {
+        showToast('🗺️ Escenario, opciones y semilla cargados.', 'ok', 3000);
+      }
+      return ok;
+    }
+
+    function restoreBoardSnapshot(snap, label) {
+      if (!applyTemplateAndOpts(snap.templateId, snap.opts)) {
+        showToast('❌ El escenario de esta partida ya no existe en el generador.', 'error');
+        return;
+      }
 
       document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mapgen'));
       document.getElementById('view-mapgen').style.display = '';
@@ -4934,11 +5131,7 @@
         return;
       }
       if (appState.currentBoard.hexes.length !== snap.res.length) {
-        showToast(`⚠️ El generador cambió desde que se registró esta partida${title}; se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
-        return;
-      }
-      if (snap.v !== GENERATOR_VERSION) {
-        showToast(`⚠️ Esta partida se registró con el generador versión ${snap.v || '?'}; la actual es ${GENERATOR_VERSION}. Se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
+        showToast(`⚠️ El generador cambió de geometría desde que se registró esta partida${title}; se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
         return;
       }
       appState.currentBoard.resourceAssignment = [...snap.res];
@@ -4949,7 +5142,11 @@
       appState.currentBoard.robberHexId = snap.robberHexId;
       renderCurrentBoard();
       renderLegend(appState.currentBoard);
-      showToast(`🗺️ Mapa exacto restaurado${title}.`, 'ok');
+      if (snap.v !== GENERATOR_VERSION) {
+        showToast(`🗺️ Terrenos y números restaurados exactamente${title} (versión ${snap.v || '?'} → ${GENERATOR_VERSION}; puertos o caladeros podrían variar).`, 'warn', 8000);
+      } else {
+        showToast(`🗺️ Mapa exacto restaurado${title}.`, 'ok');
+      }
     }
 
     function syncPresetButtons() {
@@ -4967,14 +5164,15 @@
     }
 
     function initMapgenListeners({ onSwitchStatsSub } = {}) {
-      document.getElementById('btnGenerate').addEventListener('click', () => {
+      const triggerRandomGenerate = () => {
         const newSeed = generateRandomSeed();
-        document.getElementById('seedInput').value = newSeed;
         doGenerate(newSeed);
-      });
+      };
+      document.getElementById('btnGenerate')?.addEventListener('click', triggerRandomGenerate);
+      document.getElementById('btnGenerateTop')?.addEventListener('click', triggerRandomGenerate);
 
       document.getElementById('btnCopySeed')?.addEventListener('click', async () => {
-        const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.seed || '';
+        const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.shareSeed || appState.currentBoard?.seed || '';
         if (!seed) return;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -4989,7 +5187,7 @@
             document.execCommand('copy');
             ta.remove();
           }
-          showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2500);
+          showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2800);
         } catch (err) {
           showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
         }
@@ -5004,17 +5202,21 @@
             if (el) el.checked = !!val;
           });
           syncPresetButtons();
+          saveGeneratorPrefs();
           doGenerate();
         });
       });
 
-      document.getElementById('btnApplySeed').addEventListener('click', () => {
+      const handleApplySeed = () => {
         const s = document.getElementById('seedInput').value.trim();
         if (!s) return;
-        doGenerate(s);
-        const v = parseSeedVersion(s);
-        if (v && v !== GENERATOR_VERSION) {
-          showToast(`⚠️ Esta semilla se creó con la versión ${v} del generador (actual: ${GENERATOR_VERSION}). El mapa puede no ser idéntico al original.`, 'warn', 8000);
+        applySeedInput(s);
+      };
+      document.getElementById('btnApplySeed')?.addEventListener('click', handleApplySeed);
+      document.getElementById('seedInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleApplySeed();
         }
       });
 
@@ -5107,6 +5309,7 @@
       Object.keys(OPT_CHECKBOXES).forEach(id => {
         document.getElementById(id)?.addEventListener('change', () => {
           syncPresetButtons();
+          saveGeneratorPrefs();
           doGenerate();
         });
       });
@@ -6316,6 +6519,7 @@
       try {
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }
+        await loadGeneratorPrefs();
         renderExpansionSeg();
         renderFamilySeg();
         renderPlayerCountSeg();
@@ -6326,7 +6530,16 @@
         setupInteractiveControls();
         initMapgenListeners({ onSwitchStatsSub: switchStatsSub });
         initStatsListeners();
-        doGenerate();
+        const initialHashSeed = getSeedFromUrlHash();
+        if (initialHashSeed) {
+          applySeedInput(initialHashSeed, { fromUrl: true });
+        } else {
+          doGenerate();
+        }
+        window.addEventListener('hashchange', () => {
+          const nextHashSeed = getSeedFromUrlHash();
+          if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
+        });
         await loadAllData();
         switchStatsSub('players');
       } catch (err) {

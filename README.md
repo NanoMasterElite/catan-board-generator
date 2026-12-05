@@ -1,86 +1,83 @@
-# Generador de Mapas de Catán (V5.1)
+# Generador de Mapas de Catán (6.ª Edición 2025)
 
 ![Catan](https://img.shields.io/badge/BoardGame-Catan-orange?style=flat-square)
 ![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![SVG](https://img.shields.io/badge/Render-SVG-FFB13B?style=flat-square&logo=svg&logoColor=white)
 
-Un generador avanzado, altamente personalizable y determinista de mapas para el juego de mesa Catán. Diseñado para soportar todas las expansiones oficiales de 6.ª edición (Juego Base, Navegantes, Ciudades y Caballeros, Mercaderes y Bárbaros, y Exploradores y Piratas), garantizando que los tableros generados sean matemáticamente jugables y fieles al juego físico.
+Un generador avanzado, determinista y 100 % offline de mapas para el juego de mesa Catán. Soporta las **5 expansiones oficiales de 6.ª edición (43 plantillas exactas)**: Juego Base, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5, 2–6j), *Los Ayudantes de Catán* y *Entre Amigos*.
 
 ## ✨ Características Principales
 
-* **Generación Procedimental Justa:** Evita concentraciones desbalanceadas de recursos o números rojos (6 y 8) adyacentes utilizando un motor de restricciones avanzado.
-* **Soporte Multi-Expansión:** Calcula correctamente la cantidad de hexágonos, puertos, y metas de Puntos de Victoria dependiendo de las expansiones seleccionadas.
-* **Renderizado SVG Nativo:** Dibuja el tablero dinámicamente mediante SVG puro, soportando zoom delimitado, arrastre interactivo (drag & pan) y capas superpuestas.
-* **Análisis Térmico (Mapa de Calor):** Visualiza la distribución de probabilidad (Pips) en el tablero para evaluar la equidad de las posiciones iniciales.
-* **Semillas Deterministas (Seeds):** Cada tablero generado produce una "Semilla" única (ej. `CATAN-51-1A2B3C`) que permite recrear exactamente el mismo mapa en el futuro.
-* **Persistencia y Registro:** Sistema integrado en `localStorage` para llevar el registro de partidas jugadas, puntos por jugador, y calcular estadísticas o porcentajes de victoria de tu grupo de amigos.
+* **Generación Procedimental Justa (CSP):** Evita concentraciones desbalanceadas de recursos o números rojos (6 y 8) adyacentes con ajustes rápidos (*Oficial / Equilibrado / Caótico*) y restricciones avanzadas personalizables.
+* **43 Plantillas Oficiales 6.ª Ed.:** Marcos hexagonales exactos, metas de Puntos de Victoria dinámicas, caladeros de pesca en muescas "V" de 2 hexágonos, ubicación oficial de puertos o aleatoria por patrones, e islotes/regiones variables.
+* **Renderizado SVG por Capas e Interactivo:** Zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre fluido 1:1, vista optimizada para móvil (tablero arriba + tooltip táctil), mapa de calor, pips por intersección y resaltado desde la leyenda (terrenos, puertos y caladeros).
+* **Semillas Autocontenidas y Deterministas:** Cada mapa genera una semilla compartible (ej. `CATAN-54-XXXX:desierto4:3r`) que incluye escenario, número de jugadores y opciones (compatible con semillas antiguas y enlaces `#seed=...`), con botón de copiado rápido compatible con `file://`.
+* **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones en `localStorage`, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
+* **Registro de Partidas y Estadísticas:** Persistencia local en `localStorage` con jugadores, grupos, tabla de puntuación con columna de jugador fija (*sticky*), fotos de tablero (*snapshots*), migraciones automáticas y respaldos JSON.
 
-## 🧠 Arquitectura y Algoritmos (Technical Stack)
+## 🧠 Arquitectura y Algoritmos
 
-Este proyecto no depende de frameworks pesados de frontend (React/Angular/Vue); todo el motor lógico y de renderizado está construido en Vanilla JavaScript moderno (ES6+), demostrando dominio en:
+Construido en **Vanilla JavaScript (ES6+)** sin dependencias externas:
 
-1. **Grafos Hexagonales:** Utiliza un sistema de coordenadas axiales `(q, r)` para el mapeo, rotación y adyacencia de la cuadrícula hexagonal de manera eficiente en `O(N)`.
-2. **Backtracking & MRV (Minimum Remaining Values):** La asignación de números y recursos a los hexágonos se resuelve mediante un algoritmo de satisfacción de restricciones (CSP). El motor prioriza los hexágonos con menos opciones disponibles y retrocede (*backtracks*) si se acorrala, garantizando tableros válidos.
-3. **Renderizado Declarativo:** Las estadísticas de la partida se construyen a través de un motor de vistas basado en arreglos de columnas (`COLUMNS`), permitiendo inyectar nuevas reglas de expansión de forma puramente declarativa sin duplicar código de interfaz.
-4. **Migraciones Seguras:** Incluye un sistema de versionado de esquemas de datos (`SCHEMA_VERSION`) que actualiza la estructura de datos almacenados en caché de versiones antiguas a las nuevas sin pérdida de información de los usuarios.
-
-## 📝 Historial de Cambios / CHANGELOG
-
-### [V5.1] - Correcciones de auditoría
-* **Correcciones de UI y datos:** `expEl` en el registro desde semilla, escapado de semillas e IDs, y TDZ en `validateTemplates`.
-* **Motor:** orden de `computeRobberHexId` con `fishermenMode`, validación de `numberCounts` y `validateTemplates` sin supresión por `dataWarning`.
-* **Partidas:** Capitán de Puerto desactivado por defecto, lectura de `editGame.portCaptain` y validación de versión en snapshots.
-* **Infraestructura:** V5.1 es la fuente canónica; `v4.5/` y `build_v5.py` quedan archivados en `legacy/`.
+1. **Grafos Hexagonales:** Coordenadas axiales `(q, r)` para mapeo, geometría de marcos y adyacencia en `O(N)`.
+2. **Backtracking & MRV:** Satisfacción de restricciones (CSP) para asignación de terrenos y fichas numéricas, más coordinación geométrica de puertos y caladeros.
+3. **Renderizado Declarativo:** Motor de columnas (`COLUMNS`) para adaptar el registro de partidas a cada expansión y variante sin duplicar código.
+4. **Migraciones Seguras:** Versionado de esquemas (`SCHEMA_VERSION`) con copias preventivas antes de migrar o reemplazar respaldos.
 
 ## 🚀 Cómo usar este proyecto localmente
 
-Dado que `Generador CATAN V5.1.html` carga el bundle compilado (`main_monolith_v5.1.js`), **no se requiere Node.js ni un servidor** para abrirlo y jugar:
+`Generador CATAN V5.1.html` carga el bundle compilado (`main_monolith_v5.1.js`), por lo que **no requiere Node.js ni servidor** para abrirlo y jugar:
 
 1. Clona este repositorio o descarga los archivos.
-2. Abre `Generador CATAN V5.1.html` directamente (doble clic por `file://`) en cualquier navegador moderno (Chrome, Firefox, Safari).
-3. *(Opcional)*: Para desarrollo, abre `Generador CATAN V5.1.html?debug` para validar las plantillas o `Generador CATAN V5.1.html?selftest` para ejecutar el selftest.
+2. Abre `Generador CATAN V5.1.html` directamente (doble clic por `file://`) en cualquier navegador moderno.
+3. *(Opcional)*: Abre con `?debug` para ejecutar `validateTemplates()` en consola o `?selftest` para probar las 43 plantillas en el navegador.
 
-## 🧩 Estructura Modular (`src/`) y Compilación
-
-El código fuente vive en **15 módulos ES nativos** bajo `src/` (listos para desplegarse como aplicación web en el futuro), y se compilan al bundle local `main_monolith_v5.1.js` con un script sin dependencias (`scripts/build.js`):
+## 🧩 Estructura del Proyecto y Compilación
 
 ```text
-src/
-├── config/constants.js             # Reglas, metadatos, colores, PRNG y familias
-├── state/appState.js               # Estado compartido de UI y sesión
-├── engine/
-│   ├── geometry.js                 # Coordenadas axiales, adyacencia y grillas
-│   └── solver.js                   # Motor CSP (MRV/backtracking), puertos, caladeros y validación
-├── templates/
-│   ├── base.js                     # Catán Básico (3–4 y 5–6 jugadores)
-│   ├── seafarers.js                # Navegantes 6.ª ed. (Escenarios 1–9)
-│   ├── traders_barbarians.js       # Mercaderes y Bárbaros (Escenarios 1–5)
-│   ├── explorers_pirates.js        # Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–6j)
-│   ├── normalize.js                # Normalización automática de regiones
-│   └── index.js                    # Registro unificado BOARD_TEMPLATES (43 plantillas)
-├── renderer/svg.js                 # Render SVG por capas semánticas (<g id="layer-*">) y zoom/pan
-├── storage/persistence.js          # localStorage, migraciones y respaldos JSON
-├── ui/
-│   ├── mapgen.js                   # Controles del generador de mapas y leyenda
-│   └── stats.js                    # Jugadores, grupos, partidas y estadísticas
-└── main.js                         # Autodiagnóstico e inicialización
+catan-board-generator/
+├── Generador CATAN V5.1.html       # Interfaz principal (ejecutable offline vía file://)
+├── main_monolith_v5.1.js           # Bundle autogenerado desde src/ (no editar a mano)
+├── CHANGELOG.md                    # Historial detallado de cambios
+├── src/
+│   ├── config/constants.js         # Reglas, metadatos, colores, PRNG y familias
+│   ├── state/appState.js           # Estado compartido de UI y sesión
+│   ├── engine/
+│   │   ├── geometry.js             # Coordenadas axiales, adyacencia y marcos
+│   │   └── solver.js               # Motor CSP, puertos oficiales/patrones, caladeros y validación
+│   ├── templates/
+│   │   ├── base.js                 # Catán Básico (3–4 y 5–6 jugadores)
+│   │   ├── seafarers.js            # Navegantes 6.ª ed. (Escenarios 1–9)
+│   │   ├── traders_barbarians.js   # Mercaderes y Bárbaros (Escenarios 1–5)
+│   │   ├── explorers_pirates.js    # Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–6j)
+│   │   ├── normalize.js            # Normalización de regiones
+│   │   └── index.js                # Registro unificado BOARD_TEMPLATES (43 plantillas)
+│   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), zoom/pan y edición
+│   ├── storage/persistence.js      # localStorage, migraciones y respaldos JSON
+│   ├── ui/
+│   │   ├── mapgen.js               # Controles del generador de mapas y leyenda
+│   │   └── stats.js                # Jugadores, grupos, partidas y estadísticas
+│   └── main.js                     # Autodiagnóstico e inicialización
+├── scripts/
+│   └── build.js                    # Compilador sin dependencias (--check y --standalone)
+└── tests/
+    ├── run_all.js                  # Ejecuta todas las verificaciones de una vez
+    ├── determinism.test.js         # Huellas deterministas, semillas compartibles y snapshots
+    ├── selftest.js                 # validateTemplates() + generación de las 43 plantillas
+    └── columns.test.js             # Reglas de expansiones y columnas de estadísticas
 ```
 
 Después de editar archivos en `src/`, recompila y verifica con:
 ```bash
 node scripts/build.js               # Recompila main_monolith_v5.1.js
-node scripts/build.js --check       # Verifica que el bundle esté sincronizado con src/
-node scripts/run_selftest_node.js   # Selftest de las 43 plantillas
-node scripts/test_v5.js             # Pruebas de columnas y expansiones
+node scripts/build.js --standalone  # Además genera dist/Generador_CATAN_Movil_TodoEnUno.html
+node tests/run_all.js               # Verifica bundle, plantillas, 43 escenarios y columnas
 ```
 
-## 🧪 Verificación
-- `?debug`: ejecuta `validateTemplates()` y muestra por consola los problemas de datos.
-- `?selftest`: ejecuta el selftest de las 43 plantillas.
+## 🔮 Estado del Proyecto
+- [x] Plantillas exactas de 6.ª edición (2025) para las 5 expansiones (43 escenarios, 0 `approximate`, 0 `dataWarning`).
+- [x] Arquitectura modular en `src/` con compilador sin dependencias (`scripts/build.js`) y versión todo-en-uno para móvil.
+- [x] Capas SVG semánticas (`<g id="layer-...">`), zoom centrado, experiencia móvil y columna fija en registro/estadísticas.
+- [x] Puertos oficiales vs. aleatorios por patrones, caladeros en muescas "V", variabilidad de islotes y variantes (*Entre Amigos*, M&B y *Los Ayudantes de Catán*).
 
-## 🔮 Estado del Roadmap (100% Completado — 6.ª Edición 2025)
-- [x] Completar las plantillas exactas (6.ª ed. 2025) de todos los Escenarios 1–9 de Navegantes y 1–5 de Mercaderes y Bárbaros.
-- [x] Modularización del `main_monolith_v5.1.js` en ES Modules (`src/`) con compilador local sin dependencias (`scripts/build.js`).
-- [x] Refactorización del SVG a capas separadas (`<g id="layer-...">`) para toggle instantáneo de Mapa de Calor y Pips sin re-renderizado del DOM.
-- [x] Soporte completo para Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–4 y 5–6 jugadores, 9 plantillas exactas).
-- [x] Variantes de Mercaderes y Bárbaros (Capitán de Puerto, Ladrón Amigable, Cartas de Evento, Catán para Dos) y *Los Ayudantes de Catán* (con guía rápida de los 10 ayudantes).
+Consulta el historial completo en [CHANGELOG.md](CHANGELOG.md).

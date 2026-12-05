@@ -13,6 +13,9 @@ import {
   renderPortPlacementSeg,
   renderCkModule,
   renderVariantsModule,
+  loadGeneratorPrefs,
+  getSeedFromUrlHash,
+  applySeedInput,
   doGenerate,
   initMapgenListeners
 } from './ui/mapgen.js';
@@ -54,6 +57,7 @@ export async function runSelftest() {
   try {
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
     if (window.location.search.includes('selftest')) { await runSelftest(); }
+    await loadGeneratorPrefs();
     renderExpansionSeg();
     renderFamilySeg();
     renderPlayerCountSeg();
@@ -64,7 +68,16 @@ export async function runSelftest() {
     setupInteractiveControls();
     initMapgenListeners({ onSwitchStatsSub: switchStatsSub });
     initStatsListeners();
-    doGenerate();
+    const initialHashSeed = getSeedFromUrlHash();
+    if (initialHashSeed) {
+      applySeedInput(initialHashSeed, { fromUrl: true });
+    } else {
+      doGenerate();
+    }
+    window.addEventListener('hashchange', () => {
+      const nextHashSeed = getSeedFromUrlHash();
+      if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
+    });
     await loadAllData();
     switchStatsSub('players');
   } catch (err) {

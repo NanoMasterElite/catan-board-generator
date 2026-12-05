@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+/**
+ * Ejecuta todas las verificaciones del proyecto en orden:
+ *   1. Sincronización del bundle (scripts/build.js --check)
+ *   2. Validación de plantillas + selftest de los 43 escenarios (tests/selftest.js)
+ *   3. Reglas de expansiones y columnas de estadísticas (tests/columns.test.js)
+ */
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+
+const STEPS = [
+  { label: 'Bundle sincronizado (build --check)', script: path.join(ROOT, 'scripts', 'build.js'), args: ['--check'] },
+  { label: 'Determinismo, semillas compartibles y snapshots', script: path.join(ROOT, 'tests', 'determinism.test.js'), args: [] },
+  { label: 'Validación de plantillas y selftest (43 escenarios)', script: path.join(ROOT, 'tests', 'selftest.js'), args: [] },
+  { label: 'Columnas y reglas de expansiones', script: path.join(ROOT, 'tests', 'columns.test.js'), args: [] }
+];
+
+for (const step of STEPS) {
+  console.log(`\n============================================================`);
+  console.log(`▶ ${step.label}`);
+  console.log(`============================================================`);
+  execFileSync(process.execPath, [step.script, ...step.args], { cwd: ROOT, stdio: 'inherit' });
+}
+
+console.log('\n✅ TODAS LAS VERIFICACIONES PASARON CORRECTAMENTE.');

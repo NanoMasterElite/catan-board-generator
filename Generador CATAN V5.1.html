@@ -402,12 +402,13 @@
 
     .seed-row input {
       flex: 1;
+      min-width: 0;
       padding: 7px 10px;
       border-radius: 7px;
       border: 1px solid rgba(0, 0, 0, .25);
       background: #fff;
       font-family: monospace;
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--ink);
     }
 
@@ -605,6 +606,32 @@
       background: var(--brass-light);
       color: #2A1B05;
       border-color: var(--brass-light);
+    }
+
+    .tb-btn-primary {
+      background: linear-gradient(180deg, var(--brass-light), var(--brass));
+      color: #2A1B05;
+      border-color: var(--brass-light);
+      font-weight: 700;
+    }
+
+    .tb-btn-primary:hover {
+      background: linear-gradient(180deg, #ebd083, var(--brass-light));
+      color: #2A1B05;
+    }
+
+    .board-error-banner {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: rgba(158, 43, 31, .92);
+      border: 1px solid rgba(255, 220, 210, .4);
+      color: #FFF7F5;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
     }
 
     .svg-viewport {
@@ -1391,9 +1418,9 @@
 
           <div class="section-title">Semilla de Mapa (Seed)</div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-53-XXXX">
-            <button id="btnCopySeed" title="Copiar semilla al portapapeles">📋</button>
-            <button id="btnApplySeed" title="Cargar semilla">Cargar</button>
+            <input type="text" id="seedInput" placeholder="CATAN-54-XXXX:base:3r">
+            <button id="btnCopySeed" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
+            <button id="btnApplySeed" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
           </div>
 
           <button class="btn btn-primary" id="btnGenerate">🎲 Generar nuevo mapa</button>
@@ -1408,6 +1435,7 @@
           <div class="board-wrap" id="boardWrap">
             <div class="board-toolbar">
               <div class="toolbar-group">
+                <button class="tb-btn tb-btn-primary" id="btnGenerateTop" title="Generar nuevo mapa">🎲 Nuevo</button>
                 <button class="tb-btn" id="btnZoomIn" title="Acercar (Zoom +)">🔍+</button>
                 <button class="tb-btn" id="btnZoomOut" title="Alejar (Zoom -)">🔍-</button>
                 <button class="tb-btn" id="btnResetView" title="Restablecer vista">⟲ Ajustar</button>
@@ -1421,6 +1449,8 @@
                   Edición</button>
               </div>
             </div>
+
+            <div class="board-error-banner" id="boardErrorBanner" role="alert"></div>
 
             <div class="svg-viewport" id="svgViewport"></div>
 

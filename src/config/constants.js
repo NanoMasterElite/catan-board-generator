@@ -95,7 +95,7 @@ export function createPRNG(seedStr) {
 
 // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
 // haga que una misma semilla produzca un tablero distinto.
-export const GENERATOR_VERSION = '53';
+export const GENERATOR_VERSION = '54';
 
 export function generateRandomSeed() {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -104,10 +104,92 @@ export function generateRandomSeed() {
   return s;
 }
 
-/** Devuelve la versión incluida en una semilla (`CATAN-51-XXXX` → '51') o null si es antigua (`CATAN-XXXX`). */
+/** Devuelve la versión incluida en una semilla (`CATAN-54-XXXX` o `CATAN-54-XXXX:tpl:flags` → '54') o null si es antigua (`CATAN-XXXX`). */
 export function parseSeedVersion(seed) {
   const m = /^CATAN-(\d+)-/i.exec(String(seed || '').trim());
   return m ? m[1] : null;
+}
+
+export const SHARE_OPT_BITS = [
+  'noSameAdjacent',
+  'noRedAdjacent',
+  'noSameNumberAdjacent',
+  'noSameResourceNumber',
+  'noTwoTwelveAdjacent',
+  'pipBalance',
+  'randomPorts',
+  'citiesAndKnights',
+  'entreAmigos',
+  'harbormaster',
+  'friendlyRobber',
+  'eventCards',
+  'catanForTwo',
+  'helpersOfCatan'
+];
+export const FISHERMEN_MODES = ['none', 'full', 'fisheries_only', 'lakes_only'];
+
+/** Extrae solo la semilla base (sin `:templateId:flags`) para alimentar el PRNG de forma estable. */
+export function extractBaseSeed(rawSeed) {
+  const s = String(rawSeed || '').trim();
+  const m = /^([^:\s]+):([A-Za-z0-9_]+):([0-9a-z]+)$/i.exec(s);
+  return m ? m[1] : s;
+}
+
+/** Codifica semilla base + escenario + opciones en un código compacto autocontenido (`CATAN-54-XXXX:desierto4:2b`). */
+export function encodeShareSeed(baseSeed, templateId, opts = {}) {
+  const cleanBase = extractBaseSeed(baseSeed);
+  if (!cleanBase || !templateId) return cleanBase;
+  let mask = 0;
+  SHARE_OPT_BITS.forEach((key, idx) => {
+    if (opts[key]) mask |= (1 << idx);
+  });
+  if (opts.portPlacementMode === 'random') mask |= (1 << SHARE_OPT_BITS.length);
+  const fishIdx = Math.max(0, FISHERMEN_MODES.indexOf(opts.fishermenMode || 'none'));
+  mask |= (fishIdx << (SHARE_OPT_BITS.length + 1));
+  return `${cleanBase}:${templateId}:${mask.toString(36)}`;
+}
+
+/**
+ * Decodifica una semilla autocontenida (`CATAN-54-XXXX:tpl:flags`), un enlace `#seed=...` / `#t=...&o=...&s=...`,
+ * o una semilla simple/antigua (`CATAN-53-XXXX`) manteniendo compatibilidad total hacia atrás.
+ */
+export function decodeShareSeed(rawInput) {
+  let s = String(rawInput || '').trim();
+  if (!s) return { baseSeed: '', templateId: null, opts: null, isShareCode: false };
+
+  // Permitir pegar enlaces completos o fragmentos URL (#seed=... o #t=...&o=...&s=...)
+  const hashIdx = s.indexOf('#');
+  if (hashIdx !== -1) {
+    const hash = s.slice(hashIdx + 1);
+    const params = new URLSearchParams(hash);
+    if (params.get('seed')) {
+      s = params.get('seed').trim();
+    } else if (params.get('s')) {
+      const pSeed = params.get('s').trim();
+      const pTpl = (params.get('t') || '').trim();
+      const pOpts = (params.get('o') || '').trim();
+      s = (pTpl && pOpts) ? `${pSeed}:${pTpl}:${pOpts}` : pSeed;
+    }
+  }
+
+  const m = /^([^:\s]+):([A-Za-z0-9_]+):([0-9a-z]+)$/i.exec(s);
+  if (!m) {
+    return { baseSeed: s, templateId: null, opts: null, isShareCode: false };
+  }
+  const baseSeed = m[1];
+  const templateId = m[2];
+  const mask = parseInt(m[3].toLowerCase(), 36);
+  if (!Number.isFinite(mask) || mask < 0) {
+    return { baseSeed: s, templateId: null, opts: null, isShareCode: false };
+  }
+  const opts = {};
+  SHARE_OPT_BITS.forEach((key, idx) => {
+    opts[key] = Boolean((mask >> idx) & 1);
+  });
+  opts.portPlacementMode = ((mask >> SHARE_OPT_BITS.length) & 1) ? 'random' : 'official';
+  const fishIdx = (mask >> (SHARE_OPT_BITS.length + 1)) & 3;
+  opts.fishermenMode = FISHERMEN_MODES[fishIdx] || 'none';
+  return { baseSeed, templateId, opts, isShareCode: true };
 }
 
 // Distribución base (18 fichas) para escalar a cualquier cantidad de hex numerables
