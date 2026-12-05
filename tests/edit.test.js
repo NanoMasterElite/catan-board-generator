@@ -96,6 +96,10 @@ const {
   buildStatsChartsHtml,
   computeColorStats,
   computePlayerStats,
+  filterGamesForStats,
+  getVisibleStatsColumns,
+  computePlayerColorMatrix,
+  computeHeadToHead,
   migrateEntry,
   getPieceColorMeta,
   recordRecentMap,
@@ -481,6 +485,48 @@ const BALANCED = {
   const chartsWithColors = buildStatsChartsHtml(sampleStats, taggedGames);
   assert.strictEqual((chartsWithColors.match(/class="stats-svg-chart"/g) || []).length, 5, 'Con pieceColor registrado debe renderizar 5 gráficas SVG (2 jugador + 2 color + 1 evolución)');
   assert.ok(chartsWithColors.includes('Victorias por Color de Ficha'), 'Debe incluir la tarjeta de victorias por color de ficha');
+
+  // 10. Filtros de estadísticas, Matriz Jugador × Color y Cara a Cara (Head-to-Head)
+  const filterGames = [
+    { id: 'fg1', date: '2026-11-10', groupId: 'g1', expansion: 'Catán Estándar', targetVp: 10, entries: [
+      { playerId: 'p1', name: 'Ana', pieceColor: 'red', points: 10, winner: true },
+      { playerId: 'p2', name: 'Luis', pieceColor: 'blue', points: 8, winner: false }
+    ] },
+    { id: 'fg2', date: '2026-12-05', groupId: 'g2', expansion: 'Navegantes', targetVp: 12, entries: [
+      { playerId: 'p1', name: 'Ana', pieceColor: 'green', points: 9, winner: false },
+      { playerId: 'p2', name: 'Luis', pieceColor: 'red', points: 12, winner: true }
+    ] },
+    { id: 'fg3', date: '2026-12-06', groupId: null, expansion: 'Navegantes', targetVp: 12, entries: [
+      { playerId: 'p1', name: 'Ana', pieceColor: 'red', points: 11, winner: false },
+      { playerId: 'p2', name: 'Luis', pieceColor: 'blue', points: 11, winner: false }
+    ] }
+  ];
+  assert.strictEqual(filterGamesForStats(filterGames, { groupId: 'g1' }).length, 1, 'Filtro por grupo debe devolver 1 partida');
+  assert.strictEqual(filterGamesForStats(filterGames, { groupId: '__none__' }).length, 1, 'Filtro (Sin grupo) debe devolver 1 partida');
+  assert.strictEqual(filterGamesForStats(filterGames, { expansion: 'Navegantes' }).length, 2, 'Filtro por expansión Navegantes debe devolver 2 partidas');
+  assert.strictEqual(filterGamesForStats(filterGames, { dateFrom: '2026-12-01', dateTo: '2026-12-05' }).length, 1, 'Filtro por rango de fechas debe devolver 1 partida');
+
+  const matrix = computePlayerColorMatrix([p1, p2], filterGames);
+  assert.strictEqual(matrix.colors.length, 3, 'La matriz debe listar los 3 colores usados (red, blue, green)');
+  assert.strictEqual(matrix.rows.length, 2, 'La matriz debe tener 2 filas de jugadores');
+  assert.strictEqual(matrix.rows[0].cells.red.games, 2, 'Ana jugó 2 partidas con Rojo');
+  assert.strictEqual(matrix.rows[0].cells.red.wins, 1, 'Ana ganó 1 partida con Rojo');
+
+  const h2h = computeHeadToHead('p1', 'p2', filterGames);
+  assert.strictEqual(h2h.sharedGames, 3, 'Ana y Luis coincidieron en 3 partidas');
+  assert.strictEqual(h2h.aAhead, 1, 'Ana quedó por delante en 1 partida');
+  assert.strictEqual(h2h.bAhead, 1, 'Luis quedó por delante en 1 partida');
+  assert.strictEqual(h2h.ties, 1, 'Empataron en 1 partida (11 vs 11 sin ganador entre ambos)');
+  assert.strictEqual(h2h.aWins, 1);
+  assert.strictEqual(h2h.bWins, 1);
+  assert.strictEqual(h2h.otherWins, 1);
+
+  // Columnas dinámicas de la tabla de estadísticas según la expansión filtrada
+  const navCols = getVisibleStatsColumns(filterGamesForStats(filterGames, { expansion: 'Navegantes' }), { expansion: 'Navegantes' }).map(c => c.key);
+  assert.ok(navCols.includes('totalForeignIslands'), 'En Navegantes debe mostrarse Islas Foráneas');
+  assert.ok(!navCols.includes('totalMetropolis') && !navCols.includes('totalCampeador') && !navCols.includes('totalMerchants') && !navCols.includes('totalImprenta') && !navCols.includes('totalConstitucion'), 'En Navegantes deben ocultarse las 5 columnas exclusivas de Ciudades y Caballeros');
+  const cycCols = getVisibleStatsColumns([], { expansion: 'Ciudades y Caballeros' }).map(c => c.key);
+  assert.ok(cycCols.includes('totalMetropolis') && cycCols.includes('totalCampeador') && !cycCols.includes('totalKnights') && !cycCols.includes('totalForeignIslands'), 'En Ciudades y Caballeros deben mostrarse columnas CyC y ocultarse cartas base e Islas Foráneas');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D, E y colores por partida superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E, colores y profundidad en estadísticas superadas.');

@@ -1062,8 +1062,21 @@ export function renderHistoryView() {
   });
 }
 
-export function computePlayerStats(playerId) {
-  const entries = appState.games.flatMap(g => g.entries.filter(e => e.playerId === playerId));
+export function filterGamesForStats(games = [], filters = {}) {
+  const { groupId = '', expansion = '', dateFrom = '', dateTo = '' } = filters || {};
+  return (games || []).filter(g => {
+    if (groupId === '__none__' && g.groupId) return false;
+    if (groupId && groupId !== '__none__' && g.groupId !== groupId) return false;
+    if (expansion && (g.expansion || 'Catán Estándar') !== expansion) return false;
+    if (dateFrom && (!g.date || g.date < dateFrom)) return false;
+    if (dateTo && (!g.date || g.date > dateTo)) return false;
+    return true;
+  });
+}
+
+export function computePlayerStats(playerId, gamesSource = null) {
+  const games = gamesSource || appState.games;
+  const entries = games.flatMap(g => g.entries.filter(e => e.playerId === playerId));
   const gamesPlayed = entries.length;
   const wins = entries.filter(e => e.winner).length;
   const sum = k => entries.reduce((a, e) => a + (e[k] || 0), 0);
@@ -1072,7 +1085,7 @@ export function computePlayerStats(playerId) {
   let totalSettlementsBuilt = 0;
   let sumGoalPct = 0;
   const colorMap = new Map();
-  appState.games.forEach(g => {
+  games.forEach(g => {
     const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes');
     const baseTargetVp = g.targetVp || 10;
     g.entries.forEach(e => {
@@ -1374,16 +1387,314 @@ export function buildStatsChartsHtml(playerStats, games = []) {
   </div>`;
 }
 
+export function computePlayerColorMatrix(players = [], games = []) {
+  const usedColorIds = new Set();
+  const byPlayer = new Map();
+  (games || []).forEach(g => {
+    (g.entries || []).forEach(e => {
+      const meta = getPieceColorMeta(e.pieceColor);
+      if (!meta || !e.playerId) return;
+      usedColorIds.add(meta.id);
+      if (!byPlayer.has(e.playerId)) byPlayer.set(e.playerId, new Map());
+      const pMap = byPlayer.get(e.playerId);
+      const cell = pMap.get(meta.id) || { games: 0, wins: 0, sumPoints: 0 };
+      cell.games++;
+      if (e.winner) cell.wins++;
+      cell.sumPoints += (e.points || 0);
+      pMap.set(meta.id, cell);
+    });
+  });
+
+  const colors = CATAN_PIECE_COLORS.filter(c => usedColorIds.has(c.id));
+  const rows = (players || [])
+    .filter(p => byPlayer.has(p.id))
+    .map(p => {
+      const raw = byPlayer.get(p.id);
+      const cells = {};
+      colors.forEach(c => {
+        const d = raw.get(c.id);
+        cells[c.id] = d
+          ? { games: d.games, wins: d.wins, winPct: (d.wins / d.games) * 100, avgPoints: d.sumPoints / d.games }
+          : null;
+      });
+      return { player: p, cells };
+    });
+
+  return { colors, rows };
+}
+
+export function computeHeadToHead(playerAId, playerBId, games = []) {
+  const res = {
+    sharedGames: 0,
+    aAhead: 0, bAhead: 0, ties: 0,
+    aWins: 0, bWins: 0, otherWins: 0,
+    aAvgPts: 0, bAvgPts: 0,
+    aGoalPct: 0, bGoalPct: 0
+  };
+  if (!playerAId || !playerBId || playerAId === playerBId) return res;
+  let sumAPts = 0, sumBPts = 0, sumAGoal = 0, sumBGoal = 0;
+  (games || []).forEach(g => {
+    const eA = (g.entries || []).find(e => e.playerId === playerAId);
+    const eB = (g.entries || []).find(e => e.playerId === playerBId);
+    if (!eA || !eB) return;
+    res.sharedGames++;
+    const baseVp = g.targetVp || 10;
+    const ptsA = eA.points || 0;
+    const ptsB = eB.points || 0;
+    sumAPts += ptsA;
+    sumBPts += ptsB;
+    const tgtA = baseVp + (eA.botaVieja ? 1 : 0);
+    const tgtB = baseVp + (eB.botaVieja ? 1 : 0);
+    if (tgtA > 0) sumAGoal += (ptsA / tgtA) * 100;
+    if (tgtB > 0) sumBGoal += (ptsB / tgtB) * 100;
+
+    if (eA.winner) res.aWins++;
+    else if (eB.winner) res.bWins++;
+    else res.otherWins++;
+
+    if (eA.winner && !eB.winner) res.aAhead++;
+    else if (eB.winner && !eA.winner) res.bAhead++;
+    else if (ptsA > ptsB) res.aAhead++;
+    else if (ptsB > ptsA) res.bAhead++;
+    else res.ties++;
+  });
+  if (res.sharedGames > 0) {
+    res.aAvgPts = sumAPts / res.sharedGames;
+    res.bAvgPts = sumBPts / res.sharedGames;
+    res.aGoalPct = sumAGoal / res.sharedGames;
+    res.bGoalPct = sumBGoal / res.sharedGames;
+  }
+  return res;
+}
+
+export function buildPlayerColorMatrixHtml(players, games) {
+  const { colors, rows } = computePlayerColorMatrix(players, games);
+  if (!colors.length || !rows.length) return '';
+
+  const headCols = colors.map(c =>
+    `<th class="cell-center" title="Fichas ${escapeHtml(c.name)}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(c.name)}</span></th>`
+  ).join('');
+
+  const bodyRows = rows.map(({ player, cells }) => {
+    const tds = colors.map(c => {
+      const d = cells[c.id];
+      if (!d) return `<td class="cell-center matrix-cell-empty">—</td>`;
+      const strong = d.wins > 0 && d.winPct >= 50 ? ' matrix-cell-strong' : '';
+      const tip = `${player.name} con ${c.name}: ${d.wins} vict. en ${d.games} part. (${d.winPct.toFixed(0)}%) · ${d.avgPoints.toFixed(1)} PV prom.`;
+      return `<td class="cell-center${strong}" title="${escapeHtml(tip)}"><b>${d.wins}/${d.games}</b><span class="matrix-pct">${d.winPct.toFixed(0)}%</span></td>`;
+    }).join('');
+    return `<tr><td><span class="color-dot" style="background:${sanitizeColor(player.color)}"></span>${escapeHtml(player.name)}</td>${tds}</tr>`;
+  }).join('');
+
+  return `<div class="stats-chart-card">
+    <div class="stats-chart-title">🧩 Matriz Jugador × Color</div>
+    <div class="stats-chart-sub">Victorias / partidas y % con cada color de ficha</div>
+    <div class="matrix-wrap"><table class="data-table matrix-table"><thead><tr><th>Jugador</th>${headCols}</tr></thead><tbody>${bodyRows}</tbody></table></div>
+  </div>`;
+}
+
+export function buildHeadToHeadHtml(players, games, h2hState) {
+  if (!players || players.length < 2 || !games || !games.length) return '';
+  const ids = players.map(p => p.id);
+  let aId = ids.includes(h2hState.a) ? h2hState.a : ids[0];
+  let bId = (ids.includes(h2hState.b) && h2hState.b !== aId) ? h2hState.b : (ids.find(id => id !== aId) || '');
+  h2hState.a = aId;
+  h2hState.b = bId;
+
+  const pA = players.find(p => p.id === aId);
+  const pB = players.find(p => p.id === bId);
+  const h = computeHeadToHead(aId, bId, games);
+
+  const optsFor = (selectedId, excludeId) => players.map(p =>
+    `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? 'selected' : ''} ${p.id === excludeId ? 'disabled' : ''}>${escapeHtml(p.name)}</option>`
+  ).join('');
+
+  let bodyHtml = '';
+  if (h.sharedGames === 0) {
+    bodyHtml = `<div class="h2h-empty"><b>${escapeHtml(pA.name)}</b> y <b>${escapeHtml(pB.name)}</b> aún no han coincidido en partidas con los filtros actuales.</div>`;
+  } else {
+    const colA = sanitizeColor(pA.color);
+    const colB = sanitizeColor(pB.color);
+    const total = h.sharedGames;
+    const wA = (h.aAhead / total) * 320;
+    const wTie = (h.ties / total) * 320;
+    const wB = (h.bAhead / total) * 320;
+    const barSvg = `<svg class="h2h-bar-svg" viewBox="0 0 320 18" preserveAspectRatio="none" role="img" aria-label="Balance cara a cara">
+      <rect x="0" y="2" width="320" height="14" rx="7" fill="rgba(42,38,32,0.12)"/>
+      ${wA > 0 ? `<rect x="0" y="2" width="${wA.toFixed(1)}" height="14" rx="4" fill="${colA}"/>` : ''}
+      ${wTie > 0 ? `<rect x="${wA.toFixed(1)}" y="2" width="${wTie.toFixed(1)}" height="14" fill="#9A8F7A"/>` : ''}
+      ${wB > 0 ? `<rect x="${(wA + wTie).toFixed(1)}" y="2" width="${wB.toFixed(1)}" height="14" rx="4" fill="${colB}"/>` : ''}
+    </svg>`;
+
+    bodyHtml = `
+      <div class="h2h-headline">
+        <span><span class="color-dot" style="background:${colA}"></span><b>${escapeHtml(pA.name)}</b> (${h.aAhead})</span>
+        <span class="h2h-vs-count">${h.sharedGames} ${h.sharedGames === 1 ? 'duelo' : 'duelos'}${h.ties ? ` · ${h.ties} emp.` : ''}</span>
+        <span>(${h.bAhead}) <b>${escapeHtml(pB.name)}</b><span class="color-dot h2h-dot-right" style="background:${colB}"></span></span>
+      </div>
+      ${barSvg}
+      <div class="h2h-summary-grid">
+        <div class="h2h-stat-box"><span>Victorias directas</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${h.otherWins} otro jugador</small>` : ''}</div>
+        <div class="h2h-stat-box"><span>PV promedio juntos</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
+        <div class="h2h-stat-box"><span>% Meta PV juntos</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
+      </div>`;
+  }
+
+  return `<div class="stats-chart-card">
+    <div class="stats-chart-title">⚔️ Cara a Cara (Head-to-Head)</div>
+    <div class="stats-chart-sub">Partidas en las que coincidieron ambos jugadores</div>
+    <div class="h2h-pickers">
+      <select id="h2hSelectA" aria-label="Jugador A">${optsFor(aId, bId)}</select>
+      <span class="h2h-vs">vs</span>
+      <select id="h2hSelectB" aria-label="Jugador B">${optsFor(bId, aId)}</select>
+    </div>
+    ${bodyHtml}
+  </div>`;
+}
+
+export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
+  const exp = (filters && filters.expansion) || '';
+  const exps = new Set((filteredGames || []).map(g => g.expansion || 'Catán Estándar'));
+  const isCycExp = e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Personalizado';
+  const isNavExp = e => e === 'Navegantes' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Personalizado';
+
+  const isEpOnly = exp === 'Exploradores y Piratas' || (filteredGames.length > 0 && [...exps].every(e => e === 'Exploradores y Piratas'));
+  const isCycOnly = exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes'
+    || (filteredGames.length > 0 && [...exps].every(e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes'));
+
+  const showCyC = exp ? isCycExp(exp) : (filteredGames.length === 0 || [...exps].some(isCycExp));
+  const showNav = exp ? isNavExp(exp) : (filteredGames.length === 0 || [...exps].some(isNavExp));
+  const showDevCards = !isCycOnly && !isEpOnly;
+  const showLongestRoad = !isEpOnly;
+  const showPortCaptain = !isEpOnly;
+  const showBotaVieja = !isEpOnly;
+
+  const cols = [
+    { key: 'name', label: 'Jugador', sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
+    { key: 'favoriteColor', label: '🎨 Color fav.', sortable: false, title: 'Color de ficha más usado por el jugador (pasa el cursor para ver su color talismán)',
+      render: (p, s) => {
+        const fav = s.favoriteColor;
+        const best = s.bestColor;
+        const tip = fav
+          ? `Más usado: ${fav.name} (${fav.games} partidas, ${fav.wins} vict.)${best ? ` · Talismán: ${best.name} (${best.winPct.toFixed(0)}%, ${best.wins}/${best.games})` : ''}`
+          : 'Sin colores registrados aún en partidas';
+        return fav
+          ? `<td class="fav-color-cell" title="${escapeHtml(tip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(fav.name)} <span class="stat-sub-pct">(${fav.games})</span></td>`
+          : `<td class="fav-color-cell" title="${escapeHtml(tip)}">—</td>`;
+      }
+    },
+    { key: 'gamesPlayed', label: 'Partidas', sortable: true, render: (p, s) => `<td>${s.gamesPlayed}</td>` },
+    { key: 'wins', label: 'Victorias', sortable: true, render: (p, s) => `<td>${s.wins}</td>` },
+    { key: 'winPct', label: '% Vict.', sortable: true, render: (p, s) => `<td>${s.winPct.toFixed(0)}%</td>` },
+    { key: 'goalPct', label: '% Meta PV', sortable: true, title: 'Porcentaje promedio de puntos alcanzados respecto a la meta de victoria de cada partida', render: (p, s) => `<td><b>${s.goalPct.toFixed(1)}%</b></td>` },
+    { key: 'avgPoints', label: 'Puntos prom.', sortable: true, render: (p, s) => `<td>${s.avgPoints.toFixed(1)}</td>` },
+    { key: 'totalCities', label: isEpOnly ? '⚓ Asent. Port.' : 'Ciudades', sortable: true, render: (p, s) => `<td>${s.totalCities}</td>` },
+    { key: 'totalSettlements', label: 'Poblados', sortable: true, title: 'Poblados finales en mesa (Total de poblados fundados a lo largo de las partidas)',
+      render: (p, s) => `<td>${s.totalSettlements} <span class="stat-sub-built" title="${s.totalSettlements} en mesa (${s.totalSettlementsBuilt} construidos en total)">(${s.totalSettlementsBuilt})</span></td>`
+    }
+  ];
+
+  if (showCyC) {
+    cols.push(
+      { key: 'totalMetropolis', label: '🏛️ Metróp.', sortable: true, title: 'Metrópolis', render: (p, s) => `<td>${s.totalMetropolis}</td>` },
+      { key: 'totalCampeador', label: '🛡️ Camp.', sortable: true, title: 'Campeador de Catán', render: (p, s) => `<td>${s.totalCampeador}</td>` }
+    );
+  }
+  cols.push({ key: 'totalEntreAmigos', label: '🤝 E. Amigos', sortable: true, title: 'Fichas de Miniexpansión Entre amigos', render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+  if (showNav) {
+    cols.push({ key: 'totalForeignIslands', label: '🏝️ Islas For.', sortable: true, title: 'Islas Foráneas', render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
+  }
+  if (showCyC) {
+    cols.push(
+      { key: 'totalMerchants', label: '💼 Com.', sortable: true, title: 'Comerciante', render: (p, s) => `<td>${s.totalMerchants}</td>` },
+      { key: 'totalImprenta', label: '📜 Impr.', sortable: true, title: 'Imprenta', render: (p, s) => `<td>${s.totalImprenta}</td>` },
+      { key: 'totalConstitucion', label: '📜 Const.', sortable: true, title: 'Constitución', render: (p, s) => `<td>${s.totalConstitucion}</td>` }
+    );
+  }
+  if (showDevCards) {
+    cols.push(
+      { key: 'totalKnights', label: '⚔️ Caballeros', sortable: true, render: (p, s) => `<td>${s.totalKnights}</td>` },
+      { key: 'totalMonopolies', label: '💰 Monopolios', sortable: true, render: (p, s) => `<td>${s.totalMonopolies}</td>` },
+      { key: 'totalInventions', label: '📜 Invención', sortable: true, render: (p, s) => `<td>${s.totalInventions}</td>` },
+      { key: 'totalRoadCards', label: '🛣️ Carreteras', sortable: true, title: 'Cartas de Carreteras / Construcción de carreteras', render: (p, s) => `<td>${s.totalRoadCards || 0}</td>` },
+      { key: 'totalVpDev', label: '🏛️ Puntos Dev', sortable: true, render: (p, s) => `<td>${s.totalVpDev}</td>` },
+      { key: 'totalDev', label: 'Dev. Totales', sortable: true, render: (p, s) => `<td>${s.totalDev}</td>` }
+    );
+  }
+  if (showLongestRoad) {
+    cols.push({ key: 'longestRoads', label: '🛣️', sortable: true, title: 'Gran Ruta comercial', render: (p, s) => `<td>${s.longestRoads}</td>` });
+  }
+  if (showDevCards) {
+    cols.push({ key: 'largestArmies', label: '⚔️', sortable: true, title: 'Gran Ejército', render: (p, s) => `<td>${s.largestArmies}</td>` });
+  }
+  if (showPortCaptain) {
+    cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: 'Capitán de Puerto', render: (p, s) => `<td>${s.portCaptains}</td>` });
+  }
+  if (showBotaVieja) {
+    cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: 'Veces que terminó con la Bota Vieja (Pescadores de Catán)', render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
+  }
+  return cols;
+}
+
 export function renderStatsAggView() {
   const el = document.getElementById('sub-stats');
   if (appState.players.length === 0) { el.innerHTML = '<div class="empty-state">Añade jugadores y registra partidas para ver estadísticas.</div>'; return; }
 
+  const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
+  const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
+  const allGames = appState.games || [];
+  const filteredGames = filterGamesForStats(allGames, filters);
+  const hasActiveFilters = Boolean(filters.groupId || filters.expansion || filters.dateFrom || filters.dateTo);
+
+  const visibleCols = getVisibleStatsColumns(filteredGames, filters);
+  const sortableKeys = new Set(visibleCols.filter(c => c.sortable).map(c => c.key));
+  if (!sortableKeys.has(appState.statsSortKey)) {
+    appState.statsSortKey = 'gamesPlayed';
+    appState.statsSortDir = 'desc';
+  }
+
+  const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
+  const hasUngrouped = allGames.some(g => !g.groupId);
+  const groupOptionsHtml = `<option value="">Todos los grupos</option>`
+    + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${filters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
+    + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>(Sin grupo)</option>` : '');
+  const expOptionsHtml = `<option value="">Todas las expansiones</option>`
+    + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(exp)}</option>`).join('');
+
+  const filterBarHtml = allGames.length > 0 ? `
+    <div class="stats-filter-bar" id="statsFilterBar">
+      <div class="stats-filter-field">
+        <label for="statsFilterGroup">Grupo</label>
+        <select id="statsFilterGroup">${groupOptionsHtml}</select>
+      </div>
+      <div class="stats-filter-field">
+        <label for="statsFilterExp">Expansión</label>
+        <select id="statsFilterExp">${expOptionsHtml}</select>
+      </div>
+      <div class="stats-filter-field">
+        <label for="statsFilterFrom">Desde</label>
+        <input type="date" id="statsFilterFrom" value="${escapeHtml(filters.dateFrom)}">
+      </div>
+      <div class="stats-filter-field">
+        <label for="statsFilterTo">Hasta</label>
+        <input type="date" id="statsFilterTo" value="${escapeHtml(filters.dateTo)}">
+      </div>
+      <div class="stats-filter-meta">
+        <span class="stats-filter-count" id="statsFilterCount">Mostrando <b>${filteredGames.length}</b> de ${allGames.length} ${allGames.length === 1 ? 'partida' : 'partidas'}</span>
+        ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">✕ Limpiar</button>` : ''}
+      </div>
+    </div>` : '';
+
   const playerStats = appState.players.map(p => {
-    const s = computePlayerStats(p.id);
+    const s = computePlayerStats(p.id, filteredGames);
     return { player: p, stats: s };
   });
 
-  playerStats.sort((a, b) => {
+  const visiblePlayerStats = hasActiveFilters
+    ? playerStats.filter(item => item.stats.gamesPlayed > 0)
+    : playerStats;
+
+  visiblePlayerStats.sort((a, b) => {
     let valA, valB;
     if (appState.statsSortKey === 'name') {
       valA = a.player.name.toLowerCase();
@@ -1407,63 +1718,61 @@ export function renderStatsAggView() {
     return `<th data-sort-key="${key}" title="${title || 'Haz clic para ordenar'}"${activeClass}>${label}${arrow}</th>`;
   };
 
-  const chartsHtml = buildStatsChartsHtml(playerStats, appState.games);
+  if (allGames.length > 0 && filteredGames.length === 0) {
+    el.innerHTML = `${filterBarHtml}<div class="empty-state">No hay partidas que coincidan con los filtros seleccionados.</div>`;
+  } else {
+    const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames);
+    const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
+    const matrixHtml = buildPlayerColorMatrixHtml(activePlayers, filteredGames);
+    const h2hHtml = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
+    const depthGridHtml = (matrixHtml || h2hHtml)
+      ? `<div class="stats-depth-grid">${matrixHtml}${h2hHtml}</div>`
+      : '';
 
-  el.innerHTML = `${chartsHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
-<thead>
-  <tr>
-    ${thSort('name', 'Jugador')}
-    <th title="Color de ficha más usado por el jugador (pasa el cursor para ver su color talismán)">🎨 Color fav.</th>
-    ${thSort('gamesPlayed', 'Partidas')}
-    ${thSort('wins', 'Victorias')}
-    ${thSort('winPct', '% Vict.')}
-    ${thSort('goalPct', '% Meta PV', 'Porcentaje promedio de puntos alcanzados respecto a la meta de victoria de cada partida')}
-    ${thSort('avgPoints', 'Puntos prom.')}
-    ${thSort('totalCities', 'Ciudades')}
-    ${thSort('totalSettlements', 'Poblados', 'Poblados finales en mesa (Total de poblados fundados a lo largo de las partidas)')}
-    ${thSort('totalMetropolis', '🏛️ Metróp.', 'Metrópolis')}
-    ${thSort('totalCampeador', '🛡️ Camp.', 'Campeador de Catán')}
-    ${thSort('totalEntreAmigos', '🤝 E. Amigos', 'Fichas de Miniexpansión Entre amigos')}
-    ${thSort('totalForeignIslands', '🏝️ Islas For.', 'Islas Foráneas')}
-    ${thSort('totalMerchants', '💼 Com.', 'Comerciante')}
-    ${thSort('totalImprenta', '📜 Impr.', 'Imprenta')}
-    ${thSort('totalConstitucion', '📜 Const.', 'Constitución')}
-    ${thSort('totalKnights', '⚔️ Caballeros')}
-    ${thSort('totalMonopolies', '💰 Monopolios')}
-    ${thSort('totalInventions', '📜 Invención')}
-    ${thSort('totalRoadCards', '🛣️ Carreteras', 'Cartas de Carreteras / Construcción de carreteras')}
-    ${thSort('totalVpDev', '🏛️ Puntos Dev')}
-    ${thSort('totalDev', 'Dev. Totales')}
-    ${thSort('longestRoads', '🛣️', 'Gran Ruta comercial')}
-    ${thSort('largestArmies', '⚔️', 'Gran Ejército')}
-    ${thSort('portCaptains', '⚓', 'Capitán de Puerto')}
-    ${thSort('totalBotaVieja', '👢', 'Veces que terminó con la Bota Vieja (Pescadores de Catán)')}
-  </tr>
-</thead>
-<tbody>${playerStats.map(({ player: p, stats: s }) => {
-    const fav = s.favoriteColor;
-    const best = s.bestColor;
-    const favTooltip = fav
-      ? `Más usado: ${fav.name} (${fav.games} partidas, ${fav.wins} vict.)${best ? ` · Talismán: ${best.name} (${best.winPct.toFixed(0)}%, ${best.wins}/${best.games})` : ''}`
-      : 'Sin colores registrados aún en partidas';
-    const favCell = fav
-      ? `<td class="fav-color-cell" title="${escapeHtml(favTooltip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(fav.name)} <span class="stat-sub-pct">(${fav.games})</span></td>`
-      : `<td class="fav-color-cell" title="${escapeHtml(favTooltip)}">—</td>`;
-    return `<tr>
-      <td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>
-      ${favCell}
-      <td>${s.gamesPlayed}</td><td>${s.wins}</td><td>${s.winPct.toFixed(0)}%</td>
-      <td><b>${s.goalPct.toFixed(1)}%</b></td>
-      <td>${s.avgPoints.toFixed(1)}</td>
-      <td>${s.totalCities}</td><td>${s.totalSettlements} <span class="stat-sub-built" title="${s.totalSettlements} en mesa (${s.totalSettlementsBuilt} construidos en total)">(${s.totalSettlementsBuilt})</span></td>
-      <td>${s.totalMetropolis}</td><td>${s.totalCampeador}</td><td>${s.totalEntreAmigos || 0}</td><td>${s.totalForeignIslands}</td>
-      <td>${s.totalMerchants}</td><td>${s.totalImprenta}</td><td>${s.totalConstitucion}</td>
-      <td>${s.totalKnights}</td><td>${s.totalMonopolies}</td><td>${s.totalInventions}</td><td>${s.totalRoadCards || 0}</td><td>${s.totalVpDev}</td>
-      <td>${s.totalDev}</td>
-      <td>${s.longestRoads}</td><td>${s.largestArmies}</td><td>${s.portCaptains}</td>
-      <td>${s.totalBotaVieja || 0}</td>
-    </tr>`;
-  }).join('')}</tbody></table></div>`;
+    const theadCells = visibleCols.map(c =>
+      c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
+    ).join('');
+    const tbodyRows = visiblePlayerStats.map(({ player: p, stats: s }) =>
+      `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
+    ).join('');
+
+    el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
+<thead><tr>${theadCells}</tr></thead>
+<tbody>${tbodyRows}</tbody></table></div>`;
+  }
+
+  document.getElementById('statsFilterGroup')?.addEventListener('change', (ev) => {
+    filters.groupId = ev.target.value;
+    renderStatsAggView();
+  });
+  document.getElementById('statsFilterExp')?.addEventListener('change', (ev) => {
+    filters.expansion = ev.target.value;
+    renderStatsAggView();
+  });
+  document.getElementById('statsFilterFrom')?.addEventListener('change', (ev) => {
+    filters.dateFrom = ev.target.value;
+    renderStatsAggView();
+  });
+  document.getElementById('statsFilterTo')?.addEventListener('change', (ev) => {
+    filters.dateTo = ev.target.value;
+    renderStatsAggView();
+  });
+  document.getElementById('btnClearStatsFilters')?.addEventListener('click', () => {
+    filters.groupId = '';
+    filters.expansion = '';
+    filters.dateFrom = '';
+    filters.dateTo = '';
+    renderStatsAggView();
+  });
+
+  document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
+    h2hState.a = ev.target.value;
+    renderStatsAggView();
+  });
+  document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
+    h2hState.b = ev.target.value;
+    renderStatsAggView();
+  });
 
   el.querySelectorAll('th[data-sort-key]').forEach(th => {
     th.addEventListener('click', () => {

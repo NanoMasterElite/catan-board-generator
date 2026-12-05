@@ -2,6 +2,19 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Filtros y Profundidad en Estadísticas + Roadmap de Producto/App (V6 / v58)
+- **Barra de filtros combinables en Estadísticas (`src/ui/stats.js`, `src/state/appState.js`, `Generador CATAN V6.html`):**
+  - Añadidos filtros persistentes en sesión por **Grupo** (incluyendo `(Sin grupo)`), **Expansión** y **Rango de fechas** (`Desde` / `Hasta`), con contador `Mostrando X de Y partidas` y botón `✕ Limpiar`. Todas las tarjetas KPI, gráficas SVG, matriz, cara a cara y tabla se recalculan dinámicamente con `filterGamesForStats`.
+  - **Columnas dinámicas en la tabla de Estadísticas (`getVisibleStatsColumns`):** al filtrar por **Navegantes** (o cuando las partidas filtradas no incluyen Ciudades y Caballeros) se ocultan automáticamente las 5 columnas de CyC (`🏛️ Metróp.`, `🛡️ Camp.`, `💼 Com.`, `📜 Impr.`, `📜 Const.`); igualmente, en vistas puras de CyC o Exploradores y Piratas se ocultan las columnas irrelevantes y el ordenamiento activo hace fallback seguro si su columna se oculta.
+- **Matriz Jugador × Color (`computePlayerColorMatrix`, `buildPlayerColorMatrixHtml`):**
+  - Nueva tabla cruzada que muestra `victorias/partidas` y `%` de cada jugador con cada color de ficha jugado (resaltando celdas con ≥50 % de victorias y tooltip con promedio de PV).
+- **Comparador Cara a Cara / Head-to-Head (`computeHeadToHead`, `buildHeadToHeadHtml`):**
+  - Permite elegir dos jugadores y ver exclusivamente las partidas donde coincidieron: balance visual de duelos (barra SVG), victorias directas de partida, PV promedio juntos y `% Meta PV` juntos.
+- **Documento de roadmap (`ROADMAP.md`):**
+  - Creado [ROADMAP.md](ROADMAP.md) con el análisis de evolución de producto y la hoja de ruta técnica hacia PWA / Capacitor / App nativa, ya actualizado con esta entrega marcada como completada.
+- **Pruebas automatizadas (`tests/edit.test.js`, `tests/browser.e2e.js`):**
+  - Añadidas pruebas unitarias y E2E en Chrome real para filtros por grupo/expansión/fechas, Matriz Jugador × Color y Cara a Cara.
+
 ## [2026-12-05] - Colores de Ficha por Partida y Estadísticas Globales por Color (V6 / v58 · Schema v3)
 - **Desvinculación flexible del color por partida (Opción B) (`src/config/constants.js`, `src/storage/persistence.js`, `src/ui/stats.js`, `Generador CATAN V6.html`):**
   - Añadido catálogo `CATAN_PIECE_COLORS` (Rojo, Azul, Blanco, Naranja, Verde, Café, Morado y Negro) y `getPieceColorMeta`.

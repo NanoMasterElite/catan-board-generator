@@ -432,6 +432,9 @@ async function main() {
         allVisible: rects.every(r => r.width > 180 && r.height > 40),
         kpiCount: document.querySelectorAll('#sub-stats .stats-kpi-card').length,
         hasColorChart: document.getElementById('sub-stats').textContent.includes('Victorias por Color de Ficha'),
+        hasFilterBar: Boolean(document.getElementById('statsFilterBar')),
+        hasMatrix: Boolean(document.querySelector('#sub-stats .matrix-table')),
+        hasH2H: Boolean(document.getElementById('h2hSelectA') && document.querySelector('#sub-stats .h2h-bar-svg')),
         overflow: document.documentElement.scrollWidth - window.innerWidth
       };
     })()`);
@@ -439,11 +442,32 @@ async function main() {
     assert.strictEqual(chartsCheck.allVisible, true, 'Todas las gráficas SVG deben tener dimensiones visibles');
     assert.strictEqual(chartsCheck.kpiCount, 4, 'Debe mostrar 4 tarjetas KPI');
     assert.strictEqual(chartsCheck.hasColorChart, true, 'Debe mostrar las gráficas globales por color de ficha');
+    assert.strictEqual(chartsCheck.hasFilterBar, true, 'Debe mostrar la barra de filtros en Estadísticas');
+    assert.strictEqual(chartsCheck.hasMatrix, true, 'Debe mostrar la Matriz Jugador × Color');
+    assert.strictEqual(chartsCheck.hasH2H, true, 'Debe mostrar el comparador Cara a Cara (Head-to-Head)');
     assert.ok(chartsCheck.overflow <= 2, `Desbordamiento horizontal en Estadísticas: ${chartsCheck.overflow}px`);
 
     if (SCREENSHOT_DIR) {
       await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_desktop_stats_charts.png'));
+      await cdp.eval(`document.querySelector('#sub-stats .stats-depth-grid')?.scrollIntoView({ block: 'center' })`);
+      await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_desktop_stats_depth.png'));
+      await cdp.eval(`window.scrollTo(0, 0)`);
     }
+
+    // Probar filtro por expansión y botón Limpiar filtros en navegador real
+    await cdp.eval(`(() => {
+      const sel = document.getElementById('statsFilterExp');
+      sel.value = 'Navegantes';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    const filteredText = await cdp.eval(`document.getElementById('statsFilterCount')?.textContent || ''`);
+    assert.ok(filteredText.includes('1 de 2'), `El filtro Navegantes debe mostrar 1 de 2 partidas, obtuvo: ${filteredText}`);
+    const navTableHeaders = await cdp.eval(`[...document.querySelectorAll('#sub-stats .stats-sortable-table th')].map(th => th.dataset.sortKey || '')`);
+    assert.ok(navTableHeaders.includes('totalForeignIslands'), 'Al filtrar Navegantes debe aparecer Islas Foráneas en la tabla');
+    assert.ok(!navTableHeaders.includes('totalMetropolis') && !navTableHeaders.includes('totalCampeador') && !navTableHeaders.includes('totalMerchants'), 'Al filtrar Navegantes no deben aparecer columnas de Ciudades y Caballeros');
+    await cdp.eval(`document.getElementById('btnClearStatsFilters')?.click()`);
+    const restoredText = await cdp.eval(`document.getElementById('statsFilterCount')?.textContent || ''`);
+    assert.ok(restoredText.includes('2 de 2'), `Limpiar filtros debe restaurar 2 de 2 partidas, obtuvo: ${restoredText}`);
 
     // Volver al generador y verificar Exportar SVG + vista @media print
     await cdp.eval(`document.querySelector('#topTabs button[data-tab="mapgen"]').click()`);

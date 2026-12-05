@@ -32,5 +32,7 @@ export const appState = {
   lastBackup: null,            // { date, gameIds }
   pendingBoardSnapshot: null,  // mapa capturado al pulsar "Registrar partida con este mapa"
   statsSortKey: 'gamesPlayed',
-  statsSortDir: 'desc'
+  statsSortDir: 'desc',
+  statsFilters: { groupId: '', expansion: '', dateFrom: '', dateTo: '' },
+  statsH2H: { a: '', b: '' }
 };
