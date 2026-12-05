@@ -10,6 +10,7 @@ import {
   renderFamilySeg,
   renderPlayerCountSeg,
   renderFishermenSeg,
+  renderPortPlacementSeg,
   renderCkModule,
   renderVariantsModule,
   doGenerate,
@@ -57,6 +58,7 @@ export async function runSelftest() {
     renderFamilySeg();
     renderPlayerCountSeg();
     renderFishermenSeg();
+    renderPortPlacementSeg();
     renderCkModule();
     renderVariantsModule();
     setupInteractiveControls();

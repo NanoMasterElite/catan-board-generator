@@ -246,7 +246,7 @@ export function renderBoardSVG(board) {
   let portsSvg = '';
   const PORT_ICONS = { generic: '⚓', wood: '🌲', brick: '🧱', sheep: '🐑', wheat: '🌾', ore: '⛰️' };
   ports.forEach(p => {
-    const dist = 34;
+    const dist = typeof p.badgeDist === 'number' ? p.badgeDist : 34;
     const bx = p.x + p.outX * dist, by = p.y + p.outY * dist;
     const fillColor = p.type === 'generic' ? '#C0912E' : HEX_FILL_HEX[p.type];
     const isPortMatch = !hl

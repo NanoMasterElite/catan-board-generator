@@ -2,6 +2,15 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Puertos Oficiales en Navegantes, Randomización por Patrones y Variabilidad en Caladeros
+- **Ubicación oficial de puertos en los 9 escenarios de Navegantes 6.ª ed. (`src/templates/seafarers.js`, `src/engine/solver.js`):**
+  - Se transcribieron y verificaron contra los PDFs oficiales de 6.ª ed. (3–4j y 5–6j) las 184 posiciones exactas de puertos (`officialPorts`) para los 20 escenarios de Navegantes 1–8 (*Rumbo a Nuevas Orillas*, *Las 4/6 Islas*, *Oceanía*, *A Través del Desierto*, *El Pueblo Perdido*, *Telas para Catán*, *Las Islas Piratas* y *Las Maravillas Catanas*), junto con el ajuste visual `badgeDist` para pares en un mismo hex de mar (p. ej. *Oceanía* 3j).
+  - Nuevo selector **⚓ Ubicación de Puertos** (`📜 Oficial` vs `🎲 Aleatorios (Patrones)`) en `Generador CATAN V5.1.html` y `src/ui/mapgen.js`, separado del interruptor `Mezclar tipos de puertos (2:1 / 3:1)` (`optRandomPorts`).
+- **Randomización de puertos guiada por patrones oficiales (`src/engine/solver.js`):**
+  - Al usar `🎲 Aleatorios (Patrones)`, el generador aplica los patrones medidos en los reglamentos oficiales: separación mínima estricta ≥1 arista libre (0 vértices compartidos), reparto proporcional por isla con mínimo garantizado (`per_island` en *Las Islas*, *Oceanía*, *Telas*, *Pueblo Perdido*), prioridad de marco exterior (`outer_frame` / `preferOuterFrame` en *Islas Piratas*, *Telas*, *Pueblo Perdido* y *Oceanía*) y rotación/espaciado aleatorio controlado por semilla (1–3 aristas típicas).
+- **Mayor variabilidad de caladeros en áreas remotas (`src/engine/solver.js`):**
+  - `assignFisheries` ahora usa el PRNG (`rng`) para variar la rotación inicial, dirección, reparto por islotes remotos y cuota variable de caladeros remotos en escenarios como *A Través del Desierto* (pasando de muescas siempre fijas a 19–20/20 combinaciones únicas en 20 semillas, manteniendo 100 % muescas "V" de 2 hexágonos y 0 déficits de puertos).
+
 ## [2026-12-05] - Correcciones de Mapa, Caladeros en "V", Puertos y Columna Sticky
 - **Caladeros de pesca estrictamente en muescas "V" de 2 hexágonos (`src/engine/solver.js`, `src/renderer/svg.js`):**
   - Se eliminó la colocación en puntas convexas de 1 solo hexágono (físicamente imposible en el juego de mesa); cada caladero ahora ocupa una muesca costera real en "V" entre 2 hexágonos adyacentes, con sus 3 vértices (`outerP1`, `V`, `outerP2`) y 2 aristas exclusivas frente a otros caladeros y sin solapamiento con tierra ni puertos.

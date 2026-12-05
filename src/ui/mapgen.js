@@ -38,6 +38,7 @@ export function renderExpansionSeg() {
       renderFamilySeg();
       renderPlayerCountSeg();
       renderFishermenSeg();
+      renderPortPlacementSeg();
       renderCkModule();
       renderVariantsModule();
       doGenerate();
@@ -63,6 +64,7 @@ export function renderFamilySeg() {
       renderFamilySeg();
       renderPlayerCountSeg();
       renderFishermenSeg();
+      renderPortPlacementSeg();
       renderCkModule();
       renderVariantsModule();
       doGenerate();
@@ -111,6 +113,56 @@ export function renderFishermenSeg() {
   });
 }
 
+export function renderPortPlacementSeg() {
+  const container = document.getElementById('portPlacementContainer');
+  const el = document.getElementById('portPlacementSeg');
+  const hint = document.getElementById('portPlacementHint');
+  if (!el) return;
+
+  const tpl = BOARD_TEMPLATES[currentTemplateId()];
+  const expectedPorts = Object.values((tpl && tpl.ports) || {}).reduce((a, b) => a + b, 0);
+  if (container) container.style.display = expectedPorts > 0 ? 'block' : 'none';
+  if (expectedPorts === 0) return;
+
+  const hasOfficial = !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
+  const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
+  const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
+
+  el.innerHTML = `
+    <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco'}">📜 Oficial</button>
+    <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior">🎲 Aleatorios (Patrones)</button>
+  `;
+
+  if (hint) {
+    if (isFreeNewWorld) {
+      hint.textContent = 'Reglamento 6.ª ed. (Un Nuevo Mundo): archipiélago libre, siempre coloca puertos aleatorios con ≥1 arista de separación.';
+    } else if (mode === 'official' && hasOfficial) {
+      hint.textContent = 'Posiciones exactas del reglamento oficial 6.ª ed. · Puedes mezclar o fijar los tipos 2:1 / 3:1 en Restricciones avanzadas.';
+    } else if (mode === 'official') {
+      hint.textContent = 'Posiciones fijas estándar del marco (sin desplazamiento aleatorio entre semillas).';
+    } else if (tpl && tpl.portPattern) {
+      const styleDesc = {
+        per_island: 'reparto proporcional por isla + separación ≥1 arista',
+        outer_frame: 'preferencia de costa exterior + separación 1–3 aristas',
+        perimeter: 'perímetro costero con espaciado orgánico de 1–3 aristas',
+        any_coast: 'cualquier costa válida con separación ≥1 arista'
+      }[tpl.portPattern.style] || 'patrones costeros oficiales';
+      const outerExtra = tpl.portPattern.preferOuterFrame ? ' (priorizando marco exterior)' : '';
+      hint.textContent = `Ubicaciones aleatorias por semilla: ${styleDesc}${outerExtra}.`;
+    } else {
+      hint.textContent = 'Ubicaciones rotadas aleatoriamente en cada semilla respetando separación mínima.';
+    }
+  }
+
+  el.querySelectorAll('button:not([disabled])').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.currentPortPlacementMode = btn.dataset.pm;
+      renderPortPlacementSeg();
+      doGenerate();
+    });
+  });
+}
+
 export function renderPlayerCountSeg() {
   const fam = FAMILIES[appState.currentFamilyIdx];
   const el = document.getElementById('playerCountSeg');
@@ -124,7 +176,7 @@ export function renderPlayerCountSeg() {
     <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>5–6 jugadores</button>
   `;
   el.querySelectorAll('button:not([disabled])').forEach(btn => {
-    btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderVariantsModule(); doGenerate(); });
+    btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); doGenerate(); });
   });
 
   const noteBox = document.getElementById('scenarioNote');
@@ -199,6 +251,7 @@ export function getOpts() {
     noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
     pipBalance: document.getElementById('optPipBalance').checked,
     randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
+    portPlacementMode: appState.currentPortPlacementMode || 'official',
     citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
     entreAmigos: checked('optEntreAmigos'),
     harbormaster: !isEP && checked('optHarbormaster'),
@@ -416,7 +469,10 @@ export function doGenerate(customSeed) {
   const fogStackLine = board.template.fogStackNote
     ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
     : '';
-  const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos`;
+  const portModeSuffix = board.ports && board.ports._isOfficialLayout
+    ? ' (oficiales)'
+    : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : '');
+  const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
   document.getElementById('statsBox').innerHTML =
     `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(seed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;
 

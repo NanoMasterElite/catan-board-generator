@@ -7,6 +7,7 @@ export const appState = {
   currentFamilyIdx: 0,
   currentPlayerCount: '4',
   currentFishermenMode: 'none',
+  currentPortPlacementMode: 'official',
   currentBoard: null,
   viewState: { panX: 0, panY: 0, zoom: 1, isDragging: false, startX: 0, startY: 0 },
   activeHeatmap: false,

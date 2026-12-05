@@ -21,6 +21,17 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+    officialPorts: [
+      { r: 2, c: 1, dir: 'W',  type: 'wheat' },
+      { r: 2, c: 2, dir: 'E',  type: 'generic' },
+      { r: 4, c: 3, dir: 'NE', type: 'sheep' },
+      { r: 6, c: 1, dir: 'E',  type: 'generic' },
+      { r: 6, c: 1, dir: 'SW', type: 'wood' },
+      { r: 6, c: 0, dir: 'W',  type: 'brick' },
+      { r: 4, c: 0, dir: 'SW', type: 'generic' },
+      { r: 4, c: 0, dir: 'NW', type: 'ore' }
+    ],
     ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   rumboNuevasOrillas4: {
@@ -41,6 +52,18 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+    officialPorts: [
+      { r: 2, c: 1, dir: 'W',  type: 'generic' },
+      { r: 2, c: 3, dir: 'NW', type: 'ore' },
+      { r: 3, c: 3, dir: 'NE', type: 'generic' },
+      { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+      { r: 6, c: 2, dir: 'E',  type: 'generic' },
+      { r: 6, c: 1, dir: 'SW', type: 'wood' },
+      { r: 6, c: 0, dir: 'W',  type: 'generic' },
+      { r: 4, c: 0, dir: 'SW', type: 'brick' },
+      { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+    ],
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   rumboNuevasOrillas6: {
@@ -61,6 +84,20 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 3, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+    officialPorts: [
+      { r: 0, c: 3, dir: 'NE' },
+      { r: 1, c: 5, dir: 'NE' },
+      { r: 2, c: 6, dir: 'E' },
+      { r: 3, c: 6, dir: 'SE' },
+      { r: 5, c: 5, dir: 'E' },
+      { r: 6, c: 4, dir: 'SE' },
+      { r: 6, c: 3, dir: 'SW' },
+      { r: 5, c: 2, dir: 'SW' },
+      { r: 3, c: 1, dir: 'SW' },
+      { r: 2, c: 2, dir: 'W' },
+      { r: 1, c: 2, dir: 'NW' }
+    ],
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -80,6 +117,17 @@ export const SEAFARERS_TEMPLATES = {
           'L L L . L L',
           'L L . L L',
           'L . .P .'
+        ],
+        officialPorts: [
+          { r: 2, c: 0, dir: 'NW', type: 'generic' },
+          { r: 1, c: 1, dir: 'SE', type: 'ore' },
+          { r: 1, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SW', type: 'brick' },
+          { r: 4, c: 5, dir: 'SE', type: 'wheat' },
+          { r: 5, c: 3, dir: 'NW', type: 'generic' },
+          { r: 4, c: 0, dir: 'NE', type: 'wood' },
+          { r: 4, c: 0, dir: 'SW', type: 'generic' },
+          { r: 5, c: 1, dir: 'SE', type: 'sheep' }
         ]
       },
       {
@@ -110,6 +158,7 @@ export const SEAFARERS_TEMPLATES = {
     regionGroups2: [
       { region: 'land', resourceCounts: { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 3, 6: 2, 8: 2, 9: 3, 10: 2, 11: 2, 12: 1 } }
     ],
+    portPattern: { style: 'per_island', minPerIsland: 2, minGap: 2 },
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   cuatroIslas: {
@@ -127,6 +176,17 @@ export const SEAFARERS_TEMPLATES = {
           'L L . . L L',
           'L L L . L',
           'L L .P L'
+        ],
+        officialPorts: [
+          { r: 1, c: 0, dir: 'W',  type: 'wheat' },
+          { r: 2, c: 0, dir: 'SE', type: 'generic' },
+          { r: 1, c: 4, dir: 'SE', type: 'wood' },
+          { r: 3, c: 2, dir: 'NW', type: 'generic' },
+          { r: 4, c: 4, dir: 'NE', type: 'ore' },
+          { r: 4, c: 5, dir: 'SE', type: 'generic' },
+          { r: 5, c: 1, dir: 'NE', type: 'generic' },
+          { r: 6, c: 0, dir: 'W',  type: 'sheep' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' }
         ]
       },
       {
@@ -157,6 +217,7 @@ export const SEAFARERS_TEMPLATES = {
     regionGroups2: [
       { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 1 } }
     ],
+    portPattern: { style: 'per_island', minPerIsland: 2, minGap: 2 },
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   seisIslas: {
@@ -174,6 +235,19 @@ export const SEAFARERS_TEMPLATES = {
           '. L . . L L . L L',
           'L L . L L . L L',
           'L L . L . L L'
+        ],
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NE' },
+          { r: 1, c: 1, dir: 'SE' },
+          { r: 2, c: 1, dir: 'SW' },
+          { r: 0, c: 3, dir: 'NE' },
+          { r: 0, c: 6, dir: 'NE' },
+          { r: 1, c: 6, dir: 'SW' },
+          { r: 5, c: 7, dir: 'E' },
+          { r: 6, c: 5, dir: 'SW' },
+          { r: 5, c: 3, dir: 'SW' },
+          { r: 6, c: 1, dir: 'NE' },
+          { r: 5, c: 0, dir: 'W' }
         ]
       },
       {
@@ -205,6 +279,7 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'land', resourceCounts: { wood: 7, brick: 6, sheep: 7, wheat: 6, ore: 6 }, numberCounts: { 2: 2, 3: 3, 4: 4, 5: 4, 6: 4, 8: 3, 9: 4, 10: 4, 11: 2, 12: 2 } }
     ],
     portRegions: ['land'],
+    portPattern: { style: 'per_island', minPerIsland: 1, minGap: 2 },
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -227,6 +302,17 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 2, brick: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 2, 10: 1, 11: 2, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'per_island', minPerIsland: 3, preferOuterFrame: true, minGap: 1 },
+    officialPorts: [
+      { r: 0, c: 3, dir: 'NE', type: 'generic' },
+      { r: 0, c: 4, dir: 'E',  type: 'sheep' },
+      { r: 2, c: 6, dir: 'NE', type: 'wheat' },
+      { r: 3, c: 5, dir: 'E',  type: 'generic' },
+      { r: 5, c: 1, dir: 'SE', type: 'brick' },
+      { r: 6, c: 0, dir: 'W',  type: 'generic' },
+      { r: 5, c: 0, dir: 'NW', type: 'wood' },
+      { r: 3, c: 0, dir: 'SW', type: 'ore' }
+    ],
     ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   oceania4: {
@@ -247,6 +333,18 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 3, brick: 3, ore: 3 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'per_island', minPerIsland: 4, preferOuterFrame: true, minGap: 1 },
+    officialPorts: [
+      { r: 0, c: 2, dir: 'NE', type: 'sheep' },
+      { r: 0, c: 4, dir: 'NW', type: 'wheat' },
+      { r: 0, c: 4, dir: 'E',  type: 'generic' },
+      { r: 2, c: 6, dir: 'NE', type: 'brick' },
+      { r: 4, c: 6, dir: 'NE', type: 'generic' },
+      { r: 6, c: 0, dir: 'SE', type: 'generic' },
+      { r: 6, c: 0, dir: 'W',  type: 'generic' },
+      { r: 4, c: 0, dir: 'SW', type: 'ore' },
+      { r: 3, c: 0, dir: 'W',  type: 'wood' }
+    ],
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   oceania6: {
@@ -267,6 +365,20 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 5, sheep: 5, wheat: 5, brick: 5, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 3, 5: 2, 6: 3, 8: 3, 9: 3, 10: 3, 11: 2, 12: 2 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'per_island', minPerIsland: 5, preferOuterFrame: true, minGap: 1 },
+    officialPorts: [
+      { r: 1, c: 0, dir: 'NW', type: 'generic' },
+      { r: 2, c: 1, dir: 'E',  type: 'sheep' },
+      { r: 6, c: 1, dir: 'NE', type: 'generic' },
+      { r: 5, c: 0, dir: 'W',  type: 'generic' },
+      { r: 3, c: 0, dir: 'W',  type: 'ore' },
+      { r: 0, c: 5, dir: 'NE', type: 'wood' },
+      { r: 2, c: 8, dir: 'NE', type: 'generic' },
+      { r: 4, c: 8, dir: 'NE', type: 'brick' },
+      { r: 4, c: 8, dir: 'SE', type: 'wheat' },
+      { r: 5, c: 7, dir: 'W',  type: 'generic' },
+      { r: 1, c: 6, dir: 'SW', type: 'sheep' }
+    ],
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -289,6 +401,17 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+    officialPorts: [
+      { r: 1, c: 2, dir: 'NE', type: 'wood' },
+      { r: 4, c: 3, dir: 'NE', type: 'generic' },
+      { r: 4, c: 3, dir: 'SE', type: 'generic' },
+      { r: 6, c: 1, dir: 'E',  type: 'generic' },
+      { r: 6, c: 0, dir: 'SE', type: 'brick' },
+      { r: 6, c: 0, dir: 'W',  type: 'ore' },
+      { r: 4, c: 0, dir: 'SW', type: 'sheep' },
+      { r: 4, c: 1, dir: 'NW', type: 'wheat' }
+    ],
     ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   desierto4: {
@@ -309,6 +432,18 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+    officialPorts: [
+      { r: 0, c: 2, dir: 'E',  type: 'brick' },
+      { r: 2, c: 4, dir: 'NE', type: 'generic' },
+      { r: 2, c: 4, dir: 'SE', type: 'generic' },
+      { r: 4, c: 3, dir: 'SE', type: 'generic' },
+      { r: 6, c: 1, dir: 'E',  type: 'wood' },
+      { r: 6, c: 1, dir: 'SW', type: 'generic' },
+      { r: 5, c: 0, dir: 'SE', type: 'ore' },
+      { r: 5, c: 0, dir: 'W',  type: 'wheat' },
+      { r: 3, c: 1, dir: 'W',  type: 'sheep' }
+    ],
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   desierto6: {
@@ -329,6 +464,20 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+    officialPorts: [
+      { r: 2, c: 6, dir: 'E' },
+      { r: 3, c: 6, dir: 'SE' },
+      { r: 4, c: 6, dir: 'SW' },
+      { r: 4, c: 4, dir: 'SW' },
+      { r: 4, c: 2, dir: 'SE' },
+      { r: 5, c: 1, dir: 'SE' },
+      { r: 6, c: 0, dir: 'SW' },
+      { r: 5, c: 0, dir: 'W' },
+      { r: 4, c: 0, dir: 'NW' },
+      { r: 3, c: 0, dir: 'NW' },
+      { r: 3, c: 2, dir: 'NW' }
+    ],
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -362,6 +511,15 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } }
     ],
     portRegions: ['islote'],
+    portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+    officialPorts: [
+      { r: 0, c: 0, dir: 'NW' },
+      { r: 0, c: 3, dir: 'NW' },
+      { r: 2, c: 7, dir: 'NE' },
+      { r: 4, c: 7, dir: 'SE' },
+      { r: 6, c: 3, dir: 'SE' },
+      { r: 6, c: 0, dir: 'SW' }
+    ],
     ports: { generic: 1, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -396,6 +554,17 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 7, brick: 6, sheep: 5, wheat: 6, ore: 5 }, numberCounts: { 2: 1, 3: 4, 4: 4, 5: 4, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 1 } }
     ],
     portRegions: ['islote'],
+    portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+    officialPorts: [
+      { r: 0, c: 1, dir: 'NE', type: 'wheat' },
+      { r: 0, c: 3, dir: 'NW', type: 'generic' },
+      { r: 0, c: 6, dir: 'NE', type: 'wood' },
+      { r: 0, c: 7, dir: 'NE', type: 'generic' },
+      { r: 6, c: 6, dir: 'SW', type: 'generic' },
+      { r: 6, c: 4, dir: 'SE', type: 'ore' },
+      { r: 6, c: 1, dir: 'SE', type: 'sheep' },
+      { r: 6, c: 0, dir: 'SW', type: 'brick' }
+    ],
     ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -422,6 +591,18 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 5, ore: 4 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 2 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'per_island', minPerIsland: 4, preferOuterFrame: true, minGap: 2 },
+    officialPorts: [
+      { r: 0, c: 0, dir: 'NE' },
+      { r: 0, c: 2, dir: 'NE' },
+      { r: 1, c: 5, dir: 'E' },
+      { r: 4, c: 6, dir: 'E' },
+      { r: 5, c: 5, dir: 'SE' },
+      { r: 6, c: 3, dir: 'SE' },
+      { r: 6, c: 1, dir: 'SW' },
+      { r: 5, c: 0, dir: 'W' },
+      { r: 1, c: 0, dir: 'W' }
+    ],
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -450,6 +631,20 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'main', resourceCounts: { wood: 6, brick: 4, sheep: 5, wheat: 6, ore: 5 }, numberCounts: { 2: 2, 3: 4, 4: 2, 5: 2, 6: 3, 8: 3, 9: 2, 10: 2, 11: 4, 12: 2 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'per_island', minPerIsland: 5, preferOuterFrame: true, minGap: 2 },
+    officialPorts: [
+      { r: 0, c: 0, dir: 'NE' },
+      { r: 0, c: 3, dir: 'NW' },
+      { r: 0, c: 5, dir: 'NW' },
+      { r: 1, c: 7, dir: 'E' },
+      { r: 4, c: 8, dir: 'E' },
+      { r: 5, c: 7, dir: 'SE' },
+      { r: 6, c: 5, dir: 'SE' },
+      { r: 6, c: 2, dir: 'SE' },
+      { r: 6, c: 1, dir: 'SW' },
+      { r: 5, c: 0, dir: 'W' },
+      { r: 1, c: 0, dir: 'W' }
+    ],
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -473,6 +668,17 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 2, ore: 2, wheat: 2, sheep: 1 }, numberCounts: { 3: 1, 4: 1, 6: 2, 8: 1, 10: 1, 11: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'outer_frame', minGap: 1, preferredGaps: [1, 2, 3] },
+    officialPorts: [
+      { r: 0, c: 4, dir: 'NW' },
+      { r: 0, c: 5, dir: 'NW' },
+      { r: 0, c: 5, dir: 'E' },
+      { r: 1, c: 6, dir: 'E' },
+      { r: 3, c: 6, dir: 'E' },
+      { r: 4, c: 7, dir: 'SE' },
+      { r: 5, c: 6, dir: 'SE' },
+      { r: 6, c: 4, dir: 'SE' }
+    ],
     ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -496,6 +702,18 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', resourceCounts: { gold: 4, ore: 4 }, numberCounts: { 3: 2, 6: 2, 8: 2, 11: 2 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'outer_frame', minGap: 1, preferredGaps: [1, 2, 3] },
+    officialPorts: [
+      { r: 0, c: 6, dir: 'NW' },
+      { r: 0, c: 7, dir: 'NW' },
+      { r: 0, c: 7, dir: 'E' },
+      { r: 1, c: 8, dir: 'E' },
+      { r: 3, c: 8, dir: 'E' },
+      { r: 5, c: 8, dir: 'E' },
+      { r: 6, c: 7, dir: 'E' },
+      { r: 6, c: 7, dir: 'SW' },
+      { r: 6, c: 6, dir: 'SW' }
+    ],
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -522,6 +740,18 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', allowRedOnGold: true, resourceCounts: { gold: 2, brick: 1, ore: 1, wood: 1, wheat: 1 }, numberCounts: { 2: 1, 4: 1, 5: 1, 6: 1, 8: 1, 10: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3, 4] },
+    officialPorts: [
+      { r: 2, c: 1, dir: 'NW' },
+      { r: 2, c: 3, dir: 'NW' },
+      { r: 2, c: 4, dir: 'NE' },
+      { r: 5, c: 4, dir: 'NE' },
+      { r: 5, c: 4, dir: 'SE' },
+      { r: 6, c: 2, dir: 'SE' },
+      { r: 3, c: 1, dir: 'SE' },
+      { r: 5, c: 1, dir: 'W' },
+      { r: 3, c: 0, dir: 'W' }
+    ],
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -549,6 +779,20 @@ export const SEAFARERS_TEMPLATES = {
       { region: 'islote', allowRedOnGold: true, resourceCounts: { gold: 3, wood: 1 }, numberCounts: { 4: 1, 6: 2, 8: 1 } }
     ],
     portRegions: ['main'],
+    portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3, 4] },
+    officialPorts: [
+      { r: 2, c: 1, dir: 'W' },
+      { r: 2, c: 2, dir: 'NW' },
+      { r: 2, c: 4, dir: 'NW' },
+      { r: 2, c: 6, dir: 'NW' },
+      { r: 4, c: 7, dir: 'SE' },
+      { r: 5, c: 6, dir: 'SE' },
+      { r: 6, c: 4, dir: 'SE' },
+      { r: 6, c: 1, dir: 'SE' },
+      { r: 5, c: 2, dir: 'W' },
+      { r: 4, c: 2, dir: 'W' },
+      { r: 3, c: 3, dir: 'SE' }
+    ],
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   },
 
@@ -568,6 +812,7 @@ export const SEAFARERS_TEMPLATES = {
     regionGroups2: [
       { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4, water: 19 }, numberCounts: { 2: 1, 3: 3, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 1 } }
     ],
+    portPattern: { style: 'any_coast', minGap: 1 },
     ports: { generic: 5, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
 
@@ -587,6 +832,7 @@ export const SEAFARERS_TEMPLATES = {
     regionGroups2: [
       { region: 'land', resourceCounts: { wood: 7, brick: 7, sheep: 7, wheat: 7, ore: 7, desert: 3, gold: 4, water: 21 }, numberCounts: { 2: 2, 3: 3, 4: 4, 5: 5, 6: 5, 8: 5, 9: 5, 10: 4, 11: 4, 12: 2 } }
     ],
+    portPattern: { style: 'any_coast', minGap: 1 },
     ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
   }
 };

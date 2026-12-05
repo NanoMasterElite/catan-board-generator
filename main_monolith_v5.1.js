@@ -243,6 +243,7 @@
       currentFamilyIdx: 0,
       currentPlayerCount: '4',
       currentFishermenMode: 'none',
+      currentPortPlacementMode: 'official',
       currentBoard: null,
       viewState: { panX: 0, panY: 0, zoom: 1, isDragging: false, startX: 0, startY: 0 },
       activeHeatmap: false,
@@ -579,6 +580,17 @@
           { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'wheat' },
+          { r: 2, c: 2, dir: 'E',  type: 'generic' },
+          { r: 4, c: 3, dir: 'NE', type: 'sheep' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'brick' },
+          { r: 4, c: 0, dir: 'SW', type: 'generic' },
+          { r: 4, c: 0, dir: 'NW', type: 'ore' }
+        ],
         ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       rumboNuevasOrillas4: {
@@ -599,6 +611,18 @@
           { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'generic' },
+          { r: 2, c: 3, dir: 'NW', type: 'ore' },
+          { r: 3, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+          { r: 6, c: 2, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' },
+          { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+        ],
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       rumboNuevasOrillas6: {
@@ -619,6 +643,20 @@
           { region: 'islote', resourceCounts: { gold: 3, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 0, c: 3, dir: 'NE' },
+          { r: 1, c: 5, dir: 'NE' },
+          { r: 2, c: 6, dir: 'E' },
+          { r: 3, c: 6, dir: 'SE' },
+          { r: 5, c: 5, dir: 'E' },
+          { r: 6, c: 4, dir: 'SE' },
+          { r: 6, c: 3, dir: 'SW' },
+          { r: 5, c: 2, dir: 'SW' },
+          { r: 3, c: 1, dir: 'SW' },
+          { r: 2, c: 2, dir: 'W' },
+          { r: 1, c: 2, dir: 'NW' }
+        ],
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -638,6 +676,17 @@
               'L L L . L L',
               'L L . L L',
               'L . .P .'
+            ],
+            officialPorts: [
+              { r: 2, c: 0, dir: 'NW', type: 'generic' },
+              { r: 1, c: 1, dir: 'SE', type: 'ore' },
+              { r: 1, c: 4, dir: 'NE', type: 'generic' },
+              { r: 2, c: 4, dir: 'SW', type: 'brick' },
+              { r: 4, c: 5, dir: 'SE', type: 'wheat' },
+              { r: 5, c: 3, dir: 'NW', type: 'generic' },
+              { r: 4, c: 0, dir: 'NE', type: 'wood' },
+              { r: 4, c: 0, dir: 'SW', type: 'generic' },
+              { r: 5, c: 1, dir: 'SE', type: 'sheep' }
             ]
           },
           {
@@ -668,6 +717,7 @@
         regionGroups2: [
           { region: 'land', resourceCounts: { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 3, 6: 2, 8: 2, 9: 3, 10: 2, 11: 2, 12: 1 } }
         ],
+        portPattern: { style: 'per_island', minPerIsland: 2, minGap: 2 },
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       cuatroIslas: {
@@ -685,6 +735,17 @@
               'L L . . L L',
               'L L L . L',
               'L L .P L'
+            ],
+            officialPorts: [
+              { r: 1, c: 0, dir: 'W',  type: 'wheat' },
+              { r: 2, c: 0, dir: 'SE', type: 'generic' },
+              { r: 1, c: 4, dir: 'SE', type: 'wood' },
+              { r: 3, c: 2, dir: 'NW', type: 'generic' },
+              { r: 4, c: 4, dir: 'NE', type: 'ore' },
+              { r: 4, c: 5, dir: 'SE', type: 'generic' },
+              { r: 5, c: 1, dir: 'NE', type: 'generic' },
+              { r: 6, c: 0, dir: 'W',  type: 'sheep' },
+              { r: 4, c: 0, dir: 'SW', type: 'brick' }
             ]
           },
           {
@@ -715,6 +776,7 @@
         regionGroups2: [
           { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 1 } }
         ],
+        portPattern: { style: 'per_island', minPerIsland: 2, minGap: 2 },
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       seisIslas: {
@@ -732,6 +794,19 @@
               '. L . . L L . L L',
               'L L . L L . L L',
               'L L . L . L L'
+            ],
+            officialPorts: [
+              { r: 0, c: 0, dir: 'NE' },
+              { r: 1, c: 1, dir: 'SE' },
+              { r: 2, c: 1, dir: 'SW' },
+              { r: 0, c: 3, dir: 'NE' },
+              { r: 0, c: 6, dir: 'NE' },
+              { r: 1, c: 6, dir: 'SW' },
+              { r: 5, c: 7, dir: 'E' },
+              { r: 6, c: 5, dir: 'SW' },
+              { r: 5, c: 3, dir: 'SW' },
+              { r: 6, c: 1, dir: 'NE' },
+              { r: 5, c: 0, dir: 'W' }
             ]
           },
           {
@@ -763,6 +838,7 @@
           { region: 'land', resourceCounts: { wood: 7, brick: 6, sheep: 7, wheat: 6, ore: 6 }, numberCounts: { 2: 2, 3: 3, 4: 4, 5: 4, 6: 4, 8: 3, 9: 4, 10: 4, 11: 2, 12: 2 } }
         ],
         portRegions: ['land'],
+        portPattern: { style: 'per_island', minPerIsland: 1, minGap: 2 },
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -785,6 +861,17 @@
           { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 2, brick: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 2, 10: 1, 11: 2, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 3, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 3, dir: 'NE', type: 'generic' },
+          { r: 0, c: 4, dir: 'E',  type: 'sheep' },
+          { r: 2, c: 6, dir: 'NE', type: 'wheat' },
+          { r: 3, c: 5, dir: 'E',  type: 'generic' },
+          { r: 5, c: 1, dir: 'SE', type: 'brick' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 5, c: 0, dir: 'NW', type: 'wood' },
+          { r: 3, c: 0, dir: 'SW', type: 'ore' }
+        ],
         ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       oceania4: {
@@ -805,6 +892,18 @@
           { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 3, brick: 3, ore: 3 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 4, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'NE', type: 'sheep' },
+          { r: 0, c: 4, dir: 'NW', type: 'wheat' },
+          { r: 0, c: 4, dir: 'E',  type: 'generic' },
+          { r: 2, c: 6, dir: 'NE', type: 'brick' },
+          { r: 4, c: 6, dir: 'NE', type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'generic' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'ore' },
+          { r: 3, c: 0, dir: 'W',  type: 'wood' }
+        ],
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       oceania6: {
@@ -825,6 +924,20 @@
           { region: 'main', resourceCounts: { wood: 5, sheep: 5, wheat: 5, brick: 5, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 3, 5: 2, 6: 3, 8: 3, 9: 3, 10: 3, 11: 2, 12: 2 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 5, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 1, c: 0, dir: 'NW', type: 'generic' },
+          { r: 2, c: 1, dir: 'E',  type: 'sheep' },
+          { r: 6, c: 1, dir: 'NE', type: 'generic' },
+          { r: 5, c: 0, dir: 'W',  type: 'generic' },
+          { r: 3, c: 0, dir: 'W',  type: 'ore' },
+          { r: 0, c: 5, dir: 'NE', type: 'wood' },
+          { r: 2, c: 8, dir: 'NE', type: 'generic' },
+          { r: 4, c: 8, dir: 'NE', type: 'brick' },
+          { r: 4, c: 8, dir: 'SE', type: 'wheat' },
+          { r: 5, c: 7, dir: 'W',  type: 'generic' },
+          { r: 1, c: 6, dir: 'SW', type: 'sheep' }
+        ],
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -847,6 +960,17 @@
           { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 1, c: 2, dir: 'NE', type: 'wood' },
+          { r: 4, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'brick' },
+          { r: 6, c: 0, dir: 'W',  type: 'ore' },
+          { r: 4, c: 0, dir: 'SW', type: 'sheep' },
+          { r: 4, c: 1, dir: 'NW', type: 'wheat' }
+        ],
         ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       desierto4: {
@@ -867,6 +991,18 @@
           { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'E',  type: 'brick' },
+          { r: 2, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'wood' },
+          { r: 6, c: 1, dir: 'SW', type: 'generic' },
+          { r: 5, c: 0, dir: 'SE', type: 'ore' },
+          { r: 5, c: 0, dir: 'W',  type: 'wheat' },
+          { r: 3, c: 1, dir: 'W',  type: 'sheep' }
+        ],
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
       desierto6: {
@@ -887,6 +1023,20 @@
           { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 2, c: 6, dir: 'E' },
+          { r: 3, c: 6, dir: 'SE' },
+          { r: 4, c: 6, dir: 'SW' },
+          { r: 4, c: 4, dir: 'SW' },
+          { r: 4, c: 2, dir: 'SE' },
+          { r: 5, c: 1, dir: 'SE' },
+          { r: 6, c: 0, dir: 'SW' },
+          { r: 5, c: 0, dir: 'W' },
+          { r: 4, c: 0, dir: 'NW' },
+          { r: 3, c: 0, dir: 'NW' },
+          { r: 3, c: 2, dir: 'NW' }
+        ],
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -920,6 +1070,15 @@
           { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } }
         ],
         portRegions: ['islote'],
+        portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NW' },
+          { r: 0, c: 3, dir: 'NW' },
+          { r: 2, c: 7, dir: 'NE' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 6, c: 3, dir: 'SE' },
+          { r: 6, c: 0, dir: 'SW' }
+        ],
         ports: { generic: 1, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -954,6 +1113,17 @@
           { region: 'main', resourceCounts: { wood: 7, brick: 6, sheep: 5, wheat: 6, ore: 5 }, numberCounts: { 2: 1, 3: 4, 4: 4, 5: 4, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 1 } }
         ],
         portRegions: ['islote'],
+        portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 1, dir: 'NE', type: 'wheat' },
+          { r: 0, c: 3, dir: 'NW', type: 'generic' },
+          { r: 0, c: 6, dir: 'NE', type: 'wood' },
+          { r: 0, c: 7, dir: 'NE', type: 'generic' },
+          { r: 6, c: 6, dir: 'SW', type: 'generic' },
+          { r: 6, c: 4, dir: 'SE', type: 'ore' },
+          { r: 6, c: 1, dir: 'SE', type: 'sheep' },
+          { r: 6, c: 0, dir: 'SW', type: 'brick' }
+        ],
         ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -980,6 +1150,18 @@
           { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 5, ore: 4 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 2 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 4, preferOuterFrame: true, minGap: 2 },
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NE' },
+          { r: 0, c: 2, dir: 'NE' },
+          { r: 1, c: 5, dir: 'E' },
+          { r: 4, c: 6, dir: 'E' },
+          { r: 5, c: 5, dir: 'SE' },
+          { r: 6, c: 3, dir: 'SE' },
+          { r: 6, c: 1, dir: 'SW' },
+          { r: 5, c: 0, dir: 'W' },
+          { r: 1, c: 0, dir: 'W' }
+        ],
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1008,6 +1190,20 @@
           { region: 'main', resourceCounts: { wood: 6, brick: 4, sheep: 5, wheat: 6, ore: 5 }, numberCounts: { 2: 2, 3: 4, 4: 2, 5: 2, 6: 3, 8: 3, 9: 2, 10: 2, 11: 4, 12: 2 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 5, preferOuterFrame: true, minGap: 2 },
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NE' },
+          { r: 0, c: 3, dir: 'NW' },
+          { r: 0, c: 5, dir: 'NW' },
+          { r: 1, c: 7, dir: 'E' },
+          { r: 4, c: 8, dir: 'E' },
+          { r: 5, c: 7, dir: 'SE' },
+          { r: 6, c: 5, dir: 'SE' },
+          { r: 6, c: 2, dir: 'SE' },
+          { r: 6, c: 1, dir: 'SW' },
+          { r: 5, c: 0, dir: 'W' },
+          { r: 1, c: 0, dir: 'W' }
+        ],
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -1031,6 +1227,17 @@
           { region: 'islote', resourceCounts: { gold: 2, ore: 2, wheat: 2, sheep: 1 }, numberCounts: { 3: 1, 4: 1, 6: 2, 8: 1, 10: 1, 11: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'outer_frame', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 4, dir: 'NW' },
+          { r: 0, c: 5, dir: 'NW' },
+          { r: 0, c: 5, dir: 'E' },
+          { r: 1, c: 6, dir: 'E' },
+          { r: 3, c: 6, dir: 'E' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 5, c: 6, dir: 'SE' },
+          { r: 6, c: 4, dir: 'SE' }
+        ],
         ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1054,6 +1261,18 @@
           { region: 'islote', resourceCounts: { gold: 4, ore: 4 }, numberCounts: { 3: 2, 6: 2, 8: 2, 11: 2 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'outer_frame', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 6, dir: 'NW' },
+          { r: 0, c: 7, dir: 'NW' },
+          { r: 0, c: 7, dir: 'E' },
+          { r: 1, c: 8, dir: 'E' },
+          { r: 3, c: 8, dir: 'E' },
+          { r: 5, c: 8, dir: 'E' },
+          { r: 6, c: 7, dir: 'E' },
+          { r: 6, c: 7, dir: 'SW' },
+          { r: 6, c: 6, dir: 'SW' }
+        ],
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1080,6 +1299,18 @@
           { region: 'islote', allowRedOnGold: true, resourceCounts: { gold: 2, brick: 1, ore: 1, wood: 1, wheat: 1 }, numberCounts: { 2: 1, 4: 1, 5: 1, 6: 1, 8: 1, 10: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3, 4] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'NW' },
+          { r: 2, c: 3, dir: 'NW' },
+          { r: 2, c: 4, dir: 'NE' },
+          { r: 5, c: 4, dir: 'NE' },
+          { r: 5, c: 4, dir: 'SE' },
+          { r: 6, c: 2, dir: 'SE' },
+          { r: 3, c: 1, dir: 'SE' },
+          { r: 5, c: 1, dir: 'W' },
+          { r: 3, c: 0, dir: 'W' }
+        ],
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1107,6 +1338,20 @@
           { region: 'islote', allowRedOnGold: true, resourceCounts: { gold: 3, wood: 1 }, numberCounts: { 4: 1, 6: 2, 8: 1 } }
         ],
         portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3, 4] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W' },
+          { r: 2, c: 2, dir: 'NW' },
+          { r: 2, c: 4, dir: 'NW' },
+          { r: 2, c: 6, dir: 'NW' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 5, c: 6, dir: 'SE' },
+          { r: 6, c: 4, dir: 'SE' },
+          { r: 6, c: 1, dir: 'SE' },
+          { r: 5, c: 2, dir: 'W' },
+          { r: 4, c: 2, dir: 'W' },
+          { r: 3, c: 3, dir: 'SE' }
+        ],
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       },
 
@@ -1126,6 +1371,7 @@
         regionGroups2: [
           { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4, water: 19 }, numberCounts: { 2: 1, 3: 3, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 1 } }
         ],
+        portPattern: { style: 'any_coast', minGap: 1 },
         ports: { generic: 5, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
@@ -1145,6 +1391,7 @@
         regionGroups2: [
           { region: 'land', resourceCounts: { wood: 7, brick: 7, sheep: 7, wheat: 7, ore: 7, desert: 3, gold: 4, water: 21 }, numberCounts: { 2: 2, 3: 3, 4: 4, 5: 5, 6: 5, 8: 5, 9: 5, 10: 4, 11: 4, 12: 2 } }
         ],
+        portPattern: { style: 'any_coast', minGap: 1 },
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
       }
     };
@@ -1837,7 +2084,9 @@
       return sums.reduce((a, b) => a + (b - mean) ** 2, 0) / (sums.length || 1);
     }
 
-    // ---------- Puertos (Muelles Dobles Conectados) ----------
+    // ---------- Puertos (Oficiales del Reglamento + Aleatorios con Patrones) ----------
+    const PORT_DIR_TO_EDGE = { E: 0, SE: 1, SW: 2, W: 3, NW: 4, NE: 5 };
+
     function findTargetWaterHex(edge, hexes, resourceAssignment) {
       const midX = (edge.p1.x + edge.p2.x) / 2, midY = (edge.p1.y + edge.p2.y) / 2;
       const h = hexes[edge.hexIds[0]];
@@ -1854,16 +2103,99 @@
       return bestWater;
     }
 
+    function isOuterFrameEdge(edge, hexes, resourceAssignment) {
+      const midX = (edge.p1.x + edge.p2.x) / 2, midY = (edge.p1.y + edge.p2.y) / 2;
+      const h = hexes[edge.hexIds[0]];
+      const dirX = midX - h.x, dirY = midY - h.y;
+      const targetX = midX + dirX * 0.9, targetY = midY + dirY * 0.9;
+      return !hexes.some(hx => resourceAssignment[hx.id] === 'water' && Math.hypot(hx.x - targetX, hx.y - targetY) < 36);
+    }
+
+    function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef, portCounts, rng = Math.random, opts = {}) {
+      if (!Array.isArray(officialPortsDef) || officialPortsDef.length === 0) return null;
+      const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
+      const boundaryLoops = buildBoundaryLoops(allLandHexes);
+      const edgeKey = (p1, p2) => {
+        const k1 = roundPt(p1), k2 = roundPt(p2);
+        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+      };
+      const coastalEdgeKeys = new Set();
+      boundaryLoops.forEach(loop => loop.forEach(e => coastalEdgeKeys.add(edgeKey(e.p1, e.p2))));
+
+      const hexByRc = new Map();
+      hexes.forEach(h => { if (h._rc) hexByRc.set(`${h._rc[0]},${h._rc[1]}`, h); });
+
+      const hasAllFixedTypes = officialPortsDef.every(p => !!p.type);
+      let pool = poolFromCounts(portCounts);
+      if (opts.randomPorts !== false) pool = shuffle(pool, rng);
+
+      const ports = [];
+      for (let i = 0; i < officialPortsDef.length; i++) {
+        const spec = officialPortsDef[i];
+        const h = hexByRc.get(`${spec.r},${spec.c}`);
+        if (!h || !resourceAssignment[h.id] || resourceAssignment[h.id] === 'water') return null;
+        const ei = PORT_DIR_TO_EDGE[spec.dir];
+        if (ei === undefined) return null;
+        const corners = hexCorners(h);
+        const p1 = corners[ei], p2 = corners[(ei + 1) % 6];
+        if (!coastalEdgeKeys.has(edgeKey(p1, p2))) return null;
+
+        const midX = (p1.x + p2.x) / 2, midY = (p1.y + p2.y) / 2;
+        const dirX = midX - h.x, dirY = midY - h.y;
+        const len = Math.hypot(dirX, dirY) || 1;
+        const type = (opts.randomPorts === false && hasAllFixedTypes)
+          ? spec.type
+          : (pool[i] || spec.type || 'generic');
+
+        ports.push({
+          type,
+          x: midX, y: midY,
+          outX: dirX / len, outY: dirY / len,
+          hexIds: [h.id],
+          p1, p2,
+          badgeDist: 34,
+          isOfficial: true
+        });
+      }
+
+      // Ajuste visual suave cuando 2 puertos oficiales comparten el mismo hex de mar (p. ej. Oceanía 3j)
+      for (let i = 0; i < ports.length; i++) {
+        for (let j = i + 1; j < ports.length; j++) {
+          const a = ports[i], b = ports[j];
+          const ax = a.x + a.outX * a.badgeDist, ay = a.y + a.outY * a.badgeDist;
+          const bx = b.x + b.outX * b.badgeDist, by = b.y + b.outY * b.badgeDist;
+          if (Math.hypot(ax - bx, ay - by) < 35) {
+            a.badgeDist = 24;
+            b.badgeDist = 24;
+          }
+        }
+      }
+      ports._relaxLevel = 0;
+      ports._isOfficialLayout = true;
+      return ports;
+    }
+
     function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds, rng = Math.random, opts = {}) {
       const blockedEdgeKeys = opts.blockedEdgeKeys || new Set();
       const blockedVertexKeys = opts.blockedVertexKeys || new Set();
       const blockedBadges = opts.blockedBadges || [];
+      const portPattern = opts.portPattern || null;
+      const isRandomMode = opts.portPlacementMode === 'random';
+
       const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
       const allowed = allowedHexIds ? new Set(allowedHexIds) : new Set(allLandHexes.map(h => h.id));
+      const totalPorts = Object.values(portCounts).reduce((a, b) => a + b, 0);
+      if (totalPorts <= 0) return [];
+
+      const edgeKey = e => {
+        const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
+        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+      };
+
       // Construir el contorno usando TODA la tierra/desierto/niebla (no solo `allowed`),
       // así jamás se colocan puertos en aristas internas colindantes con desiertos u otras regiones.
       const boundaryLoops = buildBoundaryLoops(allLandHexes);
-      const flat = boundaryLoops.flat().filter(e => {
+      const edgeValid = e => {
         if (!allowed.has(e.hexIds[0])) return false;
         const mx = (e.p1.x + e.p2.x) / 2;
         const my = (e.p1.y + e.p2.y) / 2;
@@ -1873,62 +2205,237 @@
         const drawX = mx + (dirX / len) * 34;
         const drawY = my + (dirY / len) * 34;
         return !allLandHexes.some(lh => Math.hypot(lh.x - drawX, lh.y - drawY) < 42);
-      });
-      const totalPorts = Object.values(portCounts).reduce((a, b) => a + b, 0);
-      const n = flat.length;
-      if (n === 0) return [];
-      let pool = poolFromCounts(portCounts);
-      if (opts.randomPorts !== false) pool = shuffle(pool, rng);
-      const step = n / totalPorts;
-
-      const edgeKey = e => {
-        const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
       };
 
-      // relaxLevel:
-      //   0 → estricto (todas las validaciones)
-      //   1 → omite usedWaterHexIds
-      //   2 → además baja el umbral de tooClose de 38px a 30px
-      //   3 → además omite por completo tooClose
-      // La exclusión de vértices compartidos y las aristas bloqueadas por caladeros
-      // se respetan SIEMPRE, en todos los niveles.
+      // Construye un array plano de aristas válidas preservando metadatos de bucle/marco exterior
+      const loopGroups = boundaryLoops
+        .map((loop, loopId) => {
+          const valid = [];
+          loop.forEach((e, idxInLoop) => {
+            if (!edgeValid(e)) return;
+            valid.push({
+              edge: e,
+              loopId,
+              idxInLoop,
+              loopLen: loop.length,
+              outerFrame: isOuterFrameEdge(e, hexes, resourceAssignment)
+            });
+          });
+          return { loopId, loopLen: loop.length, valid };
+        })
+        .filter(g => g.valid.length > 0);
+
+      const flatEntries = loopGroups.flatMap(g => g.valid);
+      const n = flatEntries.length;
+      if (n === 0) return [];
+
+      let pool = poolFromCounts(portCounts);
+      if (opts.randomPorts !== false) pool = shuffle(pool, rng);
+
+      function canUseEdge(edge, relaxLevel, ports, usedVertices, usedWaterHexIds) {
+        const kv1 = roundPt(edge.p1), kv2 = roundPt(edge.p2);
+        if (usedVertices.has(kv1) || usedVertices.has(kv2)) return false;
+        if (blockedVertexKeys.has(kv1) || blockedVertexKeys.has(kv2)) return false;
+        if (blockedEdgeKeys.has(edgeKey(edge))) return false;
+
+        const mx = (edge.p1.x + edge.p2.x) / 2;
+        const my = (edge.p1.y + edge.p2.y) / 2;
+        const h = hexes[edge.hexIds[0]];
+        const dirX = mx - h.x, dirY = my - h.y;
+        const len = Math.hypot(dirX, dirY) || 1;
+        const drawX = mx + (dirX / len) * 34;
+        const drawY = my + (dirY / len) * 34;
+
+        if (blockedBadges.length && blockedBadges.some(bb => Math.hypot(bb.x - drawX, bb.y - drawY) < 34)) return false;
+
+        if (relaxLevel < 3) {
+          const threshold = relaxLevel >= 2 ? 30 : 38;
+          const tooClose = ports.some(p => {
+            const pd = typeof p.badgeDist === 'number' ? p.badgeDist : 34;
+            const pdx = p.x + p.outX * pd;
+            const pdy = p.y + p.outY * pd;
+            return Math.hypot(pdx - drawX, pdy - drawY) < threshold;
+          });
+          if (tooClose) return false;
+        }
+
+        if (relaxLevel < 1) {
+          const targetWater = findTargetWaterHex(edge, hexes, resourceAssignment);
+          if (targetWater && usedWaterHexIds.has(targetWater.id)) return false;
+        }
+        return true;
+      }
+
+      function pushPortFromEdge(edge, type, ports, usedVertices, usedWaterHexIds) {
+        const midX = (edge.p1.x + edge.p2.x) / 2, midY = (edge.p1.y + edge.p2.y) / 2;
+        const h = hexes[edge.hexIds[0]];
+        const dirX = midX - h.x, dirY = midY - h.y;
+        const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+        usedVertices.add(roundPt(edge.p1));
+        usedVertices.add(roundPt(edge.p2));
+        const targetWater = findTargetWaterHex(edge, hexes, resourceAssignment);
+        if (targetWater) usedWaterHexIds.add(targetWater.id);
+        ports.push({
+          type,
+          x: midX, y: midY,
+          outX: dirX / len, outY: dirY / len,
+          hexIds: edge.hexIds,
+          p1: edge.p1, p2: edge.p2,
+          badgeDist: 34
+        });
+      }
+
+      function resolveTightPortBadges(portsList) {
+        for (let i = 0; i < portsList.length; i++) {
+          for (let j = i + 1; j < portsList.length; j++) {
+            const a = portsList[i], b = portsList[j];
+            const ad = typeof a.badgeDist === 'number' ? a.badgeDist : 34;
+            const bd = typeof b.badgeDist === 'number' ? b.badgeDist : 34;
+            const ax = a.x + a.outX * ad, ay = a.y + a.outY * ad;
+            const bx = b.x + b.outX * bd, by = b.y + b.outY * bd;
+            if (Math.hypot(ax - bx, ay - by) < 35) {
+              a.badgeDist = 24;
+              b.badgeDist = 24;
+            }
+          }
+        }
+        return portsList;
+      }
+
+      // ---- MODO ALEATORIO CON PATRONES OFICIALES (Navegantes: per_island / outer_frame / perimeter) ----
+      if (portPattern && (isRandomMode || portPattern.style === 'any_coast' || !opts._hasOfficialPorts)) {
+        const usePerIsland = portPattern.style === 'per_island' && loopGroups.length > 1;
+        const preferOuter = portPattern.style === 'outer_frame' || !!portPattern.preferOuterFrame;
+        const minGap = Math.max(1, portPattern.minGap || 1);
+
+        function tryPatternedAttempt(attemptRng) {
+          const ports = [];
+          const usedVertices = new Set();
+          const usedWaterHexIds = new Set();
+          let maxRelaxLevel = 0;
+          let poolIdx = 0;
+
+          // Helper para colocar `quota` puertos en una lista ordenada de entradas de costa
+          function placeInEntries(entries, quota) {
+            if (entries.length === 0 || quota <= 0) return 0;
+            const outerEntries = preferOuter ? entries.filter(en => en.outerFrame) : [];
+            const preferredList = (preferOuter && outerEntries.length >= quota) ? outerEntries : entries;
+            const m = preferredList.length;
+            const startOffset = Math.floor(attemptRng() * m);
+            const dirSign = attemptRng() < 0.5 ? 1 : -1;
+            const step = m / quota;
+            let placed = 0;
+
+            const pickFromList = (list, targetCenter, maxRel) => {
+              const lm = list.length;
+              const jitter = lm > 3 ? (Math.floor(attemptRng() * 3) - 1) : 0;
+              const start = ((targetCenter + jitter) % lm + lm) % lm;
+              for (let lvl = 0; lvl <= maxRel; lvl++) {
+                for (let off = 0; off < lm; off++) {
+                  const delta = off === 0 ? 0 : ((off % 2 === 1 ? 1 : -1) * Math.ceil(off / 2));
+                  const idx = ((start + delta * dirSign) % lm + lm) % lm;
+                  const cand = list[idx].edge;
+                  if (canUseEdge(cand, lvl, ports, usedVertices, usedWaterHexIds)) {
+                    return { edge: cand, relax: lvl };
+                  }
+                }
+              }
+              return null;
+            };
+
+            for (let i = 0; i < quota && poolIdx < pool.length; i++) {
+              const baseIdx = Math.round(startOffset + i * step * dirSign);
+              // Primero intenta en las aristas preferidas (p. ej. marco exterior) con relajación baja
+              let found = pickFromList(preferredList, baseIdx, preferOuter && preferredList !== entries ? 1 : 3);
+              // Respaldo a toda la costa del bucle si el marco exterior no alcanzó
+              if (!found && preferredList !== entries) {
+                const fallbackBase = Math.floor(attemptRng() * entries.length);
+                found = pickFromList(entries, fallbackBase, 3);
+              }
+              if (!found) continue;
+              pushPortFromEdge(found.edge, pool[poolIdx++], ports, usedVertices, usedWaterHexIds);
+              if (found.relax > maxRelaxLevel) maxRelaxLevel = found.relax;
+              placed++;
+            }
+            return placed;
+          }
+
+          if (usePerIsland) {
+            // Calcular cuotas proporcionales por isla garantizando >= minPerIsland (como Las 4/6 Islas, Oceanía, Telas, Pueblo Perdido)
+            const groups = shuffle(loopGroups, attemptRng);
+            const capacities = groups.map(g => Math.max(1, Math.floor(g.valid.length / (minGap + 1)) + 1));
+            const quotas = groups.map((g, gi) => Math.min(capacities[gi], portPattern.minPerIsland || 1));
+            let assigned = quotas.reduce((a, b) => a + b, 0);
+
+            // Si las cuotas mínimas exceden totalPorts, reducir de islas con menor perímetro
+            while (assigned > totalPorts) {
+              let bestIdx = -1, minLen = Infinity;
+              for (let i = 0; i < groups.length; i++) {
+                if (quotas[i] > 0 && groups[i].valid.length < minLen) {
+                  minLen = groups[i].valid.length; bestIdx = i;
+                }
+              }
+              if (bestIdx === -1) break;
+              quotas[bestIdx]--; assigned--;
+            }
+
+            // Repartir puertos restantes proporcionalmente a (perímetro / cuota actual) con ligera variación aleatoria
+            while (assigned < totalPorts) {
+              let bestIdx = -1, bestScore = -1;
+              for (let i = 0; i < groups.length; i++) {
+                if (quotas[i] >= capacities[i]) continue;
+                const effLen = preferOuter
+                  ? (groups[i].valid.filter(v => v.outerFrame).length || groups[i].valid.length * 0.5)
+                  : groups[i].valid.length;
+                const score = (effLen / (quotas[i] + 1)) * (0.85 + attemptRng() * 0.3);
+                if (score > bestScore) { bestScore = score; bestIdx = i; }
+              }
+              if (bestIdx === -1) break;
+              quotas[bestIdx]++; assigned++;
+            }
+
+            let deficit = 0;
+            for (let i = 0; i < groups.length; i++) {
+              const got = placeInEntries(groups[i].valid, quotas[i]);
+              deficit += (quotas[i] - got);
+            }
+            // Si alguna isla quedó con déficit (por caladeros), rellenar en cualquier costa libre
+            if (deficit > 0 && poolIdx < pool.length) {
+              placeInEntries(flatEntries, deficit);
+            }
+          } else {
+            placeInEntries(flatEntries, totalPorts);
+          }
+
+          ports._relaxLevel = maxRelaxLevel;
+          return ports;
+        }
+
+        let bestPorts = [];
+        let bestRelax = Infinity;
+        for (let t = 0; t < 12; t++) {
+          const candidate = tryPatternedAttempt(rng);
+          const candRelax = candidate._relaxLevel || 0;
+          if (candidate.length > bestPorts.length ||
+              (candidate.length === bestPorts.length && candRelax < bestRelax)) {
+            bestPorts = candidate;
+            bestRelax = candRelax;
+          }
+          if (bestPorts.length === totalPorts && bestRelax === 0) break;
+        }
+        bestPorts._relaxLevel = bestRelax === Infinity ? 0 : bestRelax;
+        return resolveTightPortBadges(bestPorts);
+      }
+
+      // ---- MODO ESTÁNDAR (Juego base, M&B, y respaldo general) ----
+      const flat = flatEntries.map(en => en.edge);
+      const step = n / totalPorts;
+
       function findEdgeForPort(baseIdx, relaxLevel, ports, usedVertices, usedWaterHexIds) {
         for (let offset = 0; offset < n; offset++) {
           const testIdx = (baseIdx + offset) % n;
           const edge = flat[testIdx];
-
-          const kv1 = roundPt(edge.p1), kv2 = roundPt(edge.p2);
-          if (usedVertices.has(kv1) || usedVertices.has(kv2)) continue;
-          if (blockedVertexKeys.has(kv1) || blockedVertexKeys.has(kv2)) continue;
-          if (blockedEdgeKeys.has(edgeKey(edge))) continue;
-
-          const mx = (edge.p1.x + edge.p2.x) / 2;
-          const my = (edge.p1.y + edge.p2.y) / 2;
-          const h = hexes[edge.hexIds[0]];
-          const dirX = mx - h.x, dirY = my - h.y;
-          const len = Math.hypot(dirX, dirY) || 1;
-          const drawX = mx + (dirX / len) * 34;
-          const drawY = my + (dirY / len) * 34;
-
-          if (blockedBadges.length && blockedBadges.some(bb => Math.hypot(bb.x - drawX, bb.y - drawY) < 34)) continue;
-
-          if (relaxLevel < 3) {
-            const threshold = relaxLevel >= 2 ? 30 : 38;
-            const tooClose = ports.some(p => {
-              const pdx = p.x + p.outX * 34;
-              const pdy = p.y + p.outY * 34;
-              return Math.hypot(pdx - drawX, pdy - drawY) < threshold;
-            });
-            if (tooClose) continue;
-          }
-
-          if (relaxLevel < 1) {
-            const targetWater = findTargetWaterHex(edge, hexes, resourceAssignment);
-            if (targetWater && usedWaterHexIds.has(targetWater.id)) continue;
-          }
-
-          return testIdx;
+          if (canUseEdge(edge, relaxLevel, ports, usedVertices, usedWaterHexIds)) return testIdx;
         }
         return null;
       }
@@ -1945,7 +2452,6 @@
           let bestIdx = findEdgeForPort(baseIdx, 0, ports, usedVertices, usedWaterHexIds);
           let usedRelax = 0;
 
-          // Reintento con relajación progresiva antes de descartar el puerto
           if (bestIdx === null) {
             for (let lvl = 1; lvl <= 3 && bestIdx === null; lvl++) {
               bestIdx = findEdgeForPort(baseIdx, lvl, ports, usedVertices, usedWaterHexIds);
@@ -1953,28 +2459,8 @@
             }
           }
 
-          if (bestIdx === null) continue; // Solo si TODOS los niveles fallan
-
-          const edge = flat[bestIdx];
-          const midX = (edge.p1.x + edge.p2.x) / 2, midY = (edge.p1.y + edge.p2.y) / 2;
-          const h = hexes[edge.hexIds[0]];
-          const dirX = midX - h.x, dirY = midY - h.y;
-          const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
-
-          usedVertices.add(roundPt(edge.p1));
-          usedVertices.add(roundPt(edge.p2));
-
-          const targetWater = findTargetWaterHex(edge, hexes, resourceAssignment);
-          if (targetWater) usedWaterHexIds.add(targetWater.id);
-
-          ports.push({
-            type: pool[poolIdx],
-            x: midX, y: midY,
-            outX: dirX / len, outY: dirY / len,
-            hexIds: edge.hexIds,
-            p1: edge.p1, p2: edge.p2
-          });
-          poolIdx++;
+          if (bestIdx === null) continue;
+          pushPortFromEdge(flat[bestIdx], pool[poolIdx++], ports, usedVertices, usedWaterHexIds);
           if (usedRelax > maxRelaxLevel) maxRelaxLevel = usedRelax;
         }
         ports._relaxLevel = maxRelaxLevel;
@@ -1983,11 +2469,11 @@
 
       let bestPorts = [];
       let bestRelax = Infinity;
-      const rotations = [0, 1, 2, 3, 5, 7, 11];
+      const baseRot = isRandomMode ? Math.floor(rng() * n) : 0;
+      const rotations = [0, 1, 2, 3, 5, 7, 11].map(r => (baseRot + r) % n);
       for (const rot of rotations) {
         const candidatePorts = tryAssignPorts(rot);
         const candRelax = candidatePorts._relaxLevel || 0;
-        // Prioriza: (1) más puertos colocados, (2) menor relajación
         if (candidatePorts.length > bestPorts.length ||
             (candidatePorts.length === bestPorts.length && candRelax < bestRelax)) {
           bestPorts = candidatePorts;
@@ -1996,7 +2482,7 @@
         if (bestPorts.length === totalPorts && bestRelax === 0) break;
       }
       bestPorts._relaxLevel = bestRelax === Infinity ? 0 : bestRelax;
-      return bestPorts;
+      return resolveTightPortBadges(bestPorts);
     }
 
     // ---------- Validación de Islas Independientes (Escenario 2) ----------
@@ -2050,7 +2536,7 @@
     // ---------- Asignación de Caladeros de Pesca (Los Pescadores de Catán) ----------
     // Físicamente, cada loseta de caladero tiene forma de "V" (chevron) que encaja
     // ÚNICAMENTE en una muesca costera entre 2 hexágonos adyacentes (nunca en puntas de 1 hex).
-    function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null) {
+    function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null, opts = {}) {
       const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
       const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
       const boundaryLoops = buildBoundaryLoops(allLandHexes);
@@ -2060,13 +2546,16 @@
         return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
       };
       const portEdgeKeys = new Set(ports.map(p => edgeKey(p)));
-      const portBadges = ports.map(p => ({ x: p.x + p.outX * 34, y: p.y + p.outY * 34 }));
+      const portBadges = ports.map(p => {
+        const pd = typeof p.badgeDist === 'number' ? p.badgeDist : 34;
+        return { x: p.x + p.outX * pd, y: p.y + p.outY * pd };
+      });
       const FISH_DIST = 44; // distancia desde el vértice interior V hacia el mar (~19 px fuera de la línea outerP1-outerP2)
 
       const primaryValleys = [];
       const fallbackValleys = [];
 
-      boundaryLoops.forEach(loop => {
+      boundaryLoops.forEach((loop, loopId) => {
         const n = loop.length;
         for (let i = 0; i < n; i++) {
           const e1 = loop[(i - 1 + n) % n];
@@ -2117,7 +2606,8 @@
             ek1: edgeKey(e1), ek2: edgeKey(e2),
             vKeys: [roundPt(outerP1), roundPt(V), roundPt(outerP2)],
             hId1: e1.hexIds[0],
-            hId2: e2.hexIds[0]
+            hId2: e2.hexIds[0],
+            loopId
           };
           const inAllowed = !allowed || (allowed.has(e1.hexIds[0]) && allowed.has(e2.hexIds[0]));
           if (inAllowed) primaryValleys.push(spot);
@@ -2142,36 +2632,115 @@
         return !fisheries.some(f => Math.hypot(f.fx - spot.fx, f.fy - spot.fy) < minBadgeDist);
       }
 
-      function placeFromPool(pool, minBadgeDist) {
-        if (pool.length === 0 || fisheries.length >= targetCount) return;
-        const remaining = targetCount - fisheries.length;
-        const step = pool.length / remaining;
-        for (let i = 0; i < remaining && fisheries.length < targetCount; i++) {
-          const baseIdx = Math.round(i * step) % pool.length;
-          for (let offset = 0; offset < pool.length; offset++) {
-            const spot = pool[(baseIdx + offset) % pool.length];
+      function addFishery(spot) {
+        usedEdges.add(spot.ek1);
+        usedEdges.add(spot.ek2);
+        spot.vKeys.forEach(vk => usedVertices.add(vk));
+        fisheries.push({
+          num: shuffledTokens[fisheries.length],
+          x: spot.V.x, y: spot.V.y,
+          outX: spot.outX, outY: spot.outY,
+          fx: spot.fx, fy: spot.fy,
+          p1: spot.outerP1, p2: spot.outerP2, v: spot.V,
+          hexIds: [spot.hId1, spot.hId2],
+          e1: spot.e1, e2: spot.e2
+        });
+      }
+
+      function estimateMaxFit(pool, minBadgeDist) {
+        const tmpEdges = new Set();
+        const tmpVerts = new Set();
+        const tmpPts = [];
+        let count = 0;
+        for (const s of pool) {
+          if (tmpEdges.has(s.ek1) || tmpEdges.has(s.ek2)) continue;
+          if (s.vKeys.some(vk => tmpVerts.has(vk))) continue;
+          if (tmpPts.some(p => Math.hypot(p.x - s.fx, p.y - s.fy) < minBadgeDist)) continue;
+          tmpEdges.add(s.ek1); tmpEdges.add(s.ek2);
+          s.vKeys.forEach(vk => tmpVerts.add(vk));
+          tmpPts.push({ x: s.fx, y: s.fy });
+          count++;
+        }
+        return count;
+      }
+
+      function placeFromPool(pool, minBadgeDist, maxToPlace = Infinity, randomShuffle = false) {
+        if (pool.length === 0 || fisheries.length >= targetCount || maxToPlace <= 0) return;
+        const goal = Math.min(targetCount - fisheries.length, maxToPlace);
+        let placed = 0;
+
+        if (randomShuffle) {
+          // Para áreas remotas / islotes dispersos: mezcla por isla/bucle y baraja candidatos
+          // para maximizar la variedad de qué áreas remotas reciben caladeros en cada semilla
+          const byLoop = new Map();
+          pool.forEach(sp => {
+            if (!byLoop.has(sp.loopId)) byLoop.set(sp.loopId, []);
+            byLoop.get(sp.loopId).push(sp);
+          });
+          const loopBuckets = shuffle([...byLoop.values()].map(arr => shuffle(arr, rng)), rng);
+          // Rondas round-robin entre islotes remotos para repartir variadamente
+          let progressed = true;
+          while (placed < goal && fisheries.length < targetCount && progressed) {
+            progressed = false;
+            for (const bucket of loopBuckets) {
+              if (placed >= goal || fisheries.length >= targetCount) break;
+              while (bucket.length > 0) {
+                const spot = bucket.pop();
+                if (!canPlaceSpot(spot, minBadgeDist)) continue;
+                addFishery(spot);
+                placed++;
+                progressed = true;
+                break;
+              }
+            }
+          }
+          return;
+        }
+
+        const m = pool.length;
+        const startOffset = Math.floor(rng() * m);
+        const dirSign = rng() < 0.5 ? 1 : -1;
+        const step = m / goal;
+        for (let i = 0; i < goal && fisheries.length < targetCount; i++) {
+          const jitter = m > 3 ? (Math.floor(rng() * 3) - 1) : 0;
+          const baseIdx = ((Math.round(startOffset + i * step * dirSign) + jitter) % m + m) % m;
+          for (let offset = 0; offset < m; offset++) {
+            const delta = offset === 0 ? 0 : ((offset % 2 === 1 ? 1 : -1) * Math.ceil(offset / 2));
+            const idx = ((baseIdx + delta * dirSign) % m + m) % m;
+            const spot = pool[idx];
             if (!canPlaceSpot(spot, minBadgeDist)) continue;
-            usedEdges.add(spot.ek1);
-            usedEdges.add(spot.ek2);
-            spot.vKeys.forEach(vk => usedVertices.add(vk));
-            fisheries.push({
-              num: shuffledTokens[fisheries.length],
-              x: spot.V.x, y: spot.V.y,
-              outX: spot.outX, outY: spot.outY,
-              fx: spot.fx, fy: spot.fy,
-              p1: spot.outerP1, p2: spot.outerP2, v: spot.V,
-              hexIds: [spot.hId1, spot.hId2],
-              e1: spot.e1, e2: spot.e2
-            });
+            addFishery(spot);
+            placed++;
             break;
           }
         }
       }
 
-      placeFromPool(primaryValleys, 38);
-      if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 38);
-      if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30);
-      if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30);
+      // En escenarios con áreas remotas (como A Través del Desierto), variar cuántas y cuáles
+      // muescas remotas reciben caladeros en cada semilla en lugar de dejarlas siempre fijas.
+      if (opts.varyRemoteFisheries && fallbackValleys.length > 0) {
+        const maxRemoteFit = estimateMaxFit(shuffle(fallbackValleys, rng), 38);
+        const maxPrimaryFit = estimateMaxFit(primaryValleys, 38);
+        const minRemotes = Math.max(0, targetCount - maxPrimaryFit);
+        const upperRemotes = Math.min(maxRemoteFit, Math.max(minRemotes, targetCount - Math.min(2, maxPrimaryFit)));
+        const remoteQuota = upperRemotes > minRemotes
+          ? minRemotes + Math.floor(rng() * (upperRemotes - minRemotes + 1))
+          : upperRemotes;
+
+        if (remoteQuota > 0) {
+          placeFromPool(fallbackValleys, 38, remoteQuota, true);
+        }
+        placeFromPool(primaryValleys, 38, targetCount - fisheries.length, false);
+        if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 38, targetCount - fisheries.length, true);
+        if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false);
+        if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
+        return fisheries;
+      }
+
+      placeFromPool(primaryValleys, 38, targetCount, false);
+      if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 38, targetCount - fisheries.length, true);
+      if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false);
+      if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
       return fisheries;
     }
 
@@ -2399,7 +2968,7 @@
           });
         }
 
-        // 2. Coordinación de Puertos + Caladeros de pesca (en muescas reales "V" de 2 hexágonos)
+        // 2. Coordinación de Puertos (Oficiales vs Aleatorios con Patrones) + Caladeros de pesca ("V" de 2 hexágonos)
         const portAllowedIds = template.portRegions ? template.portRegions.flatMap(r => regionHexIds[r]) : null;
         const fisheryAllowedIds = template.fisheryRegions
           ? template.fisheryRegions.flatMap(r => regionHexIds[r])
@@ -2407,41 +2976,68 @@
         const expectedPorts = Object.values(template.ports || {}).reduce((a, c) => a + c, 0);
         const wantFisheries = (fishermenMode === 'full' || fishermenMode === 'fisheries_only');
 
+        const officialPortsDef = (selectedVariant && selectedVariant.officialPorts) || template.officialPorts || null;
+        const portPlacementMode = opts.portPlacementMode || 'official';
+        const wantOfficialPorts = portPlacementMode === 'official' && !!officialPortsDef;
+        const portOpts = {
+          ...opts,
+          portPlacementMode,
+          portPattern: template.portPattern || null,
+          _hasOfficialPorts: !!officialPortsDef
+        };
+        const fisheryOpts = {
+          varyRemoteFisheries: template.family === 'desierto' || !!(template.seafarers && template.portRegions && template.portRegions.includes('main'))
+        };
+
         let ports = [];
         let fisheries = [];
 
-        if (!wantFisheries) {
-          ports = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, opts);
-        } else {
-          const edgeKeyFn = e => {
-            const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-            return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-          };
-          // Estrategia 1 (reglamento oficial): reservar primero las muescas "V" de caladeros y colocar todos los puertos alrededor
-          const f1 = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, [], fisheryAllowedIds);
-          const blockedEdges = new Set();
-          const blockedVertices = new Set();
-          const blockedBadges = [];
-          f1.forEach(f => {
-            if (f.e1) blockedEdges.add(edgeKeyFn(f.e1));
-            if (f.e2) blockedEdges.add(edgeKeyFn(f.e2));
-            if (f.v) blockedVertices.add(roundPt(f.v));
-            if (typeof f.fx === 'number') blockedBadges.push({ x: f.fx, y: f.fy });
-          });
-          const p1 = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, {
-            ...opts, blockedEdgeKeys: blockedEdges, blockedVertexKeys: blockedVertices, blockedBadges
-          });
-
-          if (p1.length === expectedPorts) {
-            ports = p1;
-            fisheries = f1;
-          } else {
-            // Estrategia 2 (costas muy ajustadas como desierto6): puertos obligatorios primero y caladeros "V" en los huecos libres
-            const p2 = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, opts);
-            const f2 = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, p2, fisheryAllowedIds);
-            ports = p2;
-            fisheries = f2;
+        if (wantOfficialPorts) {
+          const offPorts = assignOfficialPorts(hexes, best.resourceAssignment, officialPortsDef, template.ports, rng, portOpts);
+          if (offPorts && offPorts.length === expectedPorts) {
+            ports = offPorts;
+            if (wantFisheries) {
+              fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, ports, fisheryAllowedIds, fisheryOpts);
+            }
           }
+        }
+
+        if (ports.length === 0 && expectedPorts > 0) {
+          if (!wantFisheries) {
+            ports = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, portOpts);
+          } else {
+            const edgeKeyFn = e => {
+              const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
+              return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+            };
+            // Estrategia 1 (reglamento oficial): reservar primero las muescas "V" de caladeros y colocar todos los puertos alrededor
+            const f1 = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, [], fisheryAllowedIds, fisheryOpts);
+            const blockedEdges = new Set();
+            const blockedVertices = new Set();
+            const blockedBadges = [];
+            f1.forEach(f => {
+              if (f.e1) blockedEdges.add(edgeKeyFn(f.e1));
+              if (f.e2) blockedEdges.add(edgeKeyFn(f.e2));
+              if (f.v) blockedVertices.add(roundPt(f.v));
+              if (typeof f.fx === 'number') blockedBadges.push({ x: f.fx, y: f.fy });
+            });
+            const p1 = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, {
+              ...portOpts, blockedEdgeKeys: blockedEdges, blockedVertexKeys: blockedVertices, blockedBadges
+            });
+
+            if (p1.length === expectedPorts) {
+              ports = p1;
+              fisheries = f1;
+            } else {
+              // Estrategia 2 (costas muy ajustadas como desierto6): puertos obligatorios primero y caladeros "V" en los huecos libres
+              const p2 = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, portOpts);
+              const f2 = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, p2, fisheryAllowedIds, fisheryOpts);
+              ports = p2;
+              fisheries = f2;
+            }
+          }
+        } else if (expectedPorts === 0 && wantFisheries) {
+          fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, [], fisheryAllowedIds, fisheryOpts);
         }
 
         // 3. Verificación de déficit de puertos
@@ -2824,7 +3420,7 @@
       let portsSvg = '';
       const PORT_ICONS = { generic: '⚓', wood: '🌲', brick: '🧱', sheep: '🐑', wheat: '🌾', ore: '⛰️' };
       ports.forEach(p => {
-        const dist = 34;
+        const dist = typeof p.badgeDist === 'number' ? p.badgeDist : 34;
         const bx = p.x + p.outX * dist, by = p.y + p.outY * dist;
         const fillColor = p.type === 'generic' ? '#C0912E' : HEX_FILL_HEX[p.type];
         const isPortMatch = !hl
@@ -3650,6 +4246,7 @@
           renderFamilySeg();
           renderPlayerCountSeg();
           renderFishermenSeg();
+          renderPortPlacementSeg();
           renderCkModule();
           renderVariantsModule();
           doGenerate();
@@ -3675,6 +4272,7 @@
           renderFamilySeg();
           renderPlayerCountSeg();
           renderFishermenSeg();
+          renderPortPlacementSeg();
           renderCkModule();
           renderVariantsModule();
           doGenerate();
@@ -3723,6 +4321,56 @@
       });
     }
 
+    function renderPortPlacementSeg() {
+      const container = document.getElementById('portPlacementContainer');
+      const el = document.getElementById('portPlacementSeg');
+      const hint = document.getElementById('portPlacementHint');
+      if (!el) return;
+
+      const tpl = BOARD_TEMPLATES[currentTemplateId()];
+      const expectedPorts = Object.values((tpl && tpl.ports) || {}).reduce((a, b) => a + b, 0);
+      if (container) container.style.display = expectedPorts > 0 ? 'block' : 'none';
+      if (expectedPorts === 0) return;
+
+      const hasOfficial = !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
+      const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
+      const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
+
+      el.innerHTML = `
+        <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco'}">📜 Oficial</button>
+        <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior">🎲 Aleatorios (Patrones)</button>
+      `;
+
+      if (hint) {
+        if (isFreeNewWorld) {
+          hint.textContent = 'Reglamento 6.ª ed. (Un Nuevo Mundo): archipiélago libre, siempre coloca puertos aleatorios con ≥1 arista de separación.';
+        } else if (mode === 'official' && hasOfficial) {
+          hint.textContent = 'Posiciones exactas del reglamento oficial 6.ª ed. · Puedes mezclar o fijar los tipos 2:1 / 3:1 en Restricciones avanzadas.';
+        } else if (mode === 'official') {
+          hint.textContent = 'Posiciones fijas estándar del marco (sin desplazamiento aleatorio entre semillas).';
+        } else if (tpl && tpl.portPattern) {
+          const styleDesc = {
+            per_island: 'reparto proporcional por isla + separación ≥1 arista',
+            outer_frame: 'preferencia de costa exterior + separación 1–3 aristas',
+            perimeter: 'perímetro costero con espaciado orgánico de 1–3 aristas',
+            any_coast: 'cualquier costa válida con separación ≥1 arista'
+          }[tpl.portPattern.style] || 'patrones costeros oficiales';
+          const outerExtra = tpl.portPattern.preferOuterFrame ? ' (priorizando marco exterior)' : '';
+          hint.textContent = `Ubicaciones aleatorias por semilla: ${styleDesc}${outerExtra}.`;
+        } else {
+          hint.textContent = 'Ubicaciones rotadas aleatoriamente en cada semilla respetando separación mínima.';
+        }
+      }
+
+      el.querySelectorAll('button:not([disabled])').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.currentPortPlacementMode = btn.dataset.pm;
+          renderPortPlacementSeg();
+          doGenerate();
+        });
+      });
+    }
+
     function renderPlayerCountSeg() {
       const fam = FAMILIES[appState.currentFamilyIdx];
       const el = document.getElementById('playerCountSeg');
@@ -3736,7 +4384,7 @@
         <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>5–6 jugadores</button>
       `;
       el.querySelectorAll('button:not([disabled])').forEach(btn => {
-        btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderVariantsModule(); doGenerate(); });
+        btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); doGenerate(); });
       });
 
       const noteBox = document.getElementById('scenarioNote');
@@ -3811,6 +4459,7 @@
         noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
         pipBalance: document.getElementById('optPipBalance').checked,
         randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
+        portPlacementMode: appState.currentPortPlacementMode || 'official',
         citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
         entreAmigos: checked('optEntreAmigos'),
         harbormaster: !isEP && checked('optHarbormaster'),
@@ -4028,7 +4677,10 @@
       const fogStackLine = board.template.fogStackNote
         ? `<br><span style="font-size:11px;color:var(--ink-soft)">🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</span>`
         : '';
-      const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos`;
+      const portModeSuffix = board.ports && board.ports._isOfficialLayout
+        ? ' (oficiales)'
+        : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : '');
+      const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
       document.getElementById('statsBox').innerHTML =
         `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(seed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;
 
@@ -5519,6 +6171,7 @@
         renderFamilySeg();
         renderPlayerCountSeg();
         renderFishermenSeg();
+        renderPortPlacementSeg();
         renderCkModule();
         renderVariantsModule();
         setupInteractiveControls();
