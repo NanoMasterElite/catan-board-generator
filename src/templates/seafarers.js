@@ -446,8 +446,8 @@ export const SEAFARERS_TEMPLATES = {
       '. . . F . M M',
       'M M . F . M',
       '. M M . F . .',
-      'M M . F F .',
-      'M . F F .'
+      '. M M . F F',
+      '. M . F F'
     ],
     regionGroups2: [
       { region: 'main', resourceCounts: { wood: 4, sheep: 4, wheat: 2, brick: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 2, 10: 1, 11: 2, 12: 1 } }
@@ -459,9 +459,9 @@ export const SEAFARERS_TEMPLATES = {
       { r: 0, c: 4, dir: 'E',  type: 'sheep' },
       { r: 2, c: 6, dir: 'NE', type: 'wheat' },
       { r: 3, c: 5, dir: 'E',  type: 'generic' },
-      { r: 5, c: 1, dir: 'SE', type: 'brick' },
-      { r: 6, c: 0, dir: 'W',  type: 'generic' },
-      { r: 5, c: 0, dir: 'NW', type: 'wood' },
+      { r: 5, c: 2, dir: 'SE', type: 'brick' },
+      { r: 6, c: 1, dir: 'W',  type: 'generic' },
+      { r: 4, c: 1, dir: 'SW', type: 'wood' },
       { r: 3, c: 0, dir: 'SW', type: 'ore' }
     ],
     ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }

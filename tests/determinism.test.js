@@ -15,9 +15,9 @@ const assert = require('assert');
 const { performance } = require('perf_hooks');
 
 const ROOT = path.resolve(__dirname, '..');
-const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v5.1.js'), 'utf8');
+const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v6.js'), 'utf8');
 
-const EXPECTED_VERSION = '57';
+const EXPECTED_VERSION = '58';
 
 const BALANCED = {
   noSameAdjacent: true,
@@ -31,52 +31,52 @@ const BALANCED = {
 
 // Cobertura completa: las 43 plantillas oficiales + 3 variantes clave de modo (piezas barajadas, puertos aleatorios, pescadores)
 const GOLDEN_CASES = [
-  { id: 'base', opts: { ...BALANCED }, seed: 'CATAN-57-BASE', hash: '7c27ff5178b70153' },
-  { id: 'extension56', opts: { ...BALANCED }, seed: 'CATAN-57-EXTENSIO', hash: 'c4a5b2674e67af59' },
-  { id: 'rumboNuevasOrillas3', opts: { ...BALANCED }, seed: 'CATAN-57-RUMBONUE', hash: '068501a29730584e' },
-  { id: 'rumboNuevasOrillas4', opts: { ...BALANCED }, seed: 'CATAN-57-RUMBONUE', hash: 'fc3b5a94b36ac338' },
-  { id: 'rumboNuevasOrillas6', opts: { ...BALANCED }, seed: 'CATAN-57-RUMBONUE', hash: '421c8860e3efb2c5' },
-  { id: 'tresIslas', opts: { ...BALANCED }, seed: 'CATAN-57-TRESISLA', hash: '376b53a32d48f333' },
-  { id: 'cuatroIslas', opts: { ...BALANCED }, seed: 'CATAN-57-CUATROIS', hash: '6df8b43b17c265ca' },
-  { id: 'seisIslas', opts: { ...BALANCED }, seed: 'CATAN-57-SEISISLA', hash: '3f1cd8955d1237a8' },
-  { id: 'oceania3', opts: { ...BALANCED }, seed: 'CATAN-57-OCEANIA3', hash: '861d46ed82fa456c' },
-  { id: 'oceania4', opts: { ...BALANCED }, seed: 'CATAN-57-OCEANIA4', hash: '6c06006ccb91968c' },
-  { id: 'oceania6', opts: { ...BALANCED }, seed: 'CATAN-57-OCEANIA6', hash: 'b6346a2b658b2853' },
-  { id: 'desierto3', opts: { ...BALANCED }, seed: 'CATAN-57-DESIERTO', hash: '11ade0011b160345' },
-  { id: 'desierto4', opts: { ...BALANCED }, seed: 'CATAN-57-DESIERTO', hash: 'd3a8159acc99ff80' },
-  { id: 'desierto6', opts: { ...BALANCED }, seed: 'CATAN-57-DESIERTO', hash: 'c308e96d6fa2b16c' },
-  { id: 'puebloPerdido4', opts: { ...BALANCED }, seed: 'CATAN-57-PUEBLOPE', hash: '25167b0bf8886d95' },
-  { id: 'puebloPerdido6', opts: { ...BALANCED }, seed: 'CATAN-57-PUEBLOPE', hash: 'aaea38bc5b655853' },
-  { id: 'telasCatan4', opts: { ...BALANCED }, seed: 'CATAN-57-TELASCAT', hash: 'ada59833fdd69744' },
-  { id: 'telasCatan6', opts: { ...BALANCED }, seed: 'CATAN-57-TELASCAT', hash: '35d008ce7e75b3c2' },
-  { id: 'islasPiratas4', opts: { ...BALANCED }, seed: 'CATAN-57-ISLASPIR', hash: '38db93ba64e3c209' },
-  { id: 'islasPiratas6', opts: { ...BALANCED }, seed: 'CATAN-57-ISLASPIR', hash: 'fe250e034a05d822' },
-  { id: 'maravillas4', opts: { ...BALANCED }, seed: 'CATAN-57-MARAVILL', hash: '0f76cf1916ffa5f7' },
-  { id: 'maravillas6', opts: { ...BALANCED }, seed: 'CATAN-57-MARAVILL', hash: '96e3d81fb26895ea' },
-  { id: 'unNuevoMundo4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-57-UNNUEVOM', hash: 'b98af2b2281aeafc' },
-  { id: 'unNuevoMundo6', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-57-UNNUEVOM', hash: 'f23a6b74febb4f99' },
-  { id: 'pescadores4', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-57-PESCADOR', hash: '04222c3929effba3' },
-  { id: 'pescadores6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-57-PESCADOR', hash: 'fe86464666d79d2d' },
-  { id: 'riosCatan4', opts: { ...BALANCED }, seed: 'CATAN-57-RIOSCATA', hash: 'f9d94c98b812da46' },
-  { id: 'riosCatan6', opts: { ...BALANCED }, seed: 'CATAN-57-RIOSCATA', hash: 'bc639e603a9e11e0' },
-  { id: 'caravanas4', opts: { ...BALANCED }, seed: 'CATAN-57-CARAVANA', hash: '9ef8a283e91dc685' },
-  { id: 'caravanas6', opts: { ...BALANCED }, seed: 'CATAN-57-CARAVANA', hash: '0fdca885bdc33bf2' },
-  { id: 'ataqueBarbaros4', opts: { ...BALANCED }, seed: 'CATAN-57-ATAQUEBA', hash: '7eb8d6b03a4c755c' },
-  { id: 'ataqueBarbaros6', opts: { ...BALANCED }, seed: 'CATAN-57-ATAQUEBA', hash: '8859c005a59716fb' },
-  { id: 'mercaderesBarbaros4', opts: { ...BALANCED }, seed: 'CATAN-57-MERCADER', hash: '9fd900a35b8dd37c' },
-  { id: 'mercaderesBarbaros6', opts: { ...BALANCED }, seed: 'CATAN-57-MERCADER', hash: '9605af83144c88a2' },
-  { id: 'epLandHo4', opts: { ...BALANCED }, seed: 'CATAN-57-EPLANDHO', hash: '5954bb86d7df5345' },
-  { id: 'epPirateLairs4', opts: { ...BALANCED }, seed: 'CATAN-57-EPPIRATE', hash: '2795e4df8d613b82' },
-  { id: 'epPirateLairs6', opts: { ...BALANCED }, seed: 'CATAN-57-EPPIRATE', hash: 'f8481317a846a0d0' },
-  { id: 'epFish4', opts: { ...BALANCED }, seed: 'CATAN-57-EPFISH4', hash: '566a22fac9b3b5fd' },
-  { id: 'epFish6', opts: { ...BALANCED }, seed: 'CATAN-57-EPFISH6', hash: '25e62bc6b210120f' },
-  { id: 'epSpices4', opts: { ...BALANCED }, seed: 'CATAN-57-EPSPICES', hash: 'b1010c61fc38a6f8' },
-  { id: 'epSpices6', opts: { ...BALANCED }, seed: 'CATAN-57-EPSPICES', hash: '6c3956f1789c1c39' },
-  { id: 'epFull4', opts: { ...BALANCED }, seed: 'CATAN-57-EPFULL4', hash: '9ee6e6c038b8855b' },
-  { id: 'epFull6', opts: { ...BALANCED }, seed: 'CATAN-57-EPFULL6', hash: 'a7227e99d3d85b55' },
-  { id: 'base', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-57-BASE-SHUF', hash: '975c28128b0ed47d' },
-  { id: 'rumboNuevasOrillas4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-57-RUMB-RND', hash: 'fdc788081243b23f' },
-  { id: 'desierto6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-57-DES6-FISH', hash: 'bbf679323e1aa721' }
+  { id: 'base', opts: { ...BALANCED }, seed: 'CATAN-58-BASE', hash: '09fc777ee5eeac52' },
+  { id: 'extension56', opts: { ...BALANCED }, seed: 'CATAN-58-EXTENSIO', hash: '4955cd022b0dea13' },
+  { id: 'rumboNuevasOrillas3', opts: { ...BALANCED }, seed: 'CATAN-58-RUMBONUE', hash: 'b39c071e6fca93fa' },
+  { id: 'rumboNuevasOrillas4', opts: { ...BALANCED }, seed: 'CATAN-58-RUMBONUE', hash: '90e44bb90f655d4a' },
+  { id: 'rumboNuevasOrillas6', opts: { ...BALANCED }, seed: 'CATAN-58-RUMBONUE', hash: '2b15f3e48e000399' },
+  { id: 'tresIslas', opts: { ...BALANCED }, seed: 'CATAN-58-TRESISLA', hash: 'a8a9326293a79e4f' },
+  { id: 'cuatroIslas', opts: { ...BALANCED }, seed: 'CATAN-58-CUATROIS', hash: 'dcbcc03210d39975' },
+  { id: 'seisIslas', opts: { ...BALANCED }, seed: 'CATAN-58-SEISISLA', hash: '898d9f78778828e1' },
+  { id: 'oceania3', opts: { ...BALANCED }, seed: 'CATAN-58-OCEANIA3', hash: '8c05dceb9d184f6e' },
+  { id: 'oceania4', opts: { ...BALANCED }, seed: 'CATAN-58-OCEANIA4', hash: '2ea3449b113b9223' },
+  { id: 'oceania6', opts: { ...BALANCED }, seed: 'CATAN-58-OCEANIA6', hash: '41ca74c2c0a28442' },
+  { id: 'desierto3', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: '6e198a03e895a8bd' },
+  { id: 'desierto4', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: '258bb394442ce601' },
+  { id: 'desierto6', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: 'f2a08bd8734fd8c9' },
+  { id: 'puebloPerdido4', opts: { ...BALANCED }, seed: 'CATAN-58-PUEBLOPE', hash: 'b6b4b50a17673e92' },
+  { id: 'puebloPerdido6', opts: { ...BALANCED }, seed: 'CATAN-58-PUEBLOPE', hash: '590bbf2cbbf9b212' },
+  { id: 'telasCatan4', opts: { ...BALANCED }, seed: 'CATAN-58-TELASCAT', hash: '10898b9d772b8dc6' },
+  { id: 'telasCatan6', opts: { ...BALANCED }, seed: 'CATAN-58-TELASCAT', hash: 'b2f81fe3a723cb65' },
+  { id: 'islasPiratas4', opts: { ...BALANCED }, seed: 'CATAN-58-ISLASPIR', hash: 'd67979490aee9aed' },
+  { id: 'islasPiratas6', opts: { ...BALANCED }, seed: 'CATAN-58-ISLASPIR', hash: 'b86c58c53670837b' },
+  { id: 'maravillas4', opts: { ...BALANCED }, seed: 'CATAN-58-MARAVILL', hash: 'c98fea49bf46b1c3' },
+  { id: 'maravillas6', opts: { ...BALANCED }, seed: 'CATAN-58-MARAVILL', hash: 'cd813ff5701dbc7f' },
+  { id: 'unNuevoMundo4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-UNNUEVOM', hash: '0e15d6ffe04de0df' },
+  { id: 'unNuevoMundo6', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-UNNUEVOM', hash: 'd3ddb08887e46d73' },
+  { id: 'pescadores4', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-PESCADOR', hash: '1571ee89011735ef' },
+  { id: 'pescadores6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-PESCADOR', hash: '612029a32170dcec' },
+  { id: 'riosCatan4', opts: { ...BALANCED }, seed: 'CATAN-58-RIOSCATA', hash: 'fb561ed137683cd4' },
+  { id: 'riosCatan6', opts: { ...BALANCED }, seed: 'CATAN-58-RIOSCATA', hash: '21a84a380e0e8f41' },
+  { id: 'caravanas4', opts: { ...BALANCED }, seed: 'CATAN-58-CARAVANA', hash: '4346fac1f49363b3' },
+  { id: 'caravanas6', opts: { ...BALANCED }, seed: 'CATAN-58-CARAVANA', hash: 'fd9808a74aff2c42' },
+  { id: 'ataqueBarbaros4', opts: { ...BALANCED }, seed: 'CATAN-58-ATAQUEBA', hash: '77b236f5d5637440' },
+  { id: 'ataqueBarbaros6', opts: { ...BALANCED }, seed: 'CATAN-58-ATAQUEBA', hash: 'db771ccf873b2348' },
+  { id: 'mercaderesBarbaros4', opts: { ...BALANCED }, seed: 'CATAN-58-MERCADER', hash: '77e079f46983a2b5' },
+  { id: 'mercaderesBarbaros6', opts: { ...BALANCED }, seed: 'CATAN-58-MERCADER', hash: '3a5b37eb9e285bfc' },
+  { id: 'epLandHo4', opts: { ...BALANCED }, seed: 'CATAN-58-EPLANDHO', hash: 'cbd3178050732552' },
+  { id: 'epPirateLairs4', opts: { ...BALANCED }, seed: 'CATAN-58-EPPIRATE', hash: '64c3c4954907d55f' },
+  { id: 'epPirateLairs6', opts: { ...BALANCED }, seed: 'CATAN-58-EPPIRATE', hash: 'c9f0263060a8920e' },
+  { id: 'epFish4', opts: { ...BALANCED }, seed: 'CATAN-58-EPFISH4', hash: '36e439009f5b0134' },
+  { id: 'epFish6', opts: { ...BALANCED }, seed: 'CATAN-58-EPFISH6', hash: '097c3fe127593061' },
+  { id: 'epSpices4', opts: { ...BALANCED }, seed: 'CATAN-58-EPSPICES', hash: 'e87fa29ad07d540e' },
+  { id: 'epSpices6', opts: { ...BALANCED }, seed: 'CATAN-58-EPSPICES', hash: 'ea1af4f09e790251' },
+  { id: 'epFull4', opts: { ...BALANCED }, seed: 'CATAN-58-EPFULL4', hash: '58693ea27a436089' },
+  { id: 'epFull6', opts: { ...BALANCED }, seed: 'CATAN-58-EPFULL6', hash: '0b51844cc0d7fdd6' },
+  { id: 'base', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-BASE-SHUF', hash: '527fe25882440670' },
+  { id: 'rumboNuevasOrillas4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-RUMB-RND', hash: '7ae6cc0f35a2974e' },
+  { id: 'desierto6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-DES6-FISH', hash: '1c4e00bb4f2e38fe' }
 ];
 
 // Mock DOM ligero para probar también restoreBoardSnapshot sin dependencias externas
@@ -151,7 +151,7 @@ let modified = code
   .replace('function roundPt(', 'globalThis.roundPt = function(');
 
 const initIdx = modified.indexOf('(async function init() {');
-if (initIdx === -1) throw new Error('No se encontró init() en main_monolith_v5.1.js');
+if (initIdx === -1) throw new Error('No se encontró init() en main_monolith_v6.js');
 vm.runInContext(modified.slice(0, initIdx), sandbox);
 
 function boardHash(board) {
@@ -211,25 +211,25 @@ const sampleOpts = {
   portPlacementMode: 'random',
   fishermenMode: 'fisheries_only'
 };
-const encoded = sandbox.encodeShareSeed('CATAN-57-TEST', 'desierto6', sampleOpts);
+const encoded = sandbox.encodeShareSeed('CATAN-58-TEST', 'desierto6', sampleOpts);
 assert.strictEqual(sandbox.encodeShareSeed(encoded, 'desierto6', sampleOpts), encoded, 'encodeShareSeed debe ser idempotente');
-assert.strictEqual(sandbox.extractBaseSeed(encoded), 'CATAN-57-TEST');
-assert.strictEqual(sandbox.parseSeedVersion(encoded), '57');
+assert.strictEqual(sandbox.extractBaseSeed(encoded), 'CATAN-58-TEST');
+assert.strictEqual(sandbox.parseSeedVersion(encoded), '58');
 
 const decoded = sandbox.decodeShareSeed(encoded);
 assert.strictEqual(decoded.isShareCode, true);
-assert.strictEqual(decoded.baseSeed, 'CATAN-57-TEST');
+assert.strictEqual(decoded.baseSeed, 'CATAN-58-TEST');
 assert.strictEqual(decoded.templateId, 'desierto6');
 assert.deepStrictEqual({ ...decoded.opts }, sampleOpts);
 
 // Enlaces #seed=... y #t=...&o=...&s=...
 const fromUrlSeed = sandbox.decodeShareSeed(`https://ejemplo.local/catan.html#seed=${encodeURIComponent(encoded)}`);
 assert.strictEqual(fromUrlSeed.templateId, 'desierto6');
-assert.strictEqual(fromUrlSeed.baseSeed, 'CATAN-57-TEST');
+assert.strictEqual(fromUrlSeed.baseSeed, 'CATAN-58-TEST');
 assert.deepStrictEqual({ ...fromUrlSeed.opts }, sampleOpts);
 
 const maskPart = encoded.split(':')[2];
-const fromUrlParams = sandbox.decodeShareSeed(`#t=desierto6&o=${maskPart}&s=CATAN-57-TEST`);
+const fromUrlParams = sandbox.decodeShareSeed(`#t=desierto6&o=${maskPart}&s=CATAN-58-TEST`);
 assert.strictEqual(fromUrlParams.templateId, 'desierto6');
 assert.deepStrictEqual({ ...fromUrlParams.opts }, sampleOpts);
 
@@ -241,14 +241,14 @@ assert.strictEqual(legacy.templateId, null);
 assert.strictEqual(sandbox.parseSeedVersion('CATAN-53-ABCD'), '53');
 
 // Misma huella al regenerar desde shareSeed vs baseSeed
-const hBase = boardHash(sandbox.generateBoard('desierto6', { ...BALANCED, fishermenMode: 'full' }, 'CATAN-57-DES6-FISH'));
-const shareDes6 = sandbox.encodeShareSeed('CATAN-57-DES6-FISH', 'desierto6', { ...BALANCED, fishermenMode: 'full' });
+const hBase = boardHash(sandbox.generateBoard('desierto6', { ...BALANCED, fishermenMode: 'full' }, 'CATAN-58-DES6-FISH'));
+const shareDes6 = sandbox.encodeShareSeed('CATAN-58-DES6-FISH', 'desierto6', { ...BALANCED, fishermenMode: 'full' });
 const decDes6 = sandbox.decodeShareSeed(shareDes6);
 const hShare = boardHash(sandbox.generateBoard(decDes6.templateId, decDes6.opts, decDes6.baseSeed));
 assert.strictEqual(hShare, hBase, 'La semilla compartible debe reproducir exactamente el mismo tablero');
 console.log('✅ Semillas autocontenidas, enlaces #hash y compatibilidad heredada verificados.');
 
-// 3. Restauración de snapshots v53 en motor v57 (no debe descartar res/num ni perder portPlacementMode)
+// 3. Restauración de snapshots v53 en motor v58 (no debe descartar res/num ni perder portPlacementMode)
 const baseBoard = sandbox.generateBoard('rumboNuevasOrillas4', { ...BALANCED, portPlacementMode: 'random' }, 'CATAN-53-OLD1');
 const customRes = [...baseBoard.resourceAssignment];
 const customNum = [...baseBoard.numberAssignment];
@@ -272,10 +272,15 @@ assert.strictEqual(sandbox.appState.currentPortPlacementMode, 'random', 'restore
 assert.deepStrictEqual([...sandbox.appState.currentBoard.resourceAssignment], customRes, 'restoreBoardSnapshot debe conservar res exacto de snapshots v53');
 assert.deepStrictEqual([...sandbox.appState.currentBoard.numberAssignment], customNum, 'restoreBoardSnapshot debe conservar num exacto de snapshots v53');
 assert.strictEqual(sandbox.appState.currentBoard.robberHexId, firstLandIdx, 'restoreBoardSnapshot debe conservar robberHexId');
-assert.ok(toastMessages.some(m => m.includes('53') && m.includes('57')), 'Debe avisar sobre la diferencia de versión 53 → 57');
-console.log('✅ Restauración de snapshots v53 → v57 (incluyendo portPlacementMode y terrenos/números exactos) verificada.');
+assert.ok(toastMessages.some(m => m.includes('53') && m.includes('58')), 'Debe avisar sobre la diferencia de versión 53 → 58');
+console.log('✅ Restauración de snapshots v53 → v58 (incluyendo portPlacementMode y terrenos/números exactos) verificada.');
 
-// 4. Integridad del marco físico, puertos impresos Base/M&B y pirata en el marco en las 43 plantillas
+// 4. Integridad del marco físico (conteo exacto de piezas), puertos impresos Base/M&B y pirata en el marco en las 43 plantillas
+const EXPECTED_FRAME_PIECES = {
+  'island:19': 6, 'island:30': 10, 'island:37': 12,
+  'seafarers:35': 10, 'seafarers:42': 10, 'seafarers:49': 12, 'seafarers:56': 12, 'seafarers:63': 14,
+  'ep:51': 10, 'ep:58': 12, 'ep:65': 12, 'ep:72': 13, 'ep:79': 16, 'ep:88': 16, 'ep:97': 16
+};
 let frameCount = 0;
 let pirateFrameChecked = 0;
 for (const [id, tpl] of Object.entries(sandbox.BOARD_TEMPLATES)) {
@@ -283,7 +288,8 @@ for (const [id, tpl] of Object.entries(sandbox.BOARD_TEMPLATES)) {
   const frame = sandbox.computeBoardFrame(b.hexes, b.template);
   assert.ok(frame && frame.outerVertices.length >= 6, `Marco inválido en ${id}`);
   assert.ok(frame.innerPoints.length >= 18, `Contorno interior inválido en ${id}`);
-  assert.ok(frame.seams.length >= 6, `Faltan uniones de marco en ${id}`);
+  const expectedPieces = EXPECTED_FRAME_PIECES[`${frame.kind}:${b.hexes.length}`];
+  assert.strictEqual(frame.seams.length, expectedPieces, `Conteo de piezas de marco incorrecto en ${id}: esperado=${expectedPieces}, actual=${frame.seams.length}`);
   if (tpl.pirateOnFrame) {
     const pos = sandbox.getFramePiratePos(frame, tpl.pirateOnFrame);
     assert.ok(pos && Number.isFinite(pos.x) && Number.isFinite(pos.y), `Posición pirata en marco inválida en ${id}`);
@@ -299,6 +305,23 @@ for (const [id, tpl] of Object.entries(sandbox.BOARD_TEMPLATES)) {
   frameCount++;
 }
 console.log(`✅ Marcos físicos (${frameCount}/43 plantillas), puertos oficiales Base/M&B (12/12) y pirata en marco (${pirateFrameChecked} escenarios) verificados.`);
+
+// 4b. Regresión Oceanía 3j: alineación de filas 5–6 y 8 puertos oficiales sin choques ni aprietes
+const oc3 = sandbox.generateBoard('oceania3', { ...BALANCED, randomPorts: false }, 'CATAN-58-OCEANIA3');
+const oc3ResAt = (r, c) => {
+  const hx = oc3.hexes.find(h => h._rc && h._rc[0] === r && h._rc[1] === c);
+  assert.ok(hx, `oceania3 debe incluir hex (${r},${c})`);
+  return oc3.resourceAssignment[hx.id];
+};
+assert.strictEqual(oc3ResAt(5, 0), 'water', 'oceania3 (5,0) debe ser mar');
+assert.strictEqual(oc3ResAt(6, 0), 'water', 'oceania3 (6,0) debe ser mar');
+assert.ok(!['water', 'fog'].includes(oc3ResAt(6, 1)), 'oceania3 (6,1) debe ser tierra (isla principal)');
+assert.strictEqual(oc3ResAt(5, 4), 'fog', 'oceania3 (5,4) debe ser niebla');
+assert.strictEqual(oc3ResAt(6, 4), 'fog', 'oceania3 (6,4) debe ser niebla');
+assert.strictEqual(oc3.ports.length, 8, 'oceania3 debe tener 8 puertos oficiales');
+assert.strictEqual(!!oc3.ports._isOfficialLayout, true, 'oceania3 debe usar colocación oficial de puertos');
+assert.ok(oc3.ports.every(p => p.badgeDist === 34), 'oceania3: todos los puertos oficiales deben tener separación completa (34px)');
+console.log('✅ Regresión Oceanía 3j (filas 5–6 y 8 puertos oficiales sin solapamiento) verificada.');
 
 // 5. Integridad física al barajar piezas del marco en Base 3–4j, 5–6j y M&B (puertos impresos inseparables)
 const EXPECTED_BY_PIECE = {

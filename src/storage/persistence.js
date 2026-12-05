@@ -198,7 +198,7 @@ export function gamesSinceBackup() {
 
 export async function exportBackup() {
   const payload = {
-    app: 'Generador CATAN', appVersion: '5.1', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+    app: 'Generador CATAN', appVersion: '6', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });

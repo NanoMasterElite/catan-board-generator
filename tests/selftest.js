@@ -4,7 +4,7 @@ const vm = require('vm');
 const { performance } = require('perf_hooks');
 
 const ROOT = path.resolve(__dirname, '..');
-const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v5.1.js'), 'utf8');
+const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v6.js'), 'utf8');
 
 const sandbox = {
   console,
@@ -32,7 +32,7 @@ modified = modified.replace('function validateTemplates(', 'globalThis.validateT
 
 const initIdx = modified.indexOf('(async function init() {');
 if (initIdx === -1) {
-  throw new Error('No se encontró el bloque init() en main_monolith_v5.1.js');
+  throw new Error('No se encontró el bloque init() en main_monolith_v6.js');
 }
 vm.runInContext(modified.slice(0, initIdx), sandbox);
 

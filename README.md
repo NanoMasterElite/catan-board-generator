@@ -11,7 +11,7 @@ Un generador avanzado, determinista y 100 % offline de mapas para el juego de me
 * **Generación Procedimental Justa (CSP):** Evita concentraciones desbalanceadas de recursos o números rojos (6 y 8) adyacentes con ajustes rápidos (*Oficial / Equilibrado / Caótico*) y restricciones avanzadas personalizables.
 * **43 Plantillas Oficiales 6.ª Ed.:** Marcos hexagonales exactos, metas de Puntos de Victoria dinámicas, caladeros de pesca en muescas "V" de 2 hexágonos, ubicación oficial de puertos o aleatoria por patrones, e islotes/regiones variables.
 * **Renderizado SVG por Capas e Interactivo:** Marco físico del tablero con piezas tipo rompecabezas en las 43 plantillas (costa arenosa en Básico/M&B, mar abierto en Navegantes y pistas de misión en Exploradores y Piratas), zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre fluido 1:1, vista optimizada para móvil, mapa de calor, pips por intersección y resaltado desde la leyenda.
-* **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Cada mapa genera una semilla compartible (ej. `CATAN-57-XXXX:desierto4:3r`) que incluye escenario, jugadores y opciones, con botones para copiar semilla (`📋`) o enlace directo (`🔗 #seed=...`), historial persistente de los últimos 12 mapas generados (`🕘 Mapas recientes`) y compatibilidad con semillas antiguas.
+* **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Cada mapa genera una semilla compartible (ej. `CATAN-58-XXXX:desierto4:3r`) que incluye escenario, jugadores y opciones, con botones para copiar semilla (`📋`) o enlace directo (`🔗 #seed=...`), historial persistente de los últimos 12 mapas generados (`🕘 Mapas recientes`) y compatibilidad con semillas antiguas.
 * **Edición Manual, Atajos y Accesibilidad:** Permite editar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas, atajos rápidos (`G`, `H`, `P`, `E`, `+`/`-`/`0`), foco accesible en modal, roles `tablist` y `:focus-visible`.
 * **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones en `localStorage`, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
 * **Registro de Partidas y Estadísticas:** Persistencia local en `localStorage` con jugadores, grupos, tabla de puntuación con columna de jugador fija (*sticky*), fotos de tablero (*snapshots*), migraciones automáticas y respaldos JSON.
@@ -27,18 +27,18 @@ Construido en **Vanilla JavaScript (ES6+)** sin dependencias externas:
 
 ## 🚀 Cómo usar este proyecto localmente
 
-`Generador CATAN V5.1.html` carga el bundle compilado (`main_monolith_v5.1.js`), por lo que **no requiere Node.js ni servidor** para abrirlo y jugar (funciona 100 % sin conexión; si no hay internet, las tipografías de Google Fonts caen automáticamente a fuentes del sistema):
+`Generador CATAN V6.html` carga el bundle compilado (`main_monolith_v6.js`), por lo que **no requiere Node.js ni servidor** para abrirlo y jugar (funciona 100 % sin conexión; si no hay internet, las tipografías de Google Fonts caen automáticamente a fuentes del sistema):
 
 1. Clona este repositorio o descarga los archivos.
-2. Abre `Generador CATAN V5.1.html` directamente (doble clic por `file://`) en cualquier navegador moderno.
+2. Abre `Generador CATAN V6.html` directamente (doble clic por `file://`) en cualquier navegador moderno.
 3. *(Opcional)*: Abre con `?debug` para ejecutar `validateTemplates()` en consola o `?selftest` para probar las 43 plantillas en el navegador.
 
 ## 🧩 Estructura del Proyecto y Compilación
 
 ```text
 catan-board-generator/
-├── Generador CATAN V5.1.html       # Interfaz principal (ejecutable offline vía file://)
-├── main_monolith_v5.1.js           # Bundle autogenerado desde src/ (no editar a mano)
+├── Generador CATAN V6.html         # Interfaz principal (ejecutable offline vía file://)
+├── main_monolith_v6.js             # Bundle autogenerado desde src/ (no editar a mano)
 ├── CHANGELOG.md                    # Historial detallado de cambios
 ├── src/
 │   ├── config/constants.js         # Reglas, metadatos, colores, PRNG y familias
@@ -74,7 +74,7 @@ catan-board-generator/
 
 Después de editar archivos en `src/`, recompila y verifica con:
 ```bash
-node scripts/build.js               # Recompila main_monolith_v5.1.js
+node scripts/build.js               # Recompila main_monolith_v6.js
 node scripts/build.js --standalone  # Genera dist/Generador_CATAN_Movil_TodoEnUno.html (dist/ está en .gitignore)
 node tests/run_all.js               # Verifica bundle, huellas (43), edición, selftest y columnas
 ```

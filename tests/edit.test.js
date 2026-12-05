@@ -10,7 +10,7 @@ const assert = require('assert');
 const { performance } = require('perf_hooks');
 
 const ROOT = path.resolve(__dirname, '..');
-const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v5.1.js'), 'utf8');
+const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v6.js'), 'utf8');
 
 const elements = new Map();
 function makeEl(id) {

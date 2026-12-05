@@ -211,8 +211,8 @@ export function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef,
       const ax = a.x + a.outX * a.badgeDist, ay = a.y + a.outY * a.badgeDist;
       const bx = b.x + b.outX * b.badgeDist, by = b.y + b.outY * b.badgeDist;
       if (Math.hypot(ax - bx, ay - by) < 35) {
-        a.badgeDist = 24;
-        b.badgeDist = 24;
+        a.badgeDist = 21;
+        b.badgeDist = 21;
       }
     }
   }

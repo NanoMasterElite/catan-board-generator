@@ -2,6 +2,20 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Corrección de Conteo Exacto de Piezas del Marco (6.ª Ed.) y Alineación de Oceanía 3j (v58)
+- **Piezas físicas exactas en los marcos de Navegantes y Exploradores y Piratas (`src/engine/geometry.js`):**
+  - Reemplazadas las fracciones aproximadas de `computeBoardFrame` por el recorrido exacto en aristas sobre el perímetro horario del tablero (`addSeamsByEdgeLengths`), reflejando las piezas reales de cartón de los reglamentos 6.ª ed. (`CN3083`, `CN3084`, `CN3085`, `CN3086`):
+    - **Navegantes:** `35 hex` → **10 piezas** (antes 12), `42 hex` → **10 piezas** (antes 14), `49 hex` → **12 piezas** (antes 14), `56 hex` → **12 piezas** (antes 16), `63 hex` → **14 piezas** (antes 16).
+    - **Exploradores y Piratas:** `51 hex` → **10 piezas** (antes 12), `58/65 hex` → **12 piezas** (antes 14), `72 hex` → **13 piezas**, `79/88/97 hex` → **16 piezas**, manteniendo intactas las piezas de 3 hexágonos donde van las pistas de misión (`Guaridas Piratas`, `Peces` y `Especias`).
+  - Ninguna unión de rompecabezas atraviesa ya los puertos exteriores ni las pistas de misión.
+- **Corrección de *Oceanía (3 jugadores)* (`src/templates/seafarers.js`):**
+  - Corregido el desplazamiento de 1 columna a la izquierda en las filas 5 y 6 de `oceania3` (`'M M . F F .'` → `'. M M . F F'` y `'M . F F .'` → `'. M . F F'`), alineando tanto la isla suroeste como la diagonal continua de niebla con el diagrama oficial (`CN3083` pág. 8).
+  - Reubicados los 3 puertos oficiales inferiores de `oceania3` para acompañar esas dos filas (`wood` de `(5,0) NW` → `(4,1) SW`, `generic` de `(6,0) W` → `(6,1) W` y `brick` de `(5,1) SE` → `(5,2) SE`), eliminando el empalme de puertos en la bahía izquierda (los 8 puertos quedan ahora con separación completa).
+  - Verificadas también `oceania4` (9 puertos) y `oceania6` (11 puertos) contra `CN3083` pág. 9 y `CN3084` pág. 6.
+- **Versionado, renombrado a V6 y pruebas automatizadas (`src/config/constants.js`, `Generador CATAN V6.html`, `main_monolith_v6.js`, `tests/determinism.test.js`):**
+  - Renombrados los archivos principales a `Generador CATAN V6.html` y `main_monolith_v6.js` (y `appVersion: '6'` en respaldos JSON), actualizando `scripts/build.js`, pruebas y documentación.
+  - Subida `GENERATOR_VERSION` a `'58'` al cambiar el layout de `oceania3`, actualizadas las 46 huellas deterministas (43 plantillas) y añadidas verificaciones estrictas de conteo exacto de piezas del marco y de regresión para `oceania3`.
+
 ## [2026-12-05] - Bloque C: Accesibilidad, Historial de Mapas Recientes, Atajos y Panel Ordenado (v57)
 - **Accesibilidad básica (`Generador CATAN V5.1.html`, `src/ui/boardEditor.js`, `src/ui/mapgen.js`, `src/ui/stats.js`):**
   - Foco automático al abrir el modal de edición (`tabindex="-1"`, enfoca el botón activo del terreno y devuelve el foco a `#btnToggleEdit` al cerrar con `Esc` o `✕`).

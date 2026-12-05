@@ -383,27 +383,80 @@ export function computeBoardFrame(hexes, template = {}) {
 
   // Uniones entre piezas físicas del marco (con pestañas de rompecabezas)
   const seams = [];
-  const addSeam = (sideName, t, flip = 1) => {
-    const s = sides[sideName];
-    if (!s || innerPoints.length < 3) return;
-    const pOut = { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
-    const pIn = rayHitPolygon(pOut, -s.nx, -s.ny, innerPoints);
-    if (pIn) seams.push({ pOut, pIn, side: sideName, flip });
-  };
-
   const addSeamFromHexCorner = (r, c, cornerIdx, sideName, flip = 1) => {
     const s = sides[sideName];
     if (!s) return;
     const h = hexes.find(hx => hx._rc && hx._rc[0] === r && hx._rc[1] === c);
     if (!h) return;
     const pIn = hexCorner(h.x, h.y, cornerIdx);
-    // Proyectar perpendicularmente hacia la arista exterior del lado `sideName`
     const plane = planes.find(p => p.name === sideName);
     if (!plane) return;
     const tOut = plane.d - (plane.nx * pIn.x + plane.ny * pIn.y);
     if (tOut <= 4) return;
     const pOut = { x: pIn.x + plane.nx * tOut, y: pIn.y + plane.ny * tOut };
     seams.push({ pOut, pIn, side: sideName, flip });
+  };
+
+  // Coloca uniones exactamente en los vértices del perímetro según los largos reales en aristas
+  // de cada pieza de cartón (Base = 5, ext. 1-hex = 2, tramo 2-hex = 4, tramo/misión 3-hex = 6).
+  const addSeamsByEdgeLengths = (pieceLengths) => {
+    if (innerPoints.length < 6) return;
+    // Orientar `innerPoints` en sentido horario (área con signo > 0 en SVG donde +y apunta abajo)
+    let area2 = 0;
+    for (let i = 0; i < innerPoints.length; i++) {
+      const a = innerPoints[i], b = innerPoints[(i + 1) % innerPoints.length];
+      area2 += (a.x * b.y - b.x * a.y);
+    }
+    const cw = area2 >= 0 ? innerPoints.slice() : innerPoints.slice().reverse();
+    const perim = cw.length;
+    const totalLen = pieceLengths.reduce((acc, v) => acc + v, 0);
+    if (totalLen !== perim) return;
+
+    // Ancla exacta: pico superior (mínima y) del hexágono (0, 0)
+    const h0 = hexes.find(hx => hx._rc && hx._rc[0] === 0 && hx._rc[1] === 0) || hexes[0];
+    const peak0 = hexCorners(h0).reduce((best, p) => (p.y < best.y ? p : best));
+    const peakKey = roundPt(peak0);
+    const startIdx = cw.findIndex(p => roundPt(p) === peakKey);
+    if (startIdx === -1) return;
+
+    let cursor = 0;
+    for (let i = 0; i < pieceLengths.length; i++) {
+      const vIdx = (startIdx + cursor) % perim;
+      const pPrev = cw[(vIdx - 1 + perim) % perim];
+      const pIn = cw[vIdx];
+      const pNext = cw[(vIdx + 1) % perim];
+
+      // Normal exterior promediada de las dos aristas incidentes (en polígono horario, normal exterior = (dy, -dx))
+      const e1x = pIn.x - pPrev.x, e1y = pIn.y - pPrev.y;
+      const e2x = pNext.x - pIn.x, e2y = pNext.y - pIn.y;
+      const l1 = Math.hypot(e1x, e1y) || 1;
+      const l2 = Math.hypot(e2x, e2y) || 1;
+      let ox = (e1y / l1) + (e2y / l2);
+      let oy = (-e1x / l1) + (-e2x / l2);
+      const ol = Math.hypot(ox, oy) || 1;
+      ox /= ol; oy /= ol;
+
+      // Elegir la cara exterior más alineada y proyectar perpendicularmente (o usar rayo si cae fuera del tramo)
+      let bestPlane = planes[0], bestDot = -Infinity;
+      for (const pl of planes) {
+        const d = ox * pl.nx + oy * pl.ny;
+        if (d > bestDot) { bestDot = d; bestPlane = pl; }
+      }
+      const side = sides[bestPlane.name];
+      const tOut = bestPlane.d - (bestPlane.nx * pIn.x + bestPlane.ny * pIn.y);
+      let pOut = { x: pIn.x + bestPlane.nx * tOut, y: pIn.y + bestPlane.ny * tOut };
+      if (side) {
+        const sx = side.b.x - side.a.x, sy = side.b.y - side.a.y;
+        const sl2 = sx * sx + sy * sy || 1;
+        const proj = ((pOut.x - side.a.x) * sx + (pOut.y - side.a.y) * sy) / sl2;
+        if (proj < 0.01 || proj > 0.99) {
+          const hit = rayHitPolygon(pIn, ox, oy, outerVertices);
+          if (hit) pOut = hit;
+        }
+      }
+      seams.push({ pOut, pIn, side: bestPlane.name, flip: i % 2 === 0 ? 1 : -1 });
+      cursor += pieceLengths[i];
+    }
   };
 
   if (kind === 'island') {
@@ -444,44 +497,37 @@ export function computeBoardFrame(hexes, template = {}) {
       addSeamFromHexCorner(1, 0, 4, 'NW', -1);
     }
   } else if (kind === 'seafarers') {
-    // Marco de Navegantes (Base volteado + piezas rectas de Navegantes y 5–6j)
-    const topLenHex = Math.max(4, Math.round(sides.N.len / HEX_WIDTH));
-    const horizFracs = topLenHex <= 4
-      ? [0.16, 0.50, 0.84]
-      : topLenHex <= 5
-        ? [0.14, 0.42, 0.70, 0.88]
-        : topLenHex <= 6
-          ? [0.12, 0.36, 0.64, 0.88]
-          : [0.10, 0.30, 0.50, 0.70, 0.90];
-    horizFracs.forEach((t, i) => {
-      addSeam('N', t, i % 2 === 0 ? 1 : -1);
-      addSeam('S', 1 - t, i % 2 === 0 ? -1 : 1);
-    });
-    // Uniones en los extremos Oeste y Este (desplazadas levemente para dejar libre la bahía central del pirata)
-    addSeam('E', 0.72, 1);
-    addSeam('W', 0.72, -1);
-    addSeam('NE', 0.50, 1);
-    addSeam('SE', 0.50, -1);
-    addSeam('SW', 0.50, 1);
-    addSeam('NW', 0.50, -1);
+    // Conteo exacto de piezas físicas de Navegantes 6.ª ed. (CN3083 + CN3084):
+    // 6 piezas Base volteadas (5 aristas c/u) + piezas rectas de 1 hex (2 aristas) y 2 hex (4 aristas)
+    const perim = innerPoints.length;
+    const SF_PIECES_BY_PERIM = {
+      42: [2, 5, 5, 4, 5, 2, 5, 5, 4, 5],                   // 35 hex: 10 piezas (6 Base + 2×1-hex + 2×2-hex)
+      46: [4, 5, 5, 4, 5, 4, 5, 5, 4, 5],                   // 42 hex: 10 piezas (6 Base + 4×2-hex)
+      50: [2, 4, 5, 5, 4, 5, 2, 4, 5, 5, 4, 5],             // 49 hex: 12 piezas (6 Base + 2×1-hex + 4×2-hex)
+      54: [4, 4, 5, 5, 4, 5, 4, 4, 5, 5, 4, 5],             // 56 hex: 12 piezas (6 Base + 6×2-hex)
+      58: [4, 2, 4, 5, 5, 4, 5, 4, 2, 4, 5, 5, 4, 5]        // 63 hex: 14 piezas (6 Base + 2×1-hex + 6×2-hex)
+    };
+    const seq = SF_PIECES_BY_PERIM[perim];
+    if (seq) addSeamsByEdgeLengths(seq);
   } else if (kind === 'ep') {
-    // Marco de Exploradores y Piratas (piezas rectas + extremos oeste/este + pistas de misión)
-    const topLenHex = Math.max(6, Math.round(sides.N.len / HEX_WIDTH));
-    const hasLairs = Array.isArray(template.missions) && template.missions.includes('lairs');
-    const nSegs = Math.max(3, Math.round(topLenHex / 2.2));
-    if (hasLairs) {
-      // Deja intacta la pieza de 3 hex de la pista Guaridas Piratas (t = 0.55..0.96)
-      [0.16, 0.36, 0.54, 0.96].forEach((t, i) => addSeam('N', t, i % 2 === 0 ? 1 : -1));
-    } else {
-      for (let i = 1; i < nSegs; i++) addSeam('N', i / nSegs, i % 2 === 0 ? 1 : -1);
-    }
-    for (let i = 1; i < nSegs; i++) {
-      addSeam('S', i / nSegs, i % 2 === 0 ? -1 : 1);
-    }
-    ['NE', 'SE', 'SW', 'NW'].forEach((s, i) => {
-      addSeam(s, 0.14, i % 2 === 0 ? 1 : -1);
-      addSeam(s, 0.86, i % 2 === 0 ? -1 : 1);
-    });
+    // Conteo exacto de piezas físicas de Exploradores y Piratas 6.ª ed. (CN3085 + CN3086):
+    // 6 piezas Base (5 aristas) + piezas E&P (3-hex=6, 2-hex=4, 1-hex=2, puntas E/O=4) + 4 ext. 5–6j en 9 filas
+    const perim = innerPoints.length;
+    const is56 = template.playerCount === '6';
+    const EP_PIECES = is56
+      ? {
+          62: [2, 6, 5, 2, 5, 4, 5, 2, 2, 6, 5, 2, 5, 4, 5, 2],       // 79 hex (Guaridas 5–6j): 16 piezas
+          66: [4, 6, 5, 2, 5, 4, 5, 2, 4, 6, 5, 2, 5, 4, 5, 2],       // 88 hex (Peces/Especias 5–6j): 16 piezas
+          70: [6, 4, 2, 6, 6, 4, 6, 5, 6, 4, 2, 5, 2, 5, 2, 5]        // 97 hex (E&P completo 5–6j): 16 piezas (3 pistas de 3 hex intactas)
+        }
+      : {
+          50: [6, 5, 5, 4, 5, 6, 5, 5, 4, 5],                         // 51 hex (¡Tierra a la Vista!): 10 piezas
+          54: [2, 6, 5, 5, 4, 5, 2, 6, 5, 5, 4, 5],                   // 58 hex (Guaridas / Peces 2–4j): 12 piezas
+          58: [4, 6, 5, 5, 4, 5, 4, 6, 5, 5, 4, 5],                   // 65 hex (Especias 2–4j): 12 piezas
+          62: [2, 4, 4, 6, 6, 4, 6, 5, 6, 4, 5, 5, 5]                 // 72 hex (E&P completo 2–4j): 13 piezas (3 pistas de 3 hex intactas)
+        };
+    const seq = EP_PIECES[perim];
+    if (seq) addSeamsByEdgeLengths(seq);
   }
 
   return {

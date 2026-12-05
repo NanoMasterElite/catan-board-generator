@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * Bundler sin dependencias para Generador CATAN.
- * Compila los módulos ES de `src/` en `main_monolith_v5.1.js` para mantener
+ * Compila los módulos ES de `src/` en `main_monolith_v6.js` para mantener
  * ejecución 100% offline (doble clic por file:// sin servidor) y compatibilidad
- * con `Generador CATAN V5.1.html` y los scripts de pruebas.
+ * con `Generador CATAN V6.html` y los scripts de pruebas.
  *
  * Uso:
- *   node scripts/build.js               -> compila main_monolith_v5.1.js
+ *   node scripts/build.js               -> compila main_monolith_v6.js
  *   node scripts/build.js --check       -> verifica que el bundle esté sincronizado con src/
  *   node scripts/build.js --standalone  -> además genera dist/Generador_CATAN_Movil_TodoEnUno.html
  */
@@ -14,8 +14,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const HTML_FILE = path.join(ROOT, 'Generador CATAN V5.1.html');
-const OUT_FILE = path.join(ROOT, 'main_monolith_v5.1.js');
+const HTML_FILE = path.join(ROOT, 'Generador CATAN V6.html');
+const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const DIST_DIR = path.join(ROOT, 'dist');
 const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.html');
 
@@ -102,23 +102,23 @@ verifyAnchors(bundle);
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(OUT_FILE) ? fs.readFileSync(OUT_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== bundle) {
-    console.error('❌ main_monolith_v5.1.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
+    console.error('❌ main_monolith_v6.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
-  console.log('✅ main_monolith_v5.1.js está sincronizado con los', MODULE_ORDER.length, 'módulos de src/.');
+  console.log('✅ main_monolith_v6.js está sincronizado con los', MODULE_ORDER.length, 'módulos de src/.');
   process.exit(0);
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
 const lineCount = bundle.split('\n').length;
 const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v5.1.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB)`);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB)`);
 
 if (process.argv.includes('--standalone')) {
   const html = fs.readFileSync(HTML_FILE, 'utf8');
-  const scriptTag = '<script src="main_monolith_v5.1.js"></script>';
+  const scriptTag = '<script src="main_monolith_v6.js"></script>';
   if (!html.includes(scriptTag)) {
-    throw new Error(`No se encontró la etiqueta ${scriptTag} en Generador CATAN V5.1.html`);
+    throw new Error(`No se encontró la etiqueta ${scriptTag} en Generador CATAN V6.html`);
   }
   const safeJs = bundle.replace(/<\/script>/gi, '<\\/script>');
   const standaloneHtml = html.replace(scriptTag, () => '<script>\n' + safeJs + '\n</script>');
