@@ -341,7 +341,7 @@ export const SEAFARERS_TEMPLATES = {
       'g! o! .P D! o! h!',
       '. . . . . . .',
       'M M M M M E . s!',
-      '. M M M M M E',
+      'M M M M M E .',
       'M M M M M E . w!',
       '. . . . . . .',
       'D! b! . b! DR! g!'
