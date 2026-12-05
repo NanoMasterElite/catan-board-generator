@@ -1651,6 +1651,60 @@
       gap: 4px;
       font-weight: 600;
     }
+    .stats-chart-sub {
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin: -2px 0 8px;
+    }
+    .piece-color-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .piece-color-dot {
+      flex-shrink: 0;
+      border: 1px solid rgba(42, 38, 32, .35);
+    }
+    .piece-color-dot--empty {
+      background: transparent;
+      border: 1.5px dashed rgba(42, 38, 32, .35);
+    }
+    .ng-piececolor {
+      width: auto !important;
+      min-width: 98px;
+      padding: 4px 6px !important;
+      font-size: 12px !important;
+    }
+    .ng-piececolor.is-dup-color {
+      border-color: var(--red-ink) !important;
+      box-shadow: 0 0 0 2px rgba(158, 43, 31, .2);
+    }
+    .history-color-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      background: rgba(0, 0, 0, .06);
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .history-color-pill .color-dot {
+      width: 8px;
+      height: 8px;
+      margin-right: 0;
+      border: 1px solid rgba(42, 38, 32, .35);
+    }
+    .fav-color-cell {
+      white-space: nowrap;
+    }
+    .fav-color-cell .color-dot {
+      border: 1px solid rgba(42, 38, 32, .35);
+    }
 
     /* Bloque D: Fila de exportación (PNG / SVG / Imprimir) y hoja de impresión */
     .export-btn-row {

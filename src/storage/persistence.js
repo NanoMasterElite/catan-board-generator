@@ -1,7 +1,7 @@
 // ============================================================
 // UTILIDADES, PERSISTENCIA, MIGRACIONES Y RESPALDOS JSON
 // ============================================================
-import { GENERATOR_VERSION, SCHEMA_VERSION, ENTRY_NUM_FIELDS, ENTRY_BOOL_FIELDS } from '../config/constants.js';
+import { GENERATOR_VERSION, SCHEMA_VERSION, ENTRY_NUM_FIELDS, ENTRY_BOOL_FIELDS, getPieceColorMeta } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -101,6 +101,8 @@ export function migrateEntry(e) {
   const out = { ...(e || {}) };
   out.playerId = out.playerId || null;
   out.name = out.name || 'Jugador';
+  const colorMeta = out.pieceColor ? getPieceColorMeta(out.pieceColor) : null;
+  out.pieceColor = colorMeta ? colorMeta.id : null;
   ENTRY_NUM_FIELDS.forEach(f => { out[f] = toInt(out[f]); });
   ENTRY_BOOL_FIELDS.forEach(f => { out[f] = !!out[f]; });
   return out;

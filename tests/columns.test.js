@@ -62,6 +62,9 @@ function testColumns(isCyC, isNav, isOceania, useEA, useBV, usePC, isEP = false)
 
   const activeCols = COLUMNS.filter(c => !c.when || c.when());
 
+  const colorCol = activeCols.find(c => c.key === 'pieceColor');
+  if (!colorCol) throw new Error('pieceColor column should always be present');
+
   const knightsCol = activeCols.find(c => c.key === 'knights');
   if (!isCyC && !isEP) {
     if (!knightsCol) throw new Error('Knights column should be present when !isCyC && !isEP');

@@ -2,6 +2,17 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Colores de Ficha por Partida y Estadísticas Globales por Color (V6 / v58 · Schema v3)
+- **Desvinculación flexible del color por partida (Opción B) (`src/config/constants.js`, `src/storage/persistence.js`, `src/ui/stats.js`, `Generador CATAN V6.html`):**
+  - Añadido catálogo `CATAN_PIECE_COLORS` (Rojo, Azul, Blanco, Naranja, Verde, Café, Morado y Negro) y `getPieceColorMeta`.
+  - En **Jugadores**, el color pasa a ser **Color habitual (opcional)** usado solo como sugerencia al registrar una partida nueva; en **Registrar Partida**, nueva columna **🎨 Color** con prellenado sin colisiones y filtrado dinámico exclusivo (una vez elegido un color por un jugador, desaparece automáticamente de los selectores de los demás y reaparece al liberarlo).
+  - Subido `SCHEMA_VERSION` a `3`: las partidas anteriores conservan `pieceColor: null` (*Sin color*) para no sesgar las estadísticas, y pueden editarse en cualquier momento con ✏️.
+- **Nuevas estadísticas e historial por color (`src/ui/stats.js`):**
+  - **Historial:** cada entrada de jugador muestra una píldora con el color exacto de fichas usado en esa partida.
+  - **Estadísticas:** 2 nuevas gráficas SVG globales (**🎨 Victorias por Color de Ficha** y **🎨 Uso y Rendimiento por Color**, indicando también quién juega más cada color) y nueva columna **🎨 Color fav.** en la tabla de jugadores (con tooltip de *color talismán*).
+- **Pruebas automatizadas (`tests/columns.test.js`, `tests/edit.test.js`, `tests/browser.e2e.js`):**
+  - Verificados migración `pieceColor: null`, normalización hex → id, `computeColorStats`, `favoriteColor`/`bestColor`, prellenado en Registrar Partida y renderizado de las 5 gráficas SVG en Chrome real.
+
 ## [2026-12-05] - Bloque D: Gráficas SVG en Estadísticas, Exportación SVG y Vista de Impresión / PDF (V6 / v58)
 - **Gráficas SVG nativas en Estadísticas (`src/ui/stats.js`, `Generador CATAN V6.html`):**
   - Añadida tira de 4 indicadores KPI (partidas totales, líder en victorias, % meta promedio y modo favorito) y 3 gráficas vectoriales 100 % offline sin librerías externas (`buildStatsChartsHtml`):

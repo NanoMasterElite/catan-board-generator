@@ -291,8 +291,23 @@ export const RESTRICTION_PRESETS = {
   }
 };
 
-export const PLAYER_COLORS = ['#B33A3A', '#2E5C8A', '#E8DCC0', '#D97B29', '#3E7A45', '#6B4226', '#7A4B8A', '#33323A'];
-export const SCHEMA_VERSION = 2;
+export const CATAN_PIECE_COLORS = [
+  { id: 'red',    name: 'Rojo',    hex: '#B33A3A' },
+  { id: 'blue',   name: 'Azul',    hex: '#2E5C8A' },
+  { id: 'white',  name: 'Blanco',  hex: '#E8DCC0' },
+  { id: 'orange', name: 'Naranja', hex: '#D97B29' },
+  { id: 'green',  name: 'Verde',   hex: '#3E7A45' },
+  { id: 'brown',  name: 'Café',    hex: '#6B4226' },
+  { id: 'purple', name: 'Morado',  hex: '#7A4B8A' },
+  { id: 'black',  name: 'Negro',   hex: '#33323A' }
+];
+export const PLAYER_COLORS = CATAN_PIECE_COLORS.map(c => c.hex);
+export function getPieceColorMeta(idOrHex) {
+  if (!idOrHex || typeof idOrHex !== 'string') return null;
+  const key = idOrHex.trim().toLowerCase();
+  return CATAN_PIECE_COLORS.find(c => c.id === key || c.hex.toLowerCase() === key) || null;
+}
+export const SCHEMA_VERSION = 3;
 export const ENTRY_NUM_FIELDS = ['points', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
   'missionVp', 'missionBonuses', 'devCards', 'knights', 'monopolies', 'inventions', 'roadCards', 'vpDev'];
 export const ENTRY_BOOL_FIELDS = ['botaVieja', 'merchant', 'imprenta', 'constitucion', 'longestRoad', 'largestArmy', 'portCaptain', 'winner'];

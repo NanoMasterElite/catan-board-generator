@@ -376,6 +376,29 @@ async function main() {
     await waitFor(cdp, `document.getElementById('playersList')?.textContent.includes('Luis E2E')`);
     await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="newgame"]').click()`);
     await waitFor(cdp, `document.getElementById('sub-newgame')?.textContent.includes('Ana E2E')`);
+    // Seleccionar ambos jugadores para verificar el selector 🎨 Color prellenado y validación de duplicados
+    await cdp.eval(`(() => {
+      document.querySelectorAll('#ngPlayerPicker input[type="checkbox"]').forEach(cb => {
+        if (!cb.checked) cb.click();
+      });
+    })()`);
+    await waitFor(cdp, `document.querySelectorAll('#ngStatsTable select.ng-piececolor').length === 2`);
+    const prefillColors = await cdp.eval(`[...document.querySelectorAll('#ngStatsTable select.ng-piececolor')].map(s => s.value)`);
+    assert.deepStrictEqual(prefillColors, ['red', 'blue'], 'Debe prellenar los colores habituales distintos de Ana (red) y Luis (blue)');
+    const exclusiveCheck = await cdp.eval(`(() => {
+      const [s1, s2] = [...document.querySelectorAll('#ngStatsTable select.ng-piececolor')];
+      const s1HasBlue = [...s1.options].some(o => o.value === 'blue');
+      const s2HasRed = [...s2.options].some(o => o.value === 'red');
+      s1.value = 'green';
+      s1.dispatchEvent(new Event('change', { bubbles: true }));
+      const s2HasRedAfter = [...s2.options].some(o => o.value === 'red');
+      const s2HasGreenAfter = [...s2.options].some(o => o.value === 'green');
+      return { s1HasBlue, s2HasRed, s2HasRedAfter, s2HasGreenAfter };
+    })()`);
+    assert.strictEqual(exclusiveCheck.s1HasBlue, false, 'El color ya elegido por Luis (blue) no debe aparecer en el selector de Ana');
+    assert.strictEqual(exclusiveCheck.s2HasRed, false, 'El color ya elegido por Ana (red) no debe aparecer en el selector de Luis');
+    assert.strictEqual(exclusiveCheck.s2HasRedAfter, true, 'Al cambiar Ana a verde, Rojo debe volver a estar disponible para Luis');
+    assert.strictEqual(exclusiveCheck.s2HasGreenAfter, false, 'Al elegir Ana verde, Verde debe desaparecer de las opciones de Luis');
     const statsOverflow = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
     assert.ok(statsOverflow <= 2, `Desbordamiento horizontal en pestaña Registro: ${statsOverflow}px`);
 
@@ -383,23 +406,23 @@ async function main() {
       await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_desktop_newgame.png'));
     }
 
-    // Registrar 2 partidas rápidas para comprobar las 3 gráficas SVG en Estadísticas
+    // Registrar 2 partidas rápidas con colores de ficha intercambiados para comprobar las 5 gráficas SVG
     await cdp.eval(`(() => {
       const p1 = appState.players.find(p => p.name === 'Ana E2E');
       const p2 = appState.players.find(p => p.name === 'Luis E2E');
       appState.games.push(
         { id: 'e2e-g1', date: '2026-12-01', expansion: 'Catán Estándar', targetVp: 10, entries: [
-          { playerId: p1.id, playerName: p1.name, points: 10, settlements: 3, cities: 2, winner: true },
-          { playerId: p2.id, playerName: p2.name, points: 8, settlements: 4, cities: 1, winner: false }
+          { playerId: p1.id, name: p1.name, pieceColor: 'red', points: 10, settlements: 3, cities: 2, winner: true },
+          { playerId: p2.id, name: p2.name, pieceColor: 'blue', points: 8, settlements: 4, cities: 1, winner: false }
         ] },
         { id: 'e2e-g2', date: '2026-12-05', expansion: 'Navegantes', targetVp: 12, entries: [
-          { playerId: p1.id, playerName: p1.name, points: 10, settlements: 4, cities: 1, winner: false },
-          { playerId: p2.id, playerName: p2.name, points: 12, settlements: 3, cities: 2, winner: true }
+          { playerId: p1.id, name: p1.name, pieceColor: 'green', points: 10, settlements: 4, cities: 1, winner: false },
+          { playerId: p2.id, name: p2.name, pieceColor: 'red', points: 12, settlements: 3, cities: 2, winner: true }
         ] }
       );
     })()`);
     await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="stats"]').click()`);
-    await waitFor(cdp, `document.querySelectorAll('#sub-stats svg.stats-svg-chart').length === 3`);
+    await waitFor(cdp, `document.querySelectorAll('#sub-stats svg.stats-svg-chart').length === 5`);
 
     const chartsCheck = await cdp.eval(`(() => {
       const svgs = [...document.querySelectorAll('#sub-stats svg.stats-svg-chart')];
@@ -408,12 +431,14 @@ async function main() {
         count: svgs.length,
         allVisible: rects.every(r => r.width > 180 && r.height > 40),
         kpiCount: document.querySelectorAll('#sub-stats .stats-kpi-card').length,
+        hasColorChart: document.getElementById('sub-stats').textContent.includes('Victorias por Color de Ficha'),
         overflow: document.documentElement.scrollWidth - window.innerWidth
       };
     })()`);
-    assert.strictEqual(chartsCheck.count, 3, 'Debe renderizar 3 gráficas SVG en Estadísticas');
+    assert.strictEqual(chartsCheck.count, 5, 'Debe renderizar 5 gráficas SVG en Estadísticas (jugadores + colores + evolución)');
     assert.strictEqual(chartsCheck.allVisible, true, 'Todas las gráficas SVG deben tener dimensiones visibles');
     assert.strictEqual(chartsCheck.kpiCount, 4, 'Debe mostrar 4 tarjetas KPI');
+    assert.strictEqual(chartsCheck.hasColorChart, true, 'Debe mostrar las gráficas globales por color de ficha');
     assert.ok(chartsCheck.overflow <= 2, `Desbordamiento horizontal en Estadísticas: ${chartsCheck.overflow}px`);
 
     if (SCREENSHOT_DIR) {

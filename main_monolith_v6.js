@@ -297,8 +297,23 @@
       }
     };
 
-    const PLAYER_COLORS = ['#B33A3A', '#2E5C8A', '#E8DCC0', '#D97B29', '#3E7A45', '#6B4226', '#7A4B8A', '#33323A'];
-    const SCHEMA_VERSION = 2;
+    const CATAN_PIECE_COLORS = [
+      { id: 'red',    name: 'Rojo',    hex: '#B33A3A' },
+      { id: 'blue',   name: 'Azul',    hex: '#2E5C8A' },
+      { id: 'white',  name: 'Blanco',  hex: '#E8DCC0' },
+      { id: 'orange', name: 'Naranja', hex: '#D97B29' },
+      { id: 'green',  name: 'Verde',   hex: '#3E7A45' },
+      { id: 'brown',  name: 'Café',    hex: '#6B4226' },
+      { id: 'purple', name: 'Morado',  hex: '#7A4B8A' },
+      { id: 'black',  name: 'Negro',   hex: '#33323A' }
+    ];
+    const PLAYER_COLORS = CATAN_PIECE_COLORS.map(c => c.hex);
+    function getPieceColorMeta(idOrHex) {
+      if (!idOrHex || typeof idOrHex !== 'string') return null;
+      const key = idOrHex.trim().toLowerCase();
+      return CATAN_PIECE_COLORS.find(c => c.id === key || c.hex.toLowerCase() === key) || null;
+    }
+    const SCHEMA_VERSION = 3;
     const ENTRY_NUM_FIELDS = ['points', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
       'missionVp', 'missionBonuses', 'devCards', 'knights', 'monopolies', 'inventions', 'roadCards', 'vpDev'];
     const ENTRY_BOOL_FIELDS = ['botaVieja', 'merchant', 'imprenta', 'constitucion', 'longestRoad', 'largestArmy', 'portCaptain', 'winner'];
@@ -5088,6 +5103,8 @@
       const out = { ...(e || {}) };
       out.playerId = out.playerId || null;
       out.name = out.name || 'Jugador';
+      const colorMeta = out.pieceColor ? getPieceColorMeta(out.pieceColor) : null;
+      out.pieceColor = colorMeta ? colorMeta.id : null;
       ENTRY_NUM_FIELDS.forEach(f => { out[f] = toInt(out[f]); });
       ENTRY_BOOL_FIELDS.forEach(f => { out[f] = !!out[f]; });
       return out;
@@ -6953,7 +6970,7 @@
       ${editBanner}
       <div class="section-title">${editPlayer ? 'Editar jugador' : 'Añadir jugador'}</div>
       <div class="form-row"><input type="text" id="newPlayerName" placeholder="Nombre del jugador" maxlength="40"></div>
-      <div class="section-title section-title-compact">Color</div>
+      <div class="section-title section-title-compact">Color habitual (opcional · sugerido al registrar partidas)</div>
       <div class="color-picker mb-14" id="colorPicker"></div>
       <button class="btn btn-primary" id="btnAddPlayer">${editPlayer ? '💾 Guardar cambios' : '+ Añadir jugador'}</button>
     </div>
@@ -6964,7 +6981,7 @@
 
       let selectedColor = editPlayer ? sanitizeColor(editPlayer.color) : PLAYER_COLORS[0];
       const colorPicker = document.getElementById('colorPicker');
-      colorPicker.innerHTML = PLAYER_COLORS.map(c => `<span class="color-dot ${c === selectedColor ? 'selected' : ''}" data-color="${c}" style="background:${c}"></span>`).join('');
+      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${c.name}" style="background:${c.hex}"></span>`).join('');
 
       colorPicker.querySelectorAll('.color-dot').forEach(dot => {
         dot.addEventListener('click', () => {
@@ -7401,10 +7418,34 @@
         const useEA = document.getElementById('ngOptEntreAmigos').checked;
         const useBV = !isEP && (document.getElementById('ngOptBotaVieja')?.checked || false);
 
+        const usedPreselectedColors = new Set();
+
         const COLUMNS = [
           { key: 'player', label: 'Jugador', type: 'readonly',
             renderTh: () => `<th>Jugador</th>`,
             renderTd: (p, id, eData) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>`
+          },
+          { key: 'pieceColor', label: '🎨 Color', type: 'readonly', title: 'Color de fichas usado en esta partida (prellenado con el color habitual si está libre)',
+            renderTh: (col) => `<th title="${col.title}">${col.label}</th>`,
+            renderTd: (p, id, eData) => {
+              let chosen = '';
+              if (eData) {
+                chosen = eData.pieceColor || '';
+              } else {
+                const pref = getPieceColorMeta(p.color)?.id || '';
+                if (pref && !usedPreselectedColors.has(pref)) {
+                  chosen = pref;
+                  usedPreselectedColors.add(pref);
+                }
+              }
+              const chosenMeta = getPieceColorMeta(chosen);
+              const dotClass = chosenMeta ? 'color-dot piece-color-dot' : 'color-dot piece-color-dot piece-color-dot--empty';
+              const dotStyle = chosenMeta ? ` style="background:${chosenMeta.hex}"` : '';
+              const optsHtml = `<option value="">— Sin color —</option>` + CATAN_PIECE_COLORS.map(c =>
+                `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${c.name}</option>`
+              ).join('');
+              return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="Color de fichas de ${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
+            }
           },
           { key: 'settlements', label: 'Poblados', type: 'number', def: defaultSettlements, min: 0, title: 'Poblados restantes en mesa al finalizar (los poblados totales construidos se calculan automáticamente)' },
           { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? '⚓ Asent. Portuarios' : (isCyC ? 'Ciudades (sin metrópoli)' : 'Ciudades'), type: 'number', def: defaultCities, min: 0, max: 4, title: (typeof isEP !== 'undefined' && isEP) ? 'Asentamientos portuarios en mesa (2 PV c/u, máx. 4)' : (isCyC ? 'Ciudades normales SIN metrópoli (2 PV c/u; máx. 4 sumando metrópolis)' : 'Ciudades construidas (máx. 4)') },
@@ -7696,8 +7737,36 @@
           }
         }
 
-        tableEl.addEventListener('change', recalcPoints);
+        function syncPieceColorUi() {
+          const selects = [...tableEl.querySelectorAll('.ng-piececolor')];
+          const chosenByRow = selects.map(sel => sel.value);
+          selects.forEach((sel, idx) => {
+            const myVal = chosenByRow[idx];
+            const takenByOthers = new Set(chosenByRow.filter((v, i) => i !== idx && v));
+            const available = CATAN_PIECE_COLORS.filter(c => c.id === myVal || !takenByOthers.has(c.id));
+            sel.innerHTML = `<option value="">— Sin color —</option>` + available.map(c =>
+              `<option value="${c.id}" ${c.id === myVal ? 'selected' : ''}>${c.name}</option>`
+            ).join('');
+            sel.value = myVal;
+            const dot = sel.parentElement?.querySelector('.piece-color-dot');
+            const meta = getPieceColorMeta(myVal);
+            if (dot) {
+              dot.classList.toggle('piece-color-dot--empty', !meta);
+              dot.style.background = meta ? meta.hex : '';
+            }
+            sel.classList.remove('is-dup-color');
+            sel.title = 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
+          });
+        }
+
+        tableEl.addEventListener('change', (ev) => {
+          if (ev.target && ev.target.classList && ev.target.classList.contains('ng-piececolor')) {
+            syncPieceColorUi();
+          }
+          recalcPoints();
+        });
         tableEl.addEventListener('input', recalcPoints);
+        syncPieceColorUi();
         recalcPoints();
       }
 
@@ -7719,6 +7788,7 @@
           return {
             playerId: id,
             name: appState.players.find(p => p.id === id).name,
+            pieceColor: row.querySelector('.ng-piececolor')?.value || null,
             points: num('.ng-points'),
             settlements: num('.ng-settlements'),
             cities: num('.ng-cities'),
@@ -7744,6 +7814,18 @@
             winner: bool('.ng-winner')
           };
         });
+
+        // Validar que no haya dos jugadores con el mismo color de ficha en la misma partida
+        const seenColors = new Set();
+        for (const entry of entries) {
+          if (!entry.pieceColor) continue;
+          if (seenColors.has(entry.pieceColor)) {
+            const meta = getPieceColorMeta(entry.pieceColor);
+            showInlineMessage('newGameMsg', `Dos jugadores no pueden usar el mismo color de fichas (${meta ? meta.name : entry.pieceColor}) en la misma partida.`);
+            return;
+          }
+          seenColors.add(entry.pieceColor);
+        }
 
         entries.sort((a, b) => {
           if (b.winner !== a.winner) return (b.winner ? 1 : 0) - (a.winner ? 1 : 0);
@@ -7889,8 +7971,12 @@
         if (e.longestRoad) details += ` · 🛣️`;
         if (e.largestArmy) details += ` · ⚔️`;
         if (e.portCaptain) details += ` · ⚓`;
+        const pcMeta = getPieceColorMeta(e.pieceColor);
+        const colorPill = pcMeta
+          ? `<span class="history-color-pill" title="Jugó con fichas ${pcMeta.name}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${pcMeta.name}</span>`
+          : '';
         return `<div class="game-entry ${e.winner ? 'is-winner' : ''}">
-            <span>${e.winner ? '🏆 ' : ''}${escapeHtml(e.name)}</span>
+            <span>${e.winner ? '🏆 ' : ''}${escapeHtml(e.name)}${colorPill}</span>
             <span>${details}</span>
           </div>`;
       }).join('')}
@@ -7931,6 +8017,7 @@
 
       let totalSettlementsBuilt = 0;
       let sumGoalPct = 0;
+      const colorMap = new Map();
       appState.games.forEach(g => {
         const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes');
         const baseTargetVp = g.targetVp || 10;
@@ -7948,9 +8035,24 @@
             if (personalTarget > 0) {
               sumGoalPct += ((e.points || 0) / personalTarget) * 100;
             }
+            const cMeta = getPieceColorMeta(e.pieceColor);
+            if (cMeta) {
+              const cur = colorMap.get(cMeta.id) || { ...cMeta, games: 0, wins: 0 };
+              cur.games++;
+              if (e.winner) cur.wins++;
+              colorMap.set(cMeta.id, cur);
+            }
           }
         });
       });
+
+      const colorList = [...colorMap.values()].map(c => ({ ...c, winPct: c.games ? (c.wins / c.games) * 100 : 0 }));
+      const favoriteColor = colorList.length
+        ? [...colorList].sort((a, b) => (b.games - a.games) || (b.wins - a.wins))[0]
+        : null;
+      const bestColor = colorList.filter(c => c.wins > 0).length
+        ? [...colorList].filter(c => c.wins > 0).sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.games - a.games))[0]
+        : null;
 
       const goalPct = gamesPlayed ? (sumGoalPct / gamesPlayed) : 0;
 
@@ -7958,6 +8060,9 @@
         gamesPlayed, wins, winPct: gamesPlayed ? wins / gamesPlayed * 100 : 0,
         goalPct,
         avgPoints: gamesPlayed ? sum('points') / gamesPlayed : 0,
+        favoriteColor,
+        bestColor,
+        colorBreakdown: colorList,
         totalCities: sum('cities'), totalSettlements: sum('settlements'),
         totalSettlementsBuilt,
         totalMetropolis: sum('metropolis'), totalCampeador: sumCamp,
@@ -7969,6 +8074,57 @@
         longestRoads: entries.filter(e => e.longestRoad).length, largestArmies: entries.filter(e => e.largestArmy).length, portCaptains: entries.filter(e => e.portCaptain).length,
         totalBotaVieja: entries.filter(e => e.botaVieja).length
       };
+    }
+
+    function computeColorStats(games = []) {
+      const byColor = new Map();
+      let taggedEntries = 0;
+      let untaggedEntries = 0;
+      (games || []).forEach(g => {
+        const baseTargetVp = g.targetVp || 10;
+        (g.entries || []).forEach(e => {
+          const meta = getPieceColorMeta(e.pieceColor);
+          if (!meta) {
+            untaggedEntries++;
+            return;
+          }
+          taggedEntries++;
+          const cur = byColor.get(meta.id) || {
+            ...meta,
+            gamesPlayed: 0,
+            wins: 0,
+            sumPoints: 0,
+            sumGoalPct: 0,
+            byPlayer: new Map()
+          };
+          cur.gamesPlayed++;
+          if (e.winner) cur.wins++;
+          cur.sumPoints += (e.points || 0);
+          const personalTarget = e.botaVieja ? (baseTargetVp + 1) : baseTargetVp;
+          if (personalTarget > 0) cur.sumGoalPct += ((e.points || 0) / personalTarget) * 100;
+          const pName = e.name || e.playerName || 'Jugador';
+          cur.byPlayer.set(pName, (cur.byPlayer.get(pName) || 0) + 1);
+          byColor.set(meta.id, cur);
+        });
+      });
+
+      const colors = [...byColor.values()].map(c => {
+        const topP = [...c.byPlayer.entries()].sort((a, b) => b[1] - a[1])[0];
+        return {
+          id: c.id,
+          name: c.name,
+          hex: c.hex,
+          gamesPlayed: c.gamesPlayed,
+          wins: c.wins,
+          winPct: c.gamesPlayed ? (c.wins / c.gamesPlayed) * 100 : 0,
+          avgPoints: c.gamesPlayed ? (c.sumPoints / c.gamesPlayed) : 0,
+          goalPct: c.gamesPlayed ? (c.sumGoalPct / c.gamesPlayed) : 0,
+          topPlayerName: topP ? topP[0] : null,
+          topPlayerGames: topP ? topP[1] : 0
+        };
+      }).sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.gamesPlayed - a.gamesPlayed));
+
+      return { colors, taggedEntries, untaggedEntries };
     }
 
     function buildStatsChartsHtml(playerStats, games = []) {
@@ -7999,9 +8155,9 @@
       // 1. Gráfica horizontal: % de victorias
       const barRowH = 28;
       const barPadTop = 10;
-      const labelW = 108;
-      const trackW = 190;
-      const valW = 86;
+      const labelW = 104;
+      const trackW = 180;
+      const valW = 108;
       const barW = labelW + trackW + valW;
       const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null) => {
         const h = barPadTop + rows.length * barRowH + 8;
@@ -8019,7 +8175,8 @@
           body += `<text x="${labelW - 8}" y="${y + 15}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
           body += `<rect x="${labelW}" y="${y + 4}" width="${trackW}" height="15" rx="4" fill="rgba(42,38,32,0.09)"/>`;
           if (fillW > 0) {
-            body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.9"/>`;
+            const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
+            body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
           }
           body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(getValText(item))}</text>`;
         });
@@ -8109,6 +8266,46 @@
         </div>`;
       }
 
+      // 3. Estadísticas globales por color de ficha (independiente del jugador)
+      const colorStatsData = computeColorStats(games);
+      let colorCardsHtml = '';
+      if (colorStatsData.colors.length > 0) {
+        const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: c.name, color: c.hex }, stats: c }));
+        const cRowsUsage = [...colorStatsData.colors]
+          .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
+          .map(c => ({ player: { name: c.name, color: c.hex }, stats: c }));
+        const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
+        const colorWinSvg = buildBarSvg(
+          cRowsWin,
+          x => x.stats.winPct,
+          x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
+          100,
+          null
+        );
+        const colorUsageSvg = buildBarSvg(
+          cRowsUsage,
+          x => x.stats.gamesPlayed,
+          x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% meta`,
+          maxUses,
+          null
+        );
+        const untaggedHint = colorStatsData.untaggedEntries > 0
+          ? ` · ${colorStatsData.untaggedEntries} sin color`
+          : '';
+        const topWinnerColor = colorStatsData.colors[0];
+        colorCardsHtml = `
+        <div class="stats-chart-card">
+          <div class="stats-chart-title">🎨 Victorias por Color de Ficha</div>
+          <div class="stats-chart-sub">Líder: <b>${escapeHtml(topWinnerColor.name)}</b> (${topWinnerColor.winPct.toFixed(0)}%)${untaggedHint}</div>
+          ${colorWinSvg}
+        </div>
+        <div class="stats-chart-card">
+          <div class="stats-chart-title">🎨 Uso y Rendimiento por Color</div>
+          <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(c.name)}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
+          ${colorUsageSvg}
+        </div>`;
+      }
+
       return `${kpiHtml}<div class="stats-charts-grid">
         <div class="stats-chart-card">
           <div class="stats-chart-title">🏆 Tasa de Victoria</div>
@@ -8118,6 +8315,7 @@
           <div class="stats-chart-title">🎯 Rendimiento Promedio (% Meta · PV)</div>
           ${goalChartSvg}
         </div>
+        ${colorCardsHtml}
         ${trendCardHtml}
       </div>`;
     }
@@ -8161,6 +8359,7 @@
     <thead>
       <tr>
         ${thSort('name', 'Jugador')}
+        <th title="Color de ficha más usado por el jugador (pasa el cursor para ver su color talismán)">🎨 Color fav.</th>
         ${thSort('gamesPlayed', 'Partidas')}
         ${thSort('wins', 'Victorias')}
         ${thSort('winPct', '% Vict.')}
@@ -8188,8 +8387,17 @@
       </tr>
     </thead>
     <tbody>${playerStats.map(({ player: p, stats: s }) => {
+        const fav = s.favoriteColor;
+        const best = s.bestColor;
+        const favTooltip = fav
+          ? `Más usado: ${fav.name} (${fav.games} partidas, ${fav.wins} vict.)${best ? ` · Talismán: ${best.name} (${best.winPct.toFixed(0)}%, ${best.wins}/${best.games})` : ''}`
+          : 'Sin colores registrados aún en partidas';
+        const favCell = fav
+          ? `<td class="fav-color-cell" title="${escapeHtml(favTooltip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(fav.name)} <span class="stat-sub-pct">(${fav.games})</span></td>`
+          : `<td class="fav-color-cell" title="${escapeHtml(favTooltip)}">—</td>`;
         return `<tr>
           <td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>
+          ${favCell}
           <td>${s.gamesPlayed}</td><td>${s.wins}</td><td>${s.winPct.toFixed(0)}%</td>
           <td><b>${s.goalPct.toFixed(1)}%</b></td>
           <td>${s.avgPoints.toFixed(1)}</td>

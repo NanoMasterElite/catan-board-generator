@@ -94,6 +94,10 @@ const {
   renderBoardStats,
   buildStandaloneBoardSvg,
   buildStatsChartsHtml,
+  computeColorStats,
+  computePlayerStats,
+  migrateEntry,
+  getPieceColorMeta,
   recordRecentMap,
   clearRecentMaps
 } = sandbox;
@@ -439,8 +443,44 @@ const BALANCED = {
   assert.strictEqual(buildStatsChartsHtml(sampleStats, []), '', 'Sin partidas no debe renderizar gráficas vacías');
   const chartsHtml = buildStatsChartsHtml(sampleStats, sampleGames);
   assert.ok(chartsHtml.includes('stats-kpi-strip'), 'Debe renderizar la tira de KPIs');
-  assert.strictEqual((chartsHtml.match(/class="stats-svg-chart"/g) || []).length, 3, 'Con ≥2 partidas debe renderizar las 3 gráficas SVG (victorias, rendimiento y evolución)');
+  assert.strictEqual((chartsHtml.match(/class="stats-svg-chart"/g) || []).length, 3, 'Sin pieceColor debe renderizar 3 gráficas SVG (victorias, rendimiento y evolución)');
   assert.ok(chartsHtml.includes('<path d="M '), 'La gráfica de evolución debe dibujar trazos de línea SVG');
+
+  // 9. Colores de ficha por partida (Opción B): migración segura, estadísticas globales y por jugador
+  const legacyEntry = migrateEntry({ playerId: 'p1', name: 'Ana', points: 10, winner: true });
+  assert.strictEqual(legacyEntry.pieceColor, null, 'Las partidas antiguas sin color deben quedar como pieceColor: null');
+  const hexEntry = migrateEntry({ playerId: 'p1', name: 'Ana', pieceColor: '#B33A3A', points: 10, winner: true });
+  assert.strictEqual(hexEntry.pieceColor, 'red', 'migrateEntry debe normalizar hex de color a su id canónico');
+  assert.strictEqual(getPieceColorMeta('orange').name, 'Naranja');
+
+  const taggedGames = [
+    { date: '2026-12-01', expansion: 'Catán Estándar', targetVp: 10, entries: [
+      { playerId: 'p1', name: 'Ana', pieceColor: 'red', points: 10, winner: true },
+      { playerId: 'p2', name: 'Luis', pieceColor: 'blue', points: 7, winner: false }
+    ] },
+    { date: '2026-12-05', expansion: 'Navegantes', targetVp: 12, entries: [
+      { playerId: 'p1', name: 'Ana', pieceColor: 'green', points: 9, winner: false },
+      { playerId: 'p2', name: 'Luis', pieceColor: 'red', points: 12, winner: true }
+    ] },
+    { date: '2026-12-06', expansion: 'Navegantes', targetVp: 12, entries: [
+      { playerId: 'p1', name: 'Ana', pieceColor: null, points: 10, winner: false }
+    ] }
+  ];
+  const cs = computeColorStats(taggedGames);
+  assert.strictEqual(cs.taggedEntries, 4, 'Debe contar 4 registros con color');
+  assert.strictEqual(cs.untaggedEntries, 1, 'Debe contar 1 registro antiguo sin color');
+  assert.strictEqual(cs.colors[0].id, 'red', 'Rojo (2/2 victorias = 100%) debe liderar las estadísticas globales por color');
+  assert.strictEqual(cs.colors[0].winPct, 100);
+
+  const prevGames = appState.games;
+  appState.games = taggedGames;
+  const anaStats = computePlayerStats('p1');
+  assert.strictEqual(anaStats.bestColor.id, 'red', 'El color talismán de Ana debe ser Rojo');
+  appState.games = prevGames;
+
+  const chartsWithColors = buildStatsChartsHtml(sampleStats, taggedGames);
+  assert.strictEqual((chartsWithColors.match(/class="stats-svg-chart"/g) || []).length, 5, 'Con pieceColor registrado debe renderizar 5 gráficas SVG (2 jugador + 2 color + 1 evolución)');
+  assert.ok(chartsWithColors.includes('Victorias por Color de Ficha'), 'Debe incluir la tarjeta de victorias por color de ficha');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D y E (validación, edición, historial, gráficas SVG, exportación/impresión y teclado) superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E y colores por partida superadas.');
