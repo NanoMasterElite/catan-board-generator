@@ -4,7 +4,181 @@
 import { SIZE, NO_NUMBER_TYPES, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOOM_MIN, ZOOM_MAX } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
-import { pipCount, effectivePipCount, formatNumberToken } from '../engine/solver.js';
+import { pipCount, effectivePipCount, formatNumberToken, evaluateBoardRules } from '../engine/solver.js';
+
+let _onBoardEdited = null;
+let _onToast = null;
+const MAX_EDIT_HISTORY = 40;
+
+export const ALL_EDIT_TERRAINS = [
+  'wood', 'brick', 'sheep', 'wheat', 'ore', 'desert',
+  'gold', 'lake', 'swamp', 'oasis', 'quarry', 'glassworks',
+  'castle', 'fog', 'fogParrot', 'fogGoose', 'council', 'water'
+];
+
+export function getTemplateTerrains(board) {
+  const base = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+  const allowed = new Set(base);
+  const tpl = board && board.template;
+  if (tpl) {
+    ALL_EDIT_TERRAINS.forEach(t => {
+      if (templateHasResource(tpl, t)) allowed.add(t);
+    });
+    if (tpl.family === 'oceania' || tpl.fogCells) allowed.add('fog');
+    if (tpl.fogStackNote && /\boro\b/i.test(tpl.fogStackNote)) allowed.add('gold');
+    if (tpl.fogStackNote && /\bdesierto/i.test(tpl.fogStackNote)) allowed.add('desert');
+    if (tpl.proceduralIslands || tpl.islands || tpl.waterInPool || tpl.proceduralFixedSizeIslands || tpl.officialArcLayout || tpl.gridMap || tpl.gridVariants) {
+      allowed.add('water');
+    }
+  }
+  if (board && Array.isArray(board.resourceAssignment)) {
+    board.resourceAssignment.forEach(r => {
+      if (r === 'lake2') allowed.add('lake');
+      else if (ALL_EDIT_TERRAINS.includes(r)) allowed.add(r);
+    });
+  }
+  return ALL_EDIT_TERRAINS.filter(t => allowed.has(t));
+}
+
+function captureEditSnapshot(board) {
+  return {
+    res: [...board.resourceAssignment],
+    num: [...board.numberAssignment],
+    robberHexId: board.robberHexId,
+    isEdited: !!board.isEdited
+  };
+}
+
+function restoreEditSnapshot(board, snap) {
+  board.resourceAssignment = [...snap.res];
+  board.numberAssignment = [...snap.num];
+  board.robberHexId = snap.robberHexId;
+  board.isEdited = !!snap.isEdited;
+}
+
+function recomputeBoardAfterEdit(board) {
+  const evalRes = evaluateBoardRules(board);
+  board.ruleViolations = evalRes;
+  board.pipScore = evalRes.pipScore;
+}
+
+export function updateEditToolbarUI() {
+  if (typeof document === 'undefined') return;
+  const undoBtn = document.getElementById('btnUndoEdit');
+  const redoBtn = document.getElementById('btnRedoEdit');
+  if (undoBtn) {
+    undoBtn.disabled = appState.editUndoStack.length === 0;
+    undoBtn.title = appState.editUndoStack.length > 0
+      ? `Deshacer edición (${appState.editUndoStack.length}) · Ctrl+Z`
+      : 'Nada que deshacer (Ctrl+Z)';
+  }
+  if (redoBtn) {
+    redoBtn.disabled = appState.editRedoStack.length === 0;
+    redoBtn.title = appState.editRedoStack.length > 0
+      ? `Rehacer edición (${appState.editRedoStack.length}) · Ctrl+Y`
+      : 'Nada que rehacer (Ctrl+Y)';
+  }
+}
+
+export function clearEditHistory() {
+  appState.editUndoStack = [];
+  appState.editRedoStack = [];
+  appState.editShowAllTerrains = false;
+  updateEditToolbarUI();
+}
+
+export function updateSwapBanner() {
+  if (typeof document === 'undefined') return;
+  const banner = document.getElementById('swapBanner');
+  const textEl = document.getElementById('swapBannerText');
+  if (!banner) return;
+  if (appState.swapHexId === null || !appState.currentBoard) {
+    banner.style.display = 'none';
+    return;
+  }
+  const board = appState.currentBoard;
+  const hex = board.hexes[appState.swapHexId];
+  const res = board.resourceAssignment[appState.swapHexId];
+  const num = board.numberAssignment[appState.swapHexId];
+  const meta = RESOURCE_META[res] || { icon: '⬡', terrain: res || 'Hex' };
+  const numPart = num ? ` (${formatNumberToken(num, board.template)})` : '';
+  const coordPart = hex ? ` [${hex.q}, ${hex.r}]` : '';
+  if (textEl) {
+    textEl.textContent = `🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con ${meta.icon} ${meta.terrain}${numPart}${coordPart}.`;
+  }
+  banner.style.display = 'flex';
+}
+
+export function cancelSwapMode() {
+  const wasSwapping = appState.swapHexId !== null;
+  appState.swapHexId = null;
+  if (wasSwapping) {
+    appState.selectedHexId = null;
+    updateSwapBanner();
+    renderCurrentBoard();
+  } else {
+    updateSwapBanner();
+  }
+  return wasSwapping;
+}
+
+function refreshEditModalIfOpen() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('editModal');
+  if (modal && modal.style.display === 'block' && appState.selectedHexId !== null && appState.currentBoard) {
+    openEditModal(appState.selectedHexId);
+  }
+}
+
+export function applyBoardMutation(mutatorFn) {
+  const board = appState.currentBoard;
+  if (!board) return false;
+  const before = captureEditSnapshot(board);
+  const res = mutatorFn(board);
+  if (res === false) return false;
+  const sameRes = before.res.length === board.resourceAssignment.length && before.res.every((v, i) => v === board.resourceAssignment[i]);
+  const sameNum = before.num.length === board.numberAssignment.length && before.num.every((v, i) => v === board.numberAssignment[i]);
+  const sameRobber = before.robberHexId === board.robberHexId;
+  if (sameRes && sameNum && sameRobber) return false;
+
+  appState.editUndoStack.push(before);
+  if (appState.editUndoStack.length > MAX_EDIT_HISTORY) appState.editUndoStack.shift();
+  appState.editRedoStack = [];
+  board.isEdited = true;
+  recomputeBoardAfterEdit(board);
+  updateEditToolbarUI();
+  renderCurrentBoard();
+  if (_onBoardEdited) _onBoardEdited(board);
+  return true;
+}
+
+export function undoBoardEdit() {
+  const board = appState.currentBoard;
+  if (!board || appState.editUndoStack.length === 0) return false;
+  appState.editRedoStack.push(captureEditSnapshot(board));
+  const prev = appState.editUndoStack.pop();
+  restoreEditSnapshot(board, prev);
+  recomputeBoardAfterEdit(board);
+  updateEditToolbarUI();
+  renderCurrentBoard();
+  refreshEditModalIfOpen();
+  if (_onBoardEdited) _onBoardEdited(board);
+  return true;
+}
+
+export function redoBoardEdit() {
+  const board = appState.currentBoard;
+  if (!board || appState.editRedoStack.length === 0) return false;
+  appState.editUndoStack.push(captureEditSnapshot(board));
+  const next = appState.editRedoStack.pop();
+  restoreEditSnapshot(board, next);
+  recomputeBoardAfterEdit(board);
+  updateEditToolbarUI();
+  renderCurrentBoard();
+  refreshEditModalIfOpen();
+  if (_onBoardEdited) _onBoardEdited(board);
+  return true;
+}
 
 export function templateHasResource(template, key) {
   if (template.resourceCounts && template.resourceCounts[key]) return true;
@@ -216,6 +390,7 @@ export function renderBoardSVG(board) {
   }
 
   const forbidMidSet = new Set(board.forbidMidHexIds || []);
+  const violatedSet = new Set((board.ruleViolations && board.ruleViolations.violatedHexIds) || []);
   let waterSvg = '', hexesSvg = '', heatmapSvg = '';
   hexes.forEach(hex => {
     const res = resourceAssignment[hex.id];
@@ -223,10 +398,13 @@ export function renderBoardSVG(board) {
     const points = corners.map(c => c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ');
     const isSelected = appState.selectedHexId === hex.id || appState.swapHexId === hex.id;
     const isForbidMid = forbidMidSet.has(hex.id);
+    const isViolated = violatedSet.has(hex.id);
     const isDimmed = appState.highlightedTerrain && appState.highlightedTerrain !== res;
 
     if (res === 'water') {
-      waterSvg += `<polygon points="${points}" fill="url(#grad-water)" stroke="#0A2A35" stroke-width="1" stroke-linejoin="round" opacity="${isDimmed ? .25 : .9}" data-hex-id="${hex.id}"/>`;
+      const wStroke = isSelected ? '#E0B65A' : '#0A2A35';
+      const wStrokeW = isSelected ? '3.2' : '1';
+      waterSvg += `<polygon points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${isDimmed ? .25 : .9}" data-hex-id="${hex.id}"/>`;
       return;
     }
 
@@ -310,6 +488,9 @@ export function renderBoardSVG(board) {
       for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cy + 11.5}" r="1.15" fill="${isRed ? '#9E2B1F' : '#2A2620'}" pointer-events="none"/>`;
     }
     
+    if (isViolated && !isSelected) {
+      hexesSvg += `<polygon points="${points}" fill="none" stroke="#EF4444" stroke-width="3.6" stroke-dasharray="7,4" stroke-linejoin="round" pointer-events="none"/>`;
+    }
     if (window.DEBUG_COORDS) {
       hexesSvg += `<text x="${hex.x}" y="${hex.y + 42}" text-anchor="middle" font-size="9" font-family="monospace" fill="#FFD700" style="pointer-events:none">${hex.q},${hex.r}</text>`;
     }
@@ -544,7 +725,9 @@ ${defs}
 
 export function clampZoom(z) { return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)); }
 
-export function setupInteractiveControls() {
+export function setupInteractiveControls({ onBoardEdited, onToast } = {}) {
+  _onBoardEdited = onBoardEdited || null;
+  _onToast = onToast || null;
   const viewport = document.getElementById('svgViewport');
   const tooltip = document.getElementById('hexTooltip');
 
@@ -588,9 +771,12 @@ export function setupInteractiveControls() {
     const isRobber = appState.currentBoard.robberHexId === hexId;
 
     const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
+    const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
+      .filter(v => v.hexIds.includes(hexId));
     let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
     if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
     if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
+    if (hexViolations.length) html += `<span style="color:#FCA5A5;font-weight:700">⚠️ ${hexViolations.map(v => v.label).join(' · ')}</span><br>`;
     html += `<span style="font-size:10px;opacity:.7">Axial: (${hex.q}, ${hex.r})</span>`;
 
     tooltip.innerHTML = html;
@@ -656,7 +842,6 @@ export function setupInteractiveControls() {
           showHexTooltip(hexId, cx, cy);
         }, 320);
       }
-      if (e.target.closest('.hex-group') && appState.activeEditMode) return;
       beginDrag(e.clientX, e.clientY);
     } else if (activePointers.size === 2) {
       clearLongPress();
@@ -745,21 +930,32 @@ export function setupInteractiveControls() {
   viewport.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
 
   viewport.addEventListener('click', (e) => {
+    if (dragMoved) return;
     const hexGroup = e.target.closest('[data-hex-id]');
     if (!hexGroup || !appState.currentBoard) return;
     const hexId = parseInt(hexGroup.dataset.hexId, 10);
 
-    if (appState.swapHexId !== null && appState.swapHexId !== hexId) {
-      const r1 = appState.currentBoard.resourceAssignment[appState.swapHexId];
-      const n1 = appState.currentBoard.numberAssignment[appState.swapHexId];
-      appState.currentBoard.resourceAssignment[appState.swapHexId] = appState.currentBoard.resourceAssignment[hexId];
-      appState.currentBoard.numberAssignment[appState.swapHexId] = appState.currentBoard.numberAssignment[hexId];
-      appState.currentBoard.resourceAssignment[hexId] = r1;
-      appState.currentBoard.numberAssignment[hexId] = n1;
-
+    if (appState.swapHexId !== null) {
+      if (appState.swapHexId === hexId) {
+        cancelSwapMode();
+        if (_onToast) _onToast('Intercambio cancelado.', 'info', 1800);
+        return;
+      }
+      const fromId = appState.swapHexId;
       appState.swapHexId = null;
       appState.selectedHexId = null;
-      renderCurrentBoard();
+      updateSwapBanner();
+      const swapped = applyBoardMutation(b => {
+        const r1 = b.resourceAssignment[fromId];
+        const n1 = b.numberAssignment[fromId];
+        b.resourceAssignment[fromId] = b.resourceAssignment[hexId];
+        b.numberAssignment[fromId] = b.numberAssignment[hexId];
+        b.resourceAssignment[hexId] = r1;
+        b.numberAssignment[hexId] = n1;
+        if (b.robberHexId === fromId) b.robberHexId = hexId;
+        else if (b.robberHexId === hexId) b.robberHexId = fromId;
+      });
+      if (swapped && _onToast) _onToast('🔀 Hexágonos intercambiados.', 'ok', 2000);
       return;
     }
 
@@ -795,14 +991,95 @@ export function setupInteractiveControls() {
     else renderCurrentBoard();
   });
 
-  document.getElementById('btnCloseEditModal')?.addEventListener('click', closeEditModal);
+  document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
+    closeEditModal();
+    appState.selectedHexId = null;
+    renderCurrentBoard();
+  });
+
+  document.getElementById('btnUndoEdit')?.addEventListener('click', () => {
+    undoBoardEdit();
+  });
+
+  document.getElementById('btnRedoEdit')?.addEventListener('click', () => {
+    redoBoardEdit();
+  });
+
+  document.getElementById('btnCancelSwap')?.addEventListener('click', () => {
+    cancelSwapMode();
+    if (_onToast) _onToast('Intercambio cancelado.', 'info', 1800);
+  });
 
   document.getElementById('btnToggleEdit').addEventListener('click', (e) => {
     appState.activeEditMode = !appState.activeEditMode;
-    e.target.classList.toggle('active', appState.activeEditMode);
-    if (!appState.activeEditMode) { appState.selectedHexId = null; closeEditModal(); }
+    e.currentTarget.classList.toggle('active', appState.activeEditMode);
+    if (!appState.activeEditMode) {
+      appState.selectedHexId = null;
+      cancelSwapMode();
+      closeEditModal();
+    }
     renderCurrentBoard();
   });
+
+  // Cerrar el modal al hacer clic fuera (excepto sobre otro hexágono o botones Deshacer/Rehacer)
+  document.addEventListener('click', (e) => {
+    const modal = document.getElementById('editModal');
+    if (!modal || modal.style.display !== 'block') return;
+    if (e.target.closest('#editModal')) return;
+    if (e.target.closest('[data-hex-id]')) return;
+    if (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit')) return;
+    closeEditModal();
+    appState.selectedHexId = null;
+    renderCurrentBoard();
+  });
+
+  // Atajos de teclado: Esc (cerrar modal / cancelar intercambio / salir de edición) y Ctrl+Z / Ctrl+Y
+  window.addEventListener('keydown', (e) => {
+    const mapgenView = document.getElementById('view-mapgen');
+    if (mapgenView && mapgenView.style.display === 'none') return;
+
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable);
+
+    if (e.key === 'Escape') {
+      const modal = document.getElementById('editModal');
+      if (modal && modal.style.display === 'block') {
+        e.preventDefault();
+        closeEditModal();
+        appState.selectedHexId = null;
+        renderCurrentBoard();
+      } else if (appState.swapHexId !== null) {
+        e.preventDefault();
+        cancelSwapMode();
+        if (_onToast) _onToast('Intercambio cancelado.', 'info', 1800);
+      } else if (appState.activeEditMode) {
+        e.preventDefault();
+        appState.activeEditMode = false;
+        appState.selectedHexId = null;
+        document.getElementById('btnToggleEdit')?.classList.remove('active');
+        renderCurrentBoard();
+      }
+      return;
+    }
+
+    if (isEditable) return;
+
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key ? e.key.toLowerCase() : '';
+    if (mod && key === 'z' && !e.shiftKey) {
+      if (appState.editUndoStack.length > 0) {
+        e.preventDefault();
+        undoBoardEdit();
+      }
+    } else if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+      if (appState.editRedoStack.length > 0) {
+        e.preventDefault();
+        redoBoardEdit();
+      }
+    }
+  });
+
+  updateEditToolbarUI();
 }
 
 export function updateViewportTransform() {
@@ -811,48 +1088,112 @@ export function updateViewportTransform() {
 }
 
 export function openEditModal(hexId) {
+  if (typeof document === 'undefined' || !appState.currentBoard) return;
+  const board = appState.currentBoard;
+  const hex = board.hexes[hexId];
+  if (!hex) return;
+
   const modal = document.getElementById('editModal');
+  const titleEl = document.getElementById('editModalTitle');
   const terrainGrid = document.getElementById('terrainEditGrid');
   const numberGrid = document.getElementById('numberEditGrid');
+  const toggleAllBtn = document.getElementById('btnToggleAllTerrains');
 
-  const terrains = ['wood', 'brick', 'sheep', 'wheat', 'ore', 'desert', 'gold', 'lake', 'swamp', 'oasis', 'quarry', 'glassworks', 'castle', 'fog', 'fogParrot', 'fogGoose', 'council', 'water'];
-  terrainGrid.innerHTML = terrains.map(t => `<button data-edit-res="${t}">${RESOURCE_META[t].icon} ${RESOURCE_META[t].terrain}</button>`).join('');
+  const curRes = board.resourceAssignment[hexId];
+  const curNum = board.numberAssignment[hexId];
+  const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
+
+  if (titleEl) {
+    titleEl.textContent = `Editar Hex (${hex.q}, ${hex.r})`;
+  }
+
+  const filteredTerrains = getTemplateTerrains(board);
+  const terrainsToShow = appState.editShowAllTerrains ? ALL_EDIT_TERRAINS : filteredTerrains;
+  const curResMatch = curRes === 'lake2' ? 'lake' : curRes;
+
+  terrainGrid.innerHTML = terrainsToShow.map(t => {
+    const activeCls = t === curResMatch ? ' class="active"' : '';
+    return `<button type="button" data-edit-res="${t}"${activeCls}>${RESOURCE_META[t].icon} ${RESOURCE_META[t].terrain}</button>`;
+  }).join('');
+
+  if (toggleAllBtn) {
+    if (filteredTerrains.length >= ALL_EDIT_TERRAINS.length) {
+      toggleAllBtn.style.display = 'none';
+    } else {
+      toggleAllBtn.style.display = 'block';
+      toggleAllBtn.textContent = appState.editShowAllTerrains
+        ? `Mostrar solo del escenario (${filteredTerrains.length})`
+        : `Mostrar todos los terrenos (${ALL_EDIT_TERRAINS.length})`;
+      toggleAllBtn.onclick = () => {
+        appState.editShowAllTerrains = !appState.editShowAllTerrains;
+        openEditModal(hexId);
+      };
+    }
+  }
 
   const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, null];
-  numberGrid.innerHTML = numbers.map(n => `<button data-edit-num="${n === null ? 'none' : n}">${n === null ? 'Sin n°' : n}</button>`).join('');
+  numberGrid.innerHTML = numbers.map(n => {
+    const key = n === null ? 'none' : String(n);
+    const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
+    const disabledAttr = (isNoNumTerrain && n !== null) ? ' disabled title="Este terreno no lleva ficha numérica"' : '';
+    const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
+    const classAttr = classes ? ` class="${classes}"` : '';
+    const label = n === null ? 'Sin n°' : formatNumberToken(n, board.template);
+    return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
+  }).join('');
 
   modal.style.display = 'block';
 
   terrainGrid.querySelectorAll('[data-edit-res]').forEach(btn => {
     btn.addEventListener('click', () => {
-      appState.currentBoard.resourceAssignment[hexId] = btn.dataset.editRes;
-      renderCurrentBoard();
+      const nextRes = btn.dataset.editRes;
+      applyBoardMutation(b => {
+        b.resourceAssignment[hexId] = nextRes;
+        if (NO_NUMBER_TYPES.has(nextRes)) b.numberAssignment[hexId] = null;
+      });
+      openEditModal(hexId);
     });
   });
 
-  numberGrid.querySelectorAll('[data-edit-num]').forEach(btn => {
+  numberGrid.querySelectorAll('[data-edit-num]:not([disabled])').forEach(btn => {
     btn.addEventListener('click', () => {
       const val = btn.dataset.editNum;
-      appState.currentBoard.numberAssignment[hexId] = val === 'none' ? null : parseInt(val, 10);
-      renderCurrentBoard();
+      applyBoardMutation(b => {
+        b.numberAssignment[hexId] = val === 'none' ? null : parseInt(val, 10);
+      });
+      openEditModal(hexId);
     });
   });
 
-  document.getElementById('btnMoveRobber').onclick = () => {
-    appState.currentBoard.robberHexId = hexId;
-    renderCurrentBoard();
-  };
+  const robberBtn = document.getElementById('btnMoveRobber');
+  if (robberBtn) {
+    const isHere = board.robberHexId === hexId;
+    robberBtn.textContent = isHere ? '🥷 Ladrón aquí ✓' : '🥷 Mover Ladrón';
+    robberBtn.onclick = () => {
+      applyBoardMutation(b => { b.robberHexId = hexId; });
+      openEditModal(hexId);
+    };
+  }
 
-  document.getElementById('btnStartSwap').onclick = () => {
-    appState.swapHexId = hexId;
-    closeEditModal();
-    renderCurrentBoard();
-  };
+  const swapBtn = document.getElementById('btnStartSwap');
+  if (swapBtn) {
+    swapBtn.onclick = () => {
+      appState.swapHexId = hexId;
+      closeEditModal();
+      updateSwapBanner();
+      renderCurrentBoard();
+    };
+  }
 }
 
-export function closeEditModal() { document.getElementById('editModal').style.display = 'none'; }
+export function closeEditModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('editModal');
+  if (modal) modal.style.display = 'none';
+}
 
 export function renderCurrentBoard() {
-  if (!appState.currentBoard) return;
-  document.getElementById('svgViewport').innerHTML = renderBoardSVG(appState.currentBoard);
+  if (typeof document === 'undefined' || !appState.currentBoard) return;
+  const vp = document.getElementById('svgViewport');
+  if (vp) vp.innerHTML = renderBoardSVG(appState.currentBoard);
 }

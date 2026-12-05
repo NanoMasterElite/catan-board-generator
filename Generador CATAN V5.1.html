@@ -539,6 +539,12 @@
       color: #8A2F1F;
     }
 
+    .badge.edited {
+      background: rgba(217, 123, 41, .22);
+      color: #8F4A0E;
+      border: 1px solid rgba(217, 123, 41, .45);
+    }
+
     .scenario-note {
       margin-top: 10px;
       padding: 9px 11px;
@@ -608,6 +614,12 @@
       border-color: var(--brass-light);
     }
 
+    .tb-btn:disabled {
+      opacity: .38;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
     .tb-btn-primary {
       background: linear-gradient(180deg, var(--brass-light), var(--brass));
       color: #2A1B05;
@@ -632,6 +644,40 @@
       font-weight: 600;
       line-height: 1.45;
       box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+    }
+
+    .swap-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: rgba(224, 182, 90, .96);
+      border: 1px solid #8F6A1E;
+      color: #2A1B05;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.35;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
+    }
+
+    .swap-banner button {
+      flex: 0 0 auto;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(42, 27, 5, .35);
+      background: rgba(42, 27, 5, .14);
+      color: #2A1B05;
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .swap-banner button:hover {
+      background: rgba(42, 27, 5, .25);
     }
 
     .svg-viewport {
@@ -679,26 +725,29 @@
       font-size: 13px;
     }
 
-    /* Modal de edición contextual */
+    /* Modal de edición contextual (anclado a la derecha para no tapar el hexágono) */
     .edit-modal {
       position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
+      top: 58px;
+      right: 14px;
+      left: auto;
+      transform: none;
       z-index: 110;
       background: var(--parchment);
       color: var(--ink);
       border-radius: 12px;
-      padding: 16px 18px;
+      padding: 14px 16px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, .7), 0 0 0 1px rgba(0, 0, 0, .3);
-      width: 310px;
+      width: 300px;
+      max-height: calc(100% - 72px);
+      overflow-y: auto;
       display: none;
     }
 
     .edit-modal h3 {
-      margin: 0 0 12px;
+      margin: 0 0 10px;
       font-family: var(--font-display);
-      font-size: 16px;
+      font-size: 15px;
       color: var(--brass-dark);
       display: flex;
       justify-content: space-between;
@@ -708,24 +757,67 @@
     .edit-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 12px;
+      gap: 5px;
+      margin-bottom: 8px;
     }
 
     .edit-grid button {
-      padding: 7px 4px;
+      padding: 6px 4px;
       border-radius: 6px;
       border: 1px solid rgba(0, 0, 0, .2);
       background: #fff;
       font-size: 11px;
       font-weight: 700;
+      color: var(--ink);
       cursor: pointer;
       text-align: center;
       transition: .15s;
     }
 
-    .edit-grid button:hover {
+    .edit-grid button.num-red {
+      color: var(--red-ink);
+    }
+
+    .edit-grid button:hover:not(:disabled):not(.active) {
       background: rgba(0, 0, 0, .08);
+    }
+
+    .edit-grid button.active {
+      background: var(--ink);
+      color: var(--parchment);
+      border-color: var(--ink);
+      box-shadow: 0 0 0 2px var(--brass-light);
+    }
+
+    .edit-grid button.num-red.active {
+      background: var(--red-ink);
+      color: #fff;
+      border-color: var(--red-ink);
+    }
+
+    .edit-grid button:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    .edit-toggle-all {
+      display: none;
+      width: 100%;
+      margin: 0 0 10px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px dashed rgba(0, 0, 0, .28);
+      background: rgba(255, 255, 255, .45);
+      color: var(--ink-soft);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .edit-toggle-all:hover {
+      background: rgba(255, 255, 255, .8);
+      color: var(--ink);
     }
 
     .edit-actions {
@@ -1237,6 +1329,17 @@
       .form-grid-2 {
         grid-template-columns: 1fr;
       }
+
+      .edit-modal {
+        position: fixed;
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        max-height: 60vh;
+        z-index: 200;
+      }
     }
   </style>
 </head>
@@ -1416,9 +1519,12 @@
             </div>
           </details>
 
-          <div class="section-title">Semilla de Mapa (Seed)</div>
+          <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span>Semilla de Mapa (Seed)</span>
+            <span class="badge edited" id="editedSeedTag" style="display:none;text-transform:none;letter-spacing:0;" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
+          </div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-56-XXXX:base:3r">
+            <input type="text" id="seedInput" placeholder="CATAN-57-XXXX:base:3r">
             <button id="btnCopySeed" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
             <button id="btnApplySeed" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
           </div>
@@ -1445,12 +1551,18 @@
                   Calor</button>
                 <button class="tb-btn" id="btnTogglePips" title="Mostrar probabilidad en vértices">🎯 Pips
                   Intersecciones</button>
-                <button class="tb-btn" id="btnToggleEdit" title="Activar/desactivar edición manual">✏️ Modo
+                <button class="tb-btn" id="btnToggleEdit" title="Activar/desactivar edición manual (Esc para salir)">✏️ Modo
                   Edición</button>
+                <button class="tb-btn" id="btnUndoEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
+                <button class="tb-btn" id="btnRedoEdit" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
               </div>
             </div>
 
             <div class="board-error-banner" id="boardErrorBanner" role="alert"></div>
+            <div class="swap-banner" id="swapBanner" role="status">
+              <span id="swapBannerText"></span>
+              <button type="button" id="btnCancelSwap">Cancelar (Esc)</button>
+            </div>
 
             <div class="svg-viewport" id="svgViewport"></div>
 
@@ -1458,15 +1570,16 @@
             <div class="hex-tooltip" id="hexTooltip"></div>
 
             <!-- Modal contextual para editar hexágonos -->
-            <div class="edit-modal" id="editModal">
-              <h3><span>Editar Hexágono</span><button class="btn-icon" id="btnCloseEditModal">✕</button></h3>
+            <div class="edit-modal" id="editModal" role="dialog" aria-labelledby="editModalTitle">
+              <h3><span id="editModalTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" title="Cerrar (Esc)">✕</button></h3>
               <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">CAMBIAR TERRENO</div>
               <div class="edit-grid" id="terrainEditGrid"></div>
+              <button type="button" class="edit-toggle-all" id="btnToggleAllTerrains"></button>
               <div style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:4px;">CAMBIAR NÚMERO</div>
               <div class="edit-grid" id="numberEditGrid"></div>
               <div class="edit-actions">
-                <button style="background:var(--brass-light);color:#2A1B05" id="btnMoveRobber">🥷 Mover Ladrón</button>
-                <button style="background:rgba(0,0,0,.1);color:var(--ink)" id="btnStartSwap">🔀 Intercambiar</button>
+                <button type="button" style="background:var(--brass-light);color:#2A1B05" id="btnMoveRobber">🥷 Mover Ladrón</button>
+                <button type="button" style="background:rgba(0,0,0,.1);color:var(--ink)" id="btnStartSwap">🔀 Intercambiar</button>
               </div>
             </div>
           </div>

@@ -13,6 +13,7 @@ const ROOT = path.resolve(__dirname, '..');
 const STEPS = [
   { label: 'Bundle sincronizado (build --check)', script: path.join(ROOT, 'scripts', 'build.js'), args: ['--check'] },
   { label: 'Determinismo, semillas compartibles y snapshots', script: path.join(ROOT, 'tests', 'determinism.test.js'), args: [] },
+  { label: 'Edición manual, validación en vivo y Deshacer/Rehacer', script: path.join(ROOT, 'tests', 'edit.test.js'), args: [] },
   { label: 'Validación de plantillas y selftest (43 escenarios)', script: path.join(ROOT, 'tests', 'selftest.js'), args: [] },
   { label: 'Columnas y reglas de expansiones', script: path.join(ROOT, 'tests', 'columns.test.js'), args: [] }
 ];

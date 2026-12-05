@@ -95,7 +95,7 @@ export function createPRNG(seedStr) {
 
 // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
 // haga que una misma semilla produzca un tablero distinto.
-export const GENERATOR_VERSION = '56';
+export const GENERATOR_VERSION = '57';
 
 export function generateRandomSeed() {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';

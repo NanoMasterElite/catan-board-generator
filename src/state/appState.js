@@ -16,6 +16,9 @@ export const appState = {
   selectedHexId: null,
   swapHexId: null,
   highlightedTerrain: null,
+  editUndoStack: [],
+  editRedoStack: [],
+  editShowAllTerrains: false,
 
   // Sistema de jugadores, grupos, partidas y respaldos
   players: [],

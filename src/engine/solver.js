@@ -236,6 +236,133 @@ export function pipBadness(vertexMap, numberAssignment, template = null) {
   return sums.reduce((a, b) => a + (b - mean) ** 2, 0) / (sums.length || 1);
 }
 
+/**
+ * Recalcula el puntaje de equilibrio (pips) y valida reglas rotas en un tablero
+ * (especialmente útil tras ediciones manuales del usuario).
+ */
+export function evaluateBoardRules(board) {
+  if (!board || !Array.isArray(board.hexes)) {
+    return { pipScore: 0, violations: [], violatedHexIds: [] };
+  }
+  const { hexes, adjacency, resourceAssignment, numberAssignment, template } = board;
+  const opts = board.opts || {};
+
+  // 1. Recalcular pipScore idéntico al motor generateBoard
+  const vertexMap = new Map();
+  hexes.forEach(h => hexCorners(h).forEach(c => {
+    const k = roundPt(c);
+    if (!vertexMap.has(k)) vertexMap.set(k, []);
+    vertexMap.get(k).push(h.id);
+  }));
+  let pipScore = pipBadness(vertexMap, numberAssignment, template);
+  if (template && template.fixedNumbers) {
+    const sums = {}, cnts = {};
+    for (let i = 0; i < hexes.length; i++) {
+      const r = resourceAssignment[i], n = numberAssignment[i];
+      if (r && n && !NO_NUMBER_TYPES.has(r)) {
+        sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
+        cnts[r] = (cnts[r] || 0) + 1;
+      }
+    }
+    const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
+    if (avgs.length > 1) {
+      const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
+      const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
+      pipScore += variance * 10;
+    }
+  }
+
+  // 2. Validar reglas activas (adyacencias y restricciones de ficha/terreno)
+  const buckets = {
+    redAdjacent: { code: 'redAdjacent', label: '6 y 8 adyacentes', count: 0, hexSet: new Set() },
+    sameResource: { code: 'sameResource', label: 'Recursos iguales juntos', count: 0, hexSet: new Set() },
+    sameNumber: { code: 'sameNumber', label: 'Números iguales juntos', count: 0, hexSet: new Set() },
+    twoTwelve: { code: 'twoTwelve', label: '2 y 12 adyacentes', count: 0, hexSet: new Set() },
+    sameResourceNumber: { code: 'sameResourceNumber', label: 'Mismo n° en igual recurso', count: 0, hexSet: new Set() },
+    redOnGold: { code: 'redOnGold', label: '6/8 en Río Aurífero', count: 0, hexSet: new Set() }
+  };
+
+  const allowRedGoldHexes = new Set();
+  if (template && Array.isArray(template.regionGroups2) && board.regionHexIds) {
+    template.regionGroups2.forEach(rg => {
+      if (rg.allowRedOnGold && board.regionHexIds[rg.region]) {
+        board.regionHexIds[rg.region].forEach(id => allowRedGoldHexes.add(id));
+      }
+    });
+  }
+
+  const checkRedAdj = opts.noRedAdjacent !== false;
+  const checkSameRes = !!opts.noSameAdjacent;
+  const checkSameNum = !!opts.noSameNumberAdjacent;
+  const checkTwoTwelve = !!opts.noTwoTwelveAdjacent;
+  const checkSameResNum = !!opts.noSameResourceNumber;
+
+  for (let i = 0; i < hexes.length; i++) {
+    const r1 = resourceAssignment[i];
+    const n1 = numberAssignment[i];
+    if (r1 === 'gold' && isRedNumber(n1) && !allowRedGoldHexes.has(i)) {
+      buckets.redOnGold.count++;
+      buckets.redOnGold.hexSet.add(i);
+    }
+    const nbs = (adjacency && adjacency[i]) || [];
+    for (let k = 0; k < nbs.length; k++) {
+      const j = nbs[k];
+      if (j <= i) continue;
+      const r2 = resourceAssignment[j];
+      const n2 = numberAssignment[j];
+      if (checkSameRes && r1 && r1 === r2 && !NO_NUMBER_TYPES.has(r1)) {
+        buckets.sameResource.count++;
+        buckets.sameResource.hexSet.add(i);
+        buckets.sameResource.hexSet.add(j);
+      }
+      if (n1 && n2 && !NO_NUMBER_TYPES.has(r1) && !NO_NUMBER_TYPES.has(r2)) {
+        if (checkRedAdj && isRedNumber(n1) && isRedNumber(n2)) {
+          buckets.redAdjacent.count++;
+          buckets.redAdjacent.hexSet.add(i);
+          buckets.redAdjacent.hexSet.add(j);
+        }
+        if (checkSameNum && n1 === n2) {
+          buckets.sameNumber.count++;
+          buckets.sameNumber.hexSet.add(i);
+          buckets.sameNumber.hexSet.add(j);
+        }
+        if (checkTwoTwelve && ((n1 === 2 && n2 === 12) || (n1 === 12 && n2 === 2))) {
+          buckets.twoTwelve.count++;
+          buckets.twoTwelve.hexSet.add(i);
+          buckets.twoTwelve.hexSet.add(j);
+        }
+      }
+    }
+  }
+
+  if (checkSameResNum) {
+    const seen = new Map();
+    for (let i = 0; i < hexes.length; i++) {
+      const r = resourceAssignment[i], n = numberAssignment[i];
+      if (!r || !n || NO_NUMBER_TYPES.has(r)) continue;
+      const key = `${r}:${n}`;
+      if (!seen.has(key)) seen.set(key, []);
+      seen.get(key).push(i);
+    }
+    seen.forEach(ids => {
+      if (ids.length > 1) {
+        buckets.sameResourceNumber.count++;
+        ids.forEach(id => buckets.sameResourceNumber.hexSet.add(id));
+      }
+    });
+  }
+
+  const violatedSet = new Set();
+  const violations = Object.values(buckets)
+    .filter(b => b.count > 0)
+    .map(b => {
+      b.hexSet.forEach(id => violatedSet.add(id));
+      return { code: b.code, label: b.label, count: b.count, hexIds: [...b.hexSet] };
+    });
+
+  return { pipScore, violations, violatedHexIds: [...violatedSet] };
+}
+
 // ---------- Puertos (Oficiales del Reglamento + Aleatorios con Patrones) ----------
 const PORT_DIR_TO_EDGE = { E: 0, SE: 1, SW: 2, W: 3, NW: 4, NE: 5 };
 

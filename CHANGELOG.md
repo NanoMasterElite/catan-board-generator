@@ -2,6 +2,27 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Bloque B: Edición Manual Inteligente, Validación en Vivo, Deshacer/Rehacer y Correcciones Navegantes (v57)
+- **Validación de reglas y recálculo en vivo tras editar (`src/engine/solver.js`, `src/renderer/svg.js`, `src/ui/mapgen.js`):**
+  - Nuevo `evaluateBoardRules(board)`: recalcula `pipScore` (equilibrio de intersecciones) y valida todas las reglas activas tras cada cambio manual (`6/8` adyacentes, recursos iguales juntos, números iguales juntos, `2/12` adyacentes, mismo número en igual recurso y `6/8` en Río Aurífero).
+  - Los hexágonos con infracciones se marcan con un borde rojo discontinuo en el SVG, detallan la regla infringida en el tooltip al pasar el cursor/tocar y muestran insignias de alerta en el resumen (`#statsBox`).
+- **Historial Deshacer / Rehacer (`src/state/appState.js`, `src/renderer/svg.js`, `Generador CATAN V5.1.html`):**
+  - Pila ligera de hasta 40 instantáneas por tablero con botones `↶` / `↷` en `.board-toolbar` y atajos `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`).
+  - Al deshacer todas las ediciones hasta el mapa original, se retira automáticamente la insignia `✏️ Editado` y las alertas.
+- **Modal de edición mejorado (`src/renderer/svg.js`, `Generador CATAN V5.1.html`):**
+  - Terrenos filtrados por escenario actual (`getTemplateTerrains`) con botón desplegable `Mostrar todos los terrenos (18)`.
+  - Resaltado visual `.active` para el terreno y ficha actuales, coordenadas axiales `(q, r)` en el título, limpieza automática de ficha al cambiar a un terreno sin número (`desierto`, `mar`, `lago`, `niebla`, etc.), cierre con `Esc` o clic fuera, y posicionamiento lateral en escritorio (esquina superior derecha) / hoja inferior en móvil para no tapar el hexágono editado.
+- **Modo Intercambiar con barra de instrucciones y cancelación (`src/renderer/svg.js`, `Generador CATAN V5.1.html`):**
+  - Nueva barra `#swapBanner` indicando el hexágono origen y botón `Cancelar (Esc)` (también cancelable volviendo a tocar el mismo hexágono o saliendo de edición). El intercambio mueve también al ladrón si estaba en uno de los hexágonos y es completamente reversible con Deshacer/Rehacer.
+- **Insignia `✏️ Editado` y aviso al copiar semilla (`src/ui/mapgen.js`, `src/storage/persistence.js`, `Generador CATAN V5.1.html`):**
+  - Muestra la insignia `✏️ Editado` junto al campo de semilla (`#editedSeedTag`) y en `#statsBox`, avisa al copiar la semilla que regenera el mapa base sin ediciones manuales, y conserva `edited: true` en `makeBoardSnapshot`.
+- **Correcciones en escenarios de Navegantes (`src/templates/seafarers.js`):**
+  - *Las Seis Islas (5–6 jugadores)* (`seisIslas`): retirada la restricción `noLowOnWoodSheep: true` (heredada por error de *Las Cuatro Islas* 3–4j; en el reglamento 6.ª ed. de 5–6j p. 5 los Pastos llevan `12`, `3` y `2` y con 7 Bosques + 7 Pastos limitados a 6 números hacía matemáticamente imposible activar `Sin números iguales en el mismo recurso`, disparando >19 s de cálculo y múltiples infracciones por fallback).
+  - *Telas para Catán (3–4 jugadores)* (`telasCatan4`): desplazado el desierto izquierdo de axial `(1, 3)` (`r=3, c=2`) una casilla a la izquierda hacia axial `(0, 3)` (`r=3, c=1`) junto con su aldea de tela `[10, 9]`, restaurando la simetría exacta del reglamento 6.ª ed. p. 14–15.
+- **Bump de versión y pruebas automatizadas (`src/config/constants.js`, `tests/determinism.test.js`, `tests/edit.test.js`, `tests/run_all.js`):**
+  - `GENERATOR_VERSION` sube de `'56'` a `'57'` por las correcciones en `seisIslas` y `telasCatan4`, y las huellas deterministas en `tests/determinism.test.js` se amplían para cubrir **las 43 plantillas** (46 casos totales, exigiendo cobertura completa en cada ejecución).
+  - Nueva suite de pruebas unitarias (`tests/edit.test.js`) para validación de reglas, recálculo de pips, Deshacer/Rehacer, filtrado de terrenos, renderizado SVG de infracciones y regresiones de `seisIslas`/`telasCatan4`.
+
 ## [2026-12-05] - Marcos Físicos de Tablero (6.ª Ed.), Puertos Impresos en Base/M&B y Barco Pirata (v56)
 - **Puertos impresos inseparables en las piezas físicas del marco de Catán Básico, 5–6j y M&B (`src/templates/base.js`, `src/templates/traders_barbarians.js`, `src/engine/geometry.js`, `src/engine/solver.js`, `src/ui/mapgen.js`):**
   - Modeladas las piezas físicas reales del reglamento 6.ª ed.: las **6 piezas base** (`B1`: `3:1 + Oveja`, `B2`: `3:1`, `B3`: `3:1 + Arcilla`, `B4`: `Madera`, `B5`: `3:1 + Trigo`, `B6`: `Mineral`), las **4 extensiones 5–6j** (`2 en blanco`, `Oveja 2:1`, `3:1`) y las **2 extensiones sin puerto de M&B 5–6j** (`CN3081`, `CN3082`, `CN3090`).

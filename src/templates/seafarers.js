@@ -310,10 +310,10 @@ export const SEAFARERS_TEMPLATES = {
     ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
   },
   seisIslas: {
-    id: 'seisIslas', family: 'islas', playerCount: '6', seafarers: true, noDesert: true, noLowOnWoodSheep: true, targetVp: 13,
+    id: 'seisIslas', family: 'islas', playerCount: '6', seafarers: true, noDesert: true, targetVp: 13,
     pirateOnFrame: 'W',
     label: '2. Las Seis Islas (5–6 jugadores)',
-    rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (32 tierra en 6 islas independientes, 24 mar). El pirata inicia en el marco oeste. Meta: 13 PV (+2 PV por isla inexplorada). Regla variable: Bosques y Pastos no reciben 2, 3, 11 ni 12.',
+    rulesNote: 'Marco oficial 6.ª ed. de 56 hexágonos (32 tierra en 6 islas independientes, 24 mar). El pirata inicia en el marco oeste y el ladrón en un 12. Meta: 13 PV (+2 PV por isla inexplorada).',
     gridVariants: [
       {
         variantName: 'Reglamento Oficial (6/5/5/5/5/6)',
@@ -731,14 +731,14 @@ export const SEAFARERS_TEMPLATES = {
       'M M M M M',
       'M M . . M M',
       'M . . g . . .',
-      '. . D . D .P',
+      '. D . . D .P',
       '. . . g . . M',
       'M M . . M M',
       'M M M M M'
     ],
     clothVillages: [
       { r: 2, c: 3, nums: [11, 8] },
-      { r: 3, c: 2, nums: [10, 9] },
+      { r: 3, c: 1, nums: [10, 9] },
       { r: 3, c: 4, nums: [4, 5] },
       { r: 4, c: 3, nums: [6, 3] }
     ],

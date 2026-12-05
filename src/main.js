@@ -4,7 +4,7 @@
 import { BOARD_TEMPLATES } from './templates/index.js';
 import { generateBoard, validateTemplates } from './engine/solver.js';
 import { setupInteractiveControls } from './renderer/svg.js';
-import { loadAllData } from './storage/persistence.js';
+import { loadAllData, showToast } from './storage/persistence.js';
 import {
   renderExpansionSeg,
   renderFamilySeg,
@@ -17,6 +17,7 @@ import {
   getSeedFromUrlHash,
   applySeedInput,
   doGenerate,
+  onBoardEdited,
   initMapgenListeners
 } from './ui/mapgen.js';
 import { switchStatsSub, initStatsListeners } from './ui/stats.js';
@@ -65,7 +66,7 @@ export async function runSelftest() {
     renderPortPlacementSeg();
     renderCkModule();
     renderVariantsModule();
-    setupInteractiveControls();
+    setupInteractiveControls({ onBoardEdited, onToast: showToast });
     initMapgenListeners({ onSwitchStatsSub: switchStatsSub });
     initStatsListeners();
     const initialHashSeed = getSeedFromUrlHash();

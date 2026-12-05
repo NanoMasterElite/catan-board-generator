@@ -185,7 +185,8 @@ export function makeBoardSnapshot(board, inputSeed) {
     res: [...board.resourceAssignment],
     num: [...board.numberAssignment],
     ports: (board.ports || []).map(pt => pt.type),
-    robberHexId: board.robberHexId ?? null
+    robberHexId: board.robberHexId ?? null,
+    edited: !!board.isEdited
   };
 }
 

@@ -1,0 +1,311 @@
+#!/usr/bin/env node
+/**
+ * Pruebas unitarias de Bloque B (Edición manual, validación de reglas,
+ * recálculo de equilibrio, Deshacer/Rehacer y filtrado de terrenos por plantilla).
+ */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+const { performance } = require('perf_hooks');
+
+const ROOT = path.resolve(__dirname, '..');
+const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v5.1.js'), 'utf8');
+
+const elements = new Map();
+function makeEl(id) {
+  return {
+    id,
+    value: '',
+    checked: false,
+    disabled: false,
+    innerHTML: '',
+    textContent: '',
+    style: {},
+    dataset: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener() {},
+    querySelector() { return makeEl(id + ':child'); },
+    querySelectorAll() { return []; },
+    appendChild() {},
+    setAttribute() {},
+    remove() {}
+  };
+}
+function getEl(id) {
+  if (!elements.has(id)) elements.set(id, makeEl(id));
+  return elements.get(id);
+}
+
+const sandbox = {
+  console,
+  Set,
+  Map,
+  Math,
+  Date,
+  JSON,
+  Array,
+  Object,
+  Number,
+  String,
+  Boolean,
+  RegExp,
+  Error,
+  URLSearchParams,
+  performance,
+  setTimeout: () => 0,
+  clearTimeout: () => {},
+  localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, String(v)); } },
+  window: { location: { search: '', hash: '' }, addEventListener() {} },
+  document: {
+    getElementById: getEl,
+    querySelector: () => makeEl('qs'),
+    querySelectorAll: () => [],
+    addEventListener() {},
+    createElement: (tag) => makeEl('el:' + tag),
+    body: makeEl('body')
+  }
+};
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(code.replace(/\(async function init\(\)[\s\S]*?\)\(\);\s*$/, ''), sandbox);
+
+const {
+  appState,
+  NO_NUMBER_TYPES,
+  ALL_EDIT_TERRAINS
+} = vm.runInContext('({ appState, NO_NUMBER_TYPES, ALL_EDIT_TERRAINS })', sandbox);
+
+const {
+  generateBoard,
+  evaluateBoardRules,
+  renderBoardSVG,
+  getTemplateTerrains,
+  clearEditHistory,
+  applyBoardMutation,
+  undoBoardEdit,
+  redoBoardEdit,
+  makeBoardSnapshot,
+  setupInteractiveControls,
+  renderBoardStats
+} = sandbox;
+
+const BALANCED = {
+  noSameAdjacent: true,
+  noRedAdjacent: true,
+  noSameNumberAdjacent: false,
+  noSameResourceNumber: false,
+  noTwoTwelveAdjacent: true,
+  pipBalance: true,
+  randomPorts: true,
+  portPlacementMode: 'official',
+  fishermenMode: 'none'
+};
+
+// 1. Validación de reglas y recálculo de pips en tablero base
+{
+  const board = generateBoard('base', { ...BALANCED }, 'CATAN-56-EDIT');
+  board.templateId = 'base';
+  board.opts = { ...BALANCED };
+  board.robberHexId = board.hexes.find(h => board.resourceAssignment[h.id] === 'desert')?.id ?? null;
+
+  const cleanEval = evaluateBoardRules(board);
+  assert.strictEqual(cleanEval.violations.length, 0, 'Un tablero base recién generado en modo Equilibrado debe tener 0 infracciones');
+  assert.strictEqual(cleanEval.violatedHexIds.length, 0);
+  assert.ok(Number.isFinite(cleanEval.pipScore), 'pipScore debe ser finito');
+
+  // Encontrar dos hexágonos terrestres vecinos con número
+  let hA = -1, hB = -1;
+  for (let i = 0; i < board.hexes.length && hA === -1; i++) {
+    if (NO_NUMBER_TYPES.has(board.resourceAssignment[i])) continue;
+    for (const nb of board.adjacency[i]) {
+      if (!NO_NUMBER_TYPES.has(board.resourceAssignment[nb])) {
+        hA = i; hB = nb; break;
+      }
+    }
+  }
+  assert.ok(hA !== -1 && hB !== -1, 'Debe haber al menos un par de hexágonos terrestres adyacentes');
+
+  // Probar 6 y 8 adyacentes + mismo recurso adyacente
+  const origResA = board.resourceAssignment[hA];
+  const origNumA = board.numberAssignment[hA];
+  const origNumB = board.numberAssignment[hB];
+  board.resourceAssignment[hA] = 'wood';
+  board.resourceAssignment[hB] = 'wood';
+  board.numberAssignment[hA] = 6;
+  board.numberAssignment[hB] = 8;
+
+  const v1 = evaluateBoardRules(board);
+  const codes1 = v1.violations.map(v => v.code);
+  assert.ok(codes1.includes('redAdjacent'), 'Debe detectar 6 y 8 adyacentes');
+  assert.ok(codes1.includes('sameResource'), 'Debe detectar recursos iguales adyacentes');
+  assert.ok(v1.violatedHexIds.includes(hA) && v1.violatedHexIds.includes(hB), 'Ambos hexágonos deben marcarse como infringidos');
+
+  // Probar 2 y 12 adyacentes
+  board.numberAssignment[hA] = 2;
+  board.numberAssignment[hB] = 12;
+  const v2 = evaluateBoardRules(board);
+  assert.ok(v2.violations.some(v => v.code === 'twoTwelve'), 'Debe detectar 2 y 12 adyacentes');
+
+  // Probar 6/8 en Río Aurífero
+  board.resourceAssignment[hA] = 'gold';
+  board.numberAssignment[hA] = 8;
+  const v3 = evaluateBoardRules(board);
+  assert.ok(v3.violations.some(v => v.code === 'redOnGold'), 'Debe detectar 6/8 en Río Aurífero');
+
+  // Probar desactivar regla noSameAdjacent
+  board.resourceAssignment[hA] = 'wood';
+  board.resourceAssignment[hB] = 'wood';
+  board.numberAssignment[hA] = origNumA;
+  board.numberAssignment[hB] = origNumB;
+  board.opts = { ...BALANCED, noSameAdjacent: false };
+  const v4 = evaluateBoardRules(board);
+  assert.ok(!v4.violations.some(v => v.code === 'sameResource'), 'No debe marcar sameResource si la opción está desactivada');
+  board.resourceAssignment[hA] = origResA;
+}
+
+// 2. applyBoardMutation, Deshacer, Rehacer, SVG rojo de infracción y limpieza de número en desierto/agua
+{
+  let editedCalls = 0;
+  setupInteractiveControls({
+    onBoardEdited: (b) => { editedCalls++; renderBoardStats(b); }
+  });
+
+  const board = generateBoard('base', { ...BALANCED }, 'CATAN-56-UNDO');
+  board.templateId = 'base';
+  board.opts = { ...BALANCED };
+  board.shareSeed = 'CATAN-56-UNDO:base:3r';
+  board.robberHexId = board.hexes.find(h => board.resourceAssignment[h.id] === 'desert')?.id ?? null;
+  board.isEdited = false;
+  board.ruleViolations = evaluateBoardRules(board);
+  appState.currentBoard = board;
+  clearEditHistory();
+
+  const hA = board.hexes.find(h => !NO_NUMBER_TYPES.has(board.resourceAssignment[h.id])).id;
+  const hB = board.adjacency[hA].find(id => !NO_NUMBER_TYPES.has(board.resourceAssignment[id]));
+  const initResA = board.resourceAssignment[hA];
+  const initNumA = board.numberAssignment[hA];
+  const initNumB = board.numberAssignment[hB];
+  const initRobber = board.robberHexId;
+
+  // No-op no debe ensuciar historial ni marcar isEdited
+  const noop = applyBoardMutation(b => { b.resourceAssignment[hA] = initResA; });
+  assert.strictEqual(noop, false, 'Un cambio idéntico (no-op) no debe registrar edición');
+  assert.strictEqual(board.isEdited, false);
+  assert.strictEqual(appState.editUndoStack.length, 0);
+
+  // Mutación 1: provocar 6 y 8 adyacentes
+  const ok1 = applyBoardMutation(b => {
+    b.numberAssignment[hA] = 6;
+    b.numberAssignment[hB] = 8;
+  });
+  assert.strictEqual(ok1, true);
+  assert.strictEqual(board.isEdited, true);
+  assert.strictEqual(appState.editUndoStack.length, 1);
+  assert.strictEqual(appState.editRedoStack.length, 0);
+  assert.ok(board.ruleViolations.violations.some(v => v.code === 'redAdjacent'));
+  assert.strictEqual(editedCalls, 1);
+  assert.strictEqual(getEl('editedSeedTag').style.display, 'inline-block', 'Debe mostrar insignia Editado junto a la semilla');
+  assert.ok(getEl('statsBox').innerHTML.includes('✏️ Editado'), 'statsBox debe mostrar insignia Editado');
+  assert.ok(getEl('statsBox').innerHTML.includes('6 y 8 adyacentes'), 'statsBox debe listar regla infringida');
+
+  const svgViolated = renderBoardSVG(board);
+  assert.ok(svgViolated.includes('stroke="#EF4444"'), 'El SVG debe resaltar con borde rojo discontinuo los hexágonos en infracción');
+
+  // Snapshot debe registrar edited: true
+  const snap = makeBoardSnapshot(board, board.shareSeed);
+  assert.strictEqual(snap.edited, true, 'makeBoardSnapshot debe marcar edited: true');
+
+  // Mutación 2: convertir hA en desierto debe borrar su número
+  const ok2 = applyBoardMutation(b => {
+    b.resourceAssignment[hA] = 'desert';
+    if (NO_NUMBER_TYPES.has('desert')) b.numberAssignment[hA] = null;
+  });
+  assert.strictEqual(ok2, true);
+  assert.strictEqual(board.numberAssignment[hA], null, 'Al cambiar a desierto se debe limpiar la ficha numérica');
+  assert.strictEqual(appState.editUndoStack.length, 2);
+
+  // Mutación 3: mover ladrón a hB
+  const ok3 = applyBoardMutation(b => { b.robberHexId = hB; });
+  assert.strictEqual(ok3, true);
+  assert.strictEqual(board.robberHexId, hB);
+  assert.strictEqual(appState.editUndoStack.length, 3);
+
+  // Deshacer 3 → vuelve al estado tras Mutación 2
+  assert.strictEqual(undoBoardEdit(), true);
+  assert.strictEqual(board.robberHexId, initRobber);
+  assert.strictEqual(board.resourceAssignment[hA], 'desert');
+  assert.strictEqual(board.isEdited, true);
+  assert.strictEqual(appState.editRedoStack.length, 1);
+
+  // Deshacer 2 → vuelve al estado tras Mutación 1
+  assert.strictEqual(undoBoardEdit(), true);
+  assert.strictEqual(board.resourceAssignment[hA], initResA);
+  assert.strictEqual(board.numberAssignment[hA], 6);
+
+  // Deshacer 1 → vuelve al mapa original sin editar
+  assert.strictEqual(undoBoardEdit(), true);
+  assert.strictEqual(board.numberAssignment[hA], initNumA);
+  assert.strictEqual(board.numberAssignment[hB], initNumB);
+  assert.strictEqual(board.isEdited, false, 'Deshacer hasta el origen debe quitar la marca isEdited');
+  assert.strictEqual(board.ruleViolations.violations.length, 0, 'Al volver al origen desaparecen las infracciones');
+  assert.strictEqual(getEl('editedSeedTag').style.display, 'none', 'Debe ocultar la insignia Editado al deshacer todo');
+  assert.strictEqual(undoBoardEdit(), false, 'No debe deshacer con pila vacía');
+
+  const svgClean = renderBoardSVG(board);
+  assert.ok(!svgClean.includes('stroke-dasharray="7,4"'), 'Al volver al origen no debe haber bordes rojos de infracción');
+
+  // Rehacer 1 → reaplica Mutación 1
+  assert.strictEqual(redoBoardEdit(), true);
+  assert.strictEqual(board.numberAssignment[hA], 6);
+  assert.strictEqual(board.numberAssignment[hB], 8);
+  assert.strictEqual(board.isEdited, true);
+  assert.strictEqual(appState.editRedoStack.length, 2);
+
+  // Nueva mutación tras deshacer debe limpiar la pila Redo
+  applyBoardMutation(b => { b.numberAssignment[hA] = 5; });
+  assert.strictEqual(appState.editRedoStack.length, 0, 'Una nueva edición debe vaciar la pila de Rehacer');
+}
+
+// 3. Filtrado de terrenos por plantilla en el modal de edición
+{
+  const baseBoard = generateBoard('base', { ...BALANCED }, 'CATAN-56-FLT1');
+  const baseTerrains = [...getTemplateTerrains(baseBoard)];
+  assert.deepStrictEqual(
+    baseTerrains,
+    ['wood', 'brick', 'sheep', 'wheat', 'ore', 'desert'],
+    'Catán Base debe mostrar solo los 6 terrenos del escenario por defecto'
+  );
+  assert.ok(ALL_EDIT_TERRAINS.length === 18, 'ALL_EDIT_TERRAINS debe listar los 18 terrenos completos');
+
+  const oceaniaBoard = generateBoard('oceania4', { ...BALANCED }, 'CATAN-56-FLT2');
+  const ocTerrains = [...getTemplateTerrains(oceaniaBoard)];
+  assert.ok(ocTerrains.includes('fog') && ocTerrains.includes('water') && ocTerrains.includes('gold'), 'Oceanía debe incluir niebla, mar y río aurífero');
+  assert.ok(!ocTerrains.includes('fogParrot') && !ocTerrains.includes('swamp'), 'Oceanía no debe incluir terrenos de E&P o M&B');
+
+  const epBoard = generateBoard('epFull4', { ...BALANCED }, 'CATAN-56-FLT3');
+  const epTerrains = [...getTemplateTerrains(epBoard)];
+  assert.ok(epTerrains.includes('fogParrot') && epTerrains.includes('fogGoose') && epTerrains.includes('council') && epTerrains.includes('water'), 'E&P completo debe incluir Loro, Ganso, Consejo y Mar');
+}
+
+// 4. Regresión: seisIslas con restricciones estrictas y posición del desierto en telasCatan4
+{
+  const strictOpts = { ...BALANCED, noSameNumberAdjacent: true, noSameResourceNumber: true };
+  const t0 = performance.now();
+  const siBoard = generateBoard('seisIslas', strictOpts, 'CATAN-56-SI-REG');
+  const elapsed = performance.now() - t0;
+  siBoard.opts = strictOpts;
+  const siEval = evaluateBoardRules(siBoard);
+  assert.strictEqual(!!siBoard.relaxed, false, 'seisIslas no debe relajar restricciones con noSameResourceNumber');
+  assert.strictEqual(siEval.violations.length, 0, 'seisIslas con restricciones estrictas debe generar 0 infracciones');
+  assert.ok(elapsed < 2000, `seisIslas tardó demasiado (${elapsed.toFixed(0)} ms)`);
+
+  const telas = generateBoard('telasCatan4', { ...BALANCED }, 'CATAN-56-TEL-REG');
+  const leftDesert = telas.hexes.find(h => h.q === 0 && h.r === 3);
+  const oldSpot = telas.hexes.find(h => h.q === 1 && h.r === 3);
+  assert.ok(leftDesert && telas.resourceAssignment[leftDesert.id] === 'desert', 'telasCatan4 debe tener el desierto izquierdo en axial (0, 3)');
+  assert.ok(oldSpot && telas.resourceAssignment[oldSpot.id] === 'water', 'telasCatan4 debe tener mar en axial (1, 3)');
+  assert.ok(telas.template.clothVillages.some(v => v.r === 3 && v.c === 1), 'telasCatan4 debe ubicar la aldea de tela [10, 9] en (r=3, c=1)');
+}
+
+console.log('✅ Pruebas de Bloque B (validación en vivo, Deshacer/Rehacer, filtrado de terrenos y SVG) superadas.');

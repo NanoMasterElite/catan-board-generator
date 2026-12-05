@@ -4,8 +4,8 @@
 import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
-import { templateHasResource, renderCurrentBoard } from '../renderer/svg.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules } from '../engine/solver.js';
+import { templateHasResource, renderCurrentBoard, clearEditHistory, cancelSwapMode, closeEditModal } from '../renderer/svg.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
 
 const GEN_PREFS_KEY = 'catan_gen_prefs';
@@ -398,32 +398,14 @@ export function countConnectedGroups(hexIds, adjacency) {
   return groups;
 }
 
-export function doGenerate(customSeed) {
-  const opts = getOpts();
-  const tplId = currentTemplateId();
-  const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
-  hideBoardError();
+export function renderBoardStats(board) {
+  if (!board) return;
+  const opts = board.opts || getOpts();
+  const tplId = board.templateId || currentTemplateId();
+  const shareSeed = board.shareSeed || board.seed || '';
 
-  let board;
-  try { board = generateBoard(tplId, opts, baseSeed); }
-  catch (e) {
-    const errMsg = e.message || 'No se pudo generar un tablero válido.';
-    document.getElementById('statsBox').innerHTML = '⚠️ ' + escapeHtml(errMsg);
-    showBoardError(errMsg);
-    showToast('⚠️ ' + errMsg, 'error', 6500);
-    return false;
-  }
-
-  const shareSeed = encodeShareSeed(baseSeed, tplId, opts);
-  board.templateId = tplId;
-  board.opts = opts;
-  board.shareSeed = shareSeed;
-  board.robberHexId = computeRobberHexId(board);
-  appState.currentBoard = board;
-  const seedInputEl = document.getElementById('seedInput');
-  if (seedInputEl) seedInputEl.value = shareSeed;
-
-  renderCurrentBoard();
+  const editedTag = document.getElementById('editedSeedTag');
+  if (editedTag) editedTag.style.display = board.isEdited ? 'inline-block' : 'none';
 
   const fogs = board.hexes.filter(h => board.resourceAssignment[h.id] === 'fog').length;
   const fogsParrot = board.hexes.filter(h => board.resourceAssignment[h.id] === 'fogParrot').length;
@@ -433,7 +415,7 @@ export function doGenerate(customSeed) {
   const landHexes = board.hexes.length - waterCount - fogs - fogsParrot - fogsGoose - councilCount;
   const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + (board.template.dualTwoTwelve ? 1 : 0);
   const numbersLabel = board.template.dualTwoTwelve ? `${totalNumbers} fichas numéricas (2/12 apiladas)` : `${totalNumbers} fichas numéricas`;
-  const scoreDisplay = opts.pipBalance ? qualityBadge(board.pipScore, waterCount > 0) : '<span class="badge mid">No evaluado</span>';
+  const scoreDisplay = (opts.pipBalance || board.isEdited) ? qualityBadge(board.pipScore, waterCount > 0) : '<span class="badge mid">No evaluado</span>';
 
   let islandLine = '';
   if (board.template.family === 'islas') {
@@ -493,11 +475,19 @@ export function doGenerate(customSeed) {
       : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
   const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster);
   const targetVpBadge = `<span class="badge" style="background:rgba(224,182,90,.3);color:var(--brass-dark);font-weight:700;margin-left:4px;" title="Meta de Puntos de Victoria">🎯 Meta: ${effectiveVp} PV</span>`;
-  
+
   const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
   const portsShortfall = expectedPorts - board.ports.length;
 
   let warningsHtml = '';
+  if (board.isEdited) {
+    warningsHtml += ` <span class="badge edited" title="Mapa modificado manualmente; la semilla regenera el mapa original sin estas ediciones">✏️ Editado</span>`;
+  }
+  const ruleViolations = (board.ruleViolations && board.ruleViolations.violations) || [];
+  ruleViolations.forEach(v => {
+    const cnt = v.count > 1 ? ` (${v.count})` : '';
+    warningsHtml += ` <span class="badge low" title="Regla infringida en el tablero actual (hexágonos marcados con borde rojo discontinuo)">⚠️ ${escapeHtml(v.label)}${cnt}</span>`;
+  });
   if (opts.citiesAndKnights) {
     const pieceNote = (board.template.seafarers && !board.template.noPirate) ? 'Ladrón y Pirata' : 'Ladrón';
     warningsHtml += ` <span class="badge" style="background:rgba(158,43,31,.15);color:#9E2B1F;font-weight:700;" title="Regla 6.ª ed. C&K: entran en juego tras el primer ataque bárbaro">⚔️ C&K (${pieceNote} en pista bárbara)</span>`;
@@ -568,9 +558,53 @@ export function doGenerate(customSeed) {
       ? ' (oficiales)'
       : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : ''));
   const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
-  document.getElementById('statsBox').innerHTML =
-    `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${fogStackLine}${extraNotesHtml}${helpersBox}`;
+  const seedNote = board.isEdited ? ' <span style="font-size:10.5px;color:#8F4A0E">(semilla base, sin ediciones manuales)</span>' : '';
+  const statsEl = document.getElementById('statsBox');
+  if (statsEl) {
+    statsEl.innerHTML =
+      `<b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}${fogStackLine}${extraNotesHtml}${helpersBox}`;
+  }
+}
 
+export function onBoardEdited(board) {
+  renderBoardStats(board);
+  renderLegend(board);
+}
+
+export function doGenerate(customSeed) {
+  const opts = getOpts();
+  const tplId = currentTemplateId();
+  const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
+  hideBoardError();
+  clearEditHistory();
+  cancelSwapMode();
+  closeEditModal();
+  appState.selectedHexId = null;
+
+  let board;
+  try { board = generateBoard(tplId, opts, baseSeed); }
+  catch (e) {
+    const errMsg = e.message || 'No se pudo generar un tablero válido.';
+    document.getElementById('statsBox').innerHTML = '⚠️ ' + escapeHtml(errMsg);
+    showBoardError(errMsg);
+    showToast('⚠️ ' + errMsg, 'error', 6500);
+    return false;
+  }
+
+  const shareSeed = encodeShareSeed(baseSeed, tplId, opts);
+  board.templateId = tplId;
+  board.opts = opts;
+  board.shareSeed = shareSeed;
+  board.robberHexId = computeRobberHexId(board);
+  board.isEdited = false;
+  board.ruleViolations = evaluateBoardRules(board);
+  board.pipScore = board.ruleViolations.pipScore;
+  appState.currentBoard = board;
+  const seedInputEl = document.getElementById('seedInput');
+  if (seedInputEl) seedInputEl.value = shareSeed;
+
+  renderCurrentBoard();
+  renderBoardStats(board);
   renderLegend(board);
   return true;
 }
@@ -721,7 +755,12 @@ export function restoreBoardSnapshot(snap, label) {
     appState.currentBoard.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
   }
   appState.currentBoard.robberHexId = snap.robberHexId;
+  appState.currentBoard.isEdited = !!snap.edited;
+  appState.currentBoard.ruleViolations = evaluateBoardRules(appState.currentBoard);
+  appState.currentBoard.pipScore = appState.currentBoard.ruleViolations.pipScore;
+  clearEditHistory();
   renderCurrentBoard();
+  renderBoardStats(appState.currentBoard);
   renderLegend(appState.currentBoard);
   if (snap.v !== GENERATOR_VERSION) {
     showToast(`🗺️ Terrenos y números restaurados exactamente${title} (versión ${snap.v || '?'} → ${GENERATOR_VERSION}; puertos o caladeros podrían variar).`, 'warn', 8000);
@@ -768,7 +807,11 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         document.execCommand('copy');
         ta.remove();
       }
-      showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2800);
+      if (appState.currentBoard && appState.currentBoard.isEdited) {
+        showToast(`📋 Semilla copiada: ${seed} · ⚠️ Mapa editado a mano: la semilla regenera el mapa original sin tus ediciones.`, 'warn', 5500);
+      } else {
+        showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2800);
+      }
     } catch (err) {
       showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
     }
