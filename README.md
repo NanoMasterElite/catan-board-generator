@@ -13,7 +13,8 @@ Un generador avanzado, determinista y 100 % offline de mapas para el juego de me
 * **Renderizado SVG por Capas, Exportación e Impresión:** Marco físico del tablero con piezas tipo rompecabezas en las 43 plantillas (costa arenosa en Básico/M&B, mar abierto en Navegantes y pistas de misión en Exploradores y Piratas), zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre fluido 1:1, exportación en **PNG**, **SVG vectorial** y **hoja de impresión / PDF** (`@media print` con preparación del escenario), vista optimizada para móvil, mapa de calor, pips por intersección y resaltado desde la leyenda.
 * **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Cada mapa genera una semilla compartible (ej. `CATAN-58-XXXX:desierto4:3r`) que incluye escenario, jugadores y opciones, con botones para copiar semilla (`📋`) o enlace directo (`🔗 #seed=...`), historial persistente de los últimos 12 mapas generados (`🕘 Mapas recientes`) y compatibilidad con semillas antiguas.
 * **Edición Manual, Atajos y Accesibilidad:** Permite editar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas, atajos rápidos (`G`, `H`, `P`, `E`, `+`/`-`/`0`), navegación de hexágonos SVG con teclado (`Tab`, flechas y `Enter`/`Espacio`), foco accesible en modal, roles `tablist` y `:focus-visible`.
-* **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones en `localStorage`, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
+* **PWA Instalable y 100 % Offline (incl. Fuentes Locales e IndexedDB):** Incluye `index.html`, `manifest.json`, Service Worker (`sw.js`), iconos propios para Android/iOS, fuentes `Fraunces` e `Inter` empaquetadas localmente (0 llamadas externas), botón `📲 Instalar App` y almacenamiento persistente en **IndexedDB** (con migración automática desde `localStorage`).
+* **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
 * **Registro de Partidas y Estadísticas con Gráficas:** Persistencia local en `localStorage` con jugadores (color habitual opcional), color de ficha exclusivo por partida, grupos, filtros combinables por grupo/expansión/fechas, gráficas SVG nativas (KPIs, tasa de victoria, rendimiento promedio, estadísticas globales por color y evolución), **Matriz Jugador × Color**, comparador **Cara a cara (Head-to-Head)**, tabla de puntuación con columna fija (*sticky*), fotos de tablero (*snapshots*), migraciones automáticas y respaldos JSON.
 
 ## 🧠 Arquitectura y Algoritmos
@@ -25,20 +26,25 @@ Construido en **Vanilla JavaScript (ES6+)** sin dependencias externas:
 3. **Renderizado Declarativo:** Motor de columnas (`COLUMNS`) para adaptar el registro de partidas a cada expansión y variante sin duplicar código.
 4. **Migraciones Seguras:** Versionado de esquemas (`SCHEMA_VERSION`) con copias preventivas antes de migrar o reemplazar respaldos.
 
-## 🚀 Cómo usar este proyecto localmente
+## 🚀 Cómo usar este proyecto (Local o como App PWA)
 
-`Generador CATAN V6.html` carga el bundle compilado (`main_monolith_v6.js`), por lo que **no requiere Node.js ni servidor** para abrirlo y jugar (funciona 100 % sin conexión; si no hay internet, las tipografías de Google Fonts caen automáticamente a fuentes del sistema):
+`Generador CATAN V6.html` (y `index.html`, sincronizado automáticamente) cargan el bundle compilado (`main_monolith_v6.js`) y las fuentes locales en `fonts/`, por lo que **no requiere Node.js ni servidor** y funciona **100 % sin conexión** con tipografía idéntica:
 
-1. Clona este repositorio o descarga los archivos.
-2. Abre `Generador CATAN V6.html` directamente (doble clic por `file://`) en cualquier navegador moderno.
+1. **Uso local (`file://`):** Clona este repositorio y abre `Generador CATAN V6.html` directamente en cualquier navegador moderno.
+2. **Como App instalable (GitHub Pages / PWA):** Activa **GitHub Pages** en *Settings → Pages → Deploy from a branch → `main` / `(root)`* y abre la URL desde Android, iOS o escritorio para instalarla con el botón `📲 Instalar App` (o *Compartir → Añadir a pantalla de inicio* en Safari iOS).
 3. *(Opcional)*: Abre con `?debug` para ejecutar `validateTemplates()` en consola o `?selftest` para probar las 43 plantillas en el navegador.
 
 ## 🧩 Estructura del Proyecto y Compilación
 
 ```text
 catan-board-generator/
+├── index.html                      # Entrada PWA / GitHub Pages (sincronizada por build.js)
 ├── Generador CATAN V6.html         # Interfaz principal (ejecutable offline vía file://)
 ├── main_monolith_v6.js             # Bundle autogenerado desde src/ (no editar a mano)
+├── manifest.json                   # Web App Manifest (PWA standalone)
+├── sw.js                           # Service Worker offline (caché de app, fuentes e iconos)
+├── icons/                          # Iconos propios SVG y PNG (192, 512, maskable, Apple)
+├── fonts/                          # Fuentes variables locales Fraunces e Inter (.woff2)
 ├── CHANGELOG.md                    # Historial detallado de cambios
 ├── ROADMAP.md                      # Análisis de mejoras de producto y evolución a App
 ├── src/

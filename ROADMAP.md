@@ -37,7 +37,7 @@ La base actual en Vanilla JS + SVG (~480 KB, 0 dependencias) permite crecer por 
 
 | Etapa | Tecnología | Costo y esfuerzo | Beneficios principales | Consideraciones / Límites |
 | :--- | :--- | :--- | :--- | :--- |
-| **Etapa 1: PWA Instalable** *(recomendada primero)* | GitHub Pages + `manifest.json` + `Service Worker` + iconos + fuentes locales | **\$0** · 1–2 sesiones | Se instala en pantalla de inicio en Android e iOS con ícono propio, pantalla completa, **100 % offline** y actualizaciones automáticas al hacer `git push` (sin descargar archivos de Drive). | No aparece en Play Store/App Store; en iOS se instala mediante *Compartir → Añadir a pantalla de inicio*. |
+| **Etapa 1: PWA Instalable** ✅ *(Completada — 2026-12-05)* | GitHub Pages + `manifest.json` + `sw.js` + iconos propios + fuentes locales + IndexedDB | **\$0** · Completada | Se instala en pantalla de inicio en Android e iOS con ícono propio, pantalla completa, **100 % offline** (sin Google Fonts), persistencia en IndexedDB y actualizaciones automáticas vía GitHub Pages. | No aparece en Play Store/App Store; en iOS se instala mediante *Compartir → Añadir a pantalla de inicio*. |
 | **Etapa 2: App Híbrida en Tiendas** | **Capacitor** envolviendo el HTML/CSS/JS actual | **\$25** Google Play (pago único) · **\$99/año** Apple Developer (+ Mac para compilar iOS) | Reutiliza ~95 % del código actual, suma almacenamiento nativo persistente (`SQLite`/Preferences), menú *Compartir* nativo y distribución por APK / tiendas. | Requiere mantenimiento de firma/builds y revisión de tiendas. |
 | **Etapa 3: App con Nube / Cuentas** *(opcional, si escala)* | Capacitor (o Flutter) + **Supabase / Firebase** | Capa gratuita inicial; escala por uso | Sincronización multi-dispositivo del grupo, ligas/temporadas compartidas y respaldos automáticos en la nube. | Introduce autenticación, privacidad y mantenimiento de backend. |
 
@@ -48,16 +48,16 @@ La base actual en Vanilla JS + SVG (~480 KB, 0 dependencias) permite crecer por 
 1. **Propiedad intelectual y marcas registradas (crítico para Play Store / App Store):**
    - *CATAN* es marca registrada de CATAN GmbH / Asmodee. Las tiendas suelen rechazar apps con la marca en el título principal o arte oficial copiado.
    - Ventaja actual: todo el arte del tablero es **SVG procedimental propio**. Para distribución pública en tiendas conviene usar un nombre neutro (p. ej. *HexaMap · Generador de Tableros Hexagonales*) con aviso explícito de herramienta no oficial.
-2. **Persistencia robusta más allá de `localStorage`:**
-   - Migrar almacenamiento principal a **IndexedDB** (en PWA) o **SQLite** (en Capacitor) para evitar que navegadores móviles (especialmente Safari iOS) purguen datos tras varios días sin uso, manteniendo exportación/importación JSON.
-3. **Tipografías 100 % empaquetadas:**
-   - Incluir los archivos `.woff2` locales de `Fraunces` e `Inter` en el Service Worker / build standalone para conservar el diseño exacto sin conexión.
+2. **Persistencia robusta más allá de `localStorage`:** ✅ *(Completado en Etapa 1 — 2026-12-05)*
+   - Almacenamiento principal migrado a **IndexedDB** (`catan_board_gen_db`) con migración automática desde `localStorage`, solicitud de almacenamiento persistente (`navigator.storage.persist()`) y respaldos JSON.
+3. **Tipografías 100 % empaquetadas:** ✅ *(Completado en Etapa 1 — 2026-12-05)*
+   - Empaquetados los 4 archivos `.woff2` locales (`Fraunces` e `Inter`, `latin` y `latin-ext`) en `fonts/`, precacheados por `sw.js` e incrustados en `dist/Generador_CATAN_Movil_TodoEnUno.html` (0 llamadas a `fonts.googleapis.com`).
 
 ---
 
 ## 4. Orden Sugerido de Ejecución
 
 1. ~~**Profundidad en Estadísticas**~~ ✅ *(completado: filtros por grupo/expansión/fechas, Matriz Jugador × Color y Cara a cara)*.
-2. **PWA Instalable en GitHub Pages** *(siguiente paso recomendado)*: `manifest.json`, `sw.js`, iconos, fuentes locales e IndexedDB.
-3. **Asistente de Mesa + Tarjeta compartible / QR** (orden de turno, tiradas de dados/eventos y exportación de resultado).
+2. ~~**PWA Instalable en GitHub Pages**~~ ✅ *(completado: `index.html`, `manifest.json`, `sw.js`, iconos PNG/SVG, fuentes locales `.woff2`, botón `📲 Instalar App`, `.nojekyll` e IndexedDB)*.
+3. **Asistente de Mesa + Tarjeta compartible / QR** *(siguiente paso recomendado)*: orden de turno, tiradas de dados/eventos y exportación de resultado.
 4. **Empaquetado Capacitor (Android APK/AAB primero)** si se decide publicar en tiendas.

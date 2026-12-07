@@ -50,6 +50,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8'
 };
 
@@ -57,7 +58,7 @@ function startStaticServer() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const rel = urlPath === '/' ? 'Generador CATAN V6.html' : urlPath.replace(/^\/+/, '');
+      const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
       const full = path.resolve(ROOT, rel);
       if (!full.startsWith(ROOT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
         res.writeHead(404);
@@ -229,12 +230,38 @@ async function main() {
       }
     });
 
-    // === 1. ESCRITORIO (1440×900) ===
+    // === 1. ESCRITORIO (1440×900) — probando index.html + PWA (manifest, SW, fuentes locales, IndexedDB) ===
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1440, height: 900, deviceScaleFactor: 1, mobile: false
     });
-    await cdp.send('Page.navigate', { url: `${baseUrl}/Generador%20CATAN%20V6.html` });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/` });
     await waitFor(cdp, `Boolean(document.querySelector('#svgViewport svg [data-hex-id]'))`);
+
+    // Verificar Service Worker activo, manifest alcanzable y fuentes locales cargadas sin Google Fonts
+    await waitFor(cdp, `navigator.serviceWorker.ready.then(r => Boolean(r && r.active))`, 8000);
+    const pwaCheck = await cdp.eval(`(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      const cacheKeys = await caches.keys();
+      const mf = await (await fetch('./manifest.json')).json();
+      const fontOk = (await fetch('./fonts/fraunces-latin.woff2')).ok && (await fetch('./fonts/inter-latin.woff2')).ok;
+      const iconOk = (await fetch('./icons/icon-192.png')).ok && (await fetch('./icons/icon-512.png')).ok;
+      const hasExternalFontLink = Boolean(document.querySelector('link[href*="fonts.googleapis.com"]'));
+      return {
+        swState: reg.active ? reg.active.state : null,
+        hasCache: cacheKeys.some(k => k.startsWith('catan-pwa-')),
+        manifestDisplay: mf.display,
+        iconCount: (mf.icons || []).length,
+        fontOk,
+        iconOk,
+        hasExternalFontLink
+      };
+    })()`);
+    assert.strictEqual(pwaCheck.swState, 'activated', 'El Service Worker debe quedar en estado activated');
+    assert.strictEqual(pwaCheck.hasCache, true, 'El Service Worker debe precachear los activos en Cache Storage');
+    assert.strictEqual(pwaCheck.manifestDisplay, 'standalone', 'manifest.json debe usar display: standalone');
+    assert.ok(pwaCheck.iconCount >= 3, 'manifest.json debe declarar al menos 3 iconos');
+    assert.strictEqual(pwaCheck.fontOk && pwaCheck.iconOk, true, 'Fuentes locales .woff2 e iconos PNG deben servirse correctamente');
+    assert.strictEqual(pwaCheck.hasExternalFontLink, false, 'No deben existir enlaces externos a fonts.googleapis.com');
 
     const desktopCheck = await cdp.eval(`(() => {
       const svg = document.querySelector('#svgViewport svg');
@@ -374,6 +401,21 @@ async function main() {
       document.getElementById('btnAddPlayer').click();
     })()`);
     await waitFor(cdp, `document.getElementById('playersList')?.textContent.includes('Luis E2E')`);
+
+    // Verificar persistencia real en IndexedDB (catan_board_gen_db)
+    const idbCheck = await cdp.eval(`(async () => {
+      const db = await openPersistenceDb();
+      if (!db) return { ok: false };
+      const storedPlayers = await new Promise((res) => {
+        const tx = db.transaction('kv', 'readonly');
+        const req = tx.objectStore('kv').get('catan_players');
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => res([]);
+      });
+      return { ok: true, count: storedPlayers.length, names: storedPlayers.map(p => p.name) };
+    })()`);
+    assert.strictEqual(idbCheck.ok, true, 'IndexedDB debe inicializarse correctamente en navegador real');
+    assert.ok(idbCheck.names.includes('Ana E2E') && idbCheck.names.includes('Luis E2E'), 'Los jugadores guardados deben persistirse en IndexedDB');
     await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="newgame"]').click()`);
     await waitFor(cdp, `document.getElementById('sub-newgame')?.textContent.includes('Ana E2E')`);
     // Seleccionar ambos jugadores para verificar el selector 🎨 Color prellenado y validación de duplicados
@@ -529,7 +571,7 @@ async function main() {
     }
 
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
-    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, teclado SVG, edición y registro verificados (0 errores).`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, PWA/SW, IndexedDB, teclado SVG, edición y registro verificados (0 errores).`);
   } finally {
     cdp?.close();
     if (proc && !proc.killed) {

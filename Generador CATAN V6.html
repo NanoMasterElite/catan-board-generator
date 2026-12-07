@@ -3,13 +3,50 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#123E4C" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Catán Mapas" />
   <title>Generador de Mapas de Catán (6.ª Ed.) — Vista Previa Interactiva</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link
-    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet">
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <style>
+    @font-face {
+      font-family: 'Fraunces';
+      font-style: normal;
+      font-weight: 500 700;
+      font-display: swap;
+      src: url('./fonts/fraunces-latin-ext.woff2') format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: 'Fraunces';
+      font-style: normal;
+      font-weight: 500 700;
+      font-display: swap;
+      src: url('./fonts/fraunces-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400 800;
+      font-display: swap;
+      src: url('./fonts/inter-latin-ext.woff2') format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400 800;
+      font-display: swap;
+      src: url('./fonts/inter-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
     :root {
       --sea-1: #123E4C;
       --sea-2: #0A2A35;
@@ -1867,6 +1904,29 @@
       text-align: center;
     }
 
+    /* Botón de instalación PWA en cabecera */
+    .btn-install-pwa {
+      margin-left: auto;
+      background: linear-gradient(180deg, var(--brass-light), var(--brass));
+      color: #2A1B05;
+      border: 1px solid #F3D992;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .28);
+      transition: .15s;
+    }
+    .btn-install-pwa:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
     /* Bloque D: Fila de exportación (PNG / SVG / Imprimir) y hoja de impresión */
     .export-btn-row {
       display: grid;
@@ -2055,6 +2115,7 @@
         <p>5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.
         </p>
       </div>
+      <button type="button" class="btn-install-pwa" id="btnInstallPwa" style="display:none" title="Instalar como aplicación offline en este dispositivo">📲 Instalar App</button>
     </header>
 
     <div class="tabbar" id="topTabs" role="tablist" aria-label="Vistas principales">

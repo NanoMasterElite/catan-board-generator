@@ -527,6 +527,23 @@ const BALANCED = {
   assert.ok(!navCols.includes('totalMetropolis') && !navCols.includes('totalCampeador') && !navCols.includes('totalMerchants') && !navCols.includes('totalImprenta') && !navCols.includes('totalConstitucion'), 'En Navegantes deben ocultarse las 5 columnas exclusivas de Ciudades y Caballeros');
   const cycCols = getVisibleStatsColumns([], { expansion: 'Ciudades y Caballeros' }).map(c => c.key);
   assert.ok(cycCols.includes('totalMetropolis') && cycCols.includes('totalCampeador') && !cycCols.includes('totalKnights') && !cycCols.includes('totalForeignIslands'), 'En Ciudades y Caballeros deben mostrarse columnas CyC y ocultarse cartas base e Islas Foráneas');
+
+  // 11. Etapa 1 PWA: manifest.json, sw.js, iconos PNG/SVG y fuentes locales .woff2
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.strictEqual(manifest.display, 'standalone', 'manifest.json debe usar display: standalone');
+  assert.strictEqual(manifest.start_url, './', 'manifest.json debe usar start_url relativo para GitHub Pages');
+  manifest.icons.forEach(ic => {
+    const abs = path.join(ROOT, ic.src.replace(/^\.\//, ''));
+    assert.ok(fs.existsSync(abs), `Falta icono declarado en manifest.json: ${ic.src}`);
+  });
+  const swText = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.ok(swText.includes('main_monolith_v6.js') && swText.includes('fraunces-latin.woff2') && swText.includes('inter-latin.woff2'), 'sw.js debe precachear bundle y fuentes locales');
+  ['fraunces-latin.woff2', 'fraunces-latin-ext.woff2', 'inter-latin.woff2', 'inter-latin-ext.woff2'].forEach(f => {
+    assert.ok(fs.existsSync(path.join(ROOT, 'fonts', f)), `Falta fuente local: fonts/${f}`);
+  });
+  const htmlRaw = fs.readFileSync(path.join(ROOT, 'Generador CATAN V6.html'), 'utf8');
+  assert.ok(!htmlRaw.includes('fonts.googleapis.com'), 'El HTML no debe depender de fonts.googleapis.com');
+  assert.ok(fs.existsSync(path.join(ROOT, 'index.html')), 'Debe existir index.html sincronizado para GitHub Pages');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D, E, colores y profundidad en estadísticas superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E, colores, estadísticas y PWA (Etapa 1) superadas.');

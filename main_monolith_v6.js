@@ -5062,26 +5062,105 @@
       setTimeout(close, ms);
     }
 
+    const IDB_NAME = 'catan_board_gen_db';
+    const IDB_STORE = 'kv';
+    let _idbPromise = null;
+
+    function openPersistenceDb() {
+      if (_idbPromise !== null) return _idbPromise;
+      if (typeof indexedDB === 'undefined') {
+        _idbPromise = Promise.resolve(null);
+        return _idbPromise;
+      }
+      _idbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      return _idbPromise;
+    }
+
+    async function idbGet(key) {
+      const db = await openPersistenceDb();
+      if (!db) return undefined;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(undefined);
+        } catch (_) {
+          resolve(undefined);
+        }
+      });
+    }
+
+    async function idbSet(key, val) {
+      const db = await openPersistenceDb();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(val, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (_) {
+          resolve(false);
+        }
+      });
+    }
+
+    function getStorageBackendLabel() {
+      return typeof indexedDB !== 'undefined' ? 'IndexedDB + localStorage (persistente)' : 'localStorage';
+    }
+
     async function loadKey(key, fallback) {
       try {
         if (window.storage && window.storage.get) {
           const r = await window.storage.get(key, false);
           return r ? JSON.parse(r.value) : fallback;
         }
-        const val = localStorage.getItem(key);
-        return val ? JSON.parse(val) : fallback;
+        const idbVal = await idbGet(key);
+        if (idbVal !== undefined) return idbVal;
+        const val = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+        if (val !== null) {
+          const parsed = JSON.parse(val);
+          // Migración transparente desde localStorage hacia IndexedDB en la primera lectura
+          idbSet(key, parsed).catch(() => {});
+          return parsed;
+        }
+        return fallback;
       } catch (e) { return fallback; }
     }
 
-    /** Guarda un valor. Devuelve true/false y avisa visiblemente si falla (salvo { silent: true }). */
+    /** Guarda un valor en IndexedDB (primario) y espejo en localStorage. Devuelve true/false. */
     async function saveKey(key, val, { silent = false } = {}) {
       try {
         if (window.storage && window.storage.set) {
           await window.storage.set(key, JSON.stringify(val), false);
-        } else {
-          localStorage.setItem(key, JSON.stringify(val));
+          return true;
         }
-        return true;
+        const savedIdb = await idbSet(key, val);
+        let savedLs = false;
+        let lsErr = null;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, JSON.stringify(val));
+            savedLs = true;
+          }
+        } catch (e) {
+          lsErr = e;
+        }
+        if (savedIdb || savedLs) return true;
+        throw lsErr || new Error('Sin almacenamiento disponible');
       } catch (e) {
         console.error('Error guardando ' + key, e);
         if (!silent) {
@@ -5285,7 +5364,7 @@
             <div><b>${appState.games.length}</b><span>Partidas</span></div>
             <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>Sin respaldar</span></div>
           </div>
-          <p class="backup-text">Último respaldo: <b>${escapeHtml(last)}</b></p>
+          <p class="backup-text">Último respaldo: <b>${escapeHtml(last)}</b> · Motor local: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
           <button class="btn btn-primary" id="btnExportData">⤓ Exportar respaldo (JSON)</button>
         </div>
         <div class="game-card backup-card">
@@ -8794,11 +8873,59 @@
       console.table(results);
     }
 
+    function initPwaSupport() {
+      if (typeof window === 'undefined' || !window.location) return;
+      const proto = window.location.protocol;
+      const host = window.location.hostname;
+      const isPwaOrigin = proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
+
+      if (isPwaOrigin && typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(() => {});
+      }
+
+      if (isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        let hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadController) {
+            showToast('✨ Nueva versión lista — recarga para ver los cambios.', 'ok', 5000);
+          }
+          hadController = true;
+        });
+      }
+
+      let deferredInstallPrompt = null;
+      const installBtn = typeof document !== 'undefined' ? document.getElementById('btnInstallPwa') : null;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installBtn) installBtn.style.display = 'inline-flex';
+      });
+
+      if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (_) {}
+          deferredInstallPrompt = null;
+          installBtn.style.display = 'none';
+        });
+      }
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (installBtn) installBtn.style.display = 'none';
+        showToast('📲 App instalada correctamente en tu dispositivo.', 'ok', 3500);
+      });
+    }
+
     // ============================================================
     // INICIALIZACIÓN
     // ============================================================
     (async function init() {
       try {
+        initPwaSupport();
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }
         await loadGeneratorPrefs();

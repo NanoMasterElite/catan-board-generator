@@ -4,7 +4,7 @@
 import { BOARD_TEMPLATES } from './templates/index.js';
 import { generateBoard, validateTemplates } from './engine/solver.js';
 import { setupInteractiveControls } from './renderer/svg.js';
-import { loadAllData } from './storage/persistence.js';
+import { loadAllData, showToast } from './storage/persistence.js';
 import { handleBoardHexClick, initBoardEditor } from './ui/boardEditor.js';
 import {
   renderExpansionSeg,
@@ -53,11 +53,59 @@ export async function runSelftest() {
   console.table(results);
 }
 
+export function initPwaSupport() {
+  if (typeof window === 'undefined' || !window.location) return;
+  const proto = window.location.protocol;
+  const host = window.location.hostname;
+  const isPwaOrigin = proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
+
+  if (isPwaOrigin && typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+    navigator.storage.persist().catch(() => {});
+  }
+
+  if (isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    let hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) {
+        showToast('✨ Nueva versión lista — recarga para ver los cambios.', 'ok', 5000);
+      }
+      hadController = true;
+    });
+  }
+
+  let deferredInstallPrompt = null;
+  const installBtn = typeof document !== 'undefined' ? document.getElementById('btnInstallPwa') : null;
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installBtn) installBtn.style.display = 'inline-flex';
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch (_) {}
+      deferredInstallPrompt = null;
+      installBtn.style.display = 'none';
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (installBtn) installBtn.style.display = 'none';
+    showToast('📲 App instalada correctamente en tu dispositivo.', 'ok', 3500);
+  });
+}
+
 // ============================================================
 // INICIALIZACIÓN
 // ============================================================
 (async function init() {
   try {
+    initPwaSupport();
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
     if (window.location.search.includes('selftest')) { await runSelftest(); }
     await loadGeneratorPrefs();

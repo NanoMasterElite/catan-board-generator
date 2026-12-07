@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="seaBg" cx="38%" cy="30%" r="78%">
+      <stop offset="0%" stop-color="#1A5466"/>
+      <stop offset="55%" stop-color="#0D3340"/>
+      <stop offset="100%" stop-color="#061B24"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D07D"/>
+      <stop offset="50%" stop-color="#D4A33A"/>
+      <stop offset="100%" stop-color="#8F6A1E"/>
+    </linearGradient>
+    <linearGradient id="hexOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22687E"/>
+      <stop offset="100%" stop-color="#0E3947"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#seaBg)"/>
+  <circle cx="256" cy="256" r="214" fill="none" stroke="url(#brass)" stroke-width="5" opacity="0.55"/>
+  <circle cx="256" cy="256" r="202" fill="none" stroke="#E0B65A" stroke-width="1.5" stroke-dasharray="6,8" opacity="0.35"/>
+
+  <!-- Marco hexagonal -->
+  <polygon points="256,74 414,165 414,347 256,438 98,347 98,165" fill="url(#hexOuter)" stroke="url(#brass)" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- Clúster central de 7 hexágonos (paleta Catán) -->
+  <!-- Centro (Desierto/Oro) -->
+  <polygon points="256,196 308,226 308,286 256,316 204,286 204,226" fill="#E6C672" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Arriba-izq (Bosque) -->
+  <polygon points="204,106 256,136 256,196 204,226 152,196 152,136" fill="#3B6941" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Arriba-der (Campos) -->
+  <polygon points="308,106 360,136 360,196 308,226 256,196 256,136" fill="#E3B339" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Izquierda (Colinas) -->
+  <polygon points="152,196 204,226 204,286 152,316 100,286 100,226" fill="#B86125" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Derecha (Pastos) -->
+  <polygon points="360,196 412,226 412,286 360,316 308,286 308,226" fill="#97B86E" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Abajo-izq (Montañas) -->
+  <polygon points="204,286 256,316 256,376 204,406 152,376 152,316" fill="#7D8590" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Abajo-der (Bosque claro) -->
+  <polygon points="308,286 360,316 360,376 308,406 256,376 256,316" fill="#46764C" stroke="#182226" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- Brújula dorada central -->
+  <circle cx="256" cy="256" r="46" fill="#0B2732" stroke="url(#brass)" stroke-width="6"/>
+  <path d="M256,216 L266,246 L256,256 L246,246 Z" fill="#F2D07D"/>
+  <path d="M256,296 L246,266 L256,256 L266,266 Z" fill="#88A5AE"/>
+  <path d="M216,256 L246,246 L256,256 L246,266 Z" fill="#88A5AE" opacity="0.8"/>
+  <path d="M296,256 L266,266 L256,256 L266,246 Z" fill="#F2D07D" opacity="0.85"/>
+  <circle cx="256" cy="256" r="6" fill="#FFF7DE"/>
+</svg>

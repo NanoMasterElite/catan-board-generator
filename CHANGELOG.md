@@ -2,6 +2,19 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-05] - Etapa 1: PWA Instalable Offline, Fuentes Locales, IndexedDB y GitHub Pages (V6 / v58)
+- **App Web Progresiva (PWA) lista para GitHub Pages (`index.html`, `manifest.json`, `sw.js`, `icons/`, `.nojekyll`):**
+  - Creados iconos propios vectoriales y rasterizados (`icons/icon.svg`, `icon-maskable.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`), `manifest.json` (`display: standalone`, rutas relativas `./`) y metadatos iOS/Android.
+  - Añadido Service Worker `sw.js` con precaché offline completo (HTML, bundle, manifest, iconos y fuentes), estrategia *Network-First* con respaldo offline inmediato para código y *Cache-First* para fuentes/iconos, más limpieza automática de cachés anteriores.
+  - Nuevo botón `📲 Instalar App` en cabecera (`initPwaSupport` en `src/main.js`, visible solo cuando el navegador ofrece instalación) y solicitud silenciosa de `navigator.storage.persist()`.
+  - `scripts/build.js` sincroniza y verifica automáticamente `index.html` a partir de `Generador CATAN V6.html`, e incrusta las fuentes `.woff2` en base64 al generar `dist/Generador_CATAN_Movil_TodoEnUno.html`.
+- **100 % offline real con fuentes locales (`fonts/`, `Generador CATAN V6.html`):**
+  - Empaquetadas localmente las 4 fuentes variables `.woff2` de `Fraunces` e `Inter` (`latin` y `latin-ext`, 254 KB) eliminando por completo las peticiones externas a `fonts.googleapis.com`.
+- **Persistencia duradera en IndexedDB (`src/storage/persistence.js`):**
+  - `loadKey` / `saveKey` usan ahora **IndexedDB** (`catan_board_gen_db`, store `kv`) como almacenamiento primario con espejo y migración automática transparente desde `localStorage` (conservando 100 % de los datos previos).
+- **Pruebas automatizadas (`tests/edit.test.js`, `tests/browser.e2e.js`):**
+  - Verificados `manifest.json`, `sw.js` activo en Chrome real, Cache Storage precacheado, 0 peticiones a Google Fonts, fuentes/iconos servidos y persistencia real en IndexedDB.
+
 ## [2026-12-05] - Filtros y Profundidad en Estadísticas + Roadmap de Producto/App (V6 / v58)
 - **Barra de filtros combinables en Estadísticas (`src/ui/stats.js`, `src/state/appState.js`, `Generador CATAN V6.html`):**
   - Añadidos filtros persistentes en sesión por **Grupo** (incluyendo `(Sin grupo)`), **Expansión** y **Rango de fechas** (`Desde` / `Hasta`), con contador `Mostrando X de Y partidas` y botón `✕ Limpiar`. Todas las tarjetas KPI, gráficas SVG, matriz, cara a cara y tabla se recalculan dinámicamente con `filterGamesForStats`.

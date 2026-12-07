@@ -15,6 +15,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML_FILE = path.join(ROOT, 'Generador CATAN V6.html');
+const INDEX_FILE = path.join(ROOT, 'index.html');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const DIST_DIR = path.join(ROOT, 'dist');
 const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.html');
@@ -105,25 +106,40 @@ if (process.argv.includes('--check')) {
     console.error('❌ main_monolith_v6.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
-  console.log('✅ main_monolith_v6.js está sincronizado con los', MODULE_ORDER.length, 'módulos de src/.');
+  const srcHtml = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
+  const idxHtml = fs.existsSync(INDEX_FILE) ? fs.readFileSync(INDEX_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
+  if (idxHtml !== srcHtml) {
+    console.error('❌ index.html está desactualizado respecto a Generador CATAN V6.html. Ejecuta: node scripts/build.js');
+    process.exit(1);
+  }
+  console.log('✅ main_monolith_v6.js e index.html están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
   process.exit(0);
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
+const htmlSource = fs.readFileSync(HTML_FILE, 'utf8');
+fs.writeFileSync(INDEX_FILE, htmlSource, 'utf8');
 const lineCount = bundle.split('\n').length;
 const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB)`);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + index.html sincronizado`);
 
 if (process.argv.includes('--standalone')) {
-  const html = fs.readFileSync(HTML_FILE, 'utf8');
+  let html = htmlSource;
   const scriptTag = '<script src="main_monolith_v6.js"></script>';
   if (!html.includes(scriptTag)) {
     throw new Error(`No se encontró la etiqueta ${scriptTag} en Generador CATAN V6.html`);
   }
+  // Incrustar fuentes locales .woff2 como data URI para que el archivo móvil único funcione 100 % offline
+  html = html.replace(/url\(['"]\.\/(fonts\/[^'"]+\.woff2)['"]\)/g, (match, relPath) => {
+    const absFont = path.join(ROOT, relPath);
+    if (!fs.existsSync(absFont)) return match;
+    const b64 = fs.readFileSync(absFont).toString('base64');
+    return `url('data:font/woff2;base64,${b64}')`;
+  });
   const safeJs = bundle.replace(/<\/script>/gi, '<\\/script>');
   const standaloneHtml = html.replace(scriptTag, () => '<script>\n' + safeJs + '\n</script>');
   fs.mkdirSync(DIST_DIR, { recursive: true });
   fs.writeFileSync(STANDALONE_FILE, standaloneHtml, 'utf8');
   const standaloneKb = (Buffer.byteLength(standaloneHtml, 'utf8') / 1024).toFixed(1);
-  console.log(`✅ Versión móvil todo-en-uno generada: dist/Generador_CATAN_Movil_TodoEnUno.html (${standaloneKb} KB)`);
+  console.log(`✅ Versión móvil todo-en-uno generada (con fuentes incrustadas): dist/Generador_CATAN_Movil_TodoEnUno.html (${standaloneKb} KB)`);
 }

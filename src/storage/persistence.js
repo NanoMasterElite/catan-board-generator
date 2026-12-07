@@ -58,26 +58,105 @@ export function showToast(text, type = 'info', ms = 4500) {
   setTimeout(close, ms);
 }
 
+const IDB_NAME = 'catan_board_gen_db';
+const IDB_STORE = 'kv';
+let _idbPromise = null;
+
+export function openPersistenceDb() {
+  if (_idbPromise !== null) return _idbPromise;
+  if (typeof indexedDB === 'undefined') {
+    _idbPromise = Promise.resolve(null);
+    return _idbPromise;
+  }
+  _idbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
+    }
+  });
+  return _idbPromise;
+}
+
+async function idbGet(key) {
+  const db = await openPersistenceDb();
+  if (!db) return undefined;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(undefined);
+    } catch (_) {
+      resolve(undefined);
+    }
+  });
+}
+
+async function idbSet(key, val) {
+  const db = await openPersistenceDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+export function getStorageBackendLabel() {
+  return typeof indexedDB !== 'undefined' ? 'IndexedDB + localStorage (persistente)' : 'localStorage';
+}
+
 export async function loadKey(key, fallback) {
   try {
     if (window.storage && window.storage.get) {
       const r = await window.storage.get(key, false);
       return r ? JSON.parse(r.value) : fallback;
     }
-    const val = localStorage.getItem(key);
-    return val ? JSON.parse(val) : fallback;
+    const idbVal = await idbGet(key);
+    if (idbVal !== undefined) return idbVal;
+    const val = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (val !== null) {
+      const parsed = JSON.parse(val);
+      // Migración transparente desde localStorage hacia IndexedDB en la primera lectura
+      idbSet(key, parsed).catch(() => {});
+      return parsed;
+    }
+    return fallback;
   } catch (e) { return fallback; }
 }
 
-/** Guarda un valor. Devuelve true/false y avisa visiblemente si falla (salvo { silent: true }). */
+/** Guarda un valor en IndexedDB (primario) y espejo en localStorage. Devuelve true/false. */
 export async function saveKey(key, val, { silent = false } = {}) {
   try {
     if (window.storage && window.storage.set) {
       await window.storage.set(key, JSON.stringify(val), false);
-    } else {
-      localStorage.setItem(key, JSON.stringify(val));
+      return true;
     }
-    return true;
+    const savedIdb = await idbSet(key, val);
+    let savedLs = false;
+    let lsErr = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(key, JSON.stringify(val));
+        savedLs = true;
+      }
+    } catch (e) {
+      lsErr = e;
+    }
+    if (savedIdb || savedLs) return true;
+    throw lsErr || new Error('Sin almacenamiento disponible');
   } catch (e) {
     console.error('Error guardando ' + key, e);
     if (!silent) {
@@ -281,7 +360,7 @@ export function renderBackupView() {
         <div><b>${appState.games.length}</b><span>Partidas</span></div>
         <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>Sin respaldar</span></div>
       </div>
-      <p class="backup-text">Último respaldo: <b>${escapeHtml(last)}</b></p>
+      <p class="backup-text">Último respaldo: <b>${escapeHtml(last)}</b> · Motor local: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
       <button class="btn btn-primary" id="btnExportData">⤓ Exportar respaldo (JSON)</button>
     </div>
     <div class="game-card backup-card">
