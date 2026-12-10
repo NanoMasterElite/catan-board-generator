@@ -3,6 +3,7 @@
 // ============================================================
 import { NO_NUMBER_TYPES, RESOURCE_META } from '../config/constants.js';
 import { appState } from '../state/appState.js';
+import { t, tTerrain } from '../i18n/i18n.js';
 import { formatNumberToken, evaluateBoardRules } from '../engine/solver.js';
 import { templateHasResource, renderCurrentBoard } from '../renderer/svg.js';
 import { showToast } from '../storage/persistence.js';
@@ -69,14 +70,14 @@ export function updateEditToolbarUI() {
   if (undoBtn) {
     undoBtn.disabled = appState.editUndoStack.length === 0;
     undoBtn.title = appState.editUndoStack.length > 0
-      ? `Deshacer edición (${appState.editUndoStack.length}) · Ctrl+Z`
-      : 'Nada que deshacer (Ctrl+Z)';
+      ? t('undoTitle', { n: appState.editUndoStack.length })
+      : t('undoEmptyTitle');
   }
   if (redoBtn) {
     redoBtn.disabled = appState.editRedoStack.length === 0;
     redoBtn.title = appState.editRedoStack.length > 0
-      ? `Rehacer edición (${appState.editRedoStack.length}) · Ctrl+Y`
-      : 'Nada que rehacer (Ctrl+Y)';
+      ? t('redoTitle', { n: appState.editRedoStack.length })
+      : t('redoEmptyTitle');
   }
 }
 
@@ -104,7 +105,7 @@ export function updateSwapBanner() {
   const numPart = num ? ` (${formatNumberToken(num, board.template)})` : '';
   const coordPart = hex ? ` [${hex.q}, ${hex.r}]` : '';
   if (textEl) {
-    textEl.textContent = `🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con ${meta.icon} ${meta.terrain}${numPart}${coordPart}.`;
+    textEl.textContent = t('swapBanner', { icon: meta.icon, terrain: tTerrain(res) || meta.terrain, num: numPart, coord: coordPart });
   }
   banner.style.display = 'flex';
 }
@@ -186,7 +187,7 @@ export function handleBoardHexClick(hexId) {
   if (appState.swapHexId !== null) {
     if (appState.swapHexId === hexId) {
       cancelSwapMode();
-      showToast('Intercambio cancelado.', 'info', 1800);
+      showToast(t('swapCancelled'), 'info', 1800);
       return;
     }
     const fromId = appState.swapHexId;
@@ -203,7 +204,7 @@ export function handleBoardHexClick(hexId) {
       if (b.robberHexId === fromId) b.robberHexId = hexId;
       else if (b.robberHexId === hexId) b.robberHexId = fromId;
     });
-    if (swapped) showToast('🔀 Hexágonos intercambiados.', 'ok', 2000);
+    if (swapped) showToast(t('swapDone'), 'ok', 2000);
     return;
   }
 
@@ -231,16 +232,16 @@ export function openEditModal(hexId, { focus = true } = {}) {
   const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
 
   if (titleEl) {
-    titleEl.textContent = `Editar Hex (${hex.q}, ${hex.r})`;
+    titleEl.textContent = t('editHexTitle', { q: hex.q, r: hex.r });
   }
 
   const filteredTerrains = getTemplateTerrains(board);
   const terrainsToShow = appState.editShowAllTerrains ? ALL_EDIT_TERRAINS : filteredTerrains;
   const curResMatch = curRes === 'lake2' ? 'lake' : curRes;
 
-  terrainGrid.innerHTML = terrainsToShow.map(t => {
-    const activeCls = t === curResMatch ? ' class="active"' : '';
-    return `<button type="button" data-edit-res="${t}"${activeCls}>${RESOURCE_META[t].icon} ${RESOURCE_META[t].terrain}</button>`;
+  terrainGrid.innerHTML = terrainsToShow.map(tKey => {
+    const activeCls = tKey === curResMatch ? ' class="active"' : '';
+    return `<button type="button" data-edit-res="${tKey}"${activeCls}>${RESOURCE_META[tKey].icon} ${tTerrain(tKey)}</button>`;
   }).join('');
 
   if (toggleAllBtn) {
@@ -249,8 +250,8 @@ export function openEditModal(hexId, { focus = true } = {}) {
     } else {
       toggleAllBtn.style.display = 'block';
       toggleAllBtn.textContent = appState.editShowAllTerrains
-        ? `Mostrar solo del escenario (${filteredTerrains.length})`
-        : `Mostrar todos los terrenos (${ALL_EDIT_TERRAINS.length})`;
+        ? t('editShowOnlyTpl', { n: filteredTerrains.length })
+        : t('editShowAll', { n: ALL_EDIT_TERRAINS.length });
       toggleAllBtn.onclick = () => {
         appState.editShowAllTerrains = !appState.editShowAllTerrains;
         openEditModal(hexId, { focus: false });
@@ -262,10 +263,10 @@ export function openEditModal(hexId, { focus = true } = {}) {
   numberGrid.innerHTML = numbers.map(n => {
     const key = n === null ? 'none' : String(n);
     const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
-    const disabledAttr = (isNoNumTerrain && n !== null) ? ' disabled title="Este terreno no lleva ficha numérica"' : '';
+    const disabledAttr = (isNoNumTerrain && n !== null) ? ` disabled title="${t('editNoNumTitle')}"` : '';
     const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
     const classAttr = classes ? ` class="${classes}"` : '';
-    const label = n === null ? 'Sin n°' : formatNumberToken(n, board.template);
+    const label = n === null ? t('editNoNum') : formatNumberToken(n, board.template);
     return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
   }).join('');
 
@@ -295,7 +296,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
   const robberBtn = document.getElementById('btnMoveRobber');
   if (robberBtn) {
     const isHere = board.robberHexId === hexId;
-    robberBtn.textContent = isHere ? '🥷 Ladrón aquí ✓' : '🥷 Mover Ladrón';
+    robberBtn.textContent = isHere ? t('btnRobberHere') : t('btnMoveRobber');
     robberBtn.onclick = () => {
       applyBoardMutation(b => { b.robberHexId = hexId; });
       openEditModal(hexId, { focus: false });
@@ -358,7 +359,7 @@ export function initBoardEditor({ onBoardEdited } = {}) {
 
   document.getElementById('btnCancelSwap')?.addEventListener('click', () => {
     cancelSwapMode();
-    showToast('Intercambio cancelado.', 'info', 1800);
+    showToast(t('swapCancelled'), 'info', 1800);
   });
 
   document.getElementById('btnToggleEdit')?.addEventListener('click', (e) => {
@@ -405,7 +406,7 @@ export function initBoardEditor({ onBoardEdited } = {}) {
       } else if (appState.swapHexId !== null) {
         e.preventDefault();
         cancelSwapMode();
-        showToast('Intercambio cancelado.', 'info', 1800);
+        showToast(t('swapCancelled'), 'info', 1800);
       } else if (appState.activeEditMode) {
         e.preventDefault();
         appState.activeEditMode = false;

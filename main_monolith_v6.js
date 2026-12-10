@@ -343,6 +343,7 @@
     // ESTADO COMPARTIDO DE LA APLICACIÓN (UI + SESIÓN)
     // ============================================================
     const appState = {
+      lang: 'es',
       // Generador de mapas y vista previa SVG
       currentExpansion: 'clasico',
       currentFamilyIdx: 0,
@@ -377,6 +378,1097 @@
       statsFilters: { groupId: '', expansion: '', dateFrom: '', dateTo: '' },
       statsH2H: { a: '', b: '' }
     };
+
+    // >>> MODULE: src/i18n/i18n.js
+    // ============================================================
+    // INTERNACIONALIZACIÓN (i18n: ES / EN · 0 dependencias)
+    // ============================================================
+
+    const SUPPORTED_LANGS = ['es', 'en'];
+
+    const TERRAIN_EN = {
+      wood: 'Forest',
+      brick: 'Hills',
+      sheep: 'Pasture',
+      wheat: 'Fields',
+      ore: 'Mountains',
+      desert: 'Desert',
+      gold: 'Gold River',
+      castle: 'Castle',
+      lake: 'Lake',
+      lake2: 'Lake (4/10)',
+      swamp: 'Swamp',
+      oasis: 'Oasis',
+      quarry: 'Marble Quarry',
+      glassworks: 'Glassworks',
+      fog: 'Fog Island',
+      fogParrot: 'Parrot Region',
+      fogGoose: 'Goose Region',
+      council: 'Council of Catan',
+      water: 'Sea'
+    };
+
+    const COLOR_EN = {
+      red: 'Red',
+      blue: 'Blue',
+      white: 'White',
+      orange: 'Orange',
+      green: 'Green',
+      brown: 'Brown',
+      purple: 'Purple',
+      black: 'Black'
+    };
+
+    const EXPANSION_NAME_EN = {
+      'Catán Estándar': 'Catan Base',
+      'Navegantes': 'Seafarers',
+      'Mercaderes y Bárbaros': 'Traders & Barbarians',
+      'Ciudades y Caballeros': 'Cities & Knights',
+      'Ciudades y Caballeros + Navegantes': 'Cities & Knights + Seafarers',
+      'Exploradores y Piratas': 'Explorers & Pirates',
+      'Personalizado': 'Custom'
+    };
+
+    const EXPANSION_TAB_EN = {
+      clasico: { label: '🏠 Catan Base', desc: 'Original base game' },
+      navegantes: { label: '⛵ Seafarers', desc: 'Maritime scenarios 1–9' },
+      barbaros: { label: '🏰 Traders & Barbarians', desc: '5 Campaign scenarios' },
+      exploradores: { label: '🧭 Explorers & Pirates', desc: '5 Exploration scenarios (2–6p)' }
+    };
+
+    const FAMILY_EN = {
+      clasico: { label: 'Catan Base', sublabel: 'The original' },
+      rumbo: { label: '1. Heading for New Shores', sublabel: 'Seafarers' },
+      islas: { label: '2. The Islands', sublabel: 'Seafarers' },
+      oceania: { label: '3. The Fog Islands', sublabel: 'Seafarers' },
+      desierto: { label: '4. Through the Desert', sublabel: 'Seafarers' },
+      pueblo: { label: '5. The Forgotten Tribe', sublabel: 'Seafarers' },
+      telas: { label: '6. Cloth for Catan', sublabel: 'Seafarers' },
+      piratas: { label: '7. The Pirate Islands', sublabel: 'Seafarers' },
+      maravillas: { label: '8. The Wonders of Catan', sublabel: 'Seafarers' },
+      nuevomundo: { label: '9. New World', sublabel: 'Seafarers · freeform' },
+      pescadores: { label: '1. The Fishermen of Catan', sublabel: 'T&B · Lake & Fisheries' },
+      rios: { label: '2. The Rivers of Catan', sublabel: 'T&B · Swamps & Gold' },
+      caravanas: { label: '3. The Caravans', sublabel: 'T&B · Oasis & Camels' },
+      ataquebarbaros: { label: '4. Barbarian Attack', sublabel: 'T&B · Castle & Invasion' },
+      mercaderes: { label: '5. Traders & Barbarians', sublabel: 'T&B · Wagons & Destinations' },
+      ep_landho: { label: '1. Land Ho!', sublabel: 'E&P · Intro (2–4p)' },
+      ep_lairs: { label: '2. Pirate Lairs', sublabel: 'E&P · Gold & Lairs' },
+      ep_fish: { label: '3. Fish for Catan', sublabel: 'E&P · Fish Shoals & Council' },
+      ep_spices: { label: '4. Spices for Catan', sublabel: 'E&P · Villages & Spices' },
+      ep_full: { label: '5. Explorers & Pirates', sublabel: 'E&P · Full campaign' }
+    };
+
+    const TEMPLATE_LABEL_EN = {
+      base: 'Catan Base (3–4 players)',
+      extension56: '5–6 Player Extension',
+      rumboNuevasOrillas3: '1. Heading for New Shores (3 players)',
+      rumboNuevasOrillas4: '1. Heading for New Shores (4 players)',
+      rumboNuevasOrillas6: '1. Heading for New Shores (5–6 players)',
+      tresIslas: '2. The Four Islands (3 players)',
+      cuatroIslas: '2. The Four Islands (4 players)',
+      seisIslas: '2. The Six Islands (5–6 players)',
+      oceania3: '3. The Fog Islands (3 players)',
+      oceania4: '3. The Fog Islands (4 players)',
+      oceania6: '3. The Fog Islands (5–6 players)',
+      desierto3: '4. Through the Desert (3 players)',
+      desierto4: '4. Through the Desert (4 players)',
+      desierto6: '4. Through the Desert (5–6 players)',
+      puebloPerdido4: '5. The Forgotten Tribe (3–4 players)',
+      puebloPerdido6: '5. The Forgotten Tribe (5–6 players)',
+      telasCatan4: '6. Cloth for Catan (3–4 players)',
+      telasCatan6: '6. Cloth for Catan (5–6 players)',
+      islasPiratas4: '7. The Pirate Islands (3–4 players)',
+      islasPiratas6: '7. The Pirate Islands (5–6 players)',
+      maravillas4: '8. The Wonders of Catan (3–4 players)',
+      maravillas6: '8. The Wonders of Catan (5–6 players)',
+      unNuevoMundo4: '9. New World (3–4 players)',
+      unNuevoMundo6: '9. New World (5–6 players)',
+      pescadores4: '1. The Fishermen of Catan (3–4 players)',
+      pescadores6: '1. The Fishermen of Catan (5–6 players)',
+      riosCatan4: '2. The Rivers of Catan (3–4 players)',
+      riosCatan6: '2. The Rivers of Catan (5–6 players)',
+      caravanas4: '3. The Caravans (3–4 players)',
+      caravanas6: '3. The Caravans (5–6 players)',
+      ataqueBarbaros4: '4. Barbarian Attack (3–4 players)',
+      ataqueBarbaros6: '4. Barbarian Attack (5–6 players)',
+      mercaderesBarbaros4: '5. Traders & Barbarians (3–4 players)',
+      mercaderesBarbaros6: '5. Traders & Barbarians (5–6 players)',
+      epLandHo4: '1. Land Ho! (2–4 players)',
+      epPirateLairs4: '2. Pirate Lairs (2–4 players)',
+      epPirateLairs6: '2. Pirate Lairs (5–6 players)',
+      epFish4: '3. Fish for Catan (2–4 players)',
+      epFish6: '3. Fish for Catan (5–6 players)',
+      epSpices4: '4. Spices for Catan (2–4 players)',
+      epSpices6: '4. Spices for Catan (5–6 players)',
+      epFull4: '5. Explorers & Pirates (2–4 players)',
+      epFull6: '5. Explorers & Pirates (5–6 players)'
+    };
+
+    const TEMPLATE_NOTE_EN = {
+      rumboNuevasOrillas3: 'Official 6th ed. 35-hex frame (14 main island, 8 outer islets, 13 sea). Pirate starts on the east frame. Goal: 14 VP (+2 VP per foreign island).',
+      rumboNuevasOrillas4: 'Official 6th ed. 42-hex frame (19 main island, 9 outer islets, 14 sea). Pirate starts on the east frame. Goal: 14 VP (+2 VP per foreign island).',
+      rumboNuevasOrillas6: 'Official 6th ed. 56-hex frame (30 main island, 10 outer islets, 16 sea). Pirate starts on the east frame. Goal: 14 VP (+2 VP per foreign island).',
+      tresIslas: 'Official 6th ed. 35-hex frame (20 land across 4 islands, 15 sea). Pirate starts on south frame. Goal: 13 VP (+2 VP per foreign island). Robber starts on 12.',
+      cuatroIslas: 'Official 6th ed. 35-hex frame (23 land across 4 islands, 12 sea). Pirate starts on south frame. Goal: 13 VP (+2 VP per foreign island). Robber starts on 12.',
+      seisIslas: 'Official 6th ed. 56-hex frame (32 land across 6 islands, 24 sea). Pirate starts on south frame. Goal: 13 VP (+2 VP per foreign island). Robber starts on 12.',
+      oceania3: 'Official 6th ed. 42-hex frame (14 land, 12 fog, 16 sea). Pirate starts on SE frame. Goal: 12 VP. Reaching fog reveals 1 face-down hex + number token + 1 free resource. Robber starts on 12.',
+      oceania4: 'Official 6th ed. 42-hex frame (17 land, 12 fog, 13 sea). Pirate starts on SE frame. Goal: 12 VP. Reaching fog reveals 1 face-down hex + number token + 1 free resource. Robber starts on 12.',
+      oceania6: 'Official 6th ed. 56-hex frame (24 land, 18 fog, 14 sea). Pirate starts on SE frame. Goal: 12 VP. Reaching fog reveals 1 face-down hex + number token + 1 free resource. Robber starts on 12.',
+      desierto3: 'Official 6th ed. 35-hex frame (14 main island, 3 deserts, 8 outer/strip hexes). Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
+      desierto4: 'Official 6th ed. 42-hex frame (17 main island, 3 deserts, 10 outer/strip hexes). Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
+      desierto6: 'Official 6th ed. 63-hex frame (21 main island, 5-desert belt, 13 outer/strip hexes). Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
+      puebloPerdido4: 'Official 6th ed. 49-hex frame (18 main island, 12 unnumbered tribe islets, 19 sea). Goal: 13 VP. Discover Catan chits, development cards, and tribe harbors.',
+      puebloPerdido6: 'Official 6th ed. 63-hex frame (29 main island, 12 unnumbered tribe islets, 22 sea). Goal: 13 VP. Discover Catan chits, development cards, and tribe harbors.',
+      telasCatan4: 'Official 6th ed. 42-hex frame (20 across 2 large islands, 4 central islets, 2 deserts with cloth villages). Goal: 14 VP. Every 2 cloth = 1 VP.',
+      telasCatan6: 'Official 6th ed. 56-hex frame (26 across 2 large islands, 6 central islets, 2 deserts with cloth villages). Goal: 14 VP. Every 2 cloth = 1 VP.',
+      islasPiratas4: 'Official 6th ed. 49-hex frame (17 east home island, 7 numbered pirate island hexes + 3 pirate fortresses). Capture your fortress with warships to win (10 VP).',
+      islasPiratas6: 'Official 6th ed. 63-hex frame (24 east home island, 8 west pirate hexes + 5–6 pirate fortresses). Capture your fortress with warships to win (10 VP).',
+      maravillas4: 'Official 6th ed. 49-hex frame (21 main island, 6 islets, 3 deserts). Goal: 10 VP or complete a 4-stage Wonder of Catan.',
+      maravillas6: 'Official 6th ed. 63-hex frame (31 main island, 4 islets, 4 deserts). Goal: 10 VP or complete a 4-stage Wonder of Catan.',
+      unNuevoMundo4: 'Official 6th ed. 42-hex freeform frame (23 land, 19 sea, no desert). All terrain hexes, numbers, and ports are randomized freely. Goal: 12 VP.',
+      unNuevoMundo6: 'Official 6th ed. 63-hex freeform frame (35 resource, 4 gold rivers, 3 deserts, 21 sea). Freeform archipelago with randomized ports. Goal: 12 VP.',
+      pescadores4: 'Variable setup: the Lake (2, 3, 11, 12) replaces the desert and 6 coastal fisheries occupy V-notches. Old Boot adds +1 VP needed to win. Robber starts off-board.',
+      pescadores6: 'Two interior Lakes (first: 2, 3, 11, 12; second: 4, 10) + 8 coastal fisheries in V-notches. Old Boot adds +1 VP needed to win. Robber starts off-board.',
+      riosCatan4: '2 fixed river tiles (4-hex & 3-hex) ending in Swamps. Build bridges/settlements along rivers for gold coins. Wealthiest Settler (+1 VP) / Poor Settler (-2 VP).',
+      riosCatan6: '3 fixed river tiles (4-hex, 3-hex, 3-hex) with 2 Swamps and 0 deserts. Build along rivers for gold coins. Wealthiest Settler (+1 VP) / Poor Settler (-2 VP).',
+      caravanas4: 'Oasis centered at hex 9. Robber starts off-board. Every settlement/city triggers a wool/grain auction to extend up to 3 camel caravans (+2 VP per bordered settlement).',
+      caravanas6: 'Two symmetric interior Oases (hexes 8 & 21) with up to 6 camel caravan routes. Robber starts off-board.',
+      ataqueBarbaros4: 'Fixed Castle (SW) and Desert (NE) with coastal and interior zones. Defend coastal hexes with knights against barbarian landings. Goal: 12 VP.',
+      ataqueBarbaros6: 'Two fixed Castles (W & E) and two coastal Deserts. Defend coastal hexes with knights against barbarian landings. Goal: 12 VP.',
+      mercaderesBarbaros4: '3 destination hexes in an equilateral triangle (Quarry NE, Castle W, Glassworks SE) with 0 deserts. Deliver commodities with wagons. Goal: 13 VP.',
+      mercaderesBarbaros6: 'Expanded 37-hex board (+2 frame pieces): 1 central Castle, 3 Quarries, and 3 Glassworks. Deliver commodities with wagons. Goal: 13 VP.',
+      epLandHo4: '6th ed. intro scenario (51 hexes: 15 starting island + 8 Parrot + 8 Goose + 19 sea + 1 east frame). Goal: 8 VP. Explore unknown islands and settle harbors.',
+      epPirateLairs4: '6th ed. 58-hex frame (15 starting island + 11 Parrot + 11 Goose + 20 sea). Goal: 12 VP. Capture pirate lairs with crews for gold & VP on the Pirate Lairs track.',
+      epPirateLairs6: '6th ed. 5–6p 79-hex frame (22 starting island + 14 Parrot + 14 Goose + 28 sea). Goal: 12 VP. Pirate Lairs mission track.',
+      epFish4: '6th ed. 58-hex frame (15 starting island + Council of Catan + 11 Parrot + 11 Goose). Goal: 15 VP. Pirate Lairs + Fish for Catan mission tracks.',
+      epFish6: '6th ed. 5–6p 88-hex frame (22 starting island + Council of Catan + 16 Parrot + 16 Goose). Goal: 15 VP. Pirate Lairs + Fish for Catan mission tracks.',
+      epSpices4: '6th ed. 65-hex frame (15 starting island + Council of Catan + 13 Parrot + 13 Goose). Goal: 15 VP. Pirate Lairs + Spices for Catan mission tracks.',
+      epSpices6: '6th ed. 5–6p 88-hex frame (22 starting island + Council of Catan + 16 Parrot + 16 Goose). Goal: 15 VP. Pirate Lairs + Spices for Catan mission tracks.',
+      epFull4: '6th ed. full campaign 72-hex frame (15 starting island + Council of Catan + 16 Parrot + 16 Goose). Goal: 17 VP. All 3 mission tracks active.',
+      epFull6: '6th ed. 5–6p full campaign 97-hex frame (22 starting island + Council of Catan + 18 Parrot + 18 Goose). Goal: 17 VP. All 3 mission tracks active.'
+    };
+
+    const TEMPLATE_FOG_EN = {
+      oceania3: '12 hexes (2 sea, 2 gold, 2 hills, 1 forest, 1 pasture, 2 fields, 2 mountains) + 10 tokens (3×2, 4, 5, 6, 8, 9, 10, 11, 12)',
+      oceania4: '12 hexes (2 sea, 2 gold, 2 hills, 1 forest, 1 pasture, 2 fields, 2 mountains) + 10 tokens (3×2, 4, 5, 6, 8, 9, 10, 11, 12)',
+      oceania6: '18 hexes (3 sea, 3 gold, 3 hills, 2 forest, 2 pasture, 2 fields, 3 mountains) + 15 tokens (2, 3×2, 4, 5×2, 6, 8×2, 9, 10×2, 11×2, 12)',
+      epLandHo4: 'Parrot stack (8): 2 forest, 2 hills, 2 pasture, 1 fields, 1 mountains + tokens [3,4,5,6,8,9,10,11] | Goose stack (8): 1 forest, 1 hills, 1 pasture, 2 fields, 2 mountains, 1 gold + tokens [3,4,5,6,8,9,10,11]',
+      epPirateLairs4: 'Parrot stack (11): 3 pirate lairs + 8 land hexes | Goose stack (11): 3 pirate lairs + 8 land hexes (shuffled face-down with matching green/orange number tokens).',
+      epPirateLairs6: 'Parrot stack (14): 4 pirate lairs + 10 land hexes | Goose stack (14): 4 pirate lairs + 10 land hexes (shuffled face-down with green/orange tokens).',
+      epFish4: 'Parrot stack (11): 3 lairs + 3 fish shoals + 5 land | Goose stack (11): 3 lairs + 3 fish shoals + 5 land (green/orange tokens).',
+      epFish6: 'Parrot stack (16): 4 lairs + 4 fish shoals + 8 land | Goose stack (16): 4 lairs + 4 fish shoals + 8 land (green/orange tokens).',
+      epSpices4: 'Parrot stack (13): 3 lairs + 3 spice villages + 7 land | Goose stack (13): 3 lairs + 3 spice villages + 7 land (green/orange tokens).',
+      epSpices6: 'Parrot stack (16): 4 lairs + 3 spice villages + 9 land | Goose stack (16): 4 lairs + 3 spice villages + 9 land (green/orange tokens).',
+      epFull4: 'Parrot stack (16): 3 lairs + 3 fish shoals + 3 spice villages + 7 land | Goose stack (16): 3 lairs + 3 fish shoals + 3 spice villages + 7 land.',
+      epFull6: 'Parrot stack (18): 4 lairs + 4 fish shoals + 3 spice villages + 7 land | Goose stack (18): 4 lairs + 4 fish shoals + 3 spice villages + 7 land.'
+    };
+
+    const HELPERS_EN = {
+      Candamir: { slot: 'Display', desc: 'When buying a development card, substitute 1 resource for any other, draw 3 and keep 1 (return and shuffle 2).' },
+      Hilde: { slot: 'A1–A6', desc: 'After resolving your roll, look at a rival\'s hand with more visible VP than you and take 1 resource of your choice.' },
+      Jean: { slot: 'A1–A6', desc: 'Choose 1 resource type: trade it 2:1 with the supply as many times as you want this turn.' },
+      Lin: { slot: 'A1–A6', desc: 'Before or after production, return the robber to the desert and take 1 resource from the hex it left.' },
+      Louis: { slot: 'A1–A6', desc: 'Remove 1 of your roads with an open end and rebuild it for free (in Seafarers, also applies to open ships).' },
+      Marianne: { slot: 'A1–A6', desc: 'On any turn (roll ≠ 7) where you receive no resources, take 1 resource of your choice before other helpers.' },
+      Nassir: { slot: 'Display', desc: 'Name 1 resource and pick 1–2 rivals: each gives you 1 of that resource (if they have it) and you return 1 card of your choice.' },
+      Sean: { slot: 'Display', desc: 'On any 7: if you hold >7 cards you don\'t discard; if you hold ≤7 cards take 1 resource from the supply.' },
+      Vincent: { slot: 'Display', desc: 'Discard 1 played Knight to build a settlement for 1 Wood + 1 Brick or a city for 2 Ore + 1 Wheat.' },
+      William: { slot: 'A1–A6', desc: 'When building a road, substitute either Wood or Brick with any other resource.' }
+    };
+
+    const RULE_VIOLATION_EN = {
+      redAdjacent: '6 and 8 adjacent',
+      sameAdjacent: 'Same resource adjacent',
+      sameNumberAdjacent: 'Same number adjacent',
+      twoTwelveAdjacent: '2 and 12 adjacent',
+      sameResourceNumber: 'Same number on same resource',
+      goldRed: '6 or 8 on Gold River'
+    };
+
+    const I18N = {
+      es: {
+        pageTitle: 'Generador de Mapas de Catán (6.ª Ed.) — Vista Previa Interactiva',
+        appTitle: 'Generador de Mapas de Catán',
+        appSubtitle: '5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.',
+        btnInstallPwa: '📲 Instalar App',
+        btnInstallPwaTitle: 'Instalar como aplicación offline en este dispositivo',
+        tabMapgen: '🗺️ Generador & Mapa Interactivo',
+        tabStats: '👥 Jugadores y Partidas',
+        secExpansion: '1. Expansión / Modo',
+        secScenario: '2. Escenario / Variante',
+        secPlayers: '3. Jugadores',
+        secModules: '🎛️ Módulos y Puertos',
+        secCk: '⚔️ Módulo Ciudades y Caballeros',
+        optCkLabel: 'Combinar con Ciudades y Caballeros',
+        optCkHint: '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes',
+        secFishermen: '🐟 Módulo Pescadores de Catán',
+        secPorts: '⚓ Ubicación de Puertos',
+        secVariants: '🧩 Variantes M&B y Mini-expansiones',
+        optEntreAmigos: '🤝 Entre Amigos (Frenemies)',
+        optEntreAmigosHint: '+1 PV a la meta · fichas de favor por acciones amistosas (0–2 PV / ventajas)',
+        optHarbormaster: '⚓ Capitán de Puerto (Harbors)',
+        optHarbormasterHint: '+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos',
+        optFriendlyRobber: '🤝 Ladrón Amigable',
+        optFriendlyRobberHint: 'No puede moverse junto a jugadores con 2 PV o menos',
+        optEventCards: '🃏 Cartas de Evento (M&B)',
+        optEventCardsHint: 'Mazo de 37 cartas reemplaza a los dados (5 cartas bajo Año Nuevo)',
+        optCatanForTwo: '👥 Catán para Dos (M&B)',
+        optCatanForTwoHint: '2 jugadores + 2 neutrales + 20 fichas de comercio (solo tableros 3–4j)',
+        optHelpers: '🧑‍🤝‍🧑 Los Ayudantes de Catán',
+        optHelpersHint: '10 cartas reversibles A/B (A1–A6 inicial + 4 expositor) con guía rápida',
+        secRestrictions: 'Restricciones',
+        presetOfficial: 'Oficial',
+        presetOfficialTitle: 'Solo evita 6 y 8 adyacentes (reglas base)',
+        presetBalanced: 'Equilibrado',
+        presetBalancedTitle: 'Sin recursos iguales juntos, sin 6/8 ni 2/12 adyacentes y balanceo de pips',
+        presetChaotic: 'Caótico',
+        presetChaoticTitle: 'Sin restricciones de adyacencia ni balanceo (azar total)',
+        presetCustom: 'Personalizado',
+        secAdvRestrictions: '⚙️ Restricciones avanzadas',
+        optNoSameAdj: 'Sin recursos iguales adyacentes',
+        optNoSameAdjHint: 'Ningún hexágono toca a otro del mismo tipo',
+        optNoRedAdj: 'Sin 6 y 8 adyacentes',
+        optNoRedAdjHint: 'Evita concentrar las fichas de mayor probabilidad',
+        optNoSameNum: 'Sin números iguales adyacentes',
+        optNoSameNumHint: 'Regla adicional, más estricta que la anterior',
+        optNoSameResNum: 'Sin números iguales en el mismo recurso',
+        optNoSameResNumHint: 'Evita que dos hexágonos del mismo tipo compartan número',
+        optNoTwoTwelve: 'Evitar 2 y 12 adyacentes',
+        optNoTwoTwelveHint: 'Impide que un hexágono con 2 y uno con 12 compartan lado',
+        optPipBalance: 'Distribución equilibrada (pips)',
+        optPipBalanceHint: 'Reparte los puntos de intersección de forma justa',
+        optRandomPorts: 'Mezclar tipos de puertos (2:1 / 3:1)',
+        optRandomPortsHint: 'Aleatoriza qué recurso ofrece cada puerto (aplica tanto en ubicación oficial como aleatoria)',
+        secSeed: 'Semilla de Mapa (Seed)',
+        editedTag: '✏️ Editado',
+        editedTagTitle: 'Este mapa fue editado manualmente; la semilla regenera el mapa original',
+        btnCopySeedTitle: 'Copiar semilla con escenario y opciones al portapapeles',
+        btnCopyLinkTitle: 'Copiar enlace directo (#seed=...) con escenario y opciones',
+        btnApplySeed: 'Cargar',
+        btnApplySeedTitle: 'Cargar semilla (o enlace #seed=...)',
+        recentMapsTitle: '🕘 Mapas recientes',
+        btnClearRecent: 'Limpiar historial',
+        recentEmpty: 'Los mapas que generes aparecerán aquí.',
+        btnGenerate: '🎲 Generar nuevo mapa',
+        btnDownloadPng: '⤓ PNG',
+        btnDownloadPngTitle: 'Descargar imagen PNG en alta resolución (1600×1200)',
+        btnDownloadSvg: '⤓ SVG',
+        btnDownloadSvgTitle: 'Descargar mapa vectorial limpio en formato SVG',
+        btnPrintBoard: '🖨️ Imprimir',
+        btnPrintBoardTitle: 'Imprimir hoja de mesa o guardar como PDF',
+        btnRegisterFromSeed: '📝 Registrar partida con este mapa',
+        btnRegisterFromSeedTitle: 'Registrar partida usando este escenario y semilla',
+        generating: 'Generando…',
+        tbNew: '🎲 Nuevo',
+        tbReset: '⟲ Ajustar',
+        tbHeatmap: '🔥 Mapa de Calor',
+        tbPips: '🎯 Pips Intersecciones',
+        tbEdit: '✏️ Modo Edición',
+        btnCancelSwap: 'Cancelar (Esc)',
+        editModalDefaultTitle: 'Editar Hexágono',
+        editModalTerrain: 'CAMBIAR TERRENO',
+        editModalNumber: 'CAMBIAR NÚMERO',
+        btnMoveRobber: '🥷 Mover Ladrón',
+        btnRobberHere: '🥷 Ladrón aquí ✓',
+        btnStartSwap: '🔀 Intercambiar',
+        editShowAll: 'Mostrar todos los terrenos ({n})',
+        editShowOnlyTpl: 'Mostrar solo del escenario ({n})',
+        editNoNum: 'Sin n°',
+        editNoNumTitle: 'Este terreno no lleva ficha numérica',
+        editHexTitle: 'Editar Hex ({q}, {r})',
+        undoTitle: 'Deshacer edición ({n}) · Ctrl+Z',
+        undoEmptyTitle: 'Nada que deshacer (Ctrl+Z)',
+        redoTitle: 'Rehacer edición ({n}) · Ctrl+Y',
+        redoEmptyTitle: 'Nada que rehacer (Ctrl+Y)',
+        swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
+        swapCancelled: 'Intercambio cancelado.',
+        swapDone: '🔀 Hexágonos intercambiados.',
+        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
+        subPlayers: 'Jugadores',
+        subGroups: 'Grupos',
+        subNewGame: 'Registrar Partida',
+        subHistory: 'Historial',
+        subStats: 'Estadísticas',
+        subBackup: '💾 Respaldo',
+        players3: '3 jugadores',
+        players4: '4 jugadores',
+        players24: '2–4 jugadores',
+        players56: '5–6 jugadores',
+        fishNone: '⚪ Desactivado',
+        fishFull: '🐟 Lagos y Caladeros',
+        fishOnly: '🎣 Solo Caladeros',
+        fishLakes: '🌊 Solo Lagos',
+        portOfficialFrame: '📋 Marco oficial',
+        portShuffleFrame: '🔀 Barajar piezas',
+        portOfficial: '📋 Oficiales',
+        portRandom: '🎲 Aleatorios',
+        portHintPrintedOff: 'Orden oficial de las piezas físicas del marco (puertos impresos).',
+        portHintPrintedRnd: 'Baraja el orden de las piezas físicas del marco conservando los puertos impresos en cada pieza.',
+        portHintOff: 'Colocación exacta del reglamento 6.ª edición.',
+        portHintRnd: 'Colocación aleatoria respetando separación y balance por islas.',
+        portHintOnlyRnd: 'Este escenario usa colocación aleatoria oficial en el reglamento.',
+        summaryOfficialFrame: 'Marco oficial',
+        summaryShuffleFrame: 'Piezas barajadas',
+        summaryOfficialPorts: 'Puertos oficiales',
+        summaryRandomPorts: 'Puertos aleatorios',
+        summaryNoPorts: 'Comercio 3:1',
+        summaryActiveCount: '{n} activas',
+        summaryActiveOne: '1 activa',
+        summaryNone: 'Ninguna',
+        scenarioNoteLead: '📜 Notas del escenario:',
+        tooltipToken: 'Ficha',
+        tooltipPips: 'pips',
+        tooltipRobber: 'El Ladrón está aquí',
+        tooltipAxial: 'Axial',
+        ariaNumber: 'número {n}',
+        ariaRobber: 'Ladrón aquí',
+        ariaAxial: 'axial {q}, {r}',
+        pirateLabel: 'PIRATA',
+        trackLairs: 'GUARIDAS PIRATAS',
+        trackFish: 'PECES',
+        trackSpices: 'ESPECIAS',
+        legendPort31: 'Puerto genérico 3:1',
+        legendPort21: 'Puerto específico 2:1',
+        legendFishery: 'Caladero de Pesca',
+        legendRiver: 'Río (Oro)',
+        statsGoalBadge: '🎯 Meta: {vp} PV',
+        statsCkBadge: '⚔️ C&K ({pieces} en pista bárbara)',
+        statsRobberPirate: 'Ladrón y Pirata',
+        statsRobberOnly: 'Ladrón',
+        statsCkRec: '✅ Recomendado para C&K',
+        statsCkNotRec: '⚠ C&K no recomendado aquí',
+        statsEntreAmigosBadge: '🤝 Entre Amigos (+1 PV)',
+        statsHarborBadge: '⚓ Capitán (+1 PV)',
+        statsFriendlyRobberBadge: '🤝 Ladrón Amigable',
+        statsEventCardsBadge: '🃏 Cartas de Evento',
+        statsCatanForTwoBadge: '👥 Catán para Dos',
+        statsHelpersBadge: '🧑‍🤝‍🧑 Ayudantes',
+        statsHelpersWarn: '⚠ Ayudantes: revisar Candamir/Vincent',
+        statsPortsShort: '⚠ {actual}/{expected} puertos',
+        statsPortsRelaxed: '⚠ Puertos con separación reducida',
+        statsRelaxed: '⚠ Restricciones relajadas',
+        statsApprox: '⚠ Diseño aproximado, no es el mapa oficial',
+        statsPrepSummary: '📜 Preparación y notas del escenario ({n})',
+        statsFogLabel: '🌫️ <b>Pilas boca abajo:</b>',
+        statsHelpersTitle: '🧑‍🤝‍🧑 Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)',
+        statsSeedEditedNote: '(semilla base, sin ediciones manuales)',
+        statsLandHexes: '{n} hexágonos de tierra',
+        statsFogHexes: ' · {n} niebla',
+        statsWaterHexes: ' · {n} hex. de mar',
+        statsFisheries: ' · {n} caladeros',
+        statsNumbersLabel: '{n} fichas numéricas',
+        statsNoPortsTrade: 'Comercio 3:1 (sin puertos)',
+        statsPortsCount: '{n} puertos{suffix}',
+        statsPortSuffixFrameOff: ' (marco oficial)',
+        statsPortSuffixFrameRnd: ' (piezas barajadas)',
+        statsPortSuffixOff: ' (oficiales)',
+        statsPortSuffixRnd: ' (aleatorios)',
+        statsBalance: 'Equilibrio',
+        statsSeedLabel: 'Semilla',
+        statsScoreGood: 'Excelente ({n})',
+        statsScoreMid: 'Bueno ({n})',
+        statsScoreLow: 'Irregular ({n})',
+        printGoal: 'Meta: {vp} PV',
+        printSummaryLead: 'Resumen:',
+        printRulesLead: 'Reglas del escenario:',
+        printFogLead: 'Pilas boca abajo:',
+        printHelpersLead: 'Los 10 Ayudantes:',
+        toastSvgDownloaded: '⤓ Mapa vectorial SVG descargado.',
+        toastRecentCleared: '🕘 Historial de mapas recientes limpiado.',
+        toastSeedCopied: '📋 Semilla copiada (incluye escenario y opciones).',
+        toastSeedCopiedEdited: '📋 Semilla copiada · ⚠️ Mapa editado a mano: esta semilla regenera el mapa base sin tus ediciones.',
+        toastLinkCopied: '🔗 Enlace directo copiado (incluye escenario y opciones).',
+        toastLinkCopiedEdited: '🔗 Enlace copiado · ⚠️ Mapa editado a mano: el enlace regenera el mapa base sin tus ediciones.',
+        toastSwUpdated: '✨ Nueva versión lista — recarga para ver los cambios.',
+        toastPwaInstalled: '📲 App instalada correctamente en tu dispositivo.',
+        // Estadísticas / Registro / Respaldo
+        editingPlayer: '✏️ Editando jugador',
+        editPlayerTitle: 'Editar jugador',
+        addPlayerTitle: 'Añadir jugador',
+        playerNamePlaceholder: 'Nombre del jugador',
+        habitualColorLabel: 'Color habitual (opcional · sugerido al registrar partidas)',
+        btnSaveChanges: '💾 Guardar cambios',
+        btnAddPlayer: '+ Añadir jugador',
+        noPlayersYet: 'Todavía no has añadido jugadores.',
+        btnCancel: '✕ Cancelar',
+        btnCancelEdit: '✕ Cancelar edición',
+        btnDelete: 'Eliminar',
+        editingGroup: '✏️ Editando grupo',
+        editGroupTitle: 'Editar grupo',
+        createGroupTitle: 'Crear grupo',
+        groupNamePlaceholder: 'Nombre del grupo (ej. Noches de juego)',
+        membersLabel: 'Miembros',
+        btnCreateGroup: '+ Crear grupo',
+        addPlayersFirst: 'Añade jugadores primero.',
+        noGroupsYet: 'Todavía no has creado grupos.',
+        groupValidationMsg: 'Ponle un nombre al grupo y selecciona al menos un jugador.',
+        deletedPlayer: '(eliminado)',
+        editingGameBanner: '✏️ Editando partida registrada ({date})',
+        noDate: 'Sin fecha',
+        gameDataTitle: 'Datos de la partida',
+        dateLabel: 'Fecha',
+        boardUsedLabel: 'Tablero usado',
+        unspecifiedOpt: '(sin especificar)',
+        expansionRulesLabel: 'Escenario / Reglas Jugadas',
+        seedOptionalLabel: 'Semilla de Mapa / Seed (opcional)',
+        groupOptionalLabel: 'Grupo (opcional)',
+        chooseManualOpt: '— Elegir jugadores manualmente —',
+        targetVpLabel: '🎯 Meta de Puntos de Victoria',
+        playersInGameTitle: 'Jugadores en esta partida',
+        rulesVariantsTitle: 'Reglas, Variantes y Mini-expansiones',
+        statsByPlayerTitle: 'Estadísticas por jugador',
+        btnUpdateGame: '💾 Actualizar partida',
+        btnSaveGame: '💾 Guardar partida',
+        selectPlayersHint: 'Selecciona los jugadores de la partida.',
+        selectAtLeastOne: 'Selecciona al menos un jugador.',
+        noColorOpt: '— Sin color —',
+        dupColorMsg: 'Dos jugadores no pueden usar el mismo color de fichas ({color}) en la misma partida.',
+        noGamesYet: 'Todavía no hay partidas registradas.',
+        noStatsPlayers: 'Añade jugadores y registra partidas para ver estadísticas.',
+        filterGroup: 'Grupo',
+        allGroups: 'Todos los grupos',
+        noGroupOpt: '(Sin grupo)',
+        filterExpansion: 'Expansión',
+        allExpansions: 'Todas las expansiones',
+        filterFrom: 'Desde',
+        filterTo: 'Hasta',
+        showingGames: 'Mostrando <b>{shown}</b> de {total} {unit}',
+        gameSingular: 'partida',
+        gamePlural: 'partidas',
+        btnClearFilters: '✕ Limpiar',
+        noFilteredGames: 'No hay partidas que coincidan con los filtros seleccionados.',
+        kpiGames: 'Partidas',
+        kpiLeader: 'Líder en victorias',
+        kpiAvgGoal: '% Meta promedio',
+        kpiFavMode: 'Modo favorito',
+        chartWinRate: '🏆 Tasa de Victoria',
+        chartAvgGoal: '🎯 Rendimiento Promedio (% Meta · PV)',
+        chartColorWins: '🎨 Victorias por Color de Ficha',
+        chartColorLeader: 'Líder: <b>{name}</b> ({pct}%)',
+        chartColorUsage: '🎨 Uso y Rendimiento por Color',
+        chartTrend: '📈 Evolución de % Meta PV (últimas {n} partidas)',
+        chartMetaWord: 'meta',
+        chartUntagged: ' · {n} sin color',
+        matrixTitle: '🧩 Matriz Jugador × Color',
+        matrixSub: 'Victorias / partidas y % con cada color de ficha',
+        h2hTitle: '⚔️ Cara a Cara (Head-to-Head)',
+        h2hSub: 'Partidas en las que coincidieron ambos jugadores',
+        h2hEmpty: '<b>{a}</b> y <b>{b}</b> aún no han coincidido en partidas con los filtros actuales.',
+        h2hDuelSingular: 'duelo',
+        h2hDuelPlural: 'duelos',
+        h2hTies: ' · {n} emp.',
+        h2hDirectWins: 'Victorias directas',
+        h2hOtherWinner: '{n} otro jugador',
+        h2hAvgVp: 'PV promedio juntos',
+        h2hAvgGoal: '% Meta PV juntos',
+        colPlayer: 'Jugador',
+        colColor: '🎨 Color',
+        colFavColor: '🎨 Color fav.',
+        colGames: 'Partidas',
+        colWins: 'Victorias',
+        colWinPct: '% Vict.',
+        colGoalPct: '% Meta PV',
+        colAvgPts: 'Puntos prom.',
+        colCities: 'Ciudades',
+        colHarborSett: '⚓ Asent. Port.',
+        colSettlements: 'Poblados',
+        colMetropolis: '🏛️ Metróp.',
+        colCampeador: '🛡️ Camp.',
+        colEntreAmigos: '🤝 E. Amigos',
+        colForeignIslands: '🏝️ Islas For.',
+        colMerchants: '💼 Com.',
+        colImprenta: '📜 Impr.',
+        colConstitucion: '📜 Const.',
+        colKnights: '⚔️ Caballeros',
+        colMonopolies: '💰 Monopolios',
+        colInventions: '📜 Invención',
+        colRoadCards: '🛣️ Carreteras',
+        colVpDev: '🏛️ Puntos Dev',
+        colDevTotal: 'Dev. Totales',
+        colPoints: 'Puntos Totales',
+        colWinner: '🏆 Ganador',
+        backupTitle: '💾 Respaldo de datos',
+        backupDesc: 'Tus jugadores, grupos y partidas se guardan solo en este navegador. Si se borra la caché o cambias de equipo, se pierden. Exporta un respaldo de vez en cuando y guárdalo en la nube o en tu correo.',
+        backupUnsaved: 'Sin respaldar',
+        backupLast: 'Último respaldo',
+        backupEngine: 'Motor local',
+        backupNever: 'Nunca',
+        btnExportBackup: '⤓ Exportar respaldo (JSON)',
+        importTitle: '⤒ Importar respaldo',
+        importMerge: '<b>Combinar</b> — añade lo que no exista. Los jugadores con el mismo nombre se unifican.',
+        importReplace: '<b>Reemplazar todo</b> — sustituye los datos actuales por los del archivo (se guarda una copia automática antes).',
+        btnImportBackup: '📂 Elegir archivo de respaldo…',
+        confirmSure: '¿Seguro?',
+        ckHintRec: '✅ Recomendado con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV',
+        ckHintNotRec: '⚠ No recomendado por 6.ª ed. (p. 12): niebla o muchas islas potencian a los bárbaros',
+        ckHintDefault: '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes',
+        qualityGood: 'Excelente',
+        qualityMid: 'Buena',
+        qualityLow: 'Irregular',
+        qualityUneval: 'No evaluado',
+        numbersDualLabel: '{n} fichas numéricas (2/12 apiladas)',
+        summaryFishermen: 'Pescadores',
+        recentLoadTitle: 'Cargar {seed}',
+        legendGold: 'Río Aurífero (río azul en fondo dorado)',
+        legendFogParrot: '🦜 Región Loro (boca abajo)',
+        legendFogGoose: '🪿 Región Ganso (boca abajo)',
+        legendEpCoast: '🟢 Costa inicial de Asentamiento Portuario',
+        legendRiverBridge: '🌉 Río y sitio de puente',
+        legendClothVillage: '🧵 Aldea de tela (2 telas = 1 PV)',
+        legendTribalReward: '🏆/🃏 Recompensa del Pueblo Perdido',
+        legendPirateFortress: '🏴‍☠️ Fortaleza y ruta pirata',
+        legendWonderSite: '🧱/🌉/🗼 Sitio de Maravilla',
+        noteEntreAmigos: '🤝 <b>Entre Amigos (Frenemies):</b> Recibe fichas de favor al regalar recursos, conectar carreteras ajenas o colocar el ladrón sin perjudicar (+1 PV a la meta).',
+        noteEventCardsCk: '🃏 <b>Cartas de Evento + C&K:</b> Baraja 36 cartas, pon 5 bajo Año Nuevo; tira además el dado de eventos y el dado rojo.',
+        noteEventCards: '🃏 <b>Cartas de Evento:</b> Baraja 36 cartas, coloca 5 bajo Año Nuevo y usa el mazo en lugar de los dados.',
+        noteCatanForTwo: '👥 <b>Catán para Dos:</b> 5 fichas de comercio por jugador (10 en reserva), 2 poblados neutrales iniciales y 2 tiradas de producción distintas por turno.',
+        officialVpBadge: 'Oficial ({vp} PV)',
+        officialVpBadgeExtras: 'Oficial ({vp} PV · {extras})',
+        toastSeedLoaded: '🗺️ Escenario, opciones y semilla cargados.',
+        toastUnknownTpl: '⚠️ El escenario "{id}" de esta semilla no existe en el generador.',
+        toastOldSeedVer: '⚠️ Esta semilla se creó con la versión {v} del generador (actual: {cur}). El mapa puede no ser idéntico al original.',
+        toastExactRestored: '🗺️ Mapa exacto restaurado{title}.',
+        addPlayerBeforeGame: 'Añade al menos un jugador antes de registrar una partida.',
+        ngOptPortCaptain: '⚓ Capitán de Puerto (+1 PV a la meta, vale 2 PV)',
+        ngOptEntreAmigos: '🤝 Miniexpansión Entre amigos (+1 PV)',
+        ngOptBotaVieja: '🐟 Pescadores de Catán (incluye Bota Vieja)',
+        ngOptFriendlyRobber: '🤝 Ladrón Amigable (M&B)',
+        ngOptEventCards: '🃏 Cartas de Evento (M&B)',
+        ngOptCatanForTwo: '👥 Catán para Dos (M&B)',
+        ngOptHelpers: '🧑‍🤝‍🧑 Los Ayudantes de Catán',
+        colCitiesNoMet: 'Ciudades (sin metrópoli)',
+        colMissionVp: '🧭 PV Misiones',
+        colMissionBonuses: '🏅 Bonos Misión',
+        colBoot: '👢 Bota',
+        colLongestRoad: '🛣️ Gran Ruta',
+        colLargestArmy: '⚔️ Gran Ejército',
+        colPortCaptain: '⚓ Capitán',
+        colGoalPctShort: '% Meta',
+        histEditGame: 'Editar partida',
+        histViewExactMap: 'Ver el mapa exacto de esta partida',
+        histRegenMap: 'Regenerar el mapa desde la semilla (aproximado)',
+        histPlayedColor: 'Jugó con fichas {color}',
+        histFishermen: '🐟 Pescadores',
+        histEvents: '🃏 Eventos',
+        histForTwo: '👥 Para Dos',
+        histHelpers: '🧑‍🤝‍🧑 Ayudantes',
+        histFrenemies: '🤝 Entre amigos',
+        histFriendlyRobber: '🤝 Ladrón Amigable',
+        statsClickToSort: 'Haz clic para ordenar',
+        statsNoColorsYet: 'Sin colores registrados aún en partidas',
+        toastBackupReminder: '💾 Llevas {n} partidas sin respaldar. Exporta un respaldo en la pestaña 💾 Respaldo.',
+        toastBackupExported: '✅ Respaldo exportado: {p} jugadores, {g} grupos y {m} partidas.',
+        toastInvalidJson: '❌ El archivo no es un JSON válido.',
+        toastInvalidBackup: '❌ El archivo no parece un respaldo del Generador CATAN.',
+        toastNewerBackup: '⚠️ El respaldo viene de una versión más nueva del generador; algunos datos podrían no mostrarse.',
+        confirmReplaceBackup: 'Se reemplazarán TODOS los datos actuales ({p0} jugadores, {m0} partidas) por los del archivo ({p1} jugadores, {m1} partidas). ¿Continuar?',
+        toastBackupReplaced: '✅ Datos reemplazados: {p} jugadores, {g} grupos y {m} partidas.',
+        toastBackupMerged: '✅ Importado: {p} jugadores, {g} grupos y {m} partidas nuevas.',
+        toastBackupMergedSkipped: '✅ Importado: {p} jugadores, {g} grupos y {m} partidas nuevas ({s} ya existían).'
+      },
+      en: {
+        pageTitle: 'Catan Board Generator (6th Ed.) — Interactive Preview',
+        appTitle: 'Catan Board Generator',
+        appSubtitle: '5 official 6th edition expansions (43 exact templates: Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians, Explorers & Pirates + Helpers), shareable seeds & match tracker.',
+        btnInstallPwa: '📲 Install App',
+        btnInstallPwaTitle: 'Install as an offline app on this device',
+        tabMapgen: '🗺️ Generator & Interactive Board',
+        tabStats: '👥 Players & Matches',
+        secExpansion: '1. Expansion / Mode',
+        secScenario: '2. Scenario / Variant',
+        secPlayers: '3. Players',
+        secModules: '🎛️ Modules & Harbors',
+        secCk: '⚔️ Cities & Knights Module',
+        optCkLabel: 'Combine with Cities & Knights',
+        optCkHint: '6th ed.: Robber/Pirate start off-board (barbarian track) · +2 VP in Seafarers',
+        secFishermen: '🐟 Fishermen of Catan Module',
+        secPorts: '⚓ Harbor Placement',
+        secVariants: '🧩 T&B Variants & Mini-expansions',
+        optEntreAmigos: '🤝 Frenemies',
+        optEntreAmigosHint: '+1 VP to goal · favor tokens for friendly actions (0–2 VP / perks)',
+        optHarbormaster: '⚓ Harbormaster',
+        optHarbormasterHint: '+1 VP to goal · +2 VP tile for holding ≥3 harbor VP',
+        optFriendlyRobber: '🤝 Friendly Robber',
+        optFriendlyRobberHint: 'Cannot be placed next to players with 2 VP or less',
+        optEventCards: '🃏 Event Cards (T&B)',
+        optEventCardsHint: '37-card deck replaces dice (5 cards under New Year)',
+        optCatanForTwo: '👥 Catan for Two (T&B)',
+        optCatanForTwoHint: '2 players + 2 neutrals + 20 trade tokens (3–4p boards only)',
+        optHelpers: '🧑‍🤝‍🧑 Helpers of Catan',
+        optHelpersHint: '10 reversible A/B cards (A1–A6 starting + 4 display) with quick guide',
+        secRestrictions: 'Constraints',
+        presetOfficial: 'Official',
+        presetOfficialTitle: 'Only prevents adjacent 6 and 8 (official rules)',
+        presetBalanced: 'Balanced',
+        presetBalancedTitle: 'No adjacent matching resources, no adjacent 6/8 or 2/12, and pip balancing',
+        presetChaotic: 'Chaotic',
+        presetChaoticTitle: 'No adjacency constraints or balancing (pure random)',
+        presetCustom: 'Custom',
+        secAdvRestrictions: '⚙️ Advanced constraints',
+        optNoSameAdj: 'No adjacent matching resources',
+        optNoSameAdjHint: 'No hex touches another of the same terrain',
+        optNoRedAdj: 'No adjacent 6 and 8',
+        optNoRedAdjHint: 'Prevents high-probability red tokens from clustering',
+        optNoSameNum: 'No adjacent identical numbers',
+        optNoSameNumHint: 'Extra rule, stricter than red numbers only',
+        optNoSameResNum: 'No duplicate numbers on same resource',
+        optNoSameResNumHint: 'Prevents two hexes of the same type sharing a number',
+        optNoTwoTwelve: 'Avoid adjacent 2 and 12',
+        optNoTwoTwelveHint: 'Prevents a 2 hex and a 12 hex from touching',
+        optPipBalance: 'Balanced pip distribution',
+        optPipBalanceHint: 'Distributes intersection probability dots fairly',
+        optRandomPorts: 'Shuffle harbor types (2:1 / 3:1)',
+        optRandomPortsHint: 'Randomizes which resource each harbor offers (applies to official & random layouts)',
+        secSeed: 'Board Seed',
+        editedTag: '✏️ Edited',
+        editedTagTitle: 'This board was manually edited; the seed regenerates the original board',
+        btnCopySeedTitle: 'Copy seed with scenario & options to clipboard',
+        btnCopyLinkTitle: 'Copy direct link (#seed=...) with scenario & options',
+        btnApplySeed: 'Load',
+        btnApplySeedTitle: 'Load seed (or #seed=... link)',
+        recentMapsTitle: '🕘 Recent boards',
+        btnClearRecent: 'Clear history',
+        recentEmpty: 'Boards you generate will appear here.',
+        btnGenerate: '🎲 Generate new board',
+        btnDownloadPng: '⤓ PNG',
+        btnDownloadPngTitle: 'Download high-resolution PNG image (1600×1200)',
+        btnDownloadSvg: '⤓ SVG',
+        btnDownloadSvgTitle: 'Download clean vector SVG file',
+        btnPrintBoard: '🖨️ Print',
+        btnPrintBoardTitle: 'Print tabletop sheet or save as PDF',
+        btnRegisterFromSeed: '📝 Log match with this board',
+        btnRegisterFromSeedTitle: 'Log a match using this scenario and seed',
+        generating: 'Generating…',
+        tbNew: '🎲 New',
+        tbReset: '⟲ Fit',
+        tbHeatmap: '🔥 Heatmap',
+        tbPips: '🎯 Vertex Pips',
+        tbEdit: '✏️ Edit Mode',
+        btnCancelSwap: 'Cancel (Esc)',
+        editModalDefaultTitle: 'Edit Hex',
+        editModalTerrain: 'CHANGE TERRAIN',
+        editModalNumber: 'CHANGE NUMBER',
+        btnMoveRobber: '🥷 Move Robber',
+        btnRobberHere: '🥷 Robber here ✓',
+        btnStartSwap: '🔀 Swap',
+        editShowAll: 'Show all terrains ({n})',
+        editShowOnlyTpl: 'Show scenario terrains only ({n})',
+        editNoNum: 'No #',
+        editNoNumTitle: 'This terrain has no number token',
+        editHexTitle: 'Edit Hex ({q}, {r})',
+        undoTitle: 'Undo edit ({n}) · Ctrl+Z',
+        undoEmptyTitle: 'Nothing to undo (Ctrl+Z)',
+        redoTitle: 'Redo edit ({n}) · Ctrl+Y',
+        redoEmptyTitle: 'Nothing to redo (Ctrl+Y)',
+        swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
+        swapCancelled: 'Swap cancelled.',
+        swapDone: '🔀 Hexes swapped.',
+        footerHtml: 'Interactive Catan Board Generator (6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>43 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + variants), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
+        subPlayers: 'Players',
+        subGroups: 'Groups',
+        subNewGame: 'Log Match',
+        subHistory: 'History',
+        subStats: 'Statistics',
+        subBackup: '💾 Backup',
+        players3: '3 players',
+        players4: '4 players',
+        players24: '2–4 players',
+        players56: '5–6 players',
+        fishNone: '⚪ Disabled',
+        fishFull: '🐟 Lakes & Fisheries',
+        fishOnly: '🎣 Fisheries only',
+        fishLakes: '🌊 Lakes only',
+        portOfficialFrame: '📋 Official frame',
+        portShuffleFrame: '🔀 Shuffle pieces',
+        portOfficial: '📋 Official',
+        portRandom: '🎲 Random',
+        portHintPrintedOff: 'Official order of the physical border frame pieces (printed harbors).',
+        portHintPrintedRnd: 'Shuffles physical border frame pieces while keeping printed harbors attached to each piece.',
+        portHintOff: 'Exact 6th edition rulebook placement.',
+        portHintRnd: 'Random placement respecting spacing and per-island balance.',
+        portHintOnlyRnd: 'This scenario officially uses random harbor placement in the rulebook.',
+        summaryOfficialFrame: 'Official frame',
+        summaryShuffleFrame: 'Shuffled pieces',
+        summaryOfficialPorts: 'Official harbors',
+        summaryRandomPorts: 'Random harbors',
+        summaryNoPorts: '3:1 trade',
+        summaryActiveCount: '{n} active',
+        summaryActiveOne: '1 active',
+        summaryNone: 'None',
+        scenarioNoteLead: '📜 Scenario notes:',
+        tooltipToken: 'Token',
+        tooltipPips: 'pips',
+        tooltipRobber: 'The Robber is here',
+        tooltipAxial: 'Axial',
+        ariaNumber: 'number {n}',
+        ariaRobber: 'Robber here',
+        ariaAxial: 'axial {q}, {r}',
+        pirateLabel: 'PIRATE',
+        trackLairs: 'PIRATE LAIRS',
+        trackFish: 'FISH',
+        trackSpices: 'SPICES',
+        legendPort31: '3:1 Generic Harbor',
+        legendPort21: '2:1 Specialty Harbor',
+        legendFishery: 'Fishery',
+        legendRiver: 'River (Gold)',
+        statsGoalBadge: '🎯 Goal: {vp} VP',
+        statsCkBadge: '⚔️ C&K ({pieces} on barbarian track)',
+        statsRobberPirate: 'Robber & Pirate',
+        statsRobberOnly: 'Robber',
+        statsCkRec: '✅ Recommended for C&K',
+        statsCkNotRec: '⚠ C&K not recommended here',
+        statsEntreAmigosBadge: '🤝 Frenemies (+1 VP)',
+        statsHarborBadge: '⚓ Harbormaster (+1 VP)',
+        statsFriendlyRobberBadge: '🤝 Friendly Robber',
+        statsEventCardsBadge: '🃏 Event Cards',
+        statsCatanForTwoBadge: '👥 Catan for Two',
+        statsHelpersBadge: '🧑‍🤝‍🧑 Helpers',
+        statsHelpersWarn: '⚠ Helpers: review Candamir/Vincent',
+        statsPortsShort: '⚠ {actual}/{expected} harbors',
+        statsPortsRelaxed: '⚠ Tight harbor spacing',
+        statsRelaxed: '⚠ Constraints relaxed',
+        statsApprox: '⚠ Approximate layout',
+        statsPrepSummary: '📜 Scenario setup & notes ({n})',
+        statsFogLabel: '🌫️ <b>Face-down stacks:</b>',
+        statsHelpersTitle: '🧑‍🤝‍🧑 The 10 Helpers of Catan (A1–A6 stack + 4 display)',
+        statsSeedEditedNote: '(base seed, without manual edits)',
+        statsLandHexes: '{n} land hexes',
+        statsFogHexes: ' · {n} fog',
+        statsWaterHexes: ' · {n} sea hexes',
+        statsFisheries: ' · {n} fisheries',
+        statsNumbersLabel: '{n} number tokens',
+        statsNoPortsTrade: '3:1 trade (no harbors)',
+        statsPortsCount: '{n} harbors{suffix}',
+        statsPortSuffixFrameOff: ' (official frame)',
+        statsPortSuffixFrameRnd: ' (shuffled pieces)',
+        statsPortSuffixOff: ' (official)',
+        statsPortSuffixRnd: ' (random)',
+        statsBalance: 'Balance',
+        statsSeedLabel: 'Seed',
+        statsScoreGood: 'Excellent ({n})',
+        statsScoreMid: 'Good ({n})',
+        statsScoreLow: 'Uneven ({n})',
+        printGoal: 'Goal: {vp} VP',
+        printSummaryLead: 'Summary:',
+        printRulesLead: 'Scenario rules:',
+        printFogLead: 'Face-down stacks:',
+        printHelpersLead: 'The 10 Helpers:',
+        toastSvgDownloaded: '⤓ Vector SVG board downloaded.',
+        toastRecentCleared: '🕘 Recent board history cleared.',
+        toastSeedCopied: '📋 Seed copied (includes scenario & options).',
+        toastSeedCopiedEdited: '📋 Seed copied · ⚠️ Manually edited board: this seed regenerates the original base board.',
+        toastLinkCopied: '🔗 Direct link copied (includes scenario & options).',
+        toastLinkCopiedEdited: '🔗 Link copied · ⚠️ Manually edited board: this link regenerates the original base board.',
+        toastSwUpdated: '✨ New version ready — reload to get the latest updates.',
+        toastPwaInstalled: '📲 App installed on your device.',
+        // Stats / Logging / Backup
+        editingPlayer: '✏️ Editing player',
+        editPlayerTitle: 'Edit player',
+        addPlayerTitle: 'Add player',
+        playerNamePlaceholder: 'Player name',
+        habitualColorLabel: 'Default piece color (optional · pre-selected when logging matches)',
+        btnSaveChanges: '💾 Save changes',
+        btnAddPlayer: '+ Add player',
+        noPlayersYet: 'You haven\'t added any players yet.',
+        btnCancel: '✕ Cancel',
+        btnCancelEdit: '✕ Cancel edit',
+        btnDelete: 'Delete',
+        editingGroup: '✏️ Editing group',
+        editGroupTitle: 'Edit group',
+        createGroupTitle: 'Create group',
+        groupNamePlaceholder: 'Group name (e.g. Friday Catan)',
+        membersLabel: 'Members',
+        btnCreateGroup: '+ Create group',
+        addPlayersFirst: 'Add players first.',
+        noGroupsYet: 'You haven\'t created any groups yet.',
+        groupValidationMsg: 'Enter a group name and select at least one player.',
+        deletedPlayer: '(deleted)',
+        editingGameBanner: '✏️ Editing logged match ({date})',
+        noDate: 'No date',
+        gameDataTitle: 'Match details',
+        dateLabel: 'Date',
+        boardUsedLabel: 'Board used',
+        unspecifiedOpt: '(unspecified)',
+        expansionRulesLabel: 'Scenario / Rules Played',
+        seedOptionalLabel: 'Board Seed (optional)',
+        groupOptionalLabel: 'Group (optional)',
+        chooseManualOpt: '— Pick players manually —',
+        targetVpLabel: '🎯 Victory Point Goal',
+        playersInGameTitle: 'Players in this match',
+        rulesVariantsTitle: 'Rules, Variants & Mini-expansions',
+        statsByPlayerTitle: 'Player scores & stats',
+        btnUpdateGame: '💾 Update match',
+        btnSaveGame: '💾 Save match',
+        selectPlayersHint: 'Select the players for this match.',
+        selectAtLeastOne: 'Select at least one player.',
+        noColorOpt: '— No color —',
+        dupColorMsg: 'Two players cannot use the same piece color ({color}) in the same match.',
+        noGamesYet: 'No matches logged yet.',
+        noStatsPlayers: 'Add players and log matches to view statistics.',
+        filterGroup: 'Group',
+        allGroups: 'All groups',
+        noGroupOpt: '(No group)',
+        filterExpansion: 'Expansion',
+        allExpansions: 'All expansions',
+        filterFrom: 'From',
+        filterTo: 'To',
+        showingGames: 'Showing <b>{shown}</b> of {total} {unit}',
+        gameSingular: 'match',
+        gamePlural: 'matches',
+        btnClearFilters: '✕ Clear',
+        noFilteredGames: 'No matches match the selected filters.',
+        kpiGames: 'Matches',
+        kpiLeader: 'Wins leader',
+        kpiAvgGoal: 'Avg Goal %',
+        kpiFavMode: 'Favorite mode',
+        chartWinRate: '🏆 Win Rate',
+        chartAvgGoal: '🎯 Average Performance (Goal % · VP)',
+        chartColorWins: '🎨 Wins by Piece Color',
+        chartColorLeader: 'Leader: <b>{name}</b> ({pct}%)',
+        chartColorUsage: '🎨 Usage & Performance by Color',
+        chartTrend: '📈 Goal % Trend (last {n} matches)',
+        chartMetaWord: 'goal',
+        chartUntagged: ' · {n} untagged',
+        matrixTitle: '🧩 Player × Color Matrix',
+        matrixSub: 'Wins / matches and % with each piece color',
+        h2hTitle: '⚔️ Head-to-Head',
+        h2hSub: 'Matches where both players played together',
+        h2hEmpty: '<b>{a}</b> and <b>{b}</b> haven\'t played together under the current filters.',
+        h2hDuelSingular: 'match',
+        h2hDuelPlural: 'matches',
+        h2hTies: ' · {n} ties',
+        h2hDirectWins: 'Direct wins',
+        h2hOtherWinner: '{n} other player',
+        h2hAvgVp: 'Avg VP together',
+        h2hAvgGoal: 'Avg Goal % together',
+        colPlayer: 'Player',
+        colColor: '🎨 Color',
+        colFavColor: '🎨 Fav. Color',
+        colGames: 'Matches',
+        colWins: 'Wins',
+        colWinPct: 'Win %',
+        colGoalPct: 'Goal %',
+        colAvgPts: 'Avg VP',
+        colCities: 'Cities',
+        colHarborSett: '⚓ Harbor Sett.',
+        colSettlements: 'Settlements',
+        colMetropolis: '🏛️ Metrop.',
+        colCampeador: '🛡️ Defender',
+        colEntreAmigos: '🤝 Frenemies',
+        colForeignIslands: '🏝️ Foreign Isl.',
+        colMerchants: '💼 Merch.',
+        colImprenta: '📜 Printer',
+        colConstitucion: '📜 Const.',
+        colKnights: '⚔️ Knights',
+        colMonopolies: '💰 Monopolies',
+        colInventions: '📜 Year of P.',
+        colRoadCards: '🛣️ Road Bldg.',
+        colVpDev: '🏛️ VP Cards',
+        colDevTotal: 'Total Dev.',
+        colPoints: 'Total VP',
+        colWinner: '🏆 Winner',
+        backupTitle: '💾 Data Backup',
+        backupDesc: 'Your players, groups, and matches are stored locally on this device. Export a JSON backup periodically to keep them safe or transfer them between devices.',
+        backupUnsaved: 'Not backed up',
+        backupLast: 'Last backup',
+        backupEngine: 'Local engine',
+        backupNever: 'Never',
+        btnExportBackup: '⤓ Export backup (JSON)',
+        importTitle: '⤒ Import backup',
+        importMerge: '<b>Merge</b> — adds missing entries. Players with the same name are unified.',
+        importReplace: '<b>Replace all</b> — replaces current data with the file (auto-saves a safety copy first).',
+        btnImportBackup: '📂 Choose backup file…',
+        confirmSure: 'Sure?',
+        ckHintRec: '✅ Recommended with C&K (6th ed. p. 12) · Robber/Pirate on barbarian track · +2 VP',
+        ckHintNotRec: '⚠ Not recommended by 6th ed. (p. 12): fog or many small islands empower barbarians',
+        ckHintDefault: '6th ed.: Robber/Pirate start off-board (barbarian track) · +2 VP in Seafarers',
+        qualityGood: 'Excellent',
+        qualityMid: 'Good',
+        qualityLow: 'Uneven',
+        qualityUneval: 'Not evaluated',
+        numbersDualLabel: '{n} number tokens (stacked 2/12)',
+        summaryFishermen: 'Fishermen',
+        recentLoadTitle: 'Load {seed}',
+        legendGold: 'Gold River (blue river on gold hex)',
+        legendFogParrot: '🦜 Parrot Region (face-down)',
+        legendFogGoose: '🪿 Goose Region (face-down)',
+        legendEpCoast: '🟢 Starting Harbor Settlement Coast',
+        legendRiverBridge: '🌉 River & bridge site',
+        legendClothVillage: '🧵 Cloth village (2 cloth = 1 VP)',
+        legendTribalReward: '🏆/🃏 Forgotten Tribe reward',
+        legendPirateFortress: '🏴‍☠️ Pirate fortress & route',
+        legendWonderSite: '🧱/🌉/🗼 Wonder build site',
+        noteEntreAmigos: '🤝 <b>Frenemies:</b> Earn favor tokens by gifting resources, connecting opponents\' roads, or moving the robber kindly (+1 VP to goal).',
+        noteEventCardsCk: '🃏 <b>Event Cards + C&K:</b> Shuffle 36 cards, put 5 under New Year; also roll the event die and red die.',
+        noteEventCards: '🃏 <b>Event Cards:</b> Shuffle 36 cards, place 5 under New Year, and use the deck instead of dice.',
+        noteCatanForTwo: '👥 <b>Catan for Two:</b> 5 trade tokens per player (10 supply), 2 neutral starting settlements, and 2 distinct production rolls per turn.',
+        officialVpBadge: 'Official ({vp} VP)',
+        officialVpBadgeExtras: 'Official ({vp} VP · {extras})',
+        toastSeedLoaded: '🗺️ Scenario, options, and seed loaded.',
+        toastUnknownTpl: '⚠️ Scenario "{id}" in this seed does not exist in this generator.',
+        toastOldSeedVer: '⚠️ This seed was created with generator version {v} (current: {cur}). The board may differ from the original.',
+        toastExactRestored: '🗺️ Exact board restored{title}.',
+        addPlayerBeforeGame: 'Add at least one player before logging a match.',
+        ngOptPortCaptain: '⚓ Harbormaster (+1 VP to goal, worth 2 VP)',
+        ngOptEntreAmigos: '🤝 Frenemies mini-expansion (+1 VP)',
+        ngOptBotaVieja: '🐟 Fishermen of Catan (includes Old Boot)',
+        ngOptFriendlyRobber: '🤝 Friendly Robber (T&B)',
+        ngOptEventCards: '🃏 Event Cards (T&B)',
+        ngOptCatanForTwo: '👥 Catan for Two (T&B)',
+        ngOptHelpers: '🧑‍🤝‍🧑 Helpers of Catan',
+        colCitiesNoMet: 'Cities (no metrop.)',
+        colMissionVp: '🧭 Mission VP',
+        colMissionBonuses: '🏅 Mission Bonuses',
+        colBoot: '👢 Boot',
+        colLongestRoad: '🛣️ Longest Road',
+        colLargestArmy: '⚔️ Largest Army',
+        colPortCaptain: '⚓ Harbormaster',
+        colGoalPctShort: 'Goal %',
+        histEditGame: 'Edit match',
+        histViewExactMap: 'View the exact board from this match',
+        histRegenMap: 'Regenerate board from seed (approximate)',
+        histPlayedColor: 'Played with {color} pieces',
+        histFishermen: '🐟 Fishermen',
+        histEvents: '🃏 Events',
+        histForTwo: '👥 For Two',
+        histHelpers: '🧑‍🤝‍🧑 Helpers',
+        histFrenemies: '🤝 Frenemies',
+        histFriendlyRobber: '🤝 Friendly Robber',
+        statsClickToSort: 'Click to sort',
+        statsNoColorsYet: 'No piece colors logged in matches yet',
+        toastBackupReminder: '💾 You have {n} unbacked-up matches. Export a backup in the 💾 Backup tab.',
+        toastBackupExported: '✅ Backup exported: {p} players, {g} groups, and {m} matches.',
+        toastInvalidJson: '❌ File is not valid JSON.',
+        toastInvalidBackup: '❌ File does not look like a Catan Generator backup.',
+        toastNewerBackup: '⚠️ Backup comes from a newer generator version; some data may not appear.',
+        confirmReplaceBackup: 'ALL current data ({p0} players, {m0} matches) will be replaced by the file ({p1} players, {m1} matches). Continue?',
+        toastBackupReplaced: '✅ Data replaced: {p} players, {g} groups, and {m} matches.',
+        toastBackupMerged: '✅ Imported: {p} new players, {g} groups, and {m} matches.',
+        toastBackupMergedSkipped: '✅ Imported: {p} new players, {g} groups, and {m} matches ({s} already existed).'
+      }
+    };
+
+    function getLang() {
+      return SUPPORTED_LANGS.includes(appState.lang) ? appState.lang : 'es';
+    }
+
+    function detectInitialLang() {
+      try {
+        const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('catan_lang') : null;
+        if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
+      } catch (_) {}
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.language === 'string') {
+          return navigator.language.toLowerCase().startsWith('en') ? 'en' : 'es';
+        }
+      } catch (_) {}
+      return 'es';
+    }
+
+    function setLang(lang) {
+      const next = SUPPORTED_LANGS.includes(lang) ? lang : 'es';
+      appState.lang = next;
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem('catan_lang', next);
+      } catch (_) {}
+      return next;
+    }
+
+    function t(key, vars = null) {
+      const lang = getLang();
+      let str = (I18N[lang] && I18N[lang][key] !== undefined)
+        ? I18N[lang][key]
+        : (I18N.es[key] !== undefined ? I18N.es[key] : key);
+      if (vars && typeof vars === 'object') {
+        Object.entries(vars).forEach(([k, v]) => {
+          str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+        });
+      }
+      return str;
+    }
+
+    function tTerrain(resKey) {
+      if (getLang() === 'en' && TERRAIN_EN[resKey]) return TERRAIN_EN[resKey];
+      return (RESOURCE_META[resKey] && RESOURCE_META[resKey].terrain) || resKey || '';
+    }
+
+    function tColor(idOrMeta) {
+      const meta = (idOrMeta && typeof idOrMeta === 'object') ? idOrMeta : getPieceColorMeta(idOrMeta);
+      if (!meta) return '';
+      return getLang() === 'en' ? (COLOR_EN[meta.id] || meta.name) : meta.name;
+    }
+
+    function tExpansion(expKey) {
+      if (!expKey) return '';
+      return getLang() === 'en' ? (EXPANSION_NAME_EN[expKey] || expKey) : expKey;
+    }
+
+    function tExpansionTab(exp) {
+      if (getLang() === 'en' && EXPANSION_TAB_EN[exp.id]) return EXPANSION_TAB_EN[exp.id];
+      return { label: exp.label, desc: exp.desc };
+    }
+
+    function tFamily(fam) {
+      if (getLang() === 'en' && FAMILY_EN[fam.id]) return FAMILY_EN[fam.id];
+      return { label: fam.label, sublabel: fam.sublabel };
+    }
+
+    function tTemplateLabel(tplOrId) {
+      if (!tplOrId) return '';
+      const id = typeof tplOrId === 'string' ? tplOrId : tplOrId.id;
+      if (getLang() === 'en' && TEMPLATE_LABEL_EN[id]) return TEMPLATE_LABEL_EN[id];
+      return typeof tplOrId === 'string' ? tplOrId : (tplOrId.label || id);
+    }
+
+    function tTemplateNote(tpl) {
+      if (!tpl) return '';
+      if (getLang() === 'en' && TEMPLATE_NOTE_EN[tpl.id]) return TEMPLATE_NOTE_EN[tpl.id];
+      return tpl.rulesNote || '';
+    }
+
+    function tTemplateFog(tpl) {
+      if (!tpl) return '';
+      if (getLang() === 'en' && TEMPLATE_FOG_EN[tpl.id]) return TEMPLATE_FOG_EN[tpl.id];
+      return tpl.fogStackNote || '';
+    }
+
+    function tHelper(h) {
+      if (getLang() === 'en' && HELPERS_EN[h.name]) {
+        return { name: h.name, slot: HELPERS_EN[h.name].slot, desc: HELPERS_EN[h.name].desc };
+      }
+      return h;
+    }
+
+    function tRuleViolation(code, fallbackLabel) {
+      if (getLang() === 'en' && RULE_VIOLATION_EN[code]) return RULE_VIOLATION_EN[code];
+      return fallbackLabel || code;
+    }
+
+    function applyStaticTranslations() {
+      if (typeof document === 'undefined') return;
+      const lang = getLang();
+      if (document.documentElement) document.documentElement.lang = lang;
+      document.title = t('pageTitle');
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.dataset.i18n;
+        if (k) el.textContent = t(k);
+      });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        const k = el.dataset.i18nHtml;
+        if (k) el.innerHTML = t(k);
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const k = el.dataset.i18nTitle;
+        if (k) el.title = t(k);
+      });
+      document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
+        const active = btn.dataset.lang === lang;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
 
     // >>> MODULE: src/engine/geometry.js
     // ============================================================
@@ -4222,13 +5314,13 @@
         const is56 = board.template.playerCount === '6';
         const dots = is56 ? 8 : 6;
         if (board.template.missions.includes('lairs')) {
-          svg += renderMissionTrackOnSide(frame.sides.N, 'GUARIDAS PIRATAS', '🏴‍☠️', '#E0B65A', 0.56, 0.96, dots);
+          svg += renderMissionTrackOnSide(frame.sides.N, t('trackLairs'), '🏴‍☠️', '#E0B65A', 0.56, 0.96, dots);
         }
         if (board.template.missions.includes('fish')) {
-          svg += renderMissionTrackOnSide(frame.sides.NE, 'PECES PARA CATÁN', '🐟', '#38BDF8', 0.16, 0.84, dots);
+          svg += renderMissionTrackOnSide(frame.sides.NE, t('trackFish'), '🐟', '#38BDF8', 0.16, 0.84, dots);
         }
         if (board.template.missions.includes('spices')) {
-          svg += renderMissionTrackOnSide(frame.sides.SE, 'ESPECIAS PARA CATÁN', '🌶️', '#4ADE80', 0.16, 0.84, dots);
+          svg += renderMissionTrackOnSide(frame.sides.SE, t('trackSpices'), '🌶️', '#4ADE80', 0.16, 0.84, dots);
         }
       }
 
@@ -4327,11 +5419,10 @@
         : ((appState.selectedHexId !== null && hexes[appState.selectedHexId]) ? appState.selectedHexId : (firstLandHex ? firstLandHex.id : 0));
 
       function buildHexAriaLabel(hex, res, num) {
-        const meta = RESOURCE_META[res] || { terrain: res || 'Hexágono' };
-        const parts = [meta.terrain];
-        if (num && !NO_NUMBER_TYPES.has(res)) parts.push(`número ${formatNumberToken(num, board.template)}`);
-        if (board.robberHexId === hex.id) parts.push('Ladrón aquí');
-        parts.push(`axial ${hex.q}, ${hex.r}`);
+        const parts = [tTerrain(res) || 'Hex'];
+        if (num && !NO_NUMBER_TYPES.has(res)) parts.push(t('ariaNumber', { n: formatNumberToken(num, board.template) }));
+        if (board.robberHexId === hex.id) parts.push(t('ariaRobber'));
+        parts.push(t('ariaAxial', { q: hex.q, r: hex.r }));
         return parts.join(', ');
       }
 
@@ -4384,7 +5475,7 @@
 
         const labelFill = (res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712';
         hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
-        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${RESOURCE_META[res].terrain}</text>`;
+        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${tTerrain(res)}</text>`;
 
         if (res === 'council') {
           hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -4622,7 +5713,7 @@
       <path d="M-14,4 L14,4 L9,11 L-9,11 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
       <line x1="0" y1="4" x2="0" y2="-14" stroke="#2A2620" stroke-width="1.6"/>
       <path d="M0,-13 L11,-3 L0,-3 Z" fill="#9E2B1F" stroke="#000" stroke-width="0.5"/>
-      <text x="0" y="23" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="700" fill="#DCE7EA">PIRATA</text>
+      <text x="0" y="23" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="700" fill="#DCE7EA">${t('pirateLabel')}</text>
     </g>`;
       }
 
@@ -4718,11 +5809,11 @@
         const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
         const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
           .filter(v => v.hexIds.includes(hexId));
-        let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
-        if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
-        if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
-        if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => v.label).join(' · ')}</span><br>`;
-        html += `<span class="tooltip-axial">Axial: (${hex.q}, ${hex.r})</span>`;
+        let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
+        if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
+        if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
+        if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
+        html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
 
         tooltip.innerHTML = html;
         tooltip.style.display = 'block';
@@ -5018,7 +6109,7 @@
         e.stopPropagation();
         if (!armed) {
           armed = true;
-          btn.innerHTML = '¿Seguro?';
+          btn.innerHTML = t('confirmSure');
           btn.classList.add('btn-icon-confirm');
           timer = setTimeout(() => { armed = false; btn.innerHTML = original; btn.classList.remove('btn-icon-confirm'); }, 3000);
           return;
@@ -5298,19 +6389,19 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
       appState.lastBackup = { date: payload.exportedAt, gameIds: appState.games.map(g => g.id) };
       await saveKey('catan_last_backup', appState.lastBackup);
-      showToast(`✅ Respaldo exportado: ${appState.players.length} jugadores, ${appState.groups.length} grupos y ${appState.games.length} partidas.`, 'ok');
+      showToast(t('toastBackupExported', { p: appState.players.length, g: appState.groups.length, m: appState.games.length }), 'ok');
     }
 
     async function importBackup(file, mode) {
       let data;
       try { data = JSON.parse(await file.text()); }
-      catch (e) { showToast('❌ El archivo no es un JSON válido.', 'error'); return; }
+      catch (e) { showToast(t('toastInvalidJson'), 'error'); return; }
       if (!data || !Array.isArray(data.players) || !Array.isArray(data.games)) {
-        showToast('❌ El archivo no parece un respaldo del Generador CATAN.', 'error');
+        showToast(t('toastInvalidBackup'), 'error');
         return;
       }
       if (data.schemaVersion && data.schemaVersion > SCHEMA_VERSION) {
-        showToast('⚠️ El respaldo viene de una versión más nueva del generador; algunos datos podrían no mostrarse.', 'warn', 8000);
+        showToast(t('toastNewerBackup'), 'warn', 8000);
       }
       const inPlayers = migrateCollection(data.players, migratePlayer).out;
       const inGroups = migrateCollection(data.groups || [], migrateGroup).out;
@@ -5318,10 +6409,10 @@
 
       let summary;
       if (mode === 'replace') {
-        if (!confirm(`Se reemplazarán TODOS los datos actuales (${appState.players.length} jugadores, ${appState.games.length} partidas) por los del archivo (${inPlayers.length} jugadores, ${inGames.length} partidas). ¿Continuar?`)) return;
+        if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return;
         await saveKey('catan_autobackup_before_import', { date: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games }, { silent: true });
         appState.players = inPlayers; appState.groups = inGroups; appState.games = inGames;
-        summary = `✅ Datos reemplazados: ${appState.players.length} jugadores, ${appState.groups.length} grupos y ${appState.games.length} partidas.`;
+        summary = t('toastBackupReplaced', { p: appState.players.length, g: appState.groups.length, m: appState.games.length });
       } else {
         // Combinar: los jugadores con el mismo id o el mismo nombre se unifican.
         const idMap = {};
@@ -5342,7 +6433,9 @@
         appState.groups = [...appState.groups, ...newGroups];
         appState.games = [...appState.games, ...newGames];
         const skipped = inGames.length - newGames.length;
-        summary = `✅ Importado: ${newPlayers.length} jugadores, ${newGroups.length} grupos y ${newGames.length} partidas nuevas` + (skipped ? ` (${skipped} ya existían).` : '.');
+        summary = skipped
+          ? t('toastBackupMergedSkipped', { p: newPlayers.length, g: newGroups.length, m: newGames.length, s: skipped })
+          : t('toastBackupMerged', { p: newPlayers.length, g: newGroups.length, m: newGames.length });
       }
       const ok = (await saveKey('catan_players', appState.players)) & (await saveKey('catan_groups', appState.groups)) & (await saveKey('catan_games', appState.games));
       if (ok) showToast(summary, 'ok', 7000);
@@ -5353,28 +6446,29 @@
       const el = document.getElementById('sub-backup');
       if (!el) return;
       const since = gamesSinceBackup();
-      const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString('es-MX') : 'Nunca';
+      const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
+      const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
       el.innerHTML = `
         <div class="game-card backup-card">
-          <h2 class="backup-title">💾 Respaldo de datos</h2>
-          <p class="backup-text">Tus jugadores, grupos y partidas se guardan solo en este navegador. Si se borra la caché o cambias de equipo, se pierden. Exporta un respaldo de vez en cuando y guárdalo en la nube o en tu correo.</p>
+          <h2 class="backup-title">${escapeHtml(t('backupTitle'))}</h2>
+          <p class="backup-text">${escapeHtml(t('backupDesc'))}</p>
           <div class="backup-stats">
-            <div><b>${appState.players.length}</b><span>Jugadores</span></div>
-            <div><b>${appState.groups.length}</b><span>Grupos</span></div>
-            <div><b>${appState.games.length}</b><span>Partidas</span></div>
-            <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>Sin respaldar</span></div>
+            <div><b>${appState.players.length}</b><span>${escapeHtml(t('subPlayers'))}</span></div>
+            <div><b>${appState.groups.length}</b><span>${escapeHtml(t('subGroups'))}</span></div>
+            <div><b>${appState.games.length}</b><span>${escapeHtml(t('kpiGames'))}</span></div>
+            <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>${escapeHtml(t('backupUnsaved'))}</span></div>
           </div>
-          <p class="backup-text">Último respaldo: <b>${escapeHtml(last)}</b> · Motor local: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
-          <button class="btn btn-primary" id="btnExportData">⤓ Exportar respaldo (JSON)</button>
+          <p class="backup-text">${escapeHtml(t('backupLast'))}: <b>${escapeHtml(last)}</b> · ${escapeHtml(t('backupEngine'))}: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
+          <button class="btn btn-primary" id="btnExportData">${escapeHtml(t('btnExportBackup'))}</button>
         </div>
         <div class="game-card backup-card">
-          <h3 class="backup-title">⤒ Importar respaldo</h3>
+          <h3 class="backup-title">${escapeHtml(t('importTitle'))}</h3>
           <div class="backup-modes">
-            <label><input type="radio" name="importMode" value="merge" checked> <span><b>Combinar</b> — añade lo que no exista. Los jugadores con el mismo nombre se unifican.</span></label>
-            <label><input type="radio" name="importMode" value="replace"> <span><b>Reemplazar todo</b> — sustituye los datos actuales por los del archivo (se guarda una copia automática antes).</span></label>
+            <label><input type="radio" name="importMode" value="merge" checked> <span>${t('importMerge')}</span></label>
+            <label><input type="radio" name="importMode" value="replace"> <span>${t('importReplace')}</span></label>
           </div>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
-          <button class="btn btn-secondary" id="btnImportData">📂 Elegir archivo de respaldo…</button>
+          <button class="btn btn-secondary" id="btnImportData">${escapeHtml(t('btnImportBackup'))}</button>
         </div>`;
       document.getElementById('btnExportData').addEventListener('click', async () => { await exportBackup(); renderBackupView(); });
       const fileInput = document.getElementById('importFile');
@@ -5455,14 +6549,14 @@
       if (undoBtn) {
         undoBtn.disabled = appState.editUndoStack.length === 0;
         undoBtn.title = appState.editUndoStack.length > 0
-          ? `Deshacer edición (${appState.editUndoStack.length}) · Ctrl+Z`
-          : 'Nada que deshacer (Ctrl+Z)';
+          ? t('undoTitle', { n: appState.editUndoStack.length })
+          : t('undoEmptyTitle');
       }
       if (redoBtn) {
         redoBtn.disabled = appState.editRedoStack.length === 0;
         redoBtn.title = appState.editRedoStack.length > 0
-          ? `Rehacer edición (${appState.editRedoStack.length}) · Ctrl+Y`
-          : 'Nada que rehacer (Ctrl+Y)';
+          ? t('redoTitle', { n: appState.editRedoStack.length })
+          : t('redoEmptyTitle');
       }
     }
 
@@ -5490,7 +6584,7 @@
       const numPart = num ? ` (${formatNumberToken(num, board.template)})` : '';
       const coordPart = hex ? ` [${hex.q}, ${hex.r}]` : '';
       if (textEl) {
-        textEl.textContent = `🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con ${meta.icon} ${meta.terrain}${numPart}${coordPart}.`;
+        textEl.textContent = t('swapBanner', { icon: meta.icon, terrain: tTerrain(res) || meta.terrain, num: numPart, coord: coordPart });
       }
       banner.style.display = 'flex';
     }
@@ -5572,7 +6666,7 @@
       if (appState.swapHexId !== null) {
         if (appState.swapHexId === hexId) {
           cancelSwapMode();
-          showToast('Intercambio cancelado.', 'info', 1800);
+          showToast(t('swapCancelled'), 'info', 1800);
           return;
         }
         const fromId = appState.swapHexId;
@@ -5589,7 +6683,7 @@
           if (b.robberHexId === fromId) b.robberHexId = hexId;
           else if (b.robberHexId === hexId) b.robberHexId = fromId;
         });
-        if (swapped) showToast('🔀 Hexágonos intercambiados.', 'ok', 2000);
+        if (swapped) showToast(t('swapDone'), 'ok', 2000);
         return;
       }
 
@@ -5617,16 +6711,16 @@
       const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
 
       if (titleEl) {
-        titleEl.textContent = `Editar Hex (${hex.q}, ${hex.r})`;
+        titleEl.textContent = t('editHexTitle', { q: hex.q, r: hex.r });
       }
 
       const filteredTerrains = getTemplateTerrains(board);
       const terrainsToShow = appState.editShowAllTerrains ? ALL_EDIT_TERRAINS : filteredTerrains;
       const curResMatch = curRes === 'lake2' ? 'lake' : curRes;
 
-      terrainGrid.innerHTML = terrainsToShow.map(t => {
-        const activeCls = t === curResMatch ? ' class="active"' : '';
-        return `<button type="button" data-edit-res="${t}"${activeCls}>${RESOURCE_META[t].icon} ${RESOURCE_META[t].terrain}</button>`;
+      terrainGrid.innerHTML = terrainsToShow.map(tKey => {
+        const activeCls = tKey === curResMatch ? ' class="active"' : '';
+        return `<button type="button" data-edit-res="${tKey}"${activeCls}>${RESOURCE_META[tKey].icon} ${tTerrain(tKey)}</button>`;
       }).join('');
 
       if (toggleAllBtn) {
@@ -5635,8 +6729,8 @@
         } else {
           toggleAllBtn.style.display = 'block';
           toggleAllBtn.textContent = appState.editShowAllTerrains
-            ? `Mostrar solo del escenario (${filteredTerrains.length})`
-            : `Mostrar todos los terrenos (${ALL_EDIT_TERRAINS.length})`;
+            ? t('editShowOnlyTpl', { n: filteredTerrains.length })
+            : t('editShowAll', { n: ALL_EDIT_TERRAINS.length });
           toggleAllBtn.onclick = () => {
             appState.editShowAllTerrains = !appState.editShowAllTerrains;
             openEditModal(hexId, { focus: false });
@@ -5648,10 +6742,10 @@
       numberGrid.innerHTML = numbers.map(n => {
         const key = n === null ? 'none' : String(n);
         const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
-        const disabledAttr = (isNoNumTerrain && n !== null) ? ' disabled title="Este terreno no lleva ficha numérica"' : '';
+        const disabledAttr = (isNoNumTerrain && n !== null) ? ` disabled title="${t('editNoNumTitle')}"` : '';
         const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
         const classAttr = classes ? ` class="${classes}"` : '';
-        const label = n === null ? 'Sin n°' : formatNumberToken(n, board.template);
+        const label = n === null ? t('editNoNum') : formatNumberToken(n, board.template);
         return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
       }).join('');
 
@@ -5681,7 +6775,7 @@
       const robberBtn = document.getElementById('btnMoveRobber');
       if (robberBtn) {
         const isHere = board.robberHexId === hexId;
-        robberBtn.textContent = isHere ? '🥷 Ladrón aquí ✓' : '🥷 Mover Ladrón';
+        robberBtn.textContent = isHere ? t('btnRobberHere') : t('btnMoveRobber');
         robberBtn.onclick = () => {
           applyBoardMutation(b => { b.robberHexId = hexId; });
           openEditModal(hexId, { focus: false });
@@ -5744,7 +6838,7 @@
 
       document.getElementById('btnCancelSwap')?.addEventListener('click', () => {
         cancelSwapMode();
-        showToast('Intercambio cancelado.', 'info', 1800);
+        showToast(t('swapCancelled'), 'info', 1800);
       });
 
       document.getElementById('btnToggleEdit')?.addEventListener('click', (e) => {
@@ -5791,7 +6885,7 @@
           } else if (appState.swapHexId !== null) {
             e.preventDefault();
             cancelSwapMode();
-            showToast('Intercambio cancelado.', 'info', 1800);
+            showToast(t('swapCancelled'), 'info', 1800);
           } else if (appState.activeEditMode) {
             e.preventDefault();
             appState.activeEditMode = false;
@@ -5892,7 +6986,7 @@
       if (!listEl) return;
 
       if (list.length === 0) {
-        listEl.innerHTML = '<div class="recent-empty">Aún no hay mapas en el historial.</div>';
+        listEl.innerHTML = `<div class="recent-empty">${escapeHtml(t('recentEmpty'))}</div>`;
         return;
       }
       const curShare = appState.currentBoard?.shareSeed || '';
@@ -5900,8 +6994,10 @@
         const isCur = it.shareSeed === curShare;
         const shortSeed = it.baseSeed || extractBaseSeed(it.shareSeed);
         const timeStr = formatRecentTime(it.ts);
-        return `<button type="button" class="recent-item${isCur ? ' active' : ''}" data-recent-idx="${idx}" title="Cargar ${escapeHtml(it.shareSeed)}">
-          <span class="recent-label">${escapeHtml(it.label)}</span>
+        const tplObj = it.templateId ? BOARD_TEMPLATES[it.templateId] : null;
+        const displayLabel = tplObj ? tTemplateLabel(tplObj) : (tTemplateLabel(it.templateId) || it.label);
+        return `<button type="button" class="recent-item${isCur ? ' active' : ''}" data-recent-idx="${idx}" title="${escapeHtml(t('recentLoadTitle', { seed: it.shareSeed }))}">
+          <span class="recent-label">${escapeHtml(displayLabel)}</span>
           <span class="recent-meta"><code>${escapeHtml(shortSeed)}</code>${timeStr ? ` · ${escapeHtml(timeStr)}` : ''}</span>
         </button>`;
       }).join('');
@@ -5931,12 +7027,14 @@
       if (modulesMeta) {
         const parts = [];
         if (ckVis && opts.citiesAndKnights) parts.push('C&K');
-        if (fishVis && opts.fishermenMode && opts.fishermenMode !== 'none') parts.push('Pescadores');
+        if (fishVis && opts.fishermenMode && opts.fishermenMode !== 'none') parts.push(t('summaryFishermen'));
         if (portVis) {
           const tpl = BOARD_TEMPLATES[currentTemplateId()];
           const isFree = tpl && tpl.family === 'nuevomundo';
           const pMode = isFree ? 'random' : (opts.portPlacementMode || 'official');
-          parts.push(pMode === 'random' ? (tpl && tpl.framePortLayout ? 'Piezas barajadas' : 'Puertos aleatorios') : 'Puertos oficiales');
+          parts.push(pMode === 'random'
+            ? (tpl && tpl.framePortLayout ? t('summaryShuffleFrame') : t('summaryRandomPorts'))
+            : (tpl && tpl.framePortLayout ? t('summaryOfficialFrame') : t('summaryOfficialPorts')));
         }
         modulesMeta.textContent = parts.join(' · ');
       }
@@ -5952,7 +7050,9 @@
           opts.catanForTwo,
           opts.helpersOfCatan
         ].filter(Boolean).length;
-        variantsMeta.textContent = activeVariants > 0 ? `${activeVariants} activa${activeVariants === 1 ? '' : 's'}` : '';
+        variantsMeta.textContent = activeVariants > 0
+          ? (activeVariants === 1 ? t('summaryActiveOne') : t('summaryActiveCount', { n: activeVariants }))
+          : '';
       }
 
       // Resumen dinámico de Restricciones avanzadas
@@ -5962,7 +7062,7 @@
           ? document.querySelector('#presetSeg button.active')
           : null;
         const presetTxt = activePreset && typeof activePreset.textContent === 'string' ? activePreset.textContent.trim() : '';
-        restrMeta.textContent = presetTxt || 'Personalizado';
+        restrMeta.textContent = presetTxt || t('presetCustom');
       }
     }
 
@@ -6064,14 +7164,17 @@
       const el = document.getElementById('expansionSeg');
       if (!el) return;
       // La visibilidad de fishermenModuleContainer se maneja en renderFishermenSeg
-      el.innerHTML = EXPANSIONS.map(exp => `
+      el.innerHTML = EXPANSIONS.map(exp => {
+        const tx = tExpansionTab(exp);
+        return `
         <button data-exp="${exp.id}" class="${appState.currentExpansion === exp.id ? 'active' : ''}">
           <div>
-            <span>${exp.label}</span>
-            <span class="exp-desc">${exp.desc}</span>
+            <span>${tx.label}</span>
+            <span class="exp-desc">${tx.desc}</span>
           </div>
         </button>
-      `).join('');
+      `;
+      }).join('');
 
       el.querySelectorAll('button').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -6099,12 +7202,15 @@
       if (!el) return;
       const filtered = FAMILIES.map((f, idx) => ({ ...f, globalIdx: idx })).filter(f => f.expansion === appState.currentExpansion);
 
-      el.innerHTML = filtered.map(f => `
+      el.innerHTML = filtered.map(f => {
+        const tf = tFamily(f);
+        return `
         <button data-idx="${f.globalIdx}" class="${appState.currentFamilyIdx === f.globalIdx ? 'active' : ''}">
-          ${f.label}
-          <span class="scenario-sublabel">${f.sublabel}</span>
+          ${tf.label}
+          <span class="scenario-sublabel">${tf.sublabel}</span>
         </button>
-      `).join('');
+      `;
+      }).join('');
 
       el.querySelectorAll('button').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -6142,10 +7248,10 @@
       }
 
       const modes = [
-        { id: 'none', label: '⚪ Desactivado' },
-        { id: 'full', label: '🐟 Lagos y Caladeros' },
-        { id: 'fisheries_only', label: '🎣 Solo Caladeros' },
-        { id: 'lakes_only', label: '🌊 Solo Lagos' }
+        { id: 'none', label: t('fishNone') },
+        { id: 'full', label: t('fishFull') },
+        { id: 'fisheries_only', label: t('fishOnly') },
+        { id: 'lakes_only', label: t('fishLakes') }
       ];
       el.innerHTML = modes.map(m => `
         <button data-mode="${m.id}" class="${appState.currentFishermenMode === m.id ? 'active' : ''}">
@@ -6179,42 +7285,29 @@
       const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
       const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
 
-      const officialLabel = hasPrintedFrame ? '📜 Marco oficial' : '📜 Oficial';
-      const randomLabel = hasPrintedFrame ? '🎲 Barajar piezas' : '🎲 Aleatorios (Patrones)';
-      const officialTitle = hasPrintedFrame
-        ? 'Orden fijo de las piezas físicas del marco según el reglamento 6.ª ed.'
-        : (hasOfficial ? 'Posiciones exactas del reglamento oficial 6.ª edición' : 'Posiciones fijas estándar del marco');
-      const randomTitle = hasPrintedFrame
-        ? 'Montaje variable 6.ª ed.: baraja las piezas completas del marco sin separar sus puertos impresos'
-        : 'Randomiza ubicaciones respetando patrones de distancia, islas y marco exterior';
+      const officialLabel = hasPrintedFrame ? t('portOfficialFrame') : t('portOfficial');
+      const randomLabel = hasPrintedFrame ? t('portShuffleFrame') : t('portRandom');
+      const officialTitle = hasPrintedFrame ? t('portHintPrintedOff') : t('portHintOff');
+      const randomTitle = hasPrintedFrame ? t('portHintPrintedRnd') : t('portHintRnd');
 
       el.innerHTML = `
-        <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${officialTitle}">${officialLabel}</button>
-        <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="${randomTitle}">${randomLabel}</button>
+        <button data-pm="official" class="${mode === 'official' ? 'active' : ''}" ${isFreeNewWorld ? 'disabled' : ''} title="${escapeHtml(officialTitle)}">${officialLabel}</button>
+        <button data-pm="random" class="${mode === 'random' ? 'active' : ''}" title="${escapeHtml(randomTitle)}">${randomLabel}</button>
       `;
 
       if (hint) {
         if (isFreeNewWorld) {
-          hint.textContent = 'Reglamento 6.ª ed. (Un Nuevo Mundo): archipiélago libre, siempre coloca puertos aleatorios con ≥1 arista de separación.';
+          hint.textContent = t('portHintOnlyRnd');
         } else if (hasPrintedFrame && mode === 'official') {
-          hint.textContent = 'Montaje fijo 6.ª ed.: piezas del marco en su orden oficial con los puertos impresos intactos.';
+          hint.textContent = t('portHintPrintedOff');
         } else if (hasPrintedFrame && mode === 'random') {
-          hint.textContent = 'Montaje variable 6.ª ed.: baraja las piezas físicas del marco manteniendo inseparables los puertos impresos en cada pieza (p. ej. Arcilla 2:1 + 3:1).';
+          hint.textContent = t('portHintPrintedRnd');
         } else if (mode === 'official' && hasOfficial) {
-          hint.textContent = 'Posiciones exactas del reglamento oficial 6.ª ed. · Puedes mezclar o fijar los tipos 2:1 / 3:1 en Restricciones avanzadas.';
+          hint.textContent = t('portHintOff');
         } else if (mode === 'official') {
-          hint.textContent = 'Posiciones fijas estándar del marco (sin desplazamiento aleatorio entre semillas).';
-        } else if (tpl && tpl.portPattern) {
-          const styleDesc = {
-            per_island: 'reparto proporcional por isla + separación ≥1 arista',
-            outer_frame: 'preferencia de costa exterior + separación 1–3 aristas',
-            perimeter: 'perímetro costero con espaciado orgánico de 1–3 aristas',
-            any_coast: 'cualquier costa válida con separación ≥1 arista'
-          }[tpl.portPattern.style] || 'patrones costeros oficiales';
-          const outerExtra = tpl.portPattern.preferOuterFrame ? ' (priorizando marco exterior)' : '';
-          hint.textContent = `Ubicaciones aleatorias por semilla: ${styleDesc}${outerExtra}.`;
+          hint.textContent = t('portHintOff');
         } else {
-          hint.textContent = 'Ubicaciones rotadas aleatoriamente en cada semilla respetando separación mínima.';
+          hint.textContent = t('portHintRnd');
         }
       }
 
@@ -6236,9 +7329,9 @@
       }
       const isEP = appState.currentExpansion === 'exploradores';
       el.innerHTML = `
-        <button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}" ${!fam.variants['3'] ? 'disabled' : ''}>3 jugadores</button>
-        <button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}" ${!fam.variants['4'] ? 'disabled' : ''}>${isEP ? '2–4 jugadores' : '4 jugadores'}</button>
-        <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>5–6 jugadores</button>
+        <button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}" ${!fam.variants['3'] ? 'disabled' : ''}>${t('players3')}</button>
+        <button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}" ${!fam.variants['4'] ? 'disabled' : ''}>${isEP ? t('players24') : t('players4')}</button>
+        <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>${t('players56')}</button>
       `;
       el.querySelectorAll('button:not([disabled])').forEach(btn => {
         btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
@@ -6246,10 +7339,11 @@
 
       const noteBox = document.getElementById('scenarioNote');
       const tpl = BOARD_TEMPLATES[currentTemplateId()];
-      if (tpl && tpl.rulesNote) {
+      const noteTxt = tpl ? tTemplateNote(tpl) : '';
+      if (noteBox && noteTxt) {
         noteBox.style.display = 'block';
-        noteBox.innerHTML = '<b class="scenario-note-lead">📜 Notas del escenario:</b> ' + tpl.rulesNote;
-      } else {
+        noteBox.innerHTML = `<b class="scenario-note-lead">${escapeHtml(t('scenarioNoteLead'))}</b> ` + escapeHtml(noteTxt);
+      } else if (noteBox) {
         noteBox.style.display = 'none';
       }
     }
@@ -6268,11 +7362,11 @@
       if (cb && !compatible) cb.checked = false;
       if (hint && fam) {
         if (fam.id === 'rumbo' || fam.id === 'desierto') {
-          hint.textContent = '✅ Recomendado con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV';
+          hint.textContent = t('ckHintRec');
         } else if (fam.id === 'oceania' || fam.id === 'islas') {
-          hint.textContent = '⚠ No recomendado por 6.ª ed. (p. 12): niebla o muchas islas potencian a los bárbaros';
+          hint.textContent = t('ckHintNotRec');
         } else {
-          hint.textContent = '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes';
+          hint.textContent = t('ckHintDefault');
         }
       }
     }
@@ -6331,9 +7425,9 @@
 
     function qualityBadge(score, hasWater) {
       const good = hasWater ? 6 : 4, mid = hasWater ? 10 : 7;
-      if (score < good) return '<span class="badge good">Excelente</span>';
-      if (score < mid) return '<span class="badge mid">Buena</span>';
-      return '<span class="badge low">Irregular</span>';
+      if (score < good) return `<span class="badge good">${t('qualityGood')}</span>`;
+      if (score < mid) return `<span class="badge mid">${t('qualityMid')}</span>`;
+      return `<span class="badge low">${t('qualityLow')}</span>`;
     }
 
     function countConnectedGroups(hexIds, adjacency) {
@@ -6367,9 +7461,12 @@
       const councilCount = board.hexes.filter(h => board.resourceAssignment[h.id] === 'council').length;
       const waterCount = board.hexes.filter(h => board.resourceAssignment[h.id] === 'water').length;
       const landHexes = board.hexes.length - waterCount - fogs - fogsParrot - fogsGoose - councilCount;
+      const isEn = getLang() === 'en';
       const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + (board.template.dualTwoTwelve ? 1 : 0);
-      const numbersLabel = board.template.dualTwoTwelve ? `${totalNumbers} fichas numéricas (2/12 apiladas)` : `${totalNumbers} fichas numéricas`;
-      const scoreDisplay = (opts.pipBalance || board.isEdited) ? qualityBadge(board.pipScore, waterCount > 0) : '<span class="badge mid">No evaluado</span>';
+      const numbersLabel = board.template.dualTwoTwelve
+        ? t('numbersDualLabel', { n: totalNumbers })
+        : t('statsNumbersLabel', { n: totalNumbers });
+      const scoreDisplay = (opts.pipBalance || board.isEdited) ? qualityBadge(board.pipScore, waterCount > 0) : `<span class="badge mid">${t('qualityUneval')}</span>`;
 
       let islandLine = '';
       if (board.template.family === 'islas') {
@@ -6394,117 +7491,133 @@
         });
 
         let varStr = '';
+        const szWord = isEn ? 'sizes' : 'tamaños';
         if (board.selectedVariant && board.selectedVariant.variantName) {
-          varStr = ` (${board.selectedVariant.variantName}: tamaños ${sizes.join(' / ')})`;
+          varStr = ` (${board.selectedVariant.variantName}: ${szWord} ${sizes.join(' / ')})`;
         } else if (sizes.length) {
-          varStr = ` (tamaños ${sizes.join(' / ')})`;
+          varStr = ` (${szWord} ${sizes.join(' / ')})`;
         }
 
-        islandLine = `${sizes.length} islas separadas por mar${varStr} · `;
+        islandLine = isEn
+          ? `${sizes.length} islands separated by sea${varStr} · `
+          : `${sizes.length} islas separadas por mar${varStr} · `;
       } else if (board.template.family === 'rumbo') {
         const landIslotes = (board.regionHexIds.islote || []).filter(id => board.resourceAssignment[id] && board.resourceAssignment[id] !== 'water');
         const n = landIslotes.length ? countConnectedGroups(landIslotes, board.adjacency) : 0;
-        islandLine = `Isla principal + ${n} islote${n === 1 ? '' : 's'} · `;
+        islandLine = isEn
+          ? `Main island + ${n} islet${n === 1 ? '' : 's'} · `
+          : `Isla principal + ${n} islote${n === 1 ? '' : 's'} · `;
       } else if (board.template.family === 'desierto') {
         const landIslotes = (board.regionHexIds.islote || []).filter(id => board.resourceAssignment[id] && board.resourceAssignment[id] !== 'water');
         const n = landIslotes.length ? countConnectedGroups(landIslotes, board.adjacency) : 0;
-        islandLine = `Isla principal + desierto + ${n} región${n === 1 ? '' : 'es'} inexplorada${n === 1 ? '' : 's'} · `;
+        islandLine = isEn
+          ? `Main island + desert + ${n} uncharted region${n === 1 ? '' : 's'} · `
+          : `Isla principal + desierto + ${n} región${n === 1 ? '' : 'es'} inexplorada${n === 1 ? '' : 's'} · `;
       } else if (board.template.family === 'oceania') {
-        islandLine = `2 islas principales + ${fogs} niebla (tierra ignota) · `;
+        islandLine = isEn
+          ? `2 main islands + ${fogs} fog hexes · `
+          : `2 islas principales + ${fogs} niebla (tierra ignota) · `;
       } else if (board.template.explorersPirates) {
-        const MISSION_LABELS = { lairs: '🏴‍☠️ Guaridas', fish: '🐟 Peces', spices: '🌶️ Especias' };
+        const MISSION_LABELS = isEn
+          ? { lairs: '🏴‍☠️ Pirate Lairs', fish: '🐟 Fish', spices: '🌶️ Spices' }
+          : { lairs: '🏴‍☠️ Guaridas', fish: '🐟 Peces', spices: '🌶️ Especias' };
         const mBadges = (board.template.missions || []).map(m => MISSION_LABELS[m]).filter(Boolean).join(' + ');
-        islandLine = (mBadges ? `Misiones: ${mBadges} · ` : 'Escenario introductorio · ') + `Isla inicial: `;
+        islandLine = isEn
+          ? ((mBadges ? `Missions: ${mBadges} · ` : 'Intro scenario · ') + 'Home island: ')
+          : ((mBadges ? `Misiones: ${mBadges} · ` : 'Escenario introductorio · ') + 'Isla inicial: ');
       }
 
-      const epFogLine = (fogsParrot > 0 || fogsGoose > 0) ? ` · 🦜 ${fogsParrot} Loro · 🪿 ${fogsGoose} Ganso` : '';
-      const councilLine = councilCount > 0 ? ' · 🏛️ Consejo de Catán' : '';
-      const fogLine = (fogs > 0 ? ` · ${fogs} niebla (tierra ignota)` : '') + epFogLine + councilLine;
-      const waterLine = waterCount > 0 ? ` · ${waterCount} hex. de mar` : '';
-      const fishLine = (board.fisheries && board.fisheries.length > 0) ? ` · ${board.fisheries.length} caladeros 🐟` : '';
+      const epFogLine = (fogsParrot > 0 || fogsGoose > 0)
+        ? (isEn ? ` · 🦜 ${fogsParrot} Parrot · 🪿 ${fogsGoose} Goose` : ` · 🦜 ${fogsParrot} Loro · 🪿 ${fogsGoose} Ganso`)
+        : '';
+      const councilLine = councilCount > 0 ? ` · 🏛️ ${tTerrain('council')}` : '';
+      const fogLine = (fogs > 0 ? t('statsFogHexes', { n: fogs }) : '') + epFogLine + councilLine;
+      const waterLine = waterCount > 0 ? t('statsWaterHexes', { n: waterCount }) : '';
+      const fishLine = (board.fisheries && board.fisheries.length > 0) ? `${t('statsFisheries', { n: board.fisheries.length })} 🐟` : '';
       const activeExpForVp = board.template.explorersPirates
         ? 'Exploradores y Piratas'
         : (opts.citiesAndKnights
           ? (board.template.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros')
           : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
       const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster);
-      const targetVpBadge = `<span class="badge badge-vp" title="Meta de Puntos de Victoria">🎯 Meta: ${effectiveVp} PV</span>`;
+      const targetVpBadge = `<span class="badge badge-vp">${t('statsGoalBadge', { vp: effectiveVp })}</span>`;
 
       const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
       const portsShortfall = expectedPorts - board.ports.length;
 
       let warningsHtml = '';
       if (board.isEdited) {
-        warningsHtml += ` <span class="badge edited" title="Mapa modificado manualmente; la semilla regenera el mapa original sin estas ediciones">✏️ Editado</span>`;
+        warningsHtml += ` <span class="badge edited" title="${escapeHtml(t('editedTagTitle'))}">${t('editedTag')}</span>`;
       }
       const ruleViolations = (board.ruleViolations && board.ruleViolations.violations) || [];
       ruleViolations.forEach(v => {
         const cnt = v.count > 1 ? ` (${v.count})` : '';
-        warningsHtml += ` <span class="badge low" title="Regla infringida en el tablero actual (hexágonos marcados con borde rojo discontinuo)">⚠️ ${escapeHtml(v.label)}${cnt}</span>`;
+        const vLbl = tRuleViolation(v.code, v.label);
+        warningsHtml += ` <span class="badge low">⚠️ ${escapeHtml(vLbl)}${cnt}</span>`;
       });
       if (opts.citiesAndKnights) {
-        const pieceNote = (board.template.seafarers && !board.template.noPirate) ? 'Ladrón y Pirata' : 'Ladrón';
-        warningsHtml += ` <span class="badge badge-ck" title="Regla 6.ª ed. C&K: entran en juego tras el primer ataque bárbaro">⚔️ C&K (${pieceNote} en pista bárbara)</span>`;
+        const pieceNote = (board.template.seafarers && !board.template.noPirate) ? t('statsRobberPirate') : t('statsRobberOnly');
+        warningsHtml += ` <span class="badge badge-ck">${t('statsCkBadge', { pieces: pieceNote })}</span>`;
         if (board.template.family === 'rumbo' || board.template.family === 'desierto') {
-          warningsHtml += ` <span class="badge good" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) recomienda especialmente Rumbo a Nuevas Orillas y A Través del Desierto">✅ Recomendado para C&K</span>`;
+          warningsHtml += ` <span class="badge good">${t('statsCkRec')}</span>`;
         } else if (board.template.family === 'oceania' || board.template.family === 'islas') {
-          warningsHtml += ` <span class="badge mid" title="El reglamento 6.ª ed. de Ciudades y Caballeros (pág. 12) desaconseja Oceanía (niebla) y Las Islas (muchas islas pequeñas) porque potencian en exceso a los bárbaros">⚠ C&K no recomendado aquí</span>`;
+          warningsHtml += ` <span class="badge mid">${t('statsCkNotRec')}</span>`;
         }
       }
       if (opts.entreAmigos) {
-        warningsHtml += ` <span class="badge badge-green" title="Mini-expansión Entre Amigos (Frenemies): +1 PV a la meta; fichas de favor por buenas acciones">🤝 Entre Amigos (+1 PV)</span>`;
+        warningsHtml += ` <span class="badge badge-green">${t('statsEntreAmigosBadge')}</span>`;
       }
       if (opts.harbormaster) {
-        warningsHtml += ` <span class="badge badge-blue" title="Capitán de Puerto (Harbors of Catan): +1 PV a la meta; +2 PV al tener ≥3 PV en puertos">⚓ Capitán (+1 PV)</span>`;
+        warningsHtml += ` <span class="badge badge-blue">${t('statsHarborBadge')}</span>`;
       }
       if (opts.friendlyRobber) {
-        warningsHtml += ` <span class="badge badge-green" title="El ladrón no puede afectar a jugadores con 2 PV o menos">🤝 Ladrón Amigable</span>`;
+        warningsHtml += ` <span class="badge badge-green">${t('statsFriendlyRobberBadge')}</span>`;
       }
       if (opts.eventCards) {
-        warningsHtml += ` <span class="badge badge-purple" title="Mazo de 37 cartas de evento reemplaza los dados (5 cartas bajo Año Nuevo)">🃏 Cartas de Evento</span>`;
+        warningsHtml += ` <span class="badge badge-purple">${t('statsEventCardsBadge')}</span>`;
       }
       if (opts.catanForTwo) {
-        warningsHtml += ` <span class="badge badge-amber" title="2 jugadores + 2 neutrales + 20 fichas de comercio + 2 tiradas distintas/turno">👥 Catán para Dos</span>`;
+        warningsHtml += ` <span class="badge badge-amber">${t('statsCatanForTwoBadge')}</span>`;
       }
       if (opts.helpersOfCatan) {
-        warningsHtml += ` <span class="badge badge-teal" title="10 cartas reversibles A/B (A1–A6 inicial + 4 en expositor)">🧑‍🤝‍🧑 Ayudantes</span>`;
+        warningsHtml += ` <span class="badge badge-teal">${t('statsHelpersBadge')}</span>`;
         if (opts.citiesAndKnights || board.template.explorersPirates) {
-          warningsHtml += ` <span class="badge mid" title="Candamir y Vincent usan cartas de desarrollo/caballeros del juego base; retíralos o adáptalos con C&K o E&P">⚠ Ayudantes: revisar Candamir/Vincent</span>`;
+          warningsHtml += ` <span class="badge mid">${t('statsHelpersWarn')}</span>`;
         }
       }
       if (portsShortfall > 0) {
-        warningsHtml += ` <span class="badge low" title="Algunas aristas no eran válidas para colocar puertos">⚠ ${board.ports.length}/${expectedPorts} puertos</span>`;
+        warningsHtml += ` <span class="badge low">${t('statsPortsShort', { actual: board.ports.length, expected: expectedPorts })}</span>`;
       }
       if (board.ports && board.ports._relaxLevel > 0) {
-        warningsHtml += ` <span class="badge mid" title="Algunos puertos se colocaron relajando la separación visual para no perder ninguno">⚠ Puertos con separación reducida</span>`;
+        warningsHtml += ` <span class="badge mid">${t('statsPortsRelaxed')}</span>`;
       }
-      if (board.relaxed) warningsHtml += ' <span class="badge low">⚠ Restricciones relajadas</span>';
+      if (board.relaxed) warningsHtml += ` <span class="badge low">${t('statsRelaxed')}</span>`;
       if (board.template.approximate) {
-        warningsHtml += ' <span class="badge low">⚠ Diseño aproximado, no es el mapa oficial</span>';
+        warningsHtml += ` <span class="badge low">${t('statsApprox')}</span>`;
       }
 
       const extraNotes = [];
       if (opts.entreAmigos) {
-        extraNotes.push('🤝 <b>Entre Amigos (Frenemies):</b> Recibe fichas de favor al regalar recursos, conectar carreteras ajenas o colocar el ladrón sin perjudicar (+1 PV a la meta).');
+        extraNotes.push(t('noteEntreAmigos'));
       }
       if (opts.eventCards) {
-        extraNotes.push(opts.citiesAndKnights
-          ? '🃏 <b>Cartas de Evento + C&K:</b> Baraja 36 cartas, pon 5 bajo Año Nuevo; tira además el dado de eventos y el dado rojo.'
-          : '🃏 <b>Cartas de Evento:</b> Baraja 36 cartas, coloca 5 bajo Año Nuevo y usa el mazo en lugar de los dados.');
+        extraNotes.push(opts.citiesAndKnights ? t('noteEventCardsCk') : t('noteEventCards'));
       }
       if (opts.catanForTwo) {
-        extraNotes.push('👥 <b>Catán para Dos:</b> 5 fichas de comercio por jugador (10 en reserva), 2 poblados neutrales iniciales y 2 tiradas de producción distintas por turno.');
+        extraNotes.push(t('noteCatanForTwo'));
       }
       let helpersBox = '';
       if (opts.helpersOfCatan) {
-        const helperRows = HELPERS_OF_CATAN.map(h =>
-          `<div class="helper-row"><b>${escapeHtml(h.name)}</b> <span class="helper-slot">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`
-        ).join('');
-        helpersBox = `<div class="stats-helpers-block"><div class="helpers-title">🧑‍🤝‍🧑 Los 10 Ayudantes de Catán (pila A1–A6 + 4 expositor)</div>${helperRows}</div>`;
+        const helperRows = HELPERS_OF_CATAN.map(rawH => {
+          const h = tHelper(rawH);
+          return `<div class="helper-row"><b>${escapeHtml(h.name)}</b> <span class="helper-slot">(${escapeHtml(h.slot)})</span>: ${escapeHtml(h.desc)}</div>`;
+        }).join('');
+        helpersBox = `<div class="stats-helpers-block"><div class="helpers-title">${escapeHtml(t('statsHelpersTitle'))}</div>${helperRows}</div>`;
       }
       const prepParts = [];
-      if (board.template.fogStackNote) {
-        prepParts.push(`<div>🌫️ <b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, '<br>')}</div>`);
+      const fogNoteTxt = tTemplateFog(board.template);
+      if (fogNoteTxt) {
+        prepParts.push(`<div>${t('statsFogLabel')} ${escapeHtml(fogNoteTxt).replace(/\n/g, '<br>')}</div>`);
       }
       if (extraNotes.length) {
         prepParts.push(extraNotes.map(n => `<div>${n}</div>`).join(''));
@@ -6512,44 +7625,49 @@
       if (helpersBox) prepParts.push(helpersBox);
 
       const prepSectionHtml = prepParts.length
-        ? `<details class="stats-prep"><summary>📜 Preparación y notas del escenario (${prepParts.length})</summary><div class="stats-prep-body">${prepParts.join('')}</div></details>`
+        ? `<details class="stats-prep"><summary>${escapeHtml(t('statsPrepSummary', { n: prepParts.length }))}</summary><div class="stats-prep-body">${prepParts.join('')}</div></details>`
         : '';
 
       const portModeSuffix = board.ports && board.ports._isPrintedFrame
-        ? (board.ports._isOfficialLayout ? ' (marco oficial)' : ' (piezas barajadas)')
+        ? (board.ports._isOfficialLayout ? t('statsPortSuffixFrameOff') : t('statsPortSuffixFrameRnd'))
         : (board.ports && board.ports._isOfficialLayout
-          ? ' (oficiales)'
-          : (opts.portPlacementMode === 'random' ? ' (aleatorios)' : ''));
-      const portsText = board.template.explorersPirates ? 'Comercio 3:1 (sin puertos)' : `${board.ports.length} puertos${portModeSuffix}`;
-      const seedNote = board.isEdited ? ' <span class="seed-edited-note">(semilla base, sin ediciones manuales)</span>' : '';
+          ? t('statsPortSuffixOff')
+          : (opts.portPlacementMode === 'random' ? t('statsPortSuffixRnd') : ''));
+      const portsText = board.template.explorersPirates
+        ? t('statsNoPortsTrade')
+        : t('statsPortsCount', { n: board.ports.length, suffix: portModeSuffix });
+      const seedNote = board.isEdited ? ` <span class="seed-edited-note">${escapeHtml(t('statsSeedEditedNote'))}</span>` : '';
+      const tplLabel = tTemplateLabel(board.template);
+      const landStr = t('statsLandHexes', { n: landHexes });
       const statsEl = document.getElementById('statsBox');
       if (statsEl) {
         statsEl.innerHTML =
-          `<div class="stats-summary"><b>${escapeHtml(board.template.label)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>Equilibrio: ${scoreDisplay} · Semilla: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
+          `<div class="stats-summary"><b>${escapeHtml(tplLabel)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>${t('statsBalance')}: ${scoreDisplay} · ${t('statsSeedLabel')}: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
       }
       const printHead = document.getElementById('printSheetHeader');
       if (printHead) {
-        const editedLbl = board.isEdited ? ' · ✏️ Editado' : '';
+        const editedLbl = board.isEdited ? ` · ${t('editedTag')}` : '';
         printHead.innerHTML =
-          `<div class="print-sheet-title">${escapeHtml(board.template.label)}</div>` +
-          `<div class="print-sheet-meta"><b>Meta: ${effectiveVp} PV</b> · Semilla: <code>${escapeHtml(shareSeed)}</code>${editedLbl}</div>`;
+          `<div class="print-sheet-title">${escapeHtml(tplLabel)}</div>` +
+          `<div class="print-sheet-meta"><b>${t('printGoal', { vp: effectiveVp })}</b> · ${t('statsSeedLabel')}: <code>${escapeHtml(shareSeed)}</code>${editedLbl}</div>`;
       }
       const printFoot = document.getElementById('printSheetFooter');
       if (printFoot) {
         const footLines = [];
-        footLines.push(`<div><b>Resumen:</b> ${islandLine}${landHexes} hexágonos de tierra${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}</div>`);
-        if (board.template.rulesNote) {
-          footLines.push(`<div><b>Reglas del escenario:</b> ${escapeHtml(board.template.rulesNote)}</div>`);
+        footLines.push(`<div><b>${t('printSummaryLead')}</b> ${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}</div>`);
+        const rulesNoteTxt = tTemplateNote(board.template);
+        if (rulesNoteTxt) {
+          footLines.push(`<div><b>${t('printRulesLead')}</b> ${escapeHtml(rulesNoteTxt)}</div>`);
         }
-        if (board.template.fogStackNote) {
-          footLines.push(`<div><b>Pilas boca abajo:</b> ${escapeHtml(board.template.fogStackNote).replace(/\n/g, ' · ')}</div>`);
+        if (fogNoteTxt) {
+          footLines.push(`<div><b>${t('printFogLead')}</b> ${escapeHtml(fogNoteTxt).replace(/\n/g, ' · ')}</div>`);
         }
         if (extraNotes.length) {
           extraNotes.forEach(n => footLines.push(`<div>${n}</div>`));
         }
         if (opts.helpersOfCatan) {
-          const hNames = HELPERS_OF_CATAN.map(h => `${h.name} (${h.slot})`).join(' · ');
-          footLines.push(`<div><b>Los 10 Ayudantes:</b> ${escapeHtml(hNames)}</div>`);
+          const hNames = HELPERS_OF_CATAN.map(rawH => { const h = tHelper(rawH); return `${h.name} (${h.slot})`; }).join(' · ');
+          footLines.push(`<div><b>${t('printHelpersLead')}</b> ${escapeHtml(hNames)}</div>`);
         }
         printFoot.innerHTML = footLines.join('');
       }
@@ -6637,44 +7755,50 @@
 
     function renderLegend(board) {
       const template = board ? board.template : BOARD_TEMPLATES[currentTemplateId()];
-      const items = [['wood', 'Bosque'], ['brick', 'Colinas'], ['sheep', 'Pastos'], ['wheat', 'Campos'], ['ore', 'Montañas']];
-      if (templateHasResource(template, 'desert') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'desert'))) items.push(['desert', 'Desierto']);
-      if (templateHasResource(template, 'gold') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'gold'))) items.push(['gold', 'Río Aurífero (río azul en fondo dorado)']);
-      if (templateHasResource(template, 'castle') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'castle'))) items.push(['castle', 'Castillo']);
-      if (templateHasResource(template, 'lake') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'lake' || board.resourceAssignment[h.id] === 'lake2'))) items.push(['lake', 'Lago de Pesca']);
-      if (templateHasResource(template, 'swamp') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'swamp'))) items.push(['swamp', 'Pantano']);
-      if (templateHasResource(template, 'oasis') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'oasis'))) items.push(['oasis', 'Oasis']);
-      if (templateHasResource(template, 'quarry') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'quarry'))) items.push(['quarry', 'Cantera Mármol']);
-      if (templateHasResource(template, 'glassworks') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'glassworks'))) items.push(['glassworks', 'Fábrica Vidrio']);
-      if (template.family === 'oceania' || template.fogCells || templateHasResource(template, 'fog') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fog'))) items.push(['fog', 'Tierra Ignota (Niebla)']);
-      if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fogParrot')) items.push(['fogParrot', '🦜 Región Loro (boca abajo)']);
-      if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fogGoose')) items.push(['fogGoose', '🪿 Región Ganso (boca abajo)']);
-      if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'council')) items.push(['council', '🏛️ Consejo de Catán']);
-      if (template.proceduralIslands || template.islands || template.waterInPool || template.proceduralFixedSizeIslands || template.officialArcLayout || template.gridMap || template.gridVariants) items.push(['water', 'Mar']);
+      const items = [
+        ['wood', tTerrain('wood')],
+        ['brick', tTerrain('brick')],
+        ['sheep', tTerrain('sheep')],
+        ['wheat', tTerrain('wheat')],
+        ['ore', tTerrain('ore')]
+      ];
+      if (templateHasResource(template, 'desert') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'desert'))) items.push(['desert', tTerrain('desert')]);
+      if (templateHasResource(template, 'gold') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'gold'))) items.push(['gold', t('legendGold')]);
+      if (templateHasResource(template, 'castle') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'castle'))) items.push(['castle', tTerrain('castle')]);
+      if (templateHasResource(template, 'lake') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'lake' || board.resourceAssignment[h.id] === 'lake2'))) items.push(['lake', tTerrain('lake')]);
+      if (templateHasResource(template, 'swamp') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'swamp'))) items.push(['swamp', tTerrain('swamp')]);
+      if (templateHasResource(template, 'oasis') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'oasis'))) items.push(['oasis', tTerrain('oasis')]);
+      if (templateHasResource(template, 'quarry') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'quarry'))) items.push(['quarry', tTerrain('quarry')]);
+      if (templateHasResource(template, 'glassworks') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'glassworks'))) items.push(['glassworks', tTerrain('glassworks')]);
+      if (template.family === 'oceania' || template.fogCells || templateHasResource(template, 'fog') || (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fog'))) items.push(['fog', tTerrain('fog')]);
+      if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fogParrot')) items.push(['fogParrot', t('legendFogParrot')]);
+      if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'fogGoose')) items.push(['fogGoose', t('legendFogGoose')]);
+      if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'council')) items.push(['council', `🏛️ ${tTerrain('council')}`]);
+      if (template.proceduralIslands || template.islands || template.waterInPool || template.proceduralFixedSizeIslands || template.officialArcLayout || template.gridMap || template.gridVariants) items.push(['water', tTerrain('water')]);
 
-      let html = items.map(([k, label]) => `<div class="legend-item" data-terrain="${k}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${label}</div>`).join('');
+      let html = items.map(([k, label]) => `<div class="legend-item" data-terrain="${k}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${escapeHtml(label)}</div>`).join('');
       if (template && template.explorersPirates) {
-        html += `<div class="legend-item">🟢 Costa inicial de Asentamiento Portuario</div>`;
+        html += `<div class="legend-item">${t('legendEpCoast')}</div>`;
       } else {
-        html += `<div class="legend-item" data-terrain="port-generic">⚓ Puerto genérico 3:1</div><div class="legend-item" data-terrain="port-specific">🎯 Puerto específico 2:1</div>`;
+        html += `<div class="legend-item" data-terrain="port-generic">⚓ ${t('legendPort31')}</div><div class="legend-item" data-terrain="port-specific">🎯 ${t('legendPort21')}</div>`;
       }
       if (board && board.fisheries && board.fisheries.length > 0) {
-        html += `<div class="legend-item" data-terrain="fishery">🐟 Caladero de pesca</div>`;
+        html += `<div class="legend-item" data-terrain="fishery">🐟 ${t('legendFishery')}</div>`;
       }
       if (template && Array.isArray(template.rivers) && template.rivers.length > 0) {
-        html += `<div class="legend-item">🌉 Río y sitio de puente</div>`;
+        html += `<div class="legend-item">${t('legendRiverBridge')}</div>`;
       }
       if (template && Array.isArray(template.clothVillages) && template.clothVillages.length > 0) {
-        html += `<div class="legend-item">🧵 Aldea de tela (2 telas = 1 PV)</div>`;
+        html += `<div class="legend-item">${t('legendClothVillage')}</div>`;
       }
       if (template && Array.isArray(template.tribalRewards) && template.tribalRewards.length > 0) {
-        html += `<div class="legend-item">🏆/🃏 Recompensa del Pueblo Perdido</div>`;
+        html += `<div class="legend-item">${t('legendTribalReward')}</div>`;
       }
       if (template && Array.isArray(template.pirateFortresses) && template.pirateFortresses.length > 0) {
-        html += `<div class="legend-item">🏴‍☠️ Fortaleza y ruta pirata</div>`;
+        html += `<div class="legend-item">${t('legendPirateFortress')}</div>`;
       }
       if (template && Array.isArray(template.wonderMarkers) && template.wonderMarkers.length > 0) {
-        html += `<div class="legend-item">🧱/🌉/🗼 Sitio de Maravilla</div>`;
+        html += `<div class="legend-item">${t('legendWonderSite')}</div>`;
       }
 
       const legendEl = document.getElementById('legend');
@@ -6738,15 +7862,15 @@
       if (decoded.templateId) {
         const applied = applyTemplateAndOpts(decoded.templateId, decoded.opts);
         if (!applied) {
-          showToast(`⚠️ El escenario "${decoded.templateId}" de esta semilla no existe en el generador.`, 'warn', 6000);
+          showToast(t('toastUnknownTpl', { id: decoded.templateId }), 'warn', 6000);
         }
       }
       const ok = doGenerate(decoded.baseSeed);
       const v = parseSeedVersion(decoded.baseSeed);
       if (v && v !== GENERATOR_VERSION) {
-        showToast(`⚠️ Esta semilla se creó con la versión ${v} del generador (actual: ${GENERATOR_VERSION}). El mapa puede no ser idéntico al original.`, 'warn', 8000);
+        showToast(t('toastOldSeedVer', { v, cur: GENERATOR_VERSION }), 'warn', 8000);
       } else if (ok && decoded.isShareCode && !fromUrl) {
-        showToast('🗺️ Escenario, opciones y semilla cargados.', 'ok', 3000);
+        showToast(t('toastSeedLoaded'), 'ok', 3000);
       }
       return ok;
     }
@@ -6789,7 +7913,7 @@
       if (snap.v !== GENERATOR_VERSION) {
         showToast(`🗺️ Terrenos y números restaurados exactamente${title} (versión ${snap.v || '?'} → ${GENERATOR_VERSION}; puertos o caladeros podrían variar).`, 'warn', 8000);
       } else {
-        showToast(`🗺️ Mapa exacto restaurado${title}.`, 'ok');
+        showToast(t('toastExactRestored', { title }), 'ok');
       }
     }
 
@@ -6822,9 +7946,9 @@
         try {
           await copyTextToClipboard(seed);
           if (appState.currentBoard && appState.currentBoard.isEdited) {
-            showToast(`📋 Semilla copiada: ${seed} · ⚠️ Mapa editado a mano: la semilla regenera el mapa original sin tus ediciones.`, 'warn', 5500);
+            showToast(t('toastSeedCopiedEdited'), 'warn', 5500);
           } else {
-            showToast(`📋 Semilla copiada: ${seed}`, 'ok', 2800);
+            showToast(t('toastSeedCopied'), 'ok', 2800);
           }
         } catch (err) {
           showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
@@ -6839,9 +7963,9 @@
         try {
           await copyTextToClipboard(shareUrl);
           if (appState.currentBoard && appState.currentBoard.isEdited) {
-            showToast('🔗 Enlace copiado · ⚠️ Mapa editado a mano: el enlace regenera el mapa base sin tus ediciones.', 'warn', 5500);
+            showToast(t('toastLinkCopiedEdited'), 'warn', 5500);
           } else {
-            showToast('🔗 Enlace directo copiado (incluye escenario y opciones).', 'ok', 2800);
+            showToast(t('toastLinkCopied'), 'ok', 2800);
           }
         } catch (err) {
           showToast(`No se pudo copiar el enlace. Usa #seed=${seed}`, 'warn', 4000);
@@ -6850,7 +7974,7 @@
 
       document.getElementById('btnClearRecentMaps')?.addEventListener('click', () => {
         clearRecentMaps();
-        showToast('🕘 Historial de mapas recientes limpiado.', 'info', 2200);
+        showToast(t('toastRecentCleared'), 'info', 2200);
       });
 
       // Atajos de teclado del generador y capas (G, H, P, E, +, -, 0)
@@ -6949,7 +8073,7 @@
         link.href = url;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('⤓ Mapa vectorial SVG descargado.', 'ok', 2200);
+        showToast(t('toastSvgDownloaded'), 'ok', 2200);
       });
 
       document.getElementById('btnPrintBoard')?.addEventListener('click', () => {
@@ -7010,7 +8134,7 @@
           vpInput._userCustomized = false;
           vpInput.value = getEffectiveTargetVp(tplId, expEl ? expEl.value : 'Catán Estándar', !!boardOpts.entreAmigos, !!boardOpts.harbormaster);
           const badge = document.getElementById('targetVpBadge');
-          if (badge) badge.textContent = `Oficial (${vpInput.value} PV)`;
+          if (badge) badge.textContent = t('officialVpBadge', { vp: vpInput.value });
         }
       });
 
@@ -7042,18 +8166,18 @@
 
       const editBanner = editPlayer ? `
         <div class="edit-banner">
-          <span class="edit-banner-title">✏️ Editando jugador</span>
-          <button type="button" id="btnCancelEditPlayer" class="edit-banner-cancel">✕ Cancelar</button>
+          <span class="edit-banner-title">${escapeHtml(t('editingPlayer'))}</span>
+          <button type="button" id="btnCancelEditPlayer" class="edit-banner-cancel">${escapeHtml(t('btnCancel'))}</button>
         </div>` : '';
 
       el.innerHTML = `
     <div class="panel panel-narrow">
       ${editBanner}
-      <div class="section-title">${editPlayer ? 'Editar jugador' : 'Añadir jugador'}</div>
-      <div class="form-row"><input type="text" id="newPlayerName" placeholder="Nombre del jugador" maxlength="40"></div>
-      <div class="section-title section-title-compact">Color habitual (opcional · sugerido al registrar partidas)</div>
+      <div class="section-title">${escapeHtml(editPlayer ? t('editPlayerTitle') : t('addPlayerTitle'))}</div>
+      <div class="form-row"><input type="text" id="newPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
+      <div class="section-title section-title-compact">${escapeHtml(t('habitualColorLabel'))}</div>
       <div class="color-picker mb-14" id="colorPicker"></div>
-      <button class="btn btn-primary" id="btnAddPlayer">${editPlayer ? '💾 Guardar cambios' : '+ Añadir jugador'}</button>
+      <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
     </div>
     <div class="list-cards" id="playersList"></div>`;
 
@@ -7062,7 +8186,7 @@
 
       let selectedColor = editPlayer ? sanitizeColor(editPlayer.color) : PLAYER_COLORS[0];
       const colorPicker = document.getElementById('colorPicker');
-      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${c.name}" style="background:${c.hex}"></span>`).join('');
+      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`).join('');
 
       colorPicker.querySelectorAll('.color-dot').forEach(dot => {
         dot.addEventListener('click', () => {
@@ -7096,14 +8220,14 @@
       });
 
       const listEl = document.getElementById('playersList');
-      if (appState.players.length === 0) { listEl.innerHTML = '<div class="empty-state">Todavía no has añadido jugadores.</div>'; return; }
+      if (appState.players.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noPlayersYet'))}</div>`; return; }
       listEl.innerHTML = appState.players.map(p => `
     <div class="list-card">
       <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
       <span class="list-card-name flex-1">${escapeHtml(p.name)}</span>
       <div class="inline-actions">
-        <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="Editar jugador">✏️</button>
-        <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="Eliminar">✕</button>
+        <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
+        <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
       </div>
     </div>`).join('');
 
@@ -7131,12 +8255,12 @@
 
       const editBanner = editGroup ? `
         <div class="edit-banner">
-          <span class="edit-banner-title">✏️ Editando grupo</span>
-          <button type="button" id="btnCancelEditGroup" class="edit-banner-cancel">✕ Cancelar</button>
+          <span class="edit-banner-title">${escapeHtml(t('editingGroup'))}</span>
+          <button type="button" id="btnCancelEditGroup" class="edit-banner-cancel">${escapeHtml(t('btnCancel'))}</button>
         </div>` : '';
 
       const memberOptions = appState.players.length === 0
-        ? '<div class="empty-state">Añade jugadores primero.</div>'
+        ? `<div class="empty-state">${escapeHtml(t('addPlayersFirst'))}</div>`
         : appState.players.map(p => {
           const checked = editGroup ? editGroup.playerIds.includes(p.id) : false;
           return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`;
@@ -7145,11 +8269,11 @@
       el.innerHTML = `
     <div class="panel panel-narrow">
       ${editBanner}
-      <div class="section-title">${editGroup ? 'Editar grupo' : 'Crear grupo'}</div>
-      <input type="text" id="newGroupName" class="mb-12" placeholder="Nombre del grupo (ej. Noches de juego)" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
-      <div class="section-title section-title-compact">Miembros</div>
+      <div class="section-title">${escapeHtml(editGroup ? t('editGroupTitle') : t('createGroupTitle'))}</div>
+      <input type="text" id="newGroupName" class="mb-12" placeholder="${escapeHtml(t('groupNamePlaceholder'))}" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
+      <div class="section-title section-title-compact">${escapeHtml(t('membersLabel'))}</div>
       <div id="groupMembersPicker" class="checkbox-list">${memberOptions}</div>
-      <button class="btn btn-primary mt-10" id="btnAddGroup">${editGroup ? '💾 Guardar cambios' : '+ Crear grupo'}</button>
+      <button class="btn btn-primary mt-10" id="btnAddGroup">${escapeHtml(editGroup ? t('btnSaveChanges') : t('btnCreateGroup'))}</button>
       <div class="inline-message" id="groupFormMsg"></div>
     </div>
     <div class="list-cards" id="groupsList"></div>`;
@@ -7164,7 +8288,7 @@
       document.getElementById('btnAddGroup').addEventListener('click', async () => {
         const name = document.getElementById('newGroupName').value.trim();
         const checked = [...document.querySelectorAll('#groupMembersPicker input:checked')].map(cb => cb.value);
-        if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', 'Ponle un nombre al grupo y selecciona al menos un jugador.'); return; }
+        if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', t('groupValidationMsg')); return; }
         if (appState.editingGroupId) {
           const idx = appState.groups.findIndex(g => g.id === appState.editingGroupId);
           if (idx !== -1) {
@@ -7180,14 +8304,14 @@
       });
 
       const listEl = document.getElementById('groupsList');
-      if (appState.groups.length === 0) { listEl.innerHTML = '<div class="empty-state">Todavía no has creado grupos.</div>'; return; }
+      if (appState.groups.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noGroupsYet'))}</div>`; return; }
       listEl.innerHTML = appState.groups.map(g => {
-        const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : '(eliminado)'; }).join(', ');
+        const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : t('deletedPlayer'); }).join(', ');
         return `<div class="list-card">
       <div class="flex-1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
       <div class="inline-actions">
-        <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="Editar grupo">✏️</button>
-        <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="Eliminar">✕</button>
+        <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="${escapeHtml(t('editGroupTitle'))}">✏️</button>
+        <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
       </div>
     </div>`;
       }).join('');
@@ -7217,12 +8341,12 @@
     function renderNewGameView() {
       let recalcPoints = () => {};
       const el = document.getElementById('sub-newgame');
-      if (appState.players.length === 0) { el.innerHTML = '<div class="empty-state">Añade al menos un jugador antes de registrar una partida.</div>'; return; }
+      if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}</div>`; return; }
 
       const editGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
       if (appState.editingGameId && !editGame) appState.editingGameId = null;
 
-      const boardOptions = Object.values(BOARD_TEMPLATES).map(t => `<option value="${t.id}">${t.label}</option>`).join('');
+      const boardOptions = Object.values(BOARD_TEMPLATES).map(tpl => `<option value="${tpl.id}">${escapeHtml(tTemplateLabel(tpl))}</option>`).join('');
       function getAvailableExpansions(boardId) {
         if (!boardId) {
           return [
@@ -7282,7 +8406,7 @@
         if (!expSelect) return;
         const available = getAvailableExpansions(boardId);
         const currentVal = preferredValue !== undefined ? preferredValue : expSelect.value;
-        expSelect.innerHTML = available.map(e => `<option value="${e}">${e}</option>`).join('');
+        expSelect.innerHTML = available.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
         if (available.includes(currentVal)) {
           expSelect.value = currentVal;
         } else {
@@ -7292,56 +8416,56 @@
 
       const initialBoardId = editGame?.boardId || '';
       const initialAvailableExp = getAvailableExpansions(initialBoardId);
-      const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${e}</option>`).join('');
+      const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
       const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
 
       const editBanner = editGame ? `
         <div class="edit-banner edit-banner--game">
-          <span class="edit-banner-title">✏️ Editando partida registrada (${escapeHtml(editGame.date || 'Sin fecha')})</span>
-          <button type="button" id="btnCancelEdit" class="edit-banner-cancel">✕ Cancelar edición</button>
+          <span class="edit-banner-title">${escapeHtml(t('editingGameBanner', { date: editGame.date || t('noDate') }))}</span>
+          <button type="button" id="btnCancelEdit" class="edit-banner-cancel">${escapeHtml(t('btnCancelEdit'))}</button>
         </div>` : '';
 
       el.innerHTML = `
     <div class="panel panel-wide">
       ${editBanner}
-      <div class="section-title">Datos de la partida</div>
+      <div class="section-title">${escapeHtml(t('gameDataTitle'))}</div>
       <div class="form-grid-2">
-        <div><label>Fecha</label><input type="date" id="ngDate"></div>
-        <div><label>Tablero usado</label><select id="ngBoard"><option value="">(sin especificar)</option>${boardOptions}</select></div>
+        <div><label>${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
+        <div><label>${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
       </div>
       <div class="form-grid-2 mt-12">
-        <div><label>Escenario / Reglas Jugadas</label><select id="ngExpansion">${expansionOptions}</select></div>
-        <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-58-XXXX"></div>
+        <div><label>${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
+        <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-58-XXXX"></div>
       </div>
       <div class="form-grid-2 mt-12">
-        <div><label>Grupo (opcional)</label><select id="ngGroup"><option value="">— Elegir jugadores manualmente —</option>${groupOptions}</select></div>
+        <div><label>${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
         <div>
           <label class="label-row">
-            <span>🎯 Meta de Puntos de Victoria</span>
+            <span>${escapeHtml(t('targetVpLabel'))}</span>
             <span id="targetVpBadge" class="vp-inline-badge"></span>
           </label>
           <input type="number" id="ngTargetVp" min="5" max="30" value="10">
         </div>
       </div>
 
-      <div class="section-title mt-16">Jugadores en esta partida</div>
+      <div class="section-title mt-16">${escapeHtml(t('playersInGameTitle'))}</div>
       <div id="ngPlayerPicker" class="checkbox-list"></div>
 
-      <div class="section-title mt-16" id="ngRulesTitle">Reglas, Variantes y Mini-expansiones</div>
+      <div class="section-title mt-16" id="ngRulesTitle">${escapeHtml(t('rulesVariantsTitle'))}</div>
       <div class="checkbox-list rules-grid-2" id="ngRulesList">
-        <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">⚓ Capitán de Puerto (+1 PV a la meta, vale 2 PV)</label>
-        <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">🤝 Miniexpansión Entre amigos (+1 PV)</label>
-        <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">🐟 Pescadores de Catán (incluye Bota Vieja)</label>
-        <label class="checkbox-row" id="ngOptFriendlyRobberRow"><input type="checkbox" id="ngOptFriendlyRobber">🤝 Ladrón Amigable (M&amp;B)</label>
-        <label class="checkbox-row" id="ngOptEventCardsRow"><input type="checkbox" id="ngOptEventCards">🃏 Cartas de Evento (M&amp;B)</label>
-        <label class="checkbox-row" id="ngOptCatanForTwoRow"><input type="checkbox" id="ngOptCatanForTwo">👥 Catán para Dos (M&amp;B)</label>
-        <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">🧑‍🤝‍🧑 Los Ayudantes de Catán</label>
+        <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">${escapeHtml(t('ngOptPortCaptain'))}</label>
+        <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">${escapeHtml(t('ngOptEntreAmigos'))}</label>
+        <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">${escapeHtml(t('ngOptBotaVieja'))}</label>
+        <label class="checkbox-row" id="ngOptFriendlyRobberRow"><input type="checkbox" id="ngOptFriendlyRobber">${escapeHtml(t('ngOptFriendlyRobber'))}</label>
+        <label class="checkbox-row" id="ngOptEventCardsRow"><input type="checkbox" id="ngOptEventCards">${escapeHtml(t('ngOptEventCards'))}</label>
+        <label class="checkbox-row" id="ngOptCatanForTwoRow"><input type="checkbox" id="ngOptCatanForTwo">${escapeHtml(t('ngOptCatanForTwo'))}</label>
+        <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">${escapeHtml(t('ngOptHelpers'))}</label>
       </div>
 
-      <div class="section-title mt-16">Estadísticas por jugador</div>
+      <div class="section-title mt-16">${escapeHtml(t('statsByPlayerTitle'))}</div>
       <div id="ngStatsTable"></div>
       <div class="form-actions">
-        <button class="btn btn-primary btn-save-game" id="btnSaveGame">${editGame ? '💾 Actualizar partida' : '💾 Guardar partida'}</button>
+        <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
       </div>
       <div class="inline-message" id="newGameMsg"></div>
     </div>`;
@@ -7379,12 +8503,15 @@
         }
         if (badge) {
           const isCyC = exp && exp.includes('Ciudades');
+          const isEn = getLang() === 'en';
           const extras = [];
-          if (isCyC) extras.push('CyC +2');
-          if (useEA) extras.push('Entre amigos +1');
-          if (usePC) extras.push('Capitán +1');
-          if (useBV) extras.push('Pescadores');
-          badge.textContent = extras.length ? `Oficial (${defVp} PV · ${extras.join(', ')})` : `Oficial (${defVp} PV)`;
+          if (isCyC) extras.push(isEn ? 'C&K +2' : 'CyC +2');
+          if (useEA) extras.push(isEn ? 'Frenemies +1' : 'Entre amigos +1');
+          if (usePC) extras.push(isEn ? 'Harbormaster +1' : 'Capitán +1');
+          if (useBV) extras.push(t('summaryFishermen'));
+          badge.textContent = extras.length
+            ? t('officialVpBadgeExtras', { vp: defVp, extras: extras.join(', ') })
+            : t('officialVpBadge', { vp: defVp });
         }
         recalcPoints();
       }
@@ -7454,7 +8581,7 @@
       function renderStatsTable() {
         const ids = getSelectedIds();
         const tableEl = document.getElementById('ngStatsTable');
-        if (ids.length === 0) { tableEl.innerHTML = '<div class="empty-state">Selecciona los jugadores de la partida.</div>'; return; }
+        if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
         const exp = document.getElementById('ngExpansion').value;
         const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes');
@@ -7502,12 +8629,12 @@
         const usedPreselectedColors = new Set();
 
         const COLUMNS = [
-          { key: 'player', label: 'Jugador', type: 'readonly',
-            renderTh: () => `<th>Jugador</th>`,
+          { key: 'player', label: t('colPlayer'), type: 'readonly',
+            renderTh: () => `<th>${escapeHtml(t('colPlayer'))}</th>`,
             renderTd: (p, id, eData) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>`
           },
-          { key: 'pieceColor', label: '🎨 Color', type: 'readonly', title: 'Color de fichas usado en esta partida (prellenado con el color habitual si está libre)',
-            renderTh: (col) => `<th title="${col.title}">${col.label}</th>`,
+          { key: 'pieceColor', label: t('colColor'), type: 'readonly', title: t('habitualColorLabel'),
+            renderTh: (col) => `<th title="${escapeHtml(col.title)}">${col.label}</th>`,
             renderTd: (p, id, eData) => {
               let chosen = '';
               if (eData) {
@@ -7522,44 +8649,44 @@
               const chosenMeta = getPieceColorMeta(chosen);
               const dotClass = chosenMeta ? 'color-dot piece-color-dot' : 'color-dot piece-color-dot piece-color-dot--empty';
               const dotStyle = chosenMeta ? ` style="background:${chosenMeta.hex}"` : '';
-              const optsHtml = `<option value="">— Sin color —</option>` + CATAN_PIECE_COLORS.map(c =>
-                `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${c.name}</option>`
+              const optsHtml = `<option value="">${escapeHtml(t('noColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
+                `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${escapeHtml(tColor(c))}</option>`
               ).join('');
-              return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="Color de fichas de ${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
+              return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
             }
           },
-          { key: 'settlements', label: 'Poblados', type: 'number', def: defaultSettlements, min: 0, title: 'Poblados restantes en mesa al finalizar (los poblados totales construidos se calculan automáticamente)' },
-          { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? '⚓ Asent. Portuarios' : (isCyC ? 'Ciudades (sin metrópoli)' : 'Ciudades'), type: 'number', def: defaultCities, min: 0, max: 4, title: (typeof isEP !== 'undefined' && isEP) ? 'Asentamientos portuarios en mesa (2 PV c/u, máx. 4)' : (isCyC ? 'Ciudades normales SIN metrópoli (2 PV c/u; máx. 4 sumando metrópolis)' : 'Ciudades construidas (máx. 4)') },
-          { key: 'missionVp', label: '🧭 PV Misiones', type: 'number', def: 0, min: 0, max: 9, title: 'Puntos ganados en las pistas de misión (Guaridas Piratas, Peces, Especias)', when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
-          { key: 'missionBonuses', label: '🏅 Bonos Misión', type: 'number', def: 0, min: 0, max: 3, title: 'Losetas de bono +1 PV (Azote de Piratas, Mejor Pescador, Mayor Mercader de Especias)', when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
-          { key: 'metropolis', label: '🏛️ Metrópolis', type: 'number', def: 0, min: 0, max: 3, title: 'Metrópolis (4 VP c/u: 2 ciudad + 2 metrópoli)', when: () => isCyC },
-          { key: 'campeador', label: '🛡️ Campeador', type: 'number', def: 0, min: 0, title: 'Puntos de Campeador de Catán (1 VP c/u)', when: () => isCyC,
+          { key: 'settlements', label: t('colSettlements'), type: 'number', def: defaultSettlements, min: 0 },
+          { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? t('colHarborSett') : (isCyC ? t('colCitiesNoMet') : t('colCities')), type: 'number', def: defaultCities, min: 0, max: 4 },
+          { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: 9, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
+          { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: 3, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
+          { key: 'metropolis', label: t('colMetropolis'), type: 'number', def: 0, min: 0, max: 3, when: () => isCyC },
+          { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC,
             valueGetter: (eData) => {
               if (!eData || eData.campeador === undefined || eData.campeador === null) return 0;
               return typeof eData.campeador === 'number' ? eData.campeador : (eData.campeador ? 1 : 0);
             }
           },
-          { key: 'foreignIslands', label: '🏝️ Islas Foráneas', type: 'number', def: 0, min: 0, title: `Islas foráneas alcanzadas (${(typeof foreignIslandVp !== 'undefined' ? foreignIslandVp : 2)} PV c/u)`, when: () => isNav && !isOceania && (typeof foreignIslandVp === 'undefined' || foreignIslandVp > 0), inputClass: 'ng-foreign-islands' },
-          { key: 'entreAmigos', label: '🤝 Entre amigos', type: 'number', def: 0, min: 0, title: 'Fichas de Miniexpansión Entre amigos (1 VP c/u)', className: 'col-entreamigos', when: () => useEA, inputClass: 'ng-entreamigos' },
-          { key: 'botaVieja', label: '👢 Bota', type: 'checkbox', def: false, title: 'Bota Vieja: Quien la posee necesita +1 PV por encima de la meta para ganar', className: 'col-botavieja', when: () => useBV, tdStyle: 'text-align:center;', inputClass: 'ng-botavieja' },
-          { key: 'merchant', label: '💼 Comerciante', type: 'checkbox', def: false, title: 'Comerciante / Mercader (1 VP)', when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-merchant' },
-          { key: 'imprenta', label: '📜 Imprenta', type: 'checkbox', def: false, title: 'Carta de progreso: Imprenta (Ciencia, 1 VP)', when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-imprenta' },
-          { key: 'constitucion', label: '📜 Constitución', type: 'checkbox', def: false, title: 'Carta de progreso: Constitución (Política, 1 VP)', when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-constitucion' },
-          { key: 'knights', label: '⚔️ Caballeros', type: 'number', def: 0, min: 0, max: maxKnights, title: 'Caballeros jugados (con 3 o más y la mayoría se obtiene Gran Ejército: 2 VP)', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-knights', inputStyle: 'text-align:center;' },
-          { key: 'monopolies', label: '💰 Monopolios', type: 'number', def: 0, min: 0, max: maxMonopolies, title: 'Monopolios jugados (máx ' + maxMonopolies + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-          { key: 'inventions', label: '📜 Invención', type: 'number', def: 0, min: 0, max: maxInventions, title: 'Invenciones/Progresos (máx ' + maxInventions + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-          { key: 'roadCards', label: '🛣️ Carreteras', type: 'number', def: 0, min: 0, max: maxRoads, title: 'Carreteras / Construcción de carreteras (máx ' + maxRoads + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
-          { key: 'vpDev', label: '🏛️ Puntos Dev', type: 'number', def: 0, min: 0, max: maxVpDev, title: 'Puntos de victoria en cartas (máx ' + maxVpDev + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-vpdev', inputStyle: 'text-align:center;' },
-          { key: 'devCards', label: 'Dev. Totales', type: 'number', def: 0, min: 0, max: maxDevCards, title: 'Cartas totales compradas/usadas (máx ' + maxDevCards + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-devcards', inputStyle: 'text-align:center;font-weight:600;' },
-          { key: 'longestRoad', label: '🛣️ Gran Ruta', type: 'checkbox', def: false, title: 'Gran Ruta comercial (2 VP)', when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
-          { key: 'largestArmy', label: '⚔️ Gran Ejército', type: 'checkbox', def: false, title: 'Gran Ejército de Caballería (2 VP - automático al tener más caballeros, mín. 3)', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
-          { key: 'portCaptain', label: '⚓ Capitán', type: 'checkbox', def: false, title: 'Capitán de Puerto (2 VP)', className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
-          { key: 'points', label: 'Puntos Totales', type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
-          { key: 'goalPct', label: '% Meta', type: 'readonly', title: 'Porcentaje de puntos alcanzados respecto a la meta de victoria',
-            renderTh: (col) => `<th title="${col.title}" class="cell-center">${col.label}</th>`,
+          { key: 'foreignIslands', label: t('colForeignIslands'), type: 'number', def: 0, min: 0, when: () => isNav && !isOceania && (typeof foreignIslandVp === 'undefined' || foreignIslandVp > 0), inputClass: 'ng-foreign-islands' },
+          { key: 'entreAmigos', label: t('colEntreAmigos'), type: 'number', def: 0, min: 0, className: 'col-entreamigos', when: () => useEA, inputClass: 'ng-entreamigos' },
+          { key: 'botaVieja', label: t('colBoot'), type: 'checkbox', def: false, className: 'col-botavieja', when: () => useBV, tdStyle: 'text-align:center;', inputClass: 'ng-botavieja' },
+          { key: 'merchant', label: t('colMerchants'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-merchant' },
+          { key: 'imprenta', label: t('colImprenta'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-imprenta' },
+          { key: 'constitucion', label: t('colConstitucion'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-constitucion' },
+          { key: 'knights', label: t('colKnights'), type: 'number', def: 0, min: 0, max: maxKnights, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-knights', inputStyle: 'text-align:center;' },
+          { key: 'monopolies', label: t('colMonopolies'), type: 'number', def: 0, min: 0, max: maxMonopolies, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
+          { key: 'inventions', label: t('colInventions'), type: 'number', def: 0, min: 0, max: maxInventions, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
+          { key: 'roadCards', label: t('colRoadCards'), type: 'number', def: 0, min: 0, max: maxRoads, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
+          { key: 'vpDev', label: t('colVpDev'), type: 'number', def: 0, min: 0, max: maxVpDev, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-vpdev', inputStyle: 'text-align:center;' },
+          { key: 'devCards', label: t('colDevTotal'), type: 'number', def: 0, min: 0, max: maxDevCards, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-devcards', inputStyle: 'text-align:center;font-weight:600;' },
+          { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
+          { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
+          { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
+          { key: 'points', label: t('colPoints'), type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
+          { key: 'goalPct', label: t('colGoalPctShort'), type: 'readonly',
+            renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
             renderTd: () => `<td class="cell-center-bold ng-goal-pct">0%</td>`
           },
-          { key: 'winner', label: '🏆 Ganador', type: 'checkbox', def: false, tdStyle: 'text-align:center' }
+          { key: 'winner', label: t('colWinner'), type: 'checkbox', def: false, tdStyle: 'text-align:center' }
         ];
 
         const activeColumns = COLUMNS.filter(c => !c.when || c.when());
@@ -7825,8 +8952,8 @@
             const myVal = chosenByRow[idx];
             const takenByOthers = new Set(chosenByRow.filter((v, i) => i !== idx && v));
             const available = CATAN_PIECE_COLORS.filter(c => c.id === myVal || !takenByOthers.has(c.id));
-            sel.innerHTML = `<option value="">— Sin color —</option>` + available.map(c =>
-              `<option value="${c.id}" ${c.id === myVal ? 'selected' : ''}>${c.name}</option>`
+            sel.innerHTML = `<option value="">${escapeHtml(t('noColorOpt'))}</option>` + available.map(c =>
+              `<option value="${c.id}" ${c.id === myVal ? 'selected' : ''}>${escapeHtml(tColor(c))}</option>`
             ).join('');
             sel.value = myVal;
             const dot = sel.parentElement?.querySelector('.piece-color-dot');
@@ -7855,7 +8982,7 @@
 
       document.getElementById('btnSaveGame').addEventListener('click', async () => {
         const ids = getSelectedIds();
-        if (ids.length === 0) { showInlineMessage('newGameMsg', 'Selecciona al menos un jugador.'); return; }
+        if (ids.length === 0) { showInlineMessage('newGameMsg', t('selectAtLeastOne')); return; }
         const entries = ids.map(id => {
           const row = document.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
           const num = sel => {
@@ -7902,7 +9029,7 @@
           if (!entry.pieceColor) continue;
           if (seenColors.has(entry.pieceColor)) {
             const meta = getPieceColorMeta(entry.pieceColor);
-            showInlineMessage('newGameMsg', `Dos jugadores no pueden usar el mismo color de fichas (${meta ? meta.name : entry.pieceColor}) en la misma partida.`);
+            showInlineMessage('newGameMsg', t('dupColorMsg', { color: meta ? tColor(meta) : entry.pieceColor }));
             return;
           }
           seenColors.add(entry.pieceColor);
@@ -7993,35 +9120,39 @@
         // Recordatorio de respaldo cada 5 partidas nuevas sin exportar.
         const unsaved = gamesSinceBackup();
         if (isNewGame && unsaved >= 5 && unsaved % 5 === 0) {
-          showToast(`💾 Llevas ${unsaved} partidas sin respaldar. Exporta un respaldo en la pestaña 💾 Respaldo.`, 'warn', 9000);
+          showToast(t('toastBackupReminder', { n: unsaved }), 'warn', 9000);
         }
       });
     }
 
     function renderHistoryView() {
       const el = document.getElementById('sub-history');
-      if (appState.games.length === 0) { el.innerHTML = '<div class="empty-state">Todavía no hay partidas registradas.</div>'; return; }
+      if (appState.games.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}</div>`; return; }
+      const isEn = getLang() === 'en';
+      const vpUnit = isEn ? 'VP' : 'PV';
       const sorted = [...appState.games].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      el.innerHTML = sorted.map(g => `
+      el.innerHTML = sorted.map(g => {
+        const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel;
+        return `
     <div class="game-card">
       <div class="game-card-head">
         <div class="inline-badges">
-          <b>${escapeHtml(g.date || 'Sin fecha')}</b>
-          ${g.expansion ? ` <span class="badge good">${escapeHtml(g.expansion)}</span>` : ''}
-          ${g.boardLabel ? ` <span class="badge mid">${escapeHtml(g.boardLabel)}</span>` : ''}
-          ${g.entreAmigos ? ` <span class="badge badge-green">🤝 Entre amigos</span>` : ''}
-          ${g.botaVieja ? ` <span class="badge badge-fish">🐟 Pescadores</span>` : ''}
-          ${g.friendlyRobber ? ` <span class="badge badge-green">🤝 Ladrón Amigable</span>` : ''}
-          ${g.eventCards ? ` <span class="badge badge-purple">🃏 Eventos</span>` : ''}
-          ${g.catanForTwo ? ` <span class="badge badge-amber">👥 Para Dos</span>` : ''}
-          ${g.helpersOfCatan ? ` <span class="badge badge-teal">🧑‍🤝‍🧑 Ayudantes</span>` : ''}
-          <span class="badge badge-blue" title="Meta de victoria">🎯 ${g.targetVp || 10} PV</span>
-          ${g.seed ? ` <span class="badge badge-seed" title="Semilla de mapa">🎲 ${escapeHtml(g.seed)}</span>` : ''}
+          <b>${escapeHtml(g.date || t('noDate'))}</b>
+          ${g.expansion ? ` <span class="badge good">${escapeHtml(tExpansion(g.expansion))}</span>` : ''}
+          ${boardDisp ? ` <span class="badge mid">${escapeHtml(boardDisp)}</span>` : ''}
+          ${g.entreAmigos ? ` <span class="badge badge-green">${escapeHtml(t('histFrenemies'))}</span>` : ''}
+          ${g.botaVieja ? ` <span class="badge badge-fish">${escapeHtml(t('histFishermen'))}</span>` : ''}
+          ${g.friendlyRobber ? ` <span class="badge badge-green">${escapeHtml(t('histFriendlyRobber'))}</span>` : ''}
+          ${g.eventCards ? ` <span class="badge badge-purple">${escapeHtml(t('histEvents'))}</span>` : ''}
+          ${g.catanForTwo ? ` <span class="badge badge-amber">${escapeHtml(t('histForTwo'))}</span>` : ''}
+          ${g.helpersOfCatan ? ` <span class="badge badge-teal">${escapeHtml(t('histHelpers'))}</span>` : ''}
+          <span class="badge badge-blue">🎯 ${g.targetVp || 10} ${vpUnit}</span>
+          ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
         </div>
         <div class="inline-actions">
-          ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${g.boardSnapshot ? 'Ver el mapa exacto de esta partida' : 'Regenerar el mapa desde la semilla (aproximado)'}">🗺️</button>` : ''}
-          <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="Editar partida">✏️</button>
-          <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="Eliminar">✕</button>
+          ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
+          <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
+          <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
         </div>
       </div>
       <div class="game-card-body">
@@ -8035,26 +9166,29 @@
         const ciu = e.cities || 0;
         const met = e.metropolis || 0;
         const built = isCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
-        let details = `${pts} PV <span class="stat-sub-pct" title="Meta de victoria: ${personalTarget} PV ${e.botaVieja ? '(con Bota Vieja +1)' : ''} (${pct}%)">(${pct}%)</span> · ${pob} <span class="stat-sub-built" title="${pob} en mesa (${built} construidos en total)">(${built})</span> pob · ${ciu} ${isEP ? 'asent. port.' : 'ciu'}`;
-        if (e.missionVp) details += ` · 🧭 ${e.missionVp} PV mis.`;
-        if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses} bono${e.missionBonuses === 1 ? '' : 's'}`;
+        const settShort = isEn ? 'sett' : 'pob';
+        const cityShort = isEP ? (isEn ? 'harbor sett.' : 'asent. port.') : (isEn ? 'cit' : 'ciu');
+        let details = `${pts} ${vpUnit} <span class="stat-sub-pct">(${pct}%)</span> · ${pob} <span class="stat-sub-built">(${built})</span> ${settShort} · ${ciu} ${cityShort}`;
+        if (e.missionVp) details += ` · 🧭 ${e.missionVp} ${vpUnit}`;
+        if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses}`;
         if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
-        if (e.campeador) details += ` · 🛡️ ${typeof e.campeador === 'number' ? e.campeador : 1} camp.`;
-        if (e.botaVieja) details += ` · 👢 Bota Vieja`;
-        if (e.entreAmigos) details += ` · 🤝 ${e.entreAmigos} amigos`;
-        if (e.foreignIslands) details += ` · 🏝️ ${e.foreignIslands} islas for.`;
-        if (e.merchant) details += ` · 💼 Comerciante`;
-        if (e.imprenta) details += ` · 📜 Imprenta`;
-        if (e.constitucion) details += ` · 📜 Constitución`;
+        if (e.campeador) details += ` · 🛡️ ${typeof e.campeador === 'number' ? e.campeador : 1}`;
+        if (e.botaVieja) details += ` · ${t('colBoot')}`;
+        if (e.entreAmigos) details += ` · 🤝 ${e.entreAmigos}`;
+        if (e.foreignIslands) details += ` · 🏝️ ${e.foreignIslands}`;
+        if (e.merchant) details += ` · ${t('colMerchants')}`;
+        if (e.imprenta) details += ` · ${t('colImprenta')}`;
+        if (e.constitucion) details += ` · ${t('colConstitucion')}`;
         if (e.devCards || e.knights || e.monopolies || e.inventions || e.roadCards || e.vpDev) {
-          details += ` · ⚔️${e.knights || 0} 💰${e.monopolies || 0} 📜${e.inventions || 0} 🛣️${e.roadCards || 0} 🏛️${e.vpDev || 0} (${e.devCards || 0} dev. tot.)`;
+          details += ` · ⚔️${e.knights || 0} 💰${e.monopolies || 0} 📜${e.inventions || 0} 🛣️${e.roadCards || 0} 🏛️${e.vpDev || 0} (${e.devCards || 0} dev)`;
         }
         if (e.longestRoad) details += ` · 🛣️`;
         if (e.largestArmy) details += ` · ⚔️`;
         if (e.portCaptain) details += ` · ⚓`;
         const pcMeta = getPieceColorMeta(e.pieceColor);
+        const pcName = pcMeta ? tColor(pcMeta) : '';
         const colorPill = pcMeta
-          ? `<span class="history-color-pill" title="Jugó con fichas ${pcMeta.name}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${pcMeta.name}</span>`
+          ? `<span class="history-color-pill" title="${escapeHtml(t('histPlayedColor', { color: pcName }))}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${escapeHtml(pcName)}</span>`
           : '';
         return `<div class="game-entry ${e.winner ? 'is-winner' : ''}">
             <span>${e.winner ? '🏆 ' : ''}${escapeHtml(e.name)}${colorPill}</span>
@@ -8062,7 +9196,8 @@
           </div>`;
       }).join('')}
       </div>
-    </div>`).join('');
+    </div>`;
+      }).join('');
 
       el.querySelectorAll('[data-view-map]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -8239,11 +9374,12 @@
       const avgGoalAll = active.reduce((acc, x) => acc + x.stats.goalPct, 0) / active.length;
       const topLeader = byWins[0];
 
+      const vpUnit = getLang() === 'en' ? 'VP' : 'PV';
       const kpiHtml = `<div class="stats-kpi-strip">
-        <div class="stats-kpi-card"><span class="stats-kpi-label">Partidas</span><b class="stats-kpi-value">${totalGames}</b></div>
-        <div class="stats-kpi-card"><span class="stats-kpi-label">Líder en victorias</span><b class="stats-kpi-value">${escapeHtml(topLeader.player.name)} (${topLeader.stats.wins})</b></div>
-        <div class="stats-kpi-card"><span class="stats-kpi-label">% Meta promedio</span><b class="stats-kpi-value">${avgGoalAll.toFixed(1)}%</b></div>
-        <div class="stats-kpi-card"><span class="stats-kpi-label">Modo favorito</span><b class="stats-kpi-value">${escapeHtml(topExp ? topExp[0] : '—')}</b></div>
+        <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiGames'))}</span><b class="stats-kpi-value">${totalGames}</b></div>
+        <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiLeader'))}</span><b class="stats-kpi-value">${escapeHtml(topLeader.player.name)} (${topLeader.stats.wins})</b></div>
+        <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiAvgGoal'))}</span><b class="stats-kpi-value">${avgGoalAll.toFixed(1)}%</b></div>
+        <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiFavMode'))}</span><b class="stats-kpi-value">${escapeHtml(topExp ? tExpansion(topExp[0]) : '—')}</b></div>
       </div>`;
 
       // 1. Gráfica horizontal: % de victorias
@@ -8289,7 +9425,7 @@
       const goalChartSvg = buildBarSvg(
         byGoal,
         x => x.stats.goalPct,
-        x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} PV`,
+        x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} ${vpUnit}`,
         maxGoal,
         100
       );
@@ -8354,8 +9490,8 @@
         ).join('');
 
         trendCardHtml = `<div class="stats-chart-card stats-chart-card--wide">
-          <div class="stats-chart-title">📈 Evolución de % Meta PV (últimas ${chrono.length} partidas)</div>
-          <svg class="stats-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Evolución de porcentaje de meta por partida">${grid}${lines}</svg>
+          <div class="stats-chart-title">${escapeHtml(t('chartTrend', { n: chrono.length }))}</div>
+          <svg class="stats-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${escapeHtml(t('chartTrend', { n: chrono.length }))}">${grid}${lines}</svg>
           <div class="stats-chart-legend">${legendHtml}</div>
         </div>`;
       }
@@ -8364,10 +9500,10 @@
       const colorStatsData = computeColorStats(games);
       let colorCardsHtml = '';
       if (colorStatsData.colors.length > 0) {
-        const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: c.name, color: c.hex }, stats: c }));
+        const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
         const cRowsUsage = [...colorStatsData.colors]
           .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
-          .map(c => ({ player: { name: c.name, color: c.hex }, stats: c }));
+          .map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
         const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
         const colorWinSvg = buildBarSvg(
           cRowsWin,
@@ -8379,34 +9515,34 @@
         const colorUsageSvg = buildBarSvg(
           cRowsUsage,
           x => x.stats.gamesPlayed,
-          x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% meta`,
+          x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% ${t('chartMetaWord')}`,
           maxUses,
           null
         );
         const untaggedHint = colorStatsData.untaggedEntries > 0
-          ? ` · ${colorStatsData.untaggedEntries} sin color`
+          ? t('chartUntagged', { n: colorStatsData.untaggedEntries })
           : '';
         const topWinnerColor = colorStatsData.colors[0];
         colorCardsHtml = `
         <div class="stats-chart-card">
-          <div class="stats-chart-title">🎨 Victorias por Color de Ficha</div>
-          <div class="stats-chart-sub">Líder: <b>${escapeHtml(topWinnerColor.name)}</b> (${topWinnerColor.winPct.toFixed(0)}%)${untaggedHint}</div>
+          <div class="stats-chart-title">${escapeHtml(t('chartColorWins'))}</div>
+          <div class="stats-chart-sub">${t('chartColorLeader', { name: escapeHtml(tColor(topWinnerColor)), pct: topWinnerColor.winPct.toFixed(0) })}${escapeHtml(untaggedHint)}</div>
           ${colorWinSvg}
         </div>
         <div class="stats-chart-card">
-          <div class="stats-chart-title">🎨 Uso y Rendimiento por Color</div>
-          <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(c.name)}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
+          <div class="stats-chart-title">${escapeHtml(t('chartColorUsage'))}</div>
+          <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(tColor(c))}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
           ${colorUsageSvg}
         </div>`;
       }
 
       return `${kpiHtml}<div class="stats-charts-grid">
         <div class="stats-chart-card">
-          <div class="stats-chart-title">🏆 Tasa de Victoria</div>
+          <div class="stats-chart-title">${escapeHtml(t('chartWinRate'))}</div>
           ${winChartSvg}
         </div>
         <div class="stats-chart-card">
-          <div class="stats-chart-title">🎯 Rendimiento Promedio (% Meta · PV)</div>
+          <div class="stats-chart-title">${escapeHtml(t('chartAvgGoal'))}</div>
           ${goalChartSvg}
         </div>
         ${colorCardsHtml}
@@ -8499,7 +9635,7 @@
       if (!colors.length || !rows.length) return '';
 
       const headCols = colors.map(c =>
-        `<th class="cell-center" title="Fichas ${escapeHtml(c.name)}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(c.name)}</span></th>`
+        `<th class="cell-center" title="${escapeHtml(tColor(c))}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(tColor(c))}</span></th>`
       ).join('');
 
       const bodyRows = rows.map(({ player, cells }) => {
@@ -8507,16 +9643,16 @@
           const d = cells[c.id];
           if (!d) return `<td class="cell-center matrix-cell-empty">—</td>`;
           const strong = d.wins > 0 && d.winPct >= 50 ? ' matrix-cell-strong' : '';
-          const tip = `${player.name} con ${c.name}: ${d.wins} vict. en ${d.games} part. (${d.winPct.toFixed(0)}%) · ${d.avgPoints.toFixed(1)} PV prom.`;
+          const tip = `${player.name} (${tColor(c)}): ${d.wins}/${d.games} (${d.winPct.toFixed(0)}%) · ${d.avgPoints.toFixed(1)}`;
           return `<td class="cell-center${strong}" title="${escapeHtml(tip)}"><b>${d.wins}/${d.games}</b><span class="matrix-pct">${d.winPct.toFixed(0)}%</span></td>`;
         }).join('');
         return `<tr><td><span class="color-dot" style="background:${sanitizeColor(player.color)}"></span>${escapeHtml(player.name)}</td>${tds}</tr>`;
       }).join('');
 
       return `<div class="stats-chart-card">
-        <div class="stats-chart-title">🧩 Matriz Jugador × Color</div>
-        <div class="stats-chart-sub">Victorias / partidas y % con cada color de ficha</div>
-        <div class="matrix-wrap"><table class="data-table matrix-table"><thead><tr><th>Jugador</th>${headCols}</tr></thead><tbody>${bodyRows}</tbody></table></div>
+        <div class="stats-chart-title">${escapeHtml(t('matrixTitle'))}</div>
+        <div class="stats-chart-sub">${escapeHtml(t('matrixSub'))}</div>
+        <div class="matrix-wrap"><table class="data-table matrix-table"><thead><tr><th>${escapeHtml(t('colPlayer'))}</th>${headCols}</tr></thead><tbody>${bodyRows}</tbody></table></div>
       </div>`;
     }
 
@@ -8538,7 +9674,7 @@
 
       let bodyHtml = '';
       if (h.sharedGames === 0) {
-        bodyHtml = `<div class="h2h-empty"><b>${escapeHtml(pA.name)}</b> y <b>${escapeHtml(pB.name)}</b> aún no han coincidido en partidas con los filtros actuales.</div>`;
+        bodyHtml = `<div class="h2h-empty">${t('h2hEmpty', { a: escapeHtml(pA.name), b: escapeHtml(pB.name) })}</div>`;
       } else {
         const colA = sanitizeColor(pA.color);
         const colB = sanitizeColor(pB.color);
@@ -8546,7 +9682,7 @@
         const wA = (h.aAhead / total) * 320;
         const wTie = (h.ties / total) * 320;
         const wB = (h.bAhead / total) * 320;
-        const barSvg = `<svg class="h2h-bar-svg" viewBox="0 0 320 18" preserveAspectRatio="none" role="img" aria-label="Balance cara a cara">
+        const barSvg = `<svg class="h2h-bar-svg" viewBox="0 0 320 18" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(t('h2hTitle'))}">
           <rect x="0" y="2" width="320" height="14" rx="7" fill="rgba(42,38,32,0.12)"/>
           ${wA > 0 ? `<rect x="0" y="2" width="${wA.toFixed(1)}" height="14" rx="4" fill="${colA}"/>` : ''}
           ${wTie > 0 ? `<rect x="${wA.toFixed(1)}" y="2" width="${wTie.toFixed(1)}" height="14" fill="#9A8F7A"/>` : ''}
@@ -8556,24 +9692,24 @@
         bodyHtml = `
           <div class="h2h-headline">
             <span><span class="color-dot" style="background:${colA}"></span><b>${escapeHtml(pA.name)}</b> (${h.aAhead})</span>
-            <span class="h2h-vs-count">${h.sharedGames} ${h.sharedGames === 1 ? 'duelo' : 'duelos'}${h.ties ? ` · ${h.ties} emp.` : ''}</span>
+            <span class="h2h-vs-count">${h.sharedGames} ${h.sharedGames === 1 ? t('h2hDuelSingular') : t('h2hDuelPlural')}${h.ties ? t('h2hTies', { n: h.ties }) : ''}</span>
             <span>(${h.bAhead}) <b>${escapeHtml(pB.name)}</b><span class="color-dot h2h-dot-right" style="background:${colB}"></span></span>
           </div>
           ${barSvg}
           <div class="h2h-summary-grid">
-            <div class="h2h-stat-box"><span>Victorias directas</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${h.otherWins} otro jugador</small>` : ''}</div>
-            <div class="h2h-stat-box"><span>PV promedio juntos</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
-            <div class="h2h-stat-box"><span>% Meta PV juntos</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
+            <div class="h2h-stat-box"><span>${escapeHtml(t('h2hDirectWins'))}</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${escapeHtml(t('h2hOtherWinner', { n: h.otherWins }))}</small>` : ''}</div>
+            <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgVp'))}</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
+            <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgGoal'))}</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
           </div>`;
       }
 
       return `<div class="stats-chart-card">
-        <div class="stats-chart-title">⚔️ Cara a Cara (Head-to-Head)</div>
-        <div class="stats-chart-sub">Partidas en las que coincidieron ambos jugadores</div>
+        <div class="stats-chart-title">${escapeHtml(t('h2hTitle'))}</div>
+        <div class="stats-chart-sub">${escapeHtml(t('h2hSub'))}</div>
         <div class="h2h-pickers">
-          <select id="h2hSelectA" aria-label="Jugador A">${optsFor(aId, bId)}</select>
+          <select id="h2hSelectA" aria-label="${escapeHtml(t('colPlayer'))} A">${optsFor(aId, bId)}</select>
           <span class="h2h-vs">vs</span>
-          <select id="h2hSelectB" aria-label="Jugador B">${optsFor(bId, aId)}</select>
+          <select id="h2hSelectB" aria-label="${escapeHtml(t('colPlayer'))} B">${optsFor(bId, aId)}</select>
         </div>
         ${bodyHtml}
       </div>`;
@@ -8597,75 +9733,77 @@
       const showBotaVieja = !isEpOnly;
 
       const cols = [
-        { key: 'name', label: 'Jugador', sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
-        { key: 'favoriteColor', label: '🎨 Color fav.', sortable: false, title: 'Color de ficha más usado por el jugador (pasa el cursor para ver su color talismán)',
+        { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
+        { key: 'favoriteColor', label: t('colFavColor'), sortable: false,
           render: (p, s) => {
             const fav = s.favoriteColor;
             const best = s.bestColor;
+            const favName = fav ? tColor(fav) : '';
+            const bestName = best ? tColor(best) : '';
             const tip = fav
-              ? `Más usado: ${fav.name} (${fav.games} partidas, ${fav.wins} vict.)${best ? ` · Talismán: ${best.name} (${best.winPct.toFixed(0)}%, ${best.wins}/${best.games})` : ''}`
-              : 'Sin colores registrados aún en partidas';
+              ? `${favName} (${fav.wins}/${fav.games})${best ? ` · ★ ${bestName} (${best.winPct.toFixed(0)}%)` : ''}`
+              : t('statsNoColorsYet');
             return fav
-              ? `<td class="fav-color-cell" title="${escapeHtml(tip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(fav.name)} <span class="stat-sub-pct">(${fav.games})</span></td>`
+              ? `<td class="fav-color-cell" title="${escapeHtml(tip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(favName)} <span class="stat-sub-pct">(${fav.games})</span></td>`
               : `<td class="fav-color-cell" title="${escapeHtml(tip)}">—</td>`;
           }
         },
-        { key: 'gamesPlayed', label: 'Partidas', sortable: true, render: (p, s) => `<td>${s.gamesPlayed}</td>` },
-        { key: 'wins', label: 'Victorias', sortable: true, render: (p, s) => `<td>${s.wins}</td>` },
-        { key: 'winPct', label: '% Vict.', sortable: true, render: (p, s) => `<td>${s.winPct.toFixed(0)}%</td>` },
-        { key: 'goalPct', label: '% Meta PV', sortable: true, title: 'Porcentaje promedio de puntos alcanzados respecto a la meta de victoria de cada partida', render: (p, s) => `<td><b>${s.goalPct.toFixed(1)}%</b></td>` },
-        { key: 'avgPoints', label: 'Puntos prom.', sortable: true, render: (p, s) => `<td>${s.avgPoints.toFixed(1)}</td>` },
-        { key: 'totalCities', label: isEpOnly ? '⚓ Asent. Port.' : 'Ciudades', sortable: true, render: (p, s) => `<td>${s.totalCities}</td>` },
-        { key: 'totalSettlements', label: 'Poblados', sortable: true, title: 'Poblados finales en mesa (Total de poblados fundados a lo largo de las partidas)',
-          render: (p, s) => `<td>${s.totalSettlements} <span class="stat-sub-built" title="${s.totalSettlements} en mesa (${s.totalSettlementsBuilt} construidos en total)">(${s.totalSettlementsBuilt})</span></td>`
+        { key: 'gamesPlayed', label: t('colGames'), sortable: true, render: (p, s) => `<td>${s.gamesPlayed}</td>` },
+        { key: 'wins', label: t('colWins'), sortable: true, render: (p, s) => `<td>${s.wins}</td>` },
+        { key: 'winPct', label: t('colWinPct'), sortable: true, render: (p, s) => `<td>${s.winPct.toFixed(0)}%</td>` },
+        { key: 'goalPct', label: t('colGoalPct'), sortable: true, render: (p, s) => `<td><b>${s.goalPct.toFixed(1)}%</b></td>` },
+        { key: 'avgPoints', label: t('colAvgPts'), sortable: true, render: (p, s) => `<td>${s.avgPoints.toFixed(1)}</td>` },
+        { key: 'totalCities', label: isEpOnly ? t('colHarborSett') : t('colCities'), sortable: true, render: (p, s) => `<td>${s.totalCities}</td>` },
+        { key: 'totalSettlements', label: t('colSettlements'), sortable: true,
+          render: (p, s) => `<td>${s.totalSettlements} <span class="stat-sub-built">(${s.totalSettlementsBuilt})</span></td>`
         }
       ];
 
       if (showCyC) {
         cols.push(
-          { key: 'totalMetropolis', label: '🏛️ Metróp.', sortable: true, title: 'Metrópolis', render: (p, s) => `<td>${s.totalMetropolis}</td>` },
-          { key: 'totalCampeador', label: '🛡️ Camp.', sortable: true, title: 'Campeador de Catán', render: (p, s) => `<td>${s.totalCampeador}</td>` }
+          { key: 'totalMetropolis', label: t('colMetropolis'), sortable: true, render: (p, s) => `<td>${s.totalMetropolis}</td>` },
+          { key: 'totalCampeador', label: t('colCampeador'), sortable: true, render: (p, s) => `<td>${s.totalCampeador}</td>` }
         );
       }
-      cols.push({ key: 'totalEntreAmigos', label: '🤝 E. Amigos', sortable: true, title: 'Fichas de Miniexpansión Entre amigos', render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+      cols.push({ key: 'totalEntreAmigos', label: t('colEntreAmigos'), sortable: true, render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
       if (showNav) {
-        cols.push({ key: 'totalForeignIslands', label: '🏝️ Islas For.', sortable: true, title: 'Islas Foráneas', render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
+        cols.push({ key: 'totalForeignIslands', label: t('colForeignIslands'), sortable: true, render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
       }
       if (showCyC) {
         cols.push(
-          { key: 'totalMerchants', label: '💼 Com.', sortable: true, title: 'Comerciante', render: (p, s) => `<td>${s.totalMerchants}</td>` },
-          { key: 'totalImprenta', label: '📜 Impr.', sortable: true, title: 'Imprenta', render: (p, s) => `<td>${s.totalImprenta}</td>` },
-          { key: 'totalConstitucion', label: '📜 Const.', sortable: true, title: 'Constitución', render: (p, s) => `<td>${s.totalConstitucion}</td>` }
+          { key: 'totalMerchants', label: t('colMerchants'), sortable: true, render: (p, s) => `<td>${s.totalMerchants}</td>` },
+          { key: 'totalImprenta', label: t('colImprenta'), sortable: true, render: (p, s) => `<td>${s.totalImprenta}</td>` },
+          { key: 'totalConstitucion', label: t('colConstitucion'), sortable: true, render: (p, s) => `<td>${s.totalConstitucion}</td>` }
         );
       }
       if (showDevCards) {
         cols.push(
-          { key: 'totalKnights', label: '⚔️ Caballeros', sortable: true, render: (p, s) => `<td>${s.totalKnights}</td>` },
-          { key: 'totalMonopolies', label: '💰 Monopolios', sortable: true, render: (p, s) => `<td>${s.totalMonopolies}</td>` },
-          { key: 'totalInventions', label: '📜 Invención', sortable: true, render: (p, s) => `<td>${s.totalInventions}</td>` },
-          { key: 'totalRoadCards', label: '🛣️ Carreteras', sortable: true, title: 'Cartas de Carreteras / Construcción de carreteras', render: (p, s) => `<td>${s.totalRoadCards || 0}</td>` },
-          { key: 'totalVpDev', label: '🏛️ Puntos Dev', sortable: true, render: (p, s) => `<td>${s.totalVpDev}</td>` },
-          { key: 'totalDev', label: 'Dev. Totales', sortable: true, render: (p, s) => `<td>${s.totalDev}</td>` }
+          { key: 'totalKnights', label: t('colKnights'), sortable: true, render: (p, s) => `<td>${s.totalKnights}</td>` },
+          { key: 'totalMonopolies', label: t('colMonopolies'), sortable: true, render: (p, s) => `<td>${s.totalMonopolies}</td>` },
+          { key: 'totalInventions', label: t('colInventions'), sortable: true, render: (p, s) => `<td>${s.totalInventions}</td>` },
+          { key: 'totalRoadCards', label: t('colRoadCards'), sortable: true, render: (p, s) => `<td>${s.totalRoadCards || 0}</td>` },
+          { key: 'totalVpDev', label: t('colVpDev'), sortable: true, render: (p, s) => `<td>${s.totalVpDev}</td>` },
+          { key: 'totalDev', label: t('colDevTotal'), sortable: true, render: (p, s) => `<td>${s.totalDev}</td>` }
         );
       }
       if (showLongestRoad) {
-        cols.push({ key: 'longestRoads', label: '🛣️', sortable: true, title: 'Gran Ruta comercial', render: (p, s) => `<td>${s.longestRoads}</td>` });
+        cols.push({ key: 'longestRoads', label: '🛣️', sortable: true, title: t('colLongestRoad'), render: (p, s) => `<td>${s.longestRoads}</td>` });
       }
       if (showDevCards) {
-        cols.push({ key: 'largestArmies', label: '⚔️', sortable: true, title: 'Gran Ejército', render: (p, s) => `<td>${s.largestArmies}</td>` });
+        cols.push({ key: 'largestArmies', label: '⚔️', sortable: true, title: t('colLargestArmy'), render: (p, s) => `<td>${s.largestArmies}</td>` });
       }
       if (showPortCaptain) {
-        cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: 'Capitán de Puerto', render: (p, s) => `<td>${s.portCaptains}</td>` });
+        cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: t('colPortCaptain'), render: (p, s) => `<td>${s.portCaptains}</td>` });
       }
       if (showBotaVieja) {
-        cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: 'Veces que terminó con la Bota Vieja (Pescadores de Catán)', render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
+        cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: t('colBoot'), render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
       }
       return cols;
     }
 
     function renderStatsAggView() {
       const el = document.getElementById('sub-stats');
-      if (appState.players.length === 0) { el.innerHTML = '<div class="empty-state">Añade jugadores y registra partidas para ver estadísticas.</div>'; return; }
+      if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}</div>`; return; }
 
       const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
       const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
@@ -8682,33 +9820,33 @@
 
       const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
       const hasUngrouped = allGames.some(g => !g.groupId);
-      const groupOptionsHtml = `<option value="">Todos los grupos</option>`
+      const groupOptionsHtml = `<option value="">${escapeHtml(t('allGroups'))}</option>`
         + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${filters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
-        + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>(Sin grupo)</option>` : '');
-      const expOptionsHtml = `<option value="">Todas las expansiones</option>`
-        + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(exp)}</option>`).join('');
+        + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>${escapeHtml(t('noGroupOpt'))}</option>` : '');
+      const expOptionsHtml = `<option value="">${escapeHtml(t('allExpansions'))}</option>`
+        + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(tExpansion(exp))}</option>`).join('');
 
       const filterBarHtml = allGames.length > 0 ? `
         <div class="stats-filter-bar" id="statsFilterBar">
           <div class="stats-filter-field">
-            <label for="statsFilterGroup">Grupo</label>
+            <label for="statsFilterGroup">${escapeHtml(t('filterGroup'))}</label>
             <select id="statsFilterGroup">${groupOptionsHtml}</select>
           </div>
           <div class="stats-filter-field">
-            <label for="statsFilterExp">Expansión</label>
+            <label for="statsFilterExp">${escapeHtml(t('filterExpansion'))}</label>
             <select id="statsFilterExp">${expOptionsHtml}</select>
           </div>
           <div class="stats-filter-field">
-            <label for="statsFilterFrom">Desde</label>
+            <label for="statsFilterFrom">${escapeHtml(t('filterFrom'))}</label>
             <input type="date" id="statsFilterFrom" value="${escapeHtml(filters.dateFrom)}">
           </div>
           <div class="stats-filter-field">
-            <label for="statsFilterTo">Hasta</label>
+            <label for="statsFilterTo">${escapeHtml(t('filterTo'))}</label>
             <input type="date" id="statsFilterTo" value="${escapeHtml(filters.dateTo)}">
           </div>
           <div class="stats-filter-meta">
-            <span class="stats-filter-count" id="statsFilterCount">Mostrando <b>${filteredGames.length}</b> de ${allGames.length} ${allGames.length === 1 ? 'partida' : 'partidas'}</span>
-            ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">✕ Limpiar</button>` : ''}
+            <span class="stats-filter-count" id="statsFilterCount">${t('showingGames', { shown: filteredGames.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+            ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
           </div>
         </div>` : '';
 
@@ -8742,11 +9880,11 @@
         const isActive = appState.statsSortKey === key;
         const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
         const activeClass = isActive ? ' class="sort-th-active"' : '';
-        return `<th data-sort-key="${key}" title="${title || 'Haz clic para ordenar'}"${activeClass}>${label}${arrow}</th>`;
+        return `<th data-sort-key="${key}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}>${label}${arrow}</th>`;
       };
 
       if (allGames.length > 0 && filteredGames.length === 0) {
-        el.innerHTML = `${filterBarHtml}<div class="empty-state">No hay partidas que coincidan con los filtros seleccionados.</div>`;
+        el.innerHTML = `${filterBarHtml}<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`;
       } else {
         const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames);
         const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
@@ -8888,7 +10026,7 @@
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (hadController) {
-            showToast('✨ Nueva versión lista — recarga para ver los cambios.', 'ok', 5000);
+            showToast(t('toastSwUpdated'), 'ok', 5000);
           }
           hadController = true;
         });
@@ -8916,7 +10054,46 @@
       window.addEventListener('appinstalled', () => {
         deferredInstallPrompt = null;
         if (installBtn) installBtn.style.display = 'none';
-        showToast('📲 App instalada correctamente en tu dispositivo.', 'ok', 3500);
+        showToast(t('toastPwaInstalled'), 'ok', 3500);
+      });
+    }
+
+    function refreshAllLanguageUI() {
+      applyStaticTranslations();
+      renderExpansionSeg();
+      renderFamilySeg();
+      renderPlayerCountSeg();
+      renderFishermenSeg();
+      renderPortPlacementSeg();
+      renderCkModule();
+      renderVariantsModule();
+      renderRecentMaps();
+      updateEditToolbarUI();
+      if (appState.currentBoard) {
+        renderCurrentBoard();
+        renderBoardStats(appState.currentBoard);
+        renderLegend(appState.currentBoard);
+      } else {
+        updateSidebarSummaries();
+      }
+      const activeSubBtn = typeof document !== 'undefined'
+        ? document.querySelector('#statsSubnav button.active')
+        : null;
+      if (activeSubBtn && activeSubBtn.dataset.sub) {
+        switchStatsSub(activeSubBtn.dataset.sub);
+      }
+    }
+
+    function initLanguageSwitcher() {
+      if (typeof document === 'undefined') return;
+      document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.lang;
+          if (!next || next === appState.lang) return;
+          setLang(next);
+          saveKey('catan_lang', next, { silent: true });
+          refreshAllLanguageUI();
+        });
       });
     }
 
@@ -8925,6 +10102,10 @@
     // ============================================================
     (async function init() {
       try {
+        const savedLang = await loadKey('catan_lang', null);
+        setLang(savedLang || detectInitialLang());
+        applyStaticTranslations();
+        initLanguageSwitcher();
         initPwaSupport();
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }

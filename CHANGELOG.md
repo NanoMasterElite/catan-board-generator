@@ -2,6 +2,16 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-09] - Soporte Multiidioma (ES / EN) y Auto-versionado de Caché PWA (V6 / v58)
+- **Internacionalización completa ES / EN con 0 dependencias (`src/i18n/i18n.js`, `src/state/appState.js`, `Generador CATAN V6.html`, `src/main.js`):**
+  - Nuevo selector `ES | EN` en la cabecera con detección automática del idioma del navegador y persistencia local (`catan_lang` en IndexedDB + `localStorage`).
+  - Traducidos en vivo sin regenerar el tablero: toda la interfaz estática (`data-i18n*`), los 43 escenarios oficiales de 6.ª edición (nombres, notas de reglas y pilas boca abajo), Los 10 Ayudantes de Catán, el renderizado SVG (terrenos, pirata, pistas de misión, tooltips y `aria-label`), el editor manual, el generador, la leyenda, la hoja imprimible, jugadores, grupos, registro de partidas, historial, estadísticas/gráficas y respaldos JSON.
+  - **Compatibilidad 100 % intacta:** las semillas `v58` siguen siendo bit-a-bit deterministas en ambos idiomas y `game.expansion` conserva sus claves internas canónicas (traduciéndose únicamente al mostrar).
+- **Actualización automática de PWA en móvil (`scripts/build.js`, `sw.js`):**
+  - `scripts/build.js` ahora genera automáticamente un hash SHA-256 del bundle + HTML y actualiza `CACHE_NAME = 'catan-pwa-v6-58-<hash>'` en `sw.js` (y lo valida en `--check`), garantizando que cada publicación en GitHub Pages dispare la actualización en segundo plano del Service Worker y purgue cachés anteriores.
+- **Pruebas automatizadas (`tests/edit.test.js`, `tests/browser.e2e.js`, `tests/columns.test.js`):**
+  - Verificadas las 43 traducciones de plantillas, el render SVG en inglés, el determinismo idéntico `es` vs `en`, el hash automático en `sw.js` y el cambio `ES ↔ EN` en vivo en Chrome real (escritorio y móvil 390 px, 0 desbordamiento y 0 errores).
+
 ## [2026-12-05] - Etapa 1: PWA Instalable Offline, Fuentes Locales, IndexedDB y GitHub Pages (V6 / v58)
 - **App Web Progresiva (PWA) lista para GitHub Pages (`index.html`, `manifest.json`, `sw.js`, `icons/`, `.nojekyll`):**
   - Creados iconos propios vectoriales y rasterizados (`icons/icon.svg`, `icon-maskable.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`), `manifest.json` (`display: standalone`, rutas relativas `./`) y metadatos iOS/Android.

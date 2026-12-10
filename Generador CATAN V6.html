@@ -1904,9 +1904,43 @@
       text-align: center;
     }
 
-    /* Botón de instalación PWA en cabecera */
-    .btn-install-pwa {
+    /* Botón de instalación PWA y selector de idioma en cabecera */
+    .header-actions {
       margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .lang-switcher {
+      display: inline-flex;
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-switcher button {
+      background: transparent;
+      border: none;
+      color: #C7DCE1;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: .15s;
+    }
+    .lang-switcher button:hover {
+      color: #fff;
+    }
+    .lang-switcher button.active {
+      background: var(--brass-light);
+      color: #2A1B05;
+    }
+    .btn-install-pwa {
       background: linear-gradient(180deg, var(--brass-light), var(--brass));
       color: #2A1B05;
       border: 1px solid #F3D992;
@@ -2111,55 +2145,61 @@
         <path d="M42 23 L25 26 L23 23 L25 20 Z" fill="#7C97A0" opacity=".7" />
       </svg>
       <div>
-        <h1>Generador de Mapas de Catán</h1>
-        <p>5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.
+        <h1 data-i18n="appTitle">Generador de Mapas de Catán</h1>
+        <p data-i18n="appSubtitle">5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.
         </p>
       </div>
-      <button type="button" class="btn-install-pwa" id="btnInstallPwa" style="display:none" title="Instalar como aplicación offline en este dispositivo">📲 Instalar App</button>
+      <div class="header-actions">
+        <div class="lang-switcher" id="langSwitcher" role="group" aria-label="Idioma / Language">
+          <button type="button" data-lang="es" class="active" aria-pressed="true">ES</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" class="btn-install-pwa" id="btnInstallPwa" style="display:none" data-i18n="btnInstallPwa" data-i18n-title="btnInstallPwaTitle" title="Instalar como aplicación offline en este dispositivo">📲 Instalar App</button>
+      </div>
     </header>
 
     <div class="tabbar" id="topTabs" role="tablist" aria-label="Vistas principales">
-      <button type="button" role="tab" aria-selected="true" aria-controls="view-mapgen" data-tab="mapgen" class="active">🗺️ Generador & Mapa Interactivo</button>
-      <button type="button" role="tab" aria-selected="false" aria-controls="view-stats" data-tab="stats">👥 Jugadores y Partidas</button>
+      <button type="button" role="tab" aria-selected="true" aria-controls="view-mapgen" data-tab="mapgen" class="active" data-i18n="tabMapgen">🗺️ Generador & Mapa Interactivo</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="view-stats" data-tab="stats" data-i18n="tabStats">👥 Jugadores y Partidas</button>
     </div>
 
     <!-- ================= VISTA: GENERADOR DE MAPAS ================= -->
     <div id="view-mapgen" role="tabpanel">
       <div class="layout">
         <aside class="panel">
-          <div class="section-title">1. Expansión / Modo</div>
+          <div class="section-title" data-i18n="secExpansion">1. Expansión / Modo</div>
           <div class="expansion-seg" id="expansionSeg"></div>
 
-          <div class="section-title" id="scenarioTitle">2. Escenario / Variante</div>
+          <div class="section-title" id="scenarioTitle" data-i18n="secScenario">2. Escenario / Variante</div>
           <div class="family-grid" id="familySeg"></div>
 
-          <div class="section-title">3. Jugadores</div>
+          <div class="section-title" data-i18n="secPlayers">3. Jugadores</div>
           <div class="seg" id="playerCountSeg"></div>
           <div class="scenario-note" id="scenarioNote" style="display:none"></div>
 
           <details id="modulesDetails" class="sidebar-details" open>
             <summary class="section-title details-summary details-summary--spaced">
-              <span>🎛️ Módulos y Puertos</span>
+              <span data-i18n="secModules">🎛️ Módulos y Puertos</span>
               <span class="summary-right"><span class="summary-meta" id="modulesSummaryMeta"></span><span>▾</span></span>
             </summary>
 
             <div id="ckModuleContainer" class="module-block">
-              <div class="section-title section-subtitle">⚔️ Módulo Ciudades y Caballeros</div>
+              <div class="section-title section-subtitle" data-i18n="secCk">⚔️ Módulo Ciudades y Caballeros</div>
               <div class="toggle-row">
-                <label class="txt" for="optCitiesAndKnights">Combinar con Ciudades y Caballeros
-                  <span class="hint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
+                <label class="txt" for="optCitiesAndKnights"><span data-i18n="optCkLabel">Combinar con Ciudades y Caballeros</span>
+                  <span class="hint" data-i18n="optCkHint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
                 </label>
                 <label class="switch"><input type="checkbox" id="optCitiesAndKnights"><span class="slider"></span></label>
               </div>
             </div>
 
             <div id="fishermenModuleContainer">
-              <div class="section-title section-subtitle">🐟 Módulo Pescadores de Catán</div>
+              <div class="section-title section-subtitle" data-i18n="secFishermen">🐟 Módulo Pescadores de Catán</div>
               <div class="fishermen-seg" id="fishermenSeg"></div>
             </div>
 
             <div id="portPlacementContainer" class="module-block">
-              <div class="section-title section-subtitle">⚓ Ubicación de Puertos</div>
+              <div class="section-title section-subtitle" data-i18n="secPorts">⚓ Ubicación de Puertos</div>
               <div class="seg" id="portPlacementSeg"></div>
               <div class="hint port-hint" id="portPlacementHint"></div>
             </div>
@@ -2167,115 +2207,115 @@
 
           <details id="variantsModuleContainer" class="sidebar-details">
             <summary class="section-title details-summary">
-              <span>🧩 Variantes M&amp;B y Mini-expansiones</span>
+              <span data-i18n="secVariants">🧩 Variantes M&amp;B y Mini-expansiones</span>
               <span class="summary-right"><span class="summary-meta" id="variantsSummaryMeta"></span><span>▾</span></span>
             </summary>
 
             <div class="toggle-row" id="rowOptEntreAmigos">
-              <label class="txt" for="optEntreAmigos">🤝 Entre Amigos (Frenemies)
-                <span class="hint">+1 PV a la meta · fichas de favor por acciones amistosas (0–2 PV / ventajas)</span>
+              <label class="txt" for="optEntreAmigos"><span data-i18n="optEntreAmigos">🤝 Entre Amigos (Frenemies)</span>
+                <span class="hint" data-i18n="optEntreAmigosHint">+1 PV a la meta · fichas de favor por acciones amistosas (0–2 PV / ventajas)</span>
               </label>
               <label class="switch"><input type="checkbox" id="optEntreAmigos"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row" id="rowOptHarbormaster">
-              <label class="txt" for="optHarbormaster">⚓ Capitán de Puerto (Harbors)
-                <span class="hint">+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos</span>
+              <label class="txt" for="optHarbormaster"><span data-i18n="optHarbormaster">⚓ Capitán de Puerto (Harbors)</span>
+                <span class="hint" data-i18n="optHarbormasterHint">+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos</span>
               </label>
               <label class="switch"><input type="checkbox" id="optHarbormaster"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row" id="rowOptFriendlyRobber">
-              <label class="txt" for="optFriendlyRobber">🤝 Ladrón Amigable
-                <span class="hint">No puede moverse junto a jugadores con 2 PV o menos</span>
+              <label class="txt" for="optFriendlyRobber"><span data-i18n="optFriendlyRobber">🤝 Ladrón Amigable</span>
+                <span class="hint" data-i18n="optFriendlyRobberHint">No puede moverse junto a jugadores con 2 PV o menos</span>
               </label>
               <label class="switch"><input type="checkbox" id="optFriendlyRobber"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row" id="rowOptEventCards">
-              <label class="txt" for="optEventCards">🃏 Cartas de Evento (M&amp;B)
-                <span class="hint">Mazo de 37 cartas reemplaza a los dados (5 cartas bajo Año Nuevo)</span>
+              <label class="txt" for="optEventCards"><span data-i18n="optEventCards">🃏 Cartas de Evento (M&amp;B)</span>
+                <span class="hint" data-i18n="optEventCardsHint">Mazo de 37 cartas reemplaza a los dados (5 cartas bajo Año Nuevo)</span>
               </label>
               <label class="switch"><input type="checkbox" id="optEventCards"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row" id="rowOptCatanForTwo">
-              <label class="txt" for="optCatanForTwo">👥 Catán para Dos (M&amp;B)
-                <span class="hint">2 jugadores + 2 neutrales + 20 fichas de comercio (solo tableros 3–4j)</span>
+              <label class="txt" for="optCatanForTwo"><span data-i18n="optCatanForTwo">👥 Catán para Dos (M&amp;B)</span>
+                <span class="hint" data-i18n="optCatanForTwoHint">2 jugadores + 2 neutrales + 20 fichas de comercio (solo tableros 3–4j)</span>
               </label>
               <label class="switch"><input type="checkbox" id="optCatanForTwo"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row" id="rowOptHelpersOfCatan">
-              <label class="txt" for="optHelpersOfCatan">🧑‍🤝‍🧑 Los Ayudantes de Catán
-                <span class="hint">10 cartas reversibles A/B (A1–A6 inicial + 4 expositor) con guía rápida</span>
+              <label class="txt" for="optHelpersOfCatan"><span data-i18n="optHelpers">🧑‍🤝‍🧑 Los Ayudantes de Catán</span>
+                <span class="hint" data-i18n="optHelpersHint">10 cartas reversibles A/B (A1–A6 inicial + 4 expositor) con guía rápida</span>
               </label>
               <label class="switch"><input type="checkbox" id="optHelpersOfCatan"><span class="slider"></span></label>
             </div>
           </details>
 
-          <div class="section-title">Restricciones</div>
+          <div class="section-title" data-i18n="secRestrictions">Restricciones</div>
           <div class="seg mb-8" id="presetSeg">
-            <button data-preset="official" title="Solo evita 6 y 8 adyacentes (reglas base)">Oficial</button>
-            <button data-preset="balanced" class="active" title="Sin recursos iguales juntos, sin 6/8 ni 2/12 adyacentes y balanceo de pips">Equilibrado</button>
-            <button data-preset="chaotic" title="Sin restricciones de adyacencia ni balanceo (azar total)">Caótico</button>
+            <button data-preset="official" data-i18n="presetOfficial" data-i18n-title="presetOfficialTitle" title="Solo evita 6 y 8 adyacentes (reglas base)">Oficial</button>
+            <button data-preset="balanced" class="active" data-i18n="presetBalanced" data-i18n-title="presetBalancedTitle" title="Sin recursos iguales juntos, sin 6/8 ni 2/12 adyacentes y balanceo de pips">Equilibrado</button>
+            <button data-preset="chaotic" data-i18n="presetChaotic" data-i18n-title="presetChaoticTitle" title="Sin restricciones de adyacencia ni balanceo (azar total)">Caótico</button>
           </div>
 
           <details id="restrictionsDetails" class="sidebar-details--tight">
             <summary class="section-title details-summary details-summary--compact">
-              <span>⚙️ Restricciones avanzadas</span>
+              <span data-i18n="secAdvRestrictions">⚙️ Restricciones avanzadas</span>
               <span class="summary-right"><span class="summary-meta" id="restrictionsSummaryMeta">Equilibrado</span><span>▾</span></span>
             </summary>
 
             <div class="toggle-row">
-              <label class="txt" for="optNoSameAdjacent">Sin recursos iguales adyacentes
-                <span class="hint">Ningún hexágono toca a otro del mismo tipo</span>
+              <label class="txt" for="optNoSameAdjacent"><span data-i18n="optNoSameAdj">Sin recursos iguales adyacentes</span>
+                <span class="hint" data-i18n="optNoSameAdjHint">Ningún hexágono toca a otro del mismo tipo</span>
               </label>
               <label class="switch"><input type="checkbox" id="optNoSameAdjacent" checked><span
                   class="slider"></span></label>
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optNoRedAdjacent">Sin 6 y 8 adyacentes
-                <span class="hint">Evita concentrar las fichas de mayor probabilidad</span>
+              <label class="txt" for="optNoRedAdjacent"><span data-i18n="optNoRedAdj">Sin 6 y 8 adyacentes</span>
+                <span class="hint" data-i18n="optNoRedAdjHint">Evita concentrar las fichas de mayor probabilidad</span>
               </label>
               <label class="switch"><input type="checkbox" id="optNoRedAdjacent" checked><span
                   class="slider"></span></label>
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optNoSameNumber">Sin números iguales adyacentes
-                <span class="hint">Regla adicional, más estricta que la anterior</span>
+              <label class="txt" for="optNoSameNumber"><span data-i18n="optNoSameNum">Sin números iguales adyacentes</span>
+                <span class="hint" data-i18n="optNoSameNumHint">Regla adicional, más estricta que la anterior</span>
               </label>
               <label class="switch"><input type="checkbox" id="optNoSameNumber"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optNoSameResourceNumber">Sin números iguales en el mismo recurso
-                <span class="hint">Evita que dos hexágonos del mismo tipo compartan número</span>
+              <label class="txt" for="optNoSameResourceNumber"><span data-i18n="optNoSameResNum">Sin números iguales en el mismo recurso</span>
+                <span class="hint" data-i18n="optNoSameResNumHint">Evita que dos hexágonos del mismo tipo compartan número</span>
               </label>
               <label class="switch"><input type="checkbox" id="optNoSameResourceNumber"><span
                   class="slider"></span></label>
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optNoTwoTwelveAdjacent">Evitar 2 y 12 adyacentes
-                <span class="hint">Impide que un hexágono con 2 y uno con 12 compartan lado</span>
+              <label class="txt" for="optNoTwoTwelveAdjacent"><span data-i18n="optNoTwoTwelve">Evitar 2 y 12 adyacentes</span>
+                <span class="hint" data-i18n="optNoTwoTwelveHint">Impide que un hexágono con 2 y uno con 12 compartan lado</span>
               </label>
               <label class="switch"><input type="checkbox" id="optNoTwoTwelveAdjacent" checked><span
                   class="slider"></span></label>
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optPipBalance">Distribución equilibrada (pips)
-                <span class="hint">Reparte los puntos de intersección de forma justa</span>
+              <label class="txt" for="optPipBalance"><span data-i18n="optPipBalance">Distribución equilibrada (pips)</span>
+                <span class="hint" data-i18n="optPipBalanceHint">Reparte los puntos de intersección de forma justa</span>
               </label>
               <label class="switch"><input type="checkbox" id="optPipBalance" checked><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optRandomPorts">Mezclar tipos de puertos (2:1 / 3:1)
-                <span class="hint">Aleatoriza qué recurso ofrece cada puerto (aplica tanto en ubicación oficial como aleatoria)</span>
+              <label class="txt" for="optRandomPorts"><span data-i18n="optRandomPorts">Mezclar tipos de puertos (2:1 / 3:1)</span>
+                <span class="hint" data-i18n="optRandomPortsHint">Aleatoriza qué recurso ofrece cada puerto (aplica tanto en ubicación oficial como aleatoria)</span>
               </label>
               <label class="switch"><input type="checkbox" id="optRandomPorts" checked><span
                   class="slider"></span></label>
@@ -2283,37 +2323,37 @@
           </details>
 
           <div class="section-title section-title-row">
-            <span>Semilla de Mapa (Seed)</span>
-            <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
+            <span data-i18n="secSeed">Semilla de Mapa (Seed)</span>
+            <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" data-i18n="editedTag" data-i18n-title="editedTagTitle" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
             <input type="text" id="seedInput" placeholder="CATAN-58-XXXX:base:3r" aria-label="Semilla de mapa">
-            <button type="button" id="btnCopySeed" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
-            <button type="button" id="btnCopyLink" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
-            <button type="button" id="btnApplySeed" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
+            <button type="button" id="btnCopySeed" data-i18n-title="btnCopySeedTitle" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
+            <button type="button" id="btnCopyLink" data-i18n-title="btnCopyLinkTitle" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
+            <button type="button" id="btnApplySeed" data-i18n="btnApplySeed" data-i18n-title="btnApplySeedTitle" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
           </div>
 
           <details class="recent-maps-details" id="recentMapsDetails">
             <summary>
-              <span>🕘 Mapas recientes</span>
+              <span data-i18n="recentMapsTitle">🕘 Mapas recientes</span>
               <span class="summary-right"><span class="summary-meta" id="recentMapsCount">0</span><span>▾</span></span>
             </summary>
             <div class="recent-list" id="recentMapsList"></div>
             <div class="recent-footer">
-              <button type="button" class="recent-clear" id="btnClearRecentMaps" style="display:none">Limpiar historial</button>
+              <button type="button" class="recent-clear" id="btnClearRecentMaps" style="display:none" data-i18n="btnClearRecent">Limpiar historial</button>
             </div>
           </details>
 
-          <button class="btn btn-primary" id="btnGenerate">🎲 Generar nuevo mapa</button>
+          <button class="btn btn-primary" id="btnGenerate" data-i18n="btnGenerate">🎲 Generar nuevo mapa</button>
           <div class="export-btn-row">
-            <button type="button" class="btn btn-secondary" id="btnDownload" title="Descargar imagen PNG en alta resolución (1600×1200)">⤓ PNG</button>
-            <button type="button" class="btn btn-secondary" id="btnDownloadSvg" title="Descargar mapa vectorial limpio en formato SVG">⤓ SVG</button>
-            <button type="button" class="btn btn-secondary" id="btnPrintBoard" title="Imprimir hoja de mesa o guardar como PDF">🖨️ Imprimir</button>
+            <button type="button" class="btn btn-secondary" id="btnDownload" data-i18n="btnDownloadPng" data-i18n-title="btnDownloadPngTitle" title="Descargar imagen PNG en alta resolución (1600×1200)">⤓ PNG</button>
+            <button type="button" class="btn btn-secondary" id="btnDownloadSvg" data-i18n="btnDownloadSvg" data-i18n-title="btnDownloadSvgTitle" title="Descargar mapa vectorial limpio en formato SVG">⤓ SVG</button>
+            <button type="button" class="btn btn-secondary" id="btnPrintBoard" data-i18n="btnPrintBoard" data-i18n-title="btnPrintBoardTitle" title="Imprimir hoja de mesa o guardar como PDF">🖨️ Imprimir</button>
           </div>
-          <button class="btn btn-secondary mt-6" id="btnRegisterFromSeed"
+          <button class="btn btn-secondary mt-6" id="btnRegisterFromSeed" data-i18n="btnRegisterFromSeed" data-i18n-title="btnRegisterFromSeedTitle"
             title="Registrar partida usando este escenario y semilla">📝 Registrar partida con este mapa</button>
 
-          <div class="stats" id="statsBox">Generando…</div>
+          <div class="stats" id="statsBox" data-i18n="generating">Generando…</div>
         </aside>
 
         <div class="board-col">
@@ -2321,18 +2361,15 @@
           <div class="board-wrap" id="boardWrap">
             <div class="board-toolbar">
               <div class="toolbar-group">
-                <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
-                <button type="button" class="tb-btn" id="btnZoomIn" title="Acercar (Atajo: +)">🔍+</button>
-                <button type="button" class="tb-btn" id="btnZoomOut" title="Alejar (Atajo: -)">🔍-</button>
-                <button type="button" class="tb-btn" id="btnResetView" title="Restablecer vista (Atajo: 0)">⟲ Ajustar</button>
+                <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" data-i18n="tbNew" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
+                <button type="button" class="tb-btn" id="btnZoomIn" title="Acercar (+)">🔍+</button>
+                <button type="button" class="tb-btn" id="btnZoomOut" title="Alejar (-)">🔍-</button>
+                <button type="button" class="tb-btn" id="btnResetView" data-i18n="tbReset" title="Restablecer vista (0)">⟲ Ajustar</button>
               </div>
               <div class="toolbar-group">
-                <button type="button" class="tb-btn" id="btnToggleHeatmap" title="Mostrar mapa de calor de probabilidad (Atajo: H)">🔥 Mapa de
-                  Calor</button>
-                <button type="button" class="tb-btn" id="btnTogglePips" title="Mostrar probabilidad en vértices (Atajo: P)">🎯 Pips
-                  Intersecciones</button>
-                <button type="button" class="tb-btn" id="btnToggleEdit" title="Activar/desactivar edición manual (Atajo: E · Esc para salir)">✏️ Modo
-                  Edición</button>
+                <button type="button" class="tb-btn" id="btnToggleHeatmap" data-i18n="tbHeatmap" title="Mapa de calor (H)">🔥 Mapa de Calor</button>
+                <button type="button" class="tb-btn" id="btnTogglePips" data-i18n="tbPips" title="Pips en intersecciones (P)">🎯 Pips Intersecciones</button>
+                <button type="button" class="tb-btn" id="btnToggleEdit" data-i18n="tbEdit" title="Modo edición (E · Esc)">✏️ Modo Edición</button>
                 <button type="button" class="tb-btn" id="btnUndoEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
                 <button type="button" class="tb-btn" id="btnRedoEdit" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
               </div>
@@ -2341,7 +2378,7 @@
             <div class="board-error-banner" id="boardErrorBanner" role="alert"></div>
             <div class="swap-banner" id="swapBanner" role="status">
               <span id="swapBannerText"></span>
-              <button type="button" id="btnCancelSwap">Cancelar (Esc)</button>
+              <button type="button" id="btnCancelSwap" data-i18n="btnCancelSwap">Cancelar (Esc)</button>
             </div>
 
             <div class="svg-viewport" id="svgViewport"></div>
@@ -2351,15 +2388,15 @@
 
             <!-- Modal contextual para editar hexágonos -->
             <div class="edit-modal" id="editModal" role="dialog" aria-labelledby="editModalTitle" tabindex="-1">
-              <h3><span id="editModalTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" title="Cerrar (Esc)">✕</button></h3>
-              <div class="modal-sublabel">CAMBIAR TERRENO</div>
+              <h3><span id="editModalTitle" data-i18n="editModalDefaultTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" title="Cerrar (Esc)">✕</button></h3>
+              <div class="modal-sublabel" data-i18n="editModalTerrain">CAMBIAR TERRENO</div>
               <div class="edit-grid" id="terrainEditGrid"></div>
               <button type="button" class="edit-toggle-all" id="btnToggleAllTerrains"></button>
-              <div class="modal-sublabel">CAMBIAR NÚMERO</div>
+              <div class="modal-sublabel" data-i18n="editModalNumber">CAMBIAR NÚMERO</div>
               <div class="edit-grid" id="numberEditGrid"></div>
               <div class="edit-actions">
-                <button type="button" class="btn-modal-robber" id="btnMoveRobber">🥷 Mover Ladrón</button>
-                <button type="button" class="btn-modal-swap" id="btnStartSwap">🔀 Intercambiar</button>
+                <button type="button" class="btn-modal-robber" id="btnMoveRobber" data-i18n="btnMoveRobber">🥷 Mover Ladrón</button>
+                <button type="button" class="btn-modal-swap" id="btnStartSwap" data-i18n="btnStartSwap">🔀 Intercambiar</button>
               </div>
             </div>
           </div>
@@ -2369,7 +2406,7 @@
         </div>
       </div>
 
-      <footer>
+      <footer data-i18n-html="footerHtml">
         Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>
         Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>
         43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>
@@ -2380,12 +2417,12 @@
     <!-- ================= VISTA: JUGADORES Y PARTIDAS ================= -->
     <div id="view-stats" role="tabpanel" style="display:none">
       <div class="subnav" id="statsSubnav" role="tablist" aria-label="Secciones de jugadores y partidas">
-        <button type="button" role="tab" aria-selected="true" aria-controls="sub-players" data-sub="players" class="active">Jugadores</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="sub-groups" data-sub="groups">Grupos</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="sub-newgame" data-sub="newgame">Registrar Partida</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="sub-history" data-sub="history">Historial</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="sub-stats" data-sub="stats">Estadísticas</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="sub-backup" data-sub="backup">💾 Respaldo</button>
+        <button type="button" role="tab" aria-selected="true" aria-controls="sub-players" data-sub="players" class="active" data-i18n="subPlayers">Jugadores</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-groups" data-sub="groups" data-i18n="subGroups">Grupos</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-newgame" data-sub="newgame" data-i18n="subNewGame">Registrar Partida</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-history" data-sub="history" data-i18n="subHistory">Historial</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-stats" data-sub="stats" data-i18n="subStats">Estadísticas</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="sub-backup" data-sub="backup" data-i18n="subBackup">💾 Respaldo</button>
       </div>
       <div id="sub-players" class="sub-view"></div>
       <div id="sub-groups" class="sub-view" style="display:none"></div>

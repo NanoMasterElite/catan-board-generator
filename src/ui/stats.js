@@ -7,6 +7,7 @@ import { BOARD_TEMPLATES } from '../templates/index.js';
 import { getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { uid, wireConfirmDelete, showInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, gamesSinceBackup, renderBackupView } from '../storage/persistence.js';
 import { restoreBoardSnapshot } from './mapgen.js';
+import { t, getLang, tColor, tExpansion, tTemplateLabel } from '../i18n/i18n.js';
 
 export function renderPlayersView() {
   const el = document.getElementById('sub-players');
@@ -15,18 +16,18 @@ export function renderPlayersView() {
 
   const editBanner = editPlayer ? `
     <div class="edit-banner">
-      <span class="edit-banner-title">✏️ Editando jugador</span>
-      <button type="button" id="btnCancelEditPlayer" class="edit-banner-cancel">✕ Cancelar</button>
+      <span class="edit-banner-title">${escapeHtml(t('editingPlayer'))}</span>
+      <button type="button" id="btnCancelEditPlayer" class="edit-banner-cancel">${escapeHtml(t('btnCancel'))}</button>
     </div>` : '';
 
   el.innerHTML = `
 <div class="panel panel-narrow">
   ${editBanner}
-  <div class="section-title">${editPlayer ? 'Editar jugador' : 'Añadir jugador'}</div>
-  <div class="form-row"><input type="text" id="newPlayerName" placeholder="Nombre del jugador" maxlength="40"></div>
-  <div class="section-title section-title-compact">Color habitual (opcional · sugerido al registrar partidas)</div>
+  <div class="section-title">${escapeHtml(editPlayer ? t('editPlayerTitle') : t('addPlayerTitle'))}</div>
+  <div class="form-row"><input type="text" id="newPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
+  <div class="section-title section-title-compact">${escapeHtml(t('habitualColorLabel'))}</div>
   <div class="color-picker mb-14" id="colorPicker"></div>
-  <button class="btn btn-primary" id="btnAddPlayer">${editPlayer ? '💾 Guardar cambios' : '+ Añadir jugador'}</button>
+  <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
 </div>
 <div class="list-cards" id="playersList"></div>`;
 
@@ -35,7 +36,7 @@ export function renderPlayersView() {
 
   let selectedColor = editPlayer ? sanitizeColor(editPlayer.color) : PLAYER_COLORS[0];
   const colorPicker = document.getElementById('colorPicker');
-  colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${c.name}" style="background:${c.hex}"></span>`).join('');
+  colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`).join('');
 
   colorPicker.querySelectorAll('.color-dot').forEach(dot => {
     dot.addEventListener('click', () => {
@@ -69,14 +70,14 @@ export function renderPlayersView() {
   });
 
   const listEl = document.getElementById('playersList');
-  if (appState.players.length === 0) { listEl.innerHTML = '<div class="empty-state">Todavía no has añadido jugadores.</div>'; return; }
+  if (appState.players.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noPlayersYet'))}</div>`; return; }
   listEl.innerHTML = appState.players.map(p => `
 <div class="list-card">
   <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
   <span class="list-card-name flex-1">${escapeHtml(p.name)}</span>
   <div class="inline-actions">
-    <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="Editar jugador">✏️</button>
-    <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="Eliminar">✕</button>
+    <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
+    <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
   </div>
 </div>`).join('');
 
@@ -104,12 +105,12 @@ export function renderGroupsView() {
 
   const editBanner = editGroup ? `
     <div class="edit-banner">
-      <span class="edit-banner-title">✏️ Editando grupo</span>
-      <button type="button" id="btnCancelEditGroup" class="edit-banner-cancel">✕ Cancelar</button>
+      <span class="edit-banner-title">${escapeHtml(t('editingGroup'))}</span>
+      <button type="button" id="btnCancelEditGroup" class="edit-banner-cancel">${escapeHtml(t('btnCancel'))}</button>
     </div>` : '';
 
   const memberOptions = appState.players.length === 0
-    ? '<div class="empty-state">Añade jugadores primero.</div>'
+    ? `<div class="empty-state">${escapeHtml(t('addPlayersFirst'))}</div>`
     : appState.players.map(p => {
       const checked = editGroup ? editGroup.playerIds.includes(p.id) : false;
       return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`;
@@ -118,11 +119,11 @@ export function renderGroupsView() {
   el.innerHTML = `
 <div class="panel panel-narrow">
   ${editBanner}
-  <div class="section-title">${editGroup ? 'Editar grupo' : 'Crear grupo'}</div>
-  <input type="text" id="newGroupName" class="mb-12" placeholder="Nombre del grupo (ej. Noches de juego)" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
-  <div class="section-title section-title-compact">Miembros</div>
+  <div class="section-title">${escapeHtml(editGroup ? t('editGroupTitle') : t('createGroupTitle'))}</div>
+  <input type="text" id="newGroupName" class="mb-12" placeholder="${escapeHtml(t('groupNamePlaceholder'))}" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
+  <div class="section-title section-title-compact">${escapeHtml(t('membersLabel'))}</div>
   <div id="groupMembersPicker" class="checkbox-list">${memberOptions}</div>
-  <button class="btn btn-primary mt-10" id="btnAddGroup">${editGroup ? '💾 Guardar cambios' : '+ Crear grupo'}</button>
+  <button class="btn btn-primary mt-10" id="btnAddGroup">${escapeHtml(editGroup ? t('btnSaveChanges') : t('btnCreateGroup'))}</button>
   <div class="inline-message" id="groupFormMsg"></div>
 </div>
 <div class="list-cards" id="groupsList"></div>`;
@@ -137,7 +138,7 @@ export function renderGroupsView() {
   document.getElementById('btnAddGroup').addEventListener('click', async () => {
     const name = document.getElementById('newGroupName').value.trim();
     const checked = [...document.querySelectorAll('#groupMembersPicker input:checked')].map(cb => cb.value);
-    if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', 'Ponle un nombre al grupo y selecciona al menos un jugador.'); return; }
+    if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', t('groupValidationMsg')); return; }
     if (appState.editingGroupId) {
       const idx = appState.groups.findIndex(g => g.id === appState.editingGroupId);
       if (idx !== -1) {
@@ -153,14 +154,14 @@ export function renderGroupsView() {
   });
 
   const listEl = document.getElementById('groupsList');
-  if (appState.groups.length === 0) { listEl.innerHTML = '<div class="empty-state">Todavía no has creado grupos.</div>'; return; }
+  if (appState.groups.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noGroupsYet'))}</div>`; return; }
   listEl.innerHTML = appState.groups.map(g => {
-    const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : '(eliminado)'; }).join(', ');
+    const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : t('deletedPlayer'); }).join(', ');
     return `<div class="list-card">
   <div class="flex-1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
   <div class="inline-actions">
-    <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="Editar grupo">✏️</button>
-    <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="Eliminar">✕</button>
+    <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="${escapeHtml(t('editGroupTitle'))}">✏️</button>
+    <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
   </div>
 </div>`;
   }).join('');
@@ -190,12 +191,12 @@ export function startEditGame(id) {
 export function renderNewGameView() {
   let recalcPoints = () => {};
   const el = document.getElementById('sub-newgame');
-  if (appState.players.length === 0) { el.innerHTML = '<div class="empty-state">Añade al menos un jugador antes de registrar una partida.</div>'; return; }
+  if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}</div>`; return; }
 
   const editGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
   if (appState.editingGameId && !editGame) appState.editingGameId = null;
 
-  const boardOptions = Object.values(BOARD_TEMPLATES).map(t => `<option value="${t.id}">${t.label}</option>`).join('');
+  const boardOptions = Object.values(BOARD_TEMPLATES).map(tpl => `<option value="${tpl.id}">${escapeHtml(tTemplateLabel(tpl))}</option>`).join('');
   function getAvailableExpansions(boardId) {
     if (!boardId) {
       return [
@@ -255,7 +256,7 @@ export function renderNewGameView() {
     if (!expSelect) return;
     const available = getAvailableExpansions(boardId);
     const currentVal = preferredValue !== undefined ? preferredValue : expSelect.value;
-    expSelect.innerHTML = available.map(e => `<option value="${e}">${e}</option>`).join('');
+    expSelect.innerHTML = available.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
     if (available.includes(currentVal)) {
       expSelect.value = currentVal;
     } else {
@@ -265,56 +266,56 @@ export function renderNewGameView() {
 
   const initialBoardId = editGame?.boardId || '';
   const initialAvailableExp = getAvailableExpansions(initialBoardId);
-  const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${e}</option>`).join('');
+  const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
   const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
 
   const editBanner = editGame ? `
     <div class="edit-banner edit-banner--game">
-      <span class="edit-banner-title">✏️ Editando partida registrada (${escapeHtml(editGame.date || 'Sin fecha')})</span>
-      <button type="button" id="btnCancelEdit" class="edit-banner-cancel">✕ Cancelar edición</button>
+      <span class="edit-banner-title">${escapeHtml(t('editingGameBanner', { date: editGame.date || t('noDate') }))}</span>
+      <button type="button" id="btnCancelEdit" class="edit-banner-cancel">${escapeHtml(t('btnCancelEdit'))}</button>
     </div>` : '';
 
   el.innerHTML = `
 <div class="panel panel-wide">
   ${editBanner}
-  <div class="section-title">Datos de la partida</div>
+  <div class="section-title">${escapeHtml(t('gameDataTitle'))}</div>
   <div class="form-grid-2">
-    <div><label>Fecha</label><input type="date" id="ngDate"></div>
-    <div><label>Tablero usado</label><select id="ngBoard"><option value="">(sin especificar)</option>${boardOptions}</select></div>
+    <div><label>${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
+    <div><label>${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
   </div>
   <div class="form-grid-2 mt-12">
-    <div><label>Escenario / Reglas Jugadas</label><select id="ngExpansion">${expansionOptions}</select></div>
-    <div><label>Semilla de Mapa / Seed (opcional)</label><input type="text" id="ngSeed" placeholder="Ej. CATAN-58-XXXX"></div>
+    <div><label>${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
+    <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-58-XXXX"></div>
   </div>
   <div class="form-grid-2 mt-12">
-    <div><label>Grupo (opcional)</label><select id="ngGroup"><option value="">— Elegir jugadores manualmente —</option>${groupOptions}</select></div>
+    <div><label>${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
     <div>
       <label class="label-row">
-        <span>🎯 Meta de Puntos de Victoria</span>
+        <span>${escapeHtml(t('targetVpLabel'))}</span>
         <span id="targetVpBadge" class="vp-inline-badge"></span>
       </label>
       <input type="number" id="ngTargetVp" min="5" max="30" value="10">
     </div>
   </div>
 
-  <div class="section-title mt-16">Jugadores en esta partida</div>
+  <div class="section-title mt-16">${escapeHtml(t('playersInGameTitle'))}</div>
   <div id="ngPlayerPicker" class="checkbox-list"></div>
 
-  <div class="section-title mt-16" id="ngRulesTitle">Reglas, Variantes y Mini-expansiones</div>
+  <div class="section-title mt-16" id="ngRulesTitle">${escapeHtml(t('rulesVariantsTitle'))}</div>
   <div class="checkbox-list rules-grid-2" id="ngRulesList">
-    <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">⚓ Capitán de Puerto (+1 PV a la meta, vale 2 PV)</label>
-    <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">🤝 Miniexpansión Entre amigos (+1 PV)</label>
-    <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">🐟 Pescadores de Catán (incluye Bota Vieja)</label>
-    <label class="checkbox-row" id="ngOptFriendlyRobberRow"><input type="checkbox" id="ngOptFriendlyRobber">🤝 Ladrón Amigable (M&amp;B)</label>
-    <label class="checkbox-row" id="ngOptEventCardsRow"><input type="checkbox" id="ngOptEventCards">🃏 Cartas de Evento (M&amp;B)</label>
-    <label class="checkbox-row" id="ngOptCatanForTwoRow"><input type="checkbox" id="ngOptCatanForTwo">👥 Catán para Dos (M&amp;B)</label>
-    <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">🧑‍🤝‍🧑 Los Ayudantes de Catán</label>
+    <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">${escapeHtml(t('ngOptPortCaptain'))}</label>
+    <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">${escapeHtml(t('ngOptEntreAmigos'))}</label>
+    <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">${escapeHtml(t('ngOptBotaVieja'))}</label>
+    <label class="checkbox-row" id="ngOptFriendlyRobberRow"><input type="checkbox" id="ngOptFriendlyRobber">${escapeHtml(t('ngOptFriendlyRobber'))}</label>
+    <label class="checkbox-row" id="ngOptEventCardsRow"><input type="checkbox" id="ngOptEventCards">${escapeHtml(t('ngOptEventCards'))}</label>
+    <label class="checkbox-row" id="ngOptCatanForTwoRow"><input type="checkbox" id="ngOptCatanForTwo">${escapeHtml(t('ngOptCatanForTwo'))}</label>
+    <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">${escapeHtml(t('ngOptHelpers'))}</label>
   </div>
 
-  <div class="section-title mt-16">Estadísticas por jugador</div>
+  <div class="section-title mt-16">${escapeHtml(t('statsByPlayerTitle'))}</div>
   <div id="ngStatsTable"></div>
   <div class="form-actions">
-    <button class="btn btn-primary btn-save-game" id="btnSaveGame">${editGame ? '💾 Actualizar partida' : '💾 Guardar partida'}</button>
+    <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
   </div>
   <div class="inline-message" id="newGameMsg"></div>
 </div>`;
@@ -352,12 +353,15 @@ export function renderNewGameView() {
     }
     if (badge) {
       const isCyC = exp && exp.includes('Ciudades');
+      const isEn = getLang() === 'en';
       const extras = [];
-      if (isCyC) extras.push('CyC +2');
-      if (useEA) extras.push('Entre amigos +1');
-      if (usePC) extras.push('Capitán +1');
-      if (useBV) extras.push('Pescadores');
-      badge.textContent = extras.length ? `Oficial (${defVp} PV · ${extras.join(', ')})` : `Oficial (${defVp} PV)`;
+      if (isCyC) extras.push(isEn ? 'C&K +2' : 'CyC +2');
+      if (useEA) extras.push(isEn ? 'Frenemies +1' : 'Entre amigos +1');
+      if (usePC) extras.push(isEn ? 'Harbormaster +1' : 'Capitán +1');
+      if (useBV) extras.push(t('summaryFishermen'));
+      badge.textContent = extras.length
+        ? t('officialVpBadgeExtras', { vp: defVp, extras: extras.join(', ') })
+        : t('officialVpBadge', { vp: defVp });
     }
     recalcPoints();
   }
@@ -427,7 +431,7 @@ export function renderNewGameView() {
   function renderStatsTable() {
     const ids = getSelectedIds();
     const tableEl = document.getElementById('ngStatsTable');
-    if (ids.length === 0) { tableEl.innerHTML = '<div class="empty-state">Selecciona los jugadores de la partida.</div>'; return; }
+    if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
     const exp = document.getElementById('ngExpansion').value;
     const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes');
@@ -475,12 +479,12 @@ export function renderNewGameView() {
     const usedPreselectedColors = new Set();
 
     const COLUMNS = [
-      { key: 'player', label: 'Jugador', type: 'readonly',
-        renderTh: () => `<th>Jugador</th>`,
+      { key: 'player', label: t('colPlayer'), type: 'readonly',
+        renderTh: () => `<th>${escapeHtml(t('colPlayer'))}</th>`,
         renderTd: (p, id, eData) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>`
       },
-      { key: 'pieceColor', label: '🎨 Color', type: 'readonly', title: 'Color de fichas usado en esta partida (prellenado con el color habitual si está libre)',
-        renderTh: (col) => `<th title="${col.title}">${col.label}</th>`,
+      { key: 'pieceColor', label: t('colColor'), type: 'readonly', title: t('habitualColorLabel'),
+        renderTh: (col) => `<th title="${escapeHtml(col.title)}">${col.label}</th>`,
         renderTd: (p, id, eData) => {
           let chosen = '';
           if (eData) {
@@ -495,44 +499,44 @@ export function renderNewGameView() {
           const chosenMeta = getPieceColorMeta(chosen);
           const dotClass = chosenMeta ? 'color-dot piece-color-dot' : 'color-dot piece-color-dot piece-color-dot--empty';
           const dotStyle = chosenMeta ? ` style="background:${chosenMeta.hex}"` : '';
-          const optsHtml = `<option value="">— Sin color —</option>` + CATAN_PIECE_COLORS.map(c =>
-            `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${c.name}</option>`
+          const optsHtml = `<option value="">${escapeHtml(t('noColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
+            `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${escapeHtml(tColor(c))}</option>`
           ).join('');
-          return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="Color de fichas de ${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
+          return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
         }
       },
-      { key: 'settlements', label: 'Poblados', type: 'number', def: defaultSettlements, min: 0, title: 'Poblados restantes en mesa al finalizar (los poblados totales construidos se calculan automáticamente)' },
-      { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? '⚓ Asent. Portuarios' : (isCyC ? 'Ciudades (sin metrópoli)' : 'Ciudades'), type: 'number', def: defaultCities, min: 0, max: 4, title: (typeof isEP !== 'undefined' && isEP) ? 'Asentamientos portuarios en mesa (2 PV c/u, máx. 4)' : (isCyC ? 'Ciudades normales SIN metrópoli (2 PV c/u; máx. 4 sumando metrópolis)' : 'Ciudades construidas (máx. 4)') },
-      { key: 'missionVp', label: '🧭 PV Misiones', type: 'number', def: 0, min: 0, max: 9, title: 'Puntos ganados en las pistas de misión (Guaridas Piratas, Peces, Especias)', when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
-      { key: 'missionBonuses', label: '🏅 Bonos Misión', type: 'number', def: 0, min: 0, max: 3, title: 'Losetas de bono +1 PV (Azote de Piratas, Mejor Pescador, Mayor Mercader de Especias)', when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
-      { key: 'metropolis', label: '🏛️ Metrópolis', type: 'number', def: 0, min: 0, max: 3, title: 'Metrópolis (4 VP c/u: 2 ciudad + 2 metrópoli)', when: () => isCyC },
-      { key: 'campeador', label: '🛡️ Campeador', type: 'number', def: 0, min: 0, title: 'Puntos de Campeador de Catán (1 VP c/u)', when: () => isCyC,
+      { key: 'settlements', label: t('colSettlements'), type: 'number', def: defaultSettlements, min: 0 },
+      { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? t('colHarborSett') : (isCyC ? t('colCitiesNoMet') : t('colCities')), type: 'number', def: defaultCities, min: 0, max: 4 },
+      { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: 9, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
+      { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: 3, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
+      { key: 'metropolis', label: t('colMetropolis'), type: 'number', def: 0, min: 0, max: 3, when: () => isCyC },
+      { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC,
         valueGetter: (eData) => {
           if (!eData || eData.campeador === undefined || eData.campeador === null) return 0;
           return typeof eData.campeador === 'number' ? eData.campeador : (eData.campeador ? 1 : 0);
         }
       },
-      { key: 'foreignIslands', label: '🏝️ Islas Foráneas', type: 'number', def: 0, min: 0, title: `Islas foráneas alcanzadas (${(typeof foreignIslandVp !== 'undefined' ? foreignIslandVp : 2)} PV c/u)`, when: () => isNav && !isOceania && (typeof foreignIslandVp === 'undefined' || foreignIslandVp > 0), inputClass: 'ng-foreign-islands' },
-      { key: 'entreAmigos', label: '🤝 Entre amigos', type: 'number', def: 0, min: 0, title: 'Fichas de Miniexpansión Entre amigos (1 VP c/u)', className: 'col-entreamigos', when: () => useEA, inputClass: 'ng-entreamigos' },
-      { key: 'botaVieja', label: '👢 Bota', type: 'checkbox', def: false, title: 'Bota Vieja: Quien la posee necesita +1 PV por encima de la meta para ganar', className: 'col-botavieja', when: () => useBV, tdStyle: 'text-align:center;', inputClass: 'ng-botavieja' },
-      { key: 'merchant', label: '💼 Comerciante', type: 'checkbox', def: false, title: 'Comerciante / Mercader (1 VP)', when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-merchant' },
-      { key: 'imprenta', label: '📜 Imprenta', type: 'checkbox', def: false, title: 'Carta de progreso: Imprenta (Ciencia, 1 VP)', when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-imprenta' },
-      { key: 'constitucion', label: '📜 Constitución', type: 'checkbox', def: false, title: 'Carta de progreso: Constitución (Política, 1 VP)', when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-constitucion' },
-      { key: 'knights', label: '⚔️ Caballeros', type: 'number', def: 0, min: 0, max: maxKnights, title: 'Caballeros jugados (con 3 o más y la mayoría se obtiene Gran Ejército: 2 VP)', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-knights', inputStyle: 'text-align:center;' },
-      { key: 'monopolies', label: '💰 Monopolios', type: 'number', def: 0, min: 0, max: maxMonopolies, title: 'Monopolios jugados (máx ' + maxMonopolies + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-      { key: 'inventions', label: '📜 Invención', type: 'number', def: 0, min: 0, max: maxInventions, title: 'Invenciones/Progresos (máx ' + maxInventions + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-      { key: 'roadCards', label: '🛣️ Carreteras', type: 'number', def: 0, min: 0, max: maxRoads, title: 'Carreteras / Construcción de carreteras (máx ' + maxRoads + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
-      { key: 'vpDev', label: '🏛️ Puntos Dev', type: 'number', def: 0, min: 0, max: maxVpDev, title: 'Puntos de victoria en cartas (máx ' + maxVpDev + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-vpdev', inputStyle: 'text-align:center;' },
-      { key: 'devCards', label: 'Dev. Totales', type: 'number', def: 0, min: 0, max: maxDevCards, title: 'Cartas totales compradas/usadas (máx ' + maxDevCards + ')', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-devcards', inputStyle: 'text-align:center;font-weight:600;' },
-      { key: 'longestRoad', label: '🛣️ Gran Ruta', type: 'checkbox', def: false, title: 'Gran Ruta comercial (2 VP)', when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
-      { key: 'largestArmy', label: '⚔️ Gran Ejército', type: 'checkbox', def: false, title: 'Gran Ejército de Caballería (2 VP - automático al tener más caballeros, mín. 3)', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
-      { key: 'portCaptain', label: '⚓ Capitán', type: 'checkbox', def: false, title: 'Capitán de Puerto (2 VP)', className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
-      { key: 'points', label: 'Puntos Totales', type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
-      { key: 'goalPct', label: '% Meta', type: 'readonly', title: 'Porcentaje de puntos alcanzados respecto a la meta de victoria',
-        renderTh: (col) => `<th title="${col.title}" class="cell-center">${col.label}</th>`,
+      { key: 'foreignIslands', label: t('colForeignIslands'), type: 'number', def: 0, min: 0, when: () => isNav && !isOceania && (typeof foreignIslandVp === 'undefined' || foreignIslandVp > 0), inputClass: 'ng-foreign-islands' },
+      { key: 'entreAmigos', label: t('colEntreAmigos'), type: 'number', def: 0, min: 0, className: 'col-entreamigos', when: () => useEA, inputClass: 'ng-entreamigos' },
+      { key: 'botaVieja', label: t('colBoot'), type: 'checkbox', def: false, className: 'col-botavieja', when: () => useBV, tdStyle: 'text-align:center;', inputClass: 'ng-botavieja' },
+      { key: 'merchant', label: t('colMerchants'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-merchant' },
+      { key: 'imprenta', label: t('colImprenta'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-imprenta' },
+      { key: 'constitucion', label: t('colConstitucion'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-constitucion' },
+      { key: 'knights', label: t('colKnights'), type: 'number', def: 0, min: 0, max: maxKnights, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-knights', inputStyle: 'text-align:center;' },
+      { key: 'monopolies', label: t('colMonopolies'), type: 'number', def: 0, min: 0, max: maxMonopolies, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
+      { key: 'inventions', label: t('colInventions'), type: 'number', def: 0, min: 0, max: maxInventions, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
+      { key: 'roadCards', label: t('colRoadCards'), type: 'number', def: 0, min: 0, max: maxRoads, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
+      { key: 'vpDev', label: t('colVpDev'), type: 'number', def: 0, min: 0, max: maxVpDev, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-vpdev', inputStyle: 'text-align:center;' },
+      { key: 'devCards', label: t('colDevTotal'), type: 'number', def: 0, min: 0, max: maxDevCards, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-devcards', inputStyle: 'text-align:center;font-weight:600;' },
+      { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
+      { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
+      { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
+      { key: 'points', label: t('colPoints'), type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
+      { key: 'goalPct', label: t('colGoalPctShort'), type: 'readonly',
+        renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
         renderTd: () => `<td class="cell-center-bold ng-goal-pct">0%</td>`
       },
-      { key: 'winner', label: '🏆 Ganador', type: 'checkbox', def: false, tdStyle: 'text-align:center' }
+      { key: 'winner', label: t('colWinner'), type: 'checkbox', def: false, tdStyle: 'text-align:center' }
     ];
 
     const activeColumns = COLUMNS.filter(c => !c.when || c.when());
@@ -798,8 +802,8 @@ export function renderNewGameView() {
         const myVal = chosenByRow[idx];
         const takenByOthers = new Set(chosenByRow.filter((v, i) => i !== idx && v));
         const available = CATAN_PIECE_COLORS.filter(c => c.id === myVal || !takenByOthers.has(c.id));
-        sel.innerHTML = `<option value="">— Sin color —</option>` + available.map(c =>
-          `<option value="${c.id}" ${c.id === myVal ? 'selected' : ''}>${c.name}</option>`
+        sel.innerHTML = `<option value="">${escapeHtml(t('noColorOpt'))}</option>` + available.map(c =>
+          `<option value="${c.id}" ${c.id === myVal ? 'selected' : ''}>${escapeHtml(tColor(c))}</option>`
         ).join('');
         sel.value = myVal;
         const dot = sel.parentElement?.querySelector('.piece-color-dot');
@@ -828,7 +832,7 @@ export function renderNewGameView() {
 
   document.getElementById('btnSaveGame').addEventListener('click', async () => {
     const ids = getSelectedIds();
-    if (ids.length === 0) { showInlineMessage('newGameMsg', 'Selecciona al menos un jugador.'); return; }
+    if (ids.length === 0) { showInlineMessage('newGameMsg', t('selectAtLeastOne')); return; }
     const entries = ids.map(id => {
       const row = document.querySelector(`[data-player-row="${CSS.escape(String(id))}"]`);
       const num = sel => {
@@ -875,7 +879,7 @@ export function renderNewGameView() {
       if (!entry.pieceColor) continue;
       if (seenColors.has(entry.pieceColor)) {
         const meta = getPieceColorMeta(entry.pieceColor);
-        showInlineMessage('newGameMsg', `Dos jugadores no pueden usar el mismo color de fichas (${meta ? meta.name : entry.pieceColor}) en la misma partida.`);
+        showInlineMessage('newGameMsg', t('dupColorMsg', { color: meta ? tColor(meta) : entry.pieceColor }));
         return;
       }
       seenColors.add(entry.pieceColor);
@@ -966,35 +970,39 @@ export function renderNewGameView() {
     // Recordatorio de respaldo cada 5 partidas nuevas sin exportar.
     const unsaved = gamesSinceBackup();
     if (isNewGame && unsaved >= 5 && unsaved % 5 === 0) {
-      showToast(`💾 Llevas ${unsaved} partidas sin respaldar. Exporta un respaldo en la pestaña 💾 Respaldo.`, 'warn', 9000);
+      showToast(t('toastBackupReminder', { n: unsaved }), 'warn', 9000);
     }
   });
 }
 
 export function renderHistoryView() {
   const el = document.getElementById('sub-history');
-  if (appState.games.length === 0) { el.innerHTML = '<div class="empty-state">Todavía no hay partidas registradas.</div>'; return; }
+  if (appState.games.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}</div>`; return; }
+  const isEn = getLang() === 'en';
+  const vpUnit = isEn ? 'VP' : 'PV';
   const sorted = [...appState.games].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  el.innerHTML = sorted.map(g => `
+  el.innerHTML = sorted.map(g => {
+    const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel;
+    return `
 <div class="game-card">
   <div class="game-card-head">
     <div class="inline-badges">
-      <b>${escapeHtml(g.date || 'Sin fecha')}</b>
-      ${g.expansion ? ` <span class="badge good">${escapeHtml(g.expansion)}</span>` : ''}
-      ${g.boardLabel ? ` <span class="badge mid">${escapeHtml(g.boardLabel)}</span>` : ''}
-      ${g.entreAmigos ? ` <span class="badge badge-green">🤝 Entre amigos</span>` : ''}
-      ${g.botaVieja ? ` <span class="badge badge-fish">🐟 Pescadores</span>` : ''}
-      ${g.friendlyRobber ? ` <span class="badge badge-green">🤝 Ladrón Amigable</span>` : ''}
-      ${g.eventCards ? ` <span class="badge badge-purple">🃏 Eventos</span>` : ''}
-      ${g.catanForTwo ? ` <span class="badge badge-amber">👥 Para Dos</span>` : ''}
-      ${g.helpersOfCatan ? ` <span class="badge badge-teal">🧑‍🤝‍🧑 Ayudantes</span>` : ''}
-      <span class="badge badge-blue" title="Meta de victoria">🎯 ${g.targetVp || 10} PV</span>
-      ${g.seed ? ` <span class="badge badge-seed" title="Semilla de mapa">🎲 ${escapeHtml(g.seed)}</span>` : ''}
+      <b>${escapeHtml(g.date || t('noDate'))}</b>
+      ${g.expansion ? ` <span class="badge good">${escapeHtml(tExpansion(g.expansion))}</span>` : ''}
+      ${boardDisp ? ` <span class="badge mid">${escapeHtml(boardDisp)}</span>` : ''}
+      ${g.entreAmigos ? ` <span class="badge badge-green">${escapeHtml(t('histFrenemies'))}</span>` : ''}
+      ${g.botaVieja ? ` <span class="badge badge-fish">${escapeHtml(t('histFishermen'))}</span>` : ''}
+      ${g.friendlyRobber ? ` <span class="badge badge-green">${escapeHtml(t('histFriendlyRobber'))}</span>` : ''}
+      ${g.eventCards ? ` <span class="badge badge-purple">${escapeHtml(t('histEvents'))}</span>` : ''}
+      ${g.catanForTwo ? ` <span class="badge badge-amber">${escapeHtml(t('histForTwo'))}</span>` : ''}
+      ${g.helpersOfCatan ? ` <span class="badge badge-teal">${escapeHtml(t('histHelpers'))}</span>` : ''}
+      <span class="badge badge-blue">🎯 ${g.targetVp || 10} ${vpUnit}</span>
+      ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
     </div>
     <div class="inline-actions">
-      ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${g.boardSnapshot ? 'Ver el mapa exacto de esta partida' : 'Regenerar el mapa desde la semilla (aproximado)'}">🗺️</button>` : ''}
-      <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="Editar partida">✏️</button>
-      <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="Eliminar">✕</button>
+      ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
+      <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
+      <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
     </div>
   </div>
   <div class="game-card-body">
@@ -1008,26 +1016,29 @@ export function renderHistoryView() {
     const ciu = e.cities || 0;
     const met = e.metropolis || 0;
     const built = isCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
-    let details = `${pts} PV <span class="stat-sub-pct" title="Meta de victoria: ${personalTarget} PV ${e.botaVieja ? '(con Bota Vieja +1)' : ''} (${pct}%)">(${pct}%)</span> · ${pob} <span class="stat-sub-built" title="${pob} en mesa (${built} construidos en total)">(${built})</span> pob · ${ciu} ${isEP ? 'asent. port.' : 'ciu'}`;
-    if (e.missionVp) details += ` · 🧭 ${e.missionVp} PV mis.`;
-    if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses} bono${e.missionBonuses === 1 ? '' : 's'}`;
+    const settShort = isEn ? 'sett' : 'pob';
+    const cityShort = isEP ? (isEn ? 'harbor sett.' : 'asent. port.') : (isEn ? 'cit' : 'ciu');
+    let details = `${pts} ${vpUnit} <span class="stat-sub-pct">(${pct}%)</span> · ${pob} <span class="stat-sub-built">(${built})</span> ${settShort} · ${ciu} ${cityShort}`;
+    if (e.missionVp) details += ` · 🧭 ${e.missionVp} ${vpUnit}`;
+    if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses}`;
     if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
-    if (e.campeador) details += ` · 🛡️ ${typeof e.campeador === 'number' ? e.campeador : 1} camp.`;
-    if (e.botaVieja) details += ` · 👢 Bota Vieja`;
-    if (e.entreAmigos) details += ` · 🤝 ${e.entreAmigos} amigos`;
-    if (e.foreignIslands) details += ` · 🏝️ ${e.foreignIslands} islas for.`;
-    if (e.merchant) details += ` · 💼 Comerciante`;
-    if (e.imprenta) details += ` · 📜 Imprenta`;
-    if (e.constitucion) details += ` · 📜 Constitución`;
+    if (e.campeador) details += ` · 🛡️ ${typeof e.campeador === 'number' ? e.campeador : 1}`;
+    if (e.botaVieja) details += ` · ${t('colBoot')}`;
+    if (e.entreAmigos) details += ` · 🤝 ${e.entreAmigos}`;
+    if (e.foreignIslands) details += ` · 🏝️ ${e.foreignIslands}`;
+    if (e.merchant) details += ` · ${t('colMerchants')}`;
+    if (e.imprenta) details += ` · ${t('colImprenta')}`;
+    if (e.constitucion) details += ` · ${t('colConstitucion')}`;
     if (e.devCards || e.knights || e.monopolies || e.inventions || e.roadCards || e.vpDev) {
-      details += ` · ⚔️${e.knights || 0} 💰${e.monopolies || 0} 📜${e.inventions || 0} 🛣️${e.roadCards || 0} 🏛️${e.vpDev || 0} (${e.devCards || 0} dev. tot.)`;
+      details += ` · ⚔️${e.knights || 0} 💰${e.monopolies || 0} 📜${e.inventions || 0} 🛣️${e.roadCards || 0} 🏛️${e.vpDev || 0} (${e.devCards || 0} dev)`;
     }
     if (e.longestRoad) details += ` · 🛣️`;
     if (e.largestArmy) details += ` · ⚔️`;
     if (e.portCaptain) details += ` · ⚓`;
     const pcMeta = getPieceColorMeta(e.pieceColor);
+    const pcName = pcMeta ? tColor(pcMeta) : '';
     const colorPill = pcMeta
-      ? `<span class="history-color-pill" title="Jugó con fichas ${pcMeta.name}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${pcMeta.name}</span>`
+      ? `<span class="history-color-pill" title="${escapeHtml(t('histPlayedColor', { color: pcName }))}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${escapeHtml(pcName)}</span>`
       : '';
     return `<div class="game-entry ${e.winner ? 'is-winner' : ''}">
         <span>${e.winner ? '🏆 ' : ''}${escapeHtml(e.name)}${colorPill}</span>
@@ -1035,7 +1046,8 @@ export function renderHistoryView() {
       </div>`;
   }).join('')}
   </div>
-</div>`).join('');
+</div>`;
+  }).join('');
 
   el.querySelectorAll('[data-view-map]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1212,11 +1224,12 @@ export function buildStatsChartsHtml(playerStats, games = []) {
   const avgGoalAll = active.reduce((acc, x) => acc + x.stats.goalPct, 0) / active.length;
   const topLeader = byWins[0];
 
+  const vpUnit = getLang() === 'en' ? 'VP' : 'PV';
   const kpiHtml = `<div class="stats-kpi-strip">
-    <div class="stats-kpi-card"><span class="stats-kpi-label">Partidas</span><b class="stats-kpi-value">${totalGames}</b></div>
-    <div class="stats-kpi-card"><span class="stats-kpi-label">Líder en victorias</span><b class="stats-kpi-value">${escapeHtml(topLeader.player.name)} (${topLeader.stats.wins})</b></div>
-    <div class="stats-kpi-card"><span class="stats-kpi-label">% Meta promedio</span><b class="stats-kpi-value">${avgGoalAll.toFixed(1)}%</b></div>
-    <div class="stats-kpi-card"><span class="stats-kpi-label">Modo favorito</span><b class="stats-kpi-value">${escapeHtml(topExp ? topExp[0] : '—')}</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiGames'))}</span><b class="stats-kpi-value">${totalGames}</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiLeader'))}</span><b class="stats-kpi-value">${escapeHtml(topLeader.player.name)} (${topLeader.stats.wins})</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiAvgGoal'))}</span><b class="stats-kpi-value">${avgGoalAll.toFixed(1)}%</b></div>
+    <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiFavMode'))}</span><b class="stats-kpi-value">${escapeHtml(topExp ? tExpansion(topExp[0]) : '—')}</b></div>
   </div>`;
 
   // 1. Gráfica horizontal: % de victorias
@@ -1262,7 +1275,7 @@ export function buildStatsChartsHtml(playerStats, games = []) {
   const goalChartSvg = buildBarSvg(
     byGoal,
     x => x.stats.goalPct,
-    x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} PV`,
+    x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} ${vpUnit}`,
     maxGoal,
     100
   );
@@ -1327,8 +1340,8 @@ export function buildStatsChartsHtml(playerStats, games = []) {
     ).join('');
 
     trendCardHtml = `<div class="stats-chart-card stats-chart-card--wide">
-      <div class="stats-chart-title">📈 Evolución de % Meta PV (últimas ${chrono.length} partidas)</div>
-      <svg class="stats-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Evolución de porcentaje de meta por partida">${grid}${lines}</svg>
+      <div class="stats-chart-title">${escapeHtml(t('chartTrend', { n: chrono.length }))}</div>
+      <svg class="stats-svg-chart" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${escapeHtml(t('chartTrend', { n: chrono.length }))}">${grid}${lines}</svg>
       <div class="stats-chart-legend">${legendHtml}</div>
     </div>`;
   }
@@ -1337,10 +1350,10 @@ export function buildStatsChartsHtml(playerStats, games = []) {
   const colorStatsData = computeColorStats(games);
   let colorCardsHtml = '';
   if (colorStatsData.colors.length > 0) {
-    const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: c.name, color: c.hex }, stats: c }));
+    const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
     const cRowsUsage = [...colorStatsData.colors]
       .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
-      .map(c => ({ player: { name: c.name, color: c.hex }, stats: c }));
+      .map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
     const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
     const colorWinSvg = buildBarSvg(
       cRowsWin,
@@ -1352,34 +1365,34 @@ export function buildStatsChartsHtml(playerStats, games = []) {
     const colorUsageSvg = buildBarSvg(
       cRowsUsage,
       x => x.stats.gamesPlayed,
-      x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% meta`,
+      x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% ${t('chartMetaWord')}`,
       maxUses,
       null
     );
     const untaggedHint = colorStatsData.untaggedEntries > 0
-      ? ` · ${colorStatsData.untaggedEntries} sin color`
+      ? t('chartUntagged', { n: colorStatsData.untaggedEntries })
       : '';
     const topWinnerColor = colorStatsData.colors[0];
     colorCardsHtml = `
     <div class="stats-chart-card">
-      <div class="stats-chart-title">🎨 Victorias por Color de Ficha</div>
-      <div class="stats-chart-sub">Líder: <b>${escapeHtml(topWinnerColor.name)}</b> (${topWinnerColor.winPct.toFixed(0)}%)${untaggedHint}</div>
+      <div class="stats-chart-title">${escapeHtml(t('chartColorWins'))}</div>
+      <div class="stats-chart-sub">${t('chartColorLeader', { name: escapeHtml(tColor(topWinnerColor)), pct: topWinnerColor.winPct.toFixed(0) })}${escapeHtml(untaggedHint)}</div>
       ${colorWinSvg}
     </div>
     <div class="stats-chart-card">
-      <div class="stats-chart-title">🎨 Uso y Rendimiento por Color</div>
-      <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(c.name)}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
+      <div class="stats-chart-title">${escapeHtml(t('chartColorUsage'))}</div>
+      <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(tColor(c))}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
       ${colorUsageSvg}
     </div>`;
   }
 
   return `${kpiHtml}<div class="stats-charts-grid">
     <div class="stats-chart-card">
-      <div class="stats-chart-title">🏆 Tasa de Victoria</div>
+      <div class="stats-chart-title">${escapeHtml(t('chartWinRate'))}</div>
       ${winChartSvg}
     </div>
     <div class="stats-chart-card">
-      <div class="stats-chart-title">🎯 Rendimiento Promedio (% Meta · PV)</div>
+      <div class="stats-chart-title">${escapeHtml(t('chartAvgGoal'))}</div>
       ${goalChartSvg}
     </div>
     ${colorCardsHtml}
@@ -1472,7 +1485,7 @@ export function buildPlayerColorMatrixHtml(players, games) {
   if (!colors.length || !rows.length) return '';
 
   const headCols = colors.map(c =>
-    `<th class="cell-center" title="Fichas ${escapeHtml(c.name)}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(c.name)}</span></th>`
+    `<th class="cell-center" title="${escapeHtml(tColor(c))}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(tColor(c))}</span></th>`
   ).join('');
 
   const bodyRows = rows.map(({ player, cells }) => {
@@ -1480,16 +1493,16 @@ export function buildPlayerColorMatrixHtml(players, games) {
       const d = cells[c.id];
       if (!d) return `<td class="cell-center matrix-cell-empty">—</td>`;
       const strong = d.wins > 0 && d.winPct >= 50 ? ' matrix-cell-strong' : '';
-      const tip = `${player.name} con ${c.name}: ${d.wins} vict. en ${d.games} part. (${d.winPct.toFixed(0)}%) · ${d.avgPoints.toFixed(1)} PV prom.`;
+      const tip = `${player.name} (${tColor(c)}): ${d.wins}/${d.games} (${d.winPct.toFixed(0)}%) · ${d.avgPoints.toFixed(1)}`;
       return `<td class="cell-center${strong}" title="${escapeHtml(tip)}"><b>${d.wins}/${d.games}</b><span class="matrix-pct">${d.winPct.toFixed(0)}%</span></td>`;
     }).join('');
     return `<tr><td><span class="color-dot" style="background:${sanitizeColor(player.color)}"></span>${escapeHtml(player.name)}</td>${tds}</tr>`;
   }).join('');
 
   return `<div class="stats-chart-card">
-    <div class="stats-chart-title">🧩 Matriz Jugador × Color</div>
-    <div class="stats-chart-sub">Victorias / partidas y % con cada color de ficha</div>
-    <div class="matrix-wrap"><table class="data-table matrix-table"><thead><tr><th>Jugador</th>${headCols}</tr></thead><tbody>${bodyRows}</tbody></table></div>
+    <div class="stats-chart-title">${escapeHtml(t('matrixTitle'))}</div>
+    <div class="stats-chart-sub">${escapeHtml(t('matrixSub'))}</div>
+    <div class="matrix-wrap"><table class="data-table matrix-table"><thead><tr><th>${escapeHtml(t('colPlayer'))}</th>${headCols}</tr></thead><tbody>${bodyRows}</tbody></table></div>
   </div>`;
 }
 
@@ -1511,7 +1524,7 @@ export function buildHeadToHeadHtml(players, games, h2hState) {
 
   let bodyHtml = '';
   if (h.sharedGames === 0) {
-    bodyHtml = `<div class="h2h-empty"><b>${escapeHtml(pA.name)}</b> y <b>${escapeHtml(pB.name)}</b> aún no han coincidido en partidas con los filtros actuales.</div>`;
+    bodyHtml = `<div class="h2h-empty">${t('h2hEmpty', { a: escapeHtml(pA.name), b: escapeHtml(pB.name) })}</div>`;
   } else {
     const colA = sanitizeColor(pA.color);
     const colB = sanitizeColor(pB.color);
@@ -1519,7 +1532,7 @@ export function buildHeadToHeadHtml(players, games, h2hState) {
     const wA = (h.aAhead / total) * 320;
     const wTie = (h.ties / total) * 320;
     const wB = (h.bAhead / total) * 320;
-    const barSvg = `<svg class="h2h-bar-svg" viewBox="0 0 320 18" preserveAspectRatio="none" role="img" aria-label="Balance cara a cara">
+    const barSvg = `<svg class="h2h-bar-svg" viewBox="0 0 320 18" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(t('h2hTitle'))}">
       <rect x="0" y="2" width="320" height="14" rx="7" fill="rgba(42,38,32,0.12)"/>
       ${wA > 0 ? `<rect x="0" y="2" width="${wA.toFixed(1)}" height="14" rx="4" fill="${colA}"/>` : ''}
       ${wTie > 0 ? `<rect x="${wA.toFixed(1)}" y="2" width="${wTie.toFixed(1)}" height="14" fill="#9A8F7A"/>` : ''}
@@ -1529,24 +1542,24 @@ export function buildHeadToHeadHtml(players, games, h2hState) {
     bodyHtml = `
       <div class="h2h-headline">
         <span><span class="color-dot" style="background:${colA}"></span><b>${escapeHtml(pA.name)}</b> (${h.aAhead})</span>
-        <span class="h2h-vs-count">${h.sharedGames} ${h.sharedGames === 1 ? 'duelo' : 'duelos'}${h.ties ? ` · ${h.ties} emp.` : ''}</span>
+        <span class="h2h-vs-count">${h.sharedGames} ${h.sharedGames === 1 ? t('h2hDuelSingular') : t('h2hDuelPlural')}${h.ties ? t('h2hTies', { n: h.ties }) : ''}</span>
         <span>(${h.bAhead}) <b>${escapeHtml(pB.name)}</b><span class="color-dot h2h-dot-right" style="background:${colB}"></span></span>
       </div>
       ${barSvg}
       <div class="h2h-summary-grid">
-        <div class="h2h-stat-box"><span>Victorias directas</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${h.otherWins} otro jugador</small>` : ''}</div>
-        <div class="h2h-stat-box"><span>PV promedio juntos</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
-        <div class="h2h-stat-box"><span>% Meta PV juntos</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
+        <div class="h2h-stat-box"><span>${escapeHtml(t('h2hDirectWins'))}</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${escapeHtml(t('h2hOtherWinner', { n: h.otherWins }))}</small>` : ''}</div>
+        <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgVp'))}</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
+        <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgGoal'))}</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
       </div>`;
   }
 
   return `<div class="stats-chart-card">
-    <div class="stats-chart-title">⚔️ Cara a Cara (Head-to-Head)</div>
-    <div class="stats-chart-sub">Partidas en las que coincidieron ambos jugadores</div>
+    <div class="stats-chart-title">${escapeHtml(t('h2hTitle'))}</div>
+    <div class="stats-chart-sub">${escapeHtml(t('h2hSub'))}</div>
     <div class="h2h-pickers">
-      <select id="h2hSelectA" aria-label="Jugador A">${optsFor(aId, bId)}</select>
+      <select id="h2hSelectA" aria-label="${escapeHtml(t('colPlayer'))} A">${optsFor(aId, bId)}</select>
       <span class="h2h-vs">vs</span>
-      <select id="h2hSelectB" aria-label="Jugador B">${optsFor(bId, aId)}</select>
+      <select id="h2hSelectB" aria-label="${escapeHtml(t('colPlayer'))} B">${optsFor(bId, aId)}</select>
     </div>
     ${bodyHtml}
   </div>`;
@@ -1570,75 +1583,77 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
   const showBotaVieja = !isEpOnly;
 
   const cols = [
-    { key: 'name', label: 'Jugador', sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
-    { key: 'favoriteColor', label: '🎨 Color fav.', sortable: false, title: 'Color de ficha más usado por el jugador (pasa el cursor para ver su color talismán)',
+    { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
+    { key: 'favoriteColor', label: t('colFavColor'), sortable: false,
       render: (p, s) => {
         const fav = s.favoriteColor;
         const best = s.bestColor;
+        const favName = fav ? tColor(fav) : '';
+        const bestName = best ? tColor(best) : '';
         const tip = fav
-          ? `Más usado: ${fav.name} (${fav.games} partidas, ${fav.wins} vict.)${best ? ` · Talismán: ${best.name} (${best.winPct.toFixed(0)}%, ${best.wins}/${best.games})` : ''}`
-          : 'Sin colores registrados aún en partidas';
+          ? `${favName} (${fav.wins}/${fav.games})${best ? ` · ★ ${bestName} (${best.winPct.toFixed(0)}%)` : ''}`
+          : t('statsNoColorsYet');
         return fav
-          ? `<td class="fav-color-cell" title="${escapeHtml(tip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(fav.name)} <span class="stat-sub-pct">(${fav.games})</span></td>`
+          ? `<td class="fav-color-cell" title="${escapeHtml(tip)}"><span class="color-dot" style="background:${fav.hex}"></span>${escapeHtml(favName)} <span class="stat-sub-pct">(${fav.games})</span></td>`
           : `<td class="fav-color-cell" title="${escapeHtml(tip)}">—</td>`;
       }
     },
-    { key: 'gamesPlayed', label: 'Partidas', sortable: true, render: (p, s) => `<td>${s.gamesPlayed}</td>` },
-    { key: 'wins', label: 'Victorias', sortable: true, render: (p, s) => `<td>${s.wins}</td>` },
-    { key: 'winPct', label: '% Vict.', sortable: true, render: (p, s) => `<td>${s.winPct.toFixed(0)}%</td>` },
-    { key: 'goalPct', label: '% Meta PV', sortable: true, title: 'Porcentaje promedio de puntos alcanzados respecto a la meta de victoria de cada partida', render: (p, s) => `<td><b>${s.goalPct.toFixed(1)}%</b></td>` },
-    { key: 'avgPoints', label: 'Puntos prom.', sortable: true, render: (p, s) => `<td>${s.avgPoints.toFixed(1)}</td>` },
-    { key: 'totalCities', label: isEpOnly ? '⚓ Asent. Port.' : 'Ciudades', sortable: true, render: (p, s) => `<td>${s.totalCities}</td>` },
-    { key: 'totalSettlements', label: 'Poblados', sortable: true, title: 'Poblados finales en mesa (Total de poblados fundados a lo largo de las partidas)',
-      render: (p, s) => `<td>${s.totalSettlements} <span class="stat-sub-built" title="${s.totalSettlements} en mesa (${s.totalSettlementsBuilt} construidos en total)">(${s.totalSettlementsBuilt})</span></td>`
+    { key: 'gamesPlayed', label: t('colGames'), sortable: true, render: (p, s) => `<td>${s.gamesPlayed}</td>` },
+    { key: 'wins', label: t('colWins'), sortable: true, render: (p, s) => `<td>${s.wins}</td>` },
+    { key: 'winPct', label: t('colWinPct'), sortable: true, render: (p, s) => `<td>${s.winPct.toFixed(0)}%</td>` },
+    { key: 'goalPct', label: t('colGoalPct'), sortable: true, render: (p, s) => `<td><b>${s.goalPct.toFixed(1)}%</b></td>` },
+    { key: 'avgPoints', label: t('colAvgPts'), sortable: true, render: (p, s) => `<td>${s.avgPoints.toFixed(1)}</td>` },
+    { key: 'totalCities', label: isEpOnly ? t('colHarborSett') : t('colCities'), sortable: true, render: (p, s) => `<td>${s.totalCities}</td>` },
+    { key: 'totalSettlements', label: t('colSettlements'), sortable: true,
+      render: (p, s) => `<td>${s.totalSettlements} <span class="stat-sub-built">(${s.totalSettlementsBuilt})</span></td>`
     }
   ];
 
   if (showCyC) {
     cols.push(
-      { key: 'totalMetropolis', label: '🏛️ Metróp.', sortable: true, title: 'Metrópolis', render: (p, s) => `<td>${s.totalMetropolis}</td>` },
-      { key: 'totalCampeador', label: '🛡️ Camp.', sortable: true, title: 'Campeador de Catán', render: (p, s) => `<td>${s.totalCampeador}</td>` }
+      { key: 'totalMetropolis', label: t('colMetropolis'), sortable: true, render: (p, s) => `<td>${s.totalMetropolis}</td>` },
+      { key: 'totalCampeador', label: t('colCampeador'), sortable: true, render: (p, s) => `<td>${s.totalCampeador}</td>` }
     );
   }
-  cols.push({ key: 'totalEntreAmigos', label: '🤝 E. Amigos', sortable: true, title: 'Fichas de Miniexpansión Entre amigos', render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+  cols.push({ key: 'totalEntreAmigos', label: t('colEntreAmigos'), sortable: true, render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
   if (showNav) {
-    cols.push({ key: 'totalForeignIslands', label: '🏝️ Islas For.', sortable: true, title: 'Islas Foráneas', render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
+    cols.push({ key: 'totalForeignIslands', label: t('colForeignIslands'), sortable: true, render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
   }
   if (showCyC) {
     cols.push(
-      { key: 'totalMerchants', label: '💼 Com.', sortable: true, title: 'Comerciante', render: (p, s) => `<td>${s.totalMerchants}</td>` },
-      { key: 'totalImprenta', label: '📜 Impr.', sortable: true, title: 'Imprenta', render: (p, s) => `<td>${s.totalImprenta}</td>` },
-      { key: 'totalConstitucion', label: '📜 Const.', sortable: true, title: 'Constitución', render: (p, s) => `<td>${s.totalConstitucion}</td>` }
+      { key: 'totalMerchants', label: t('colMerchants'), sortable: true, render: (p, s) => `<td>${s.totalMerchants}</td>` },
+      { key: 'totalImprenta', label: t('colImprenta'), sortable: true, render: (p, s) => `<td>${s.totalImprenta}</td>` },
+      { key: 'totalConstitucion', label: t('colConstitucion'), sortable: true, render: (p, s) => `<td>${s.totalConstitucion}</td>` }
     );
   }
   if (showDevCards) {
     cols.push(
-      { key: 'totalKnights', label: '⚔️ Caballeros', sortable: true, render: (p, s) => `<td>${s.totalKnights}</td>` },
-      { key: 'totalMonopolies', label: '💰 Monopolios', sortable: true, render: (p, s) => `<td>${s.totalMonopolies}</td>` },
-      { key: 'totalInventions', label: '📜 Invención', sortable: true, render: (p, s) => `<td>${s.totalInventions}</td>` },
-      { key: 'totalRoadCards', label: '🛣️ Carreteras', sortable: true, title: 'Cartas de Carreteras / Construcción de carreteras', render: (p, s) => `<td>${s.totalRoadCards || 0}</td>` },
-      { key: 'totalVpDev', label: '🏛️ Puntos Dev', sortable: true, render: (p, s) => `<td>${s.totalVpDev}</td>` },
-      { key: 'totalDev', label: 'Dev. Totales', sortable: true, render: (p, s) => `<td>${s.totalDev}</td>` }
+      { key: 'totalKnights', label: t('colKnights'), sortable: true, render: (p, s) => `<td>${s.totalKnights}</td>` },
+      { key: 'totalMonopolies', label: t('colMonopolies'), sortable: true, render: (p, s) => `<td>${s.totalMonopolies}</td>` },
+      { key: 'totalInventions', label: t('colInventions'), sortable: true, render: (p, s) => `<td>${s.totalInventions}</td>` },
+      { key: 'totalRoadCards', label: t('colRoadCards'), sortable: true, render: (p, s) => `<td>${s.totalRoadCards || 0}</td>` },
+      { key: 'totalVpDev', label: t('colVpDev'), sortable: true, render: (p, s) => `<td>${s.totalVpDev}</td>` },
+      { key: 'totalDev', label: t('colDevTotal'), sortable: true, render: (p, s) => `<td>${s.totalDev}</td>` }
     );
   }
   if (showLongestRoad) {
-    cols.push({ key: 'longestRoads', label: '🛣️', sortable: true, title: 'Gran Ruta comercial', render: (p, s) => `<td>${s.longestRoads}</td>` });
+    cols.push({ key: 'longestRoads', label: '🛣️', sortable: true, title: t('colLongestRoad'), render: (p, s) => `<td>${s.longestRoads}</td>` });
   }
   if (showDevCards) {
-    cols.push({ key: 'largestArmies', label: '⚔️', sortable: true, title: 'Gran Ejército', render: (p, s) => `<td>${s.largestArmies}</td>` });
+    cols.push({ key: 'largestArmies', label: '⚔️', sortable: true, title: t('colLargestArmy'), render: (p, s) => `<td>${s.largestArmies}</td>` });
   }
   if (showPortCaptain) {
-    cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: 'Capitán de Puerto', render: (p, s) => `<td>${s.portCaptains}</td>` });
+    cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: t('colPortCaptain'), render: (p, s) => `<td>${s.portCaptains}</td>` });
   }
   if (showBotaVieja) {
-    cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: 'Veces que terminó con la Bota Vieja (Pescadores de Catán)', render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
+    cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: t('colBoot'), render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
   }
   return cols;
 }
 
 export function renderStatsAggView() {
   const el = document.getElementById('sub-stats');
-  if (appState.players.length === 0) { el.innerHTML = '<div class="empty-state">Añade jugadores y registra partidas para ver estadísticas.</div>'; return; }
+  if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}</div>`; return; }
 
   const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
   const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
@@ -1655,33 +1670,33 @@ export function renderStatsAggView() {
 
   const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
   const hasUngrouped = allGames.some(g => !g.groupId);
-  const groupOptionsHtml = `<option value="">Todos los grupos</option>`
+  const groupOptionsHtml = `<option value="">${escapeHtml(t('allGroups'))}</option>`
     + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${filters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
-    + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>(Sin grupo)</option>` : '');
-  const expOptionsHtml = `<option value="">Todas las expansiones</option>`
-    + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(exp)}</option>`).join('');
+    + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>${escapeHtml(t('noGroupOpt'))}</option>` : '');
+  const expOptionsHtml = `<option value="">${escapeHtml(t('allExpansions'))}</option>`
+    + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(tExpansion(exp))}</option>`).join('');
 
   const filterBarHtml = allGames.length > 0 ? `
     <div class="stats-filter-bar" id="statsFilterBar">
       <div class="stats-filter-field">
-        <label for="statsFilterGroup">Grupo</label>
+        <label for="statsFilterGroup">${escapeHtml(t('filterGroup'))}</label>
         <select id="statsFilterGroup">${groupOptionsHtml}</select>
       </div>
       <div class="stats-filter-field">
-        <label for="statsFilterExp">Expansión</label>
+        <label for="statsFilterExp">${escapeHtml(t('filterExpansion'))}</label>
         <select id="statsFilterExp">${expOptionsHtml}</select>
       </div>
       <div class="stats-filter-field">
-        <label for="statsFilterFrom">Desde</label>
+        <label for="statsFilterFrom">${escapeHtml(t('filterFrom'))}</label>
         <input type="date" id="statsFilterFrom" value="${escapeHtml(filters.dateFrom)}">
       </div>
       <div class="stats-filter-field">
-        <label for="statsFilterTo">Hasta</label>
+        <label for="statsFilterTo">${escapeHtml(t('filterTo'))}</label>
         <input type="date" id="statsFilterTo" value="${escapeHtml(filters.dateTo)}">
       </div>
       <div class="stats-filter-meta">
-        <span class="stats-filter-count" id="statsFilterCount">Mostrando <b>${filteredGames.length}</b> de ${allGames.length} ${allGames.length === 1 ? 'partida' : 'partidas'}</span>
-        ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">✕ Limpiar</button>` : ''}
+        <span class="stats-filter-count" id="statsFilterCount">${t('showingGames', { shown: filteredGames.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+        ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
       </div>
     </div>` : '';
 
@@ -1715,11 +1730,11 @@ export function renderStatsAggView() {
     const isActive = appState.statsSortKey === key;
     const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
     const activeClass = isActive ? ' class="sort-th-active"' : '';
-    return `<th data-sort-key="${key}" title="${title || 'Haz clic para ordenar'}"${activeClass}>${label}${arrow}</th>`;
+    return `<th data-sort-key="${key}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}>${label}${arrow}</th>`;
   };
 
   if (allGames.length > 0 && filteredGames.length === 0) {
-    el.innerHTML = `${filterBarHtml}<div class="empty-state">No hay partidas que coincidan con los filtros seleccionados.</div>`;
+    el.innerHTML = `${filterBarHtml}<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`;
   } else {
     const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames);
     const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);

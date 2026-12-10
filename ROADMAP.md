@@ -25,9 +25,12 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 - [ ] **Temporizador opcional por turno** (ideal para partidas de 5–6 jugadores).
 
 ### 1.3 Compartir sin Fricción e Internacionalización
+- [x] **Soporte multiidioma (`es` / `en`)** ✅ *(Completado — 2026-12-09)*: selector `ES | EN` en cabecera con autodetección del navegador, diccionario `src/i18n/i18n.js` (0 dependencias) traduciendo UI, SVG, editor, las 43 plantillas de 6.ª ed., Los 10 Ayudantes, estadísticas y respaldos sin alterar semillas `v58` ni claves internas de partidas; más auto-versionado SHA-256 de caché en `sw.js`.
 - [ ] **Código QR** para el enlace `#seed=...` (escaneo instantáneo en la mesa).
 - [ ] **Tarjeta PNG de resultado de partida** (podio, colores, PV y miniatura del mapa lista para WhatsApp/Telegram).
-- [ ] **Soporte multiidioma (`es` / `en`)** extrayendo etiquetas y metadatos a un diccionario `i18n`.
+
+### 1.4 Sincronización Multi-dispositivo (Cuentas Local-First)
+- [ ] **Sincronización opcional con cuenta (Firebase Auth + Firestore, plan Spark gratuito):** permite usar la app 100 % offline sin cuenta como hoy, o iniciar sesión con Google/correo para sincronizar jugadores, grupos y partidas entre PC y celular automáticamente (fusionando registros locales existentes sin duplicados).
 
 ---
 
@@ -59,5 +62,7 @@ La base actual en Vanilla JS + SVG (~480 KB, 0 dependencias) permite crecer por 
 
 1. ~~**Profundidad en Estadísticas**~~ ✅ *(completado: filtros por grupo/expansión/fechas, Matriz Jugador × Color y Cara a cara)*.
 2. ~~**PWA Instalable en GitHub Pages**~~ ✅ *(completado: `index.html`, `manifest.json`, `sw.js`, iconos PNG/SVG, fuentes locales `.woff2`, botón `📲 Instalar App`, `.nojekyll` e IndexedDB)*.
-3. **Asistente de Mesa + Tarjeta compartible / QR** *(siguiente paso recomendado)*: orden de turno, tiradas de dados/eventos y exportación de resultado.
-4. **Empaquetado Capacitor (Android APK/AAB primero)** si se decide publicar en tiendas.
+3. ~~**Multiidioma (`es` / `en`) + Auto-versionado SW**~~ ✅ *(completado: `src/i18n/i18n.js`, selector `ES | EN` en vivo y hash automático en `sw.js`)*.
+4. **Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)** *(siguiente paso recomendado)*: acceso opcional con Google para mantener jugadores, grupos y partidas sincronizados en todos tus dispositivos sin perder el modo offline.
+5. **Asistente de Mesa + Tarjeta compartible / QR**: orden de turno, tiradas de dados/eventos y exportación de resultado.
+6. **Empaquetado Capacitor (Android APK/AAB primero)** si se decide publicar en tiendas.

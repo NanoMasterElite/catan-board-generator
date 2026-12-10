@@ -55,7 +55,9 @@ function testColumns(isCyC, isNav, isOceania, useEA, useBV, usePC, isEP = false)
     defaultSettlements: (isCyC || isEP) ? 1 : 2,
     defaultCities: (isCyC || isEP) ? 1 : 0,
     maxKnights: 14, maxMonopolies: 2, maxInventions: 2, maxRoads: 2, maxVpDev: 5, maxDevCards: 25,
-    escapeHtml: s => s
+    escapeHtml: s => s,
+    t: k => k,
+    tColor: c => (c && c.name) || ''
   };
   vm.createContext(ctx);
   const COLUMNS = vm.runInContext('(() => { return [' + colMatch[1] + ']; })()', ctx);

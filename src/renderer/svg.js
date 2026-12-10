@@ -3,6 +3,7 @@
 // ============================================================
 import { SIZE, NO_NUMBER_TYPES, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOOM_MIN, ZOOM_MAX } from '../config/constants.js';
 import { appState } from '../state/appState.js';
+import { t, tTerrain, tRuleViolation } from '../i18n/i18n.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
 import { pipCount, effectivePipCount, formatNumberToken } from '../engine/solver.js';
 
@@ -118,13 +119,13 @@ function renderBoardFrameSVG(board, frame) {
     const is56 = board.template.playerCount === '6';
     const dots = is56 ? 8 : 6;
     if (board.template.missions.includes('lairs')) {
-      svg += renderMissionTrackOnSide(frame.sides.N, 'GUARIDAS PIRATAS', '🏴‍☠️', '#E0B65A', 0.56, 0.96, dots);
+      svg += renderMissionTrackOnSide(frame.sides.N, t('trackLairs'), '🏴‍☠️', '#E0B65A', 0.56, 0.96, dots);
     }
     if (board.template.missions.includes('fish')) {
-      svg += renderMissionTrackOnSide(frame.sides.NE, 'PECES PARA CATÁN', '🐟', '#38BDF8', 0.16, 0.84, dots);
+      svg += renderMissionTrackOnSide(frame.sides.NE, t('trackFish'), '🐟', '#38BDF8', 0.16, 0.84, dots);
     }
     if (board.template.missions.includes('spices')) {
-      svg += renderMissionTrackOnSide(frame.sides.SE, 'ESPECIAS PARA CATÁN', '🌶️', '#4ADE80', 0.16, 0.84, dots);
+      svg += renderMissionTrackOnSide(frame.sides.SE, t('trackSpices'), '🌶️', '#4ADE80', 0.16, 0.84, dots);
     }
   }
 
@@ -223,11 +224,10 @@ export function renderBoardSVG(board) {
     : ((appState.selectedHexId !== null && hexes[appState.selectedHexId]) ? appState.selectedHexId : (firstLandHex ? firstLandHex.id : 0));
 
   function buildHexAriaLabel(hex, res, num) {
-    const meta = RESOURCE_META[res] || { terrain: res || 'Hexágono' };
-    const parts = [meta.terrain];
-    if (num && !NO_NUMBER_TYPES.has(res)) parts.push(`número ${formatNumberToken(num, board.template)}`);
-    if (board.robberHexId === hex.id) parts.push('Ladrón aquí');
-    parts.push(`axial ${hex.q}, ${hex.r}`);
+    const parts = [tTerrain(res) || 'Hex'];
+    if (num && !NO_NUMBER_TYPES.has(res)) parts.push(t('ariaNumber', { n: formatNumberToken(num, board.template) }));
+    if (board.robberHexId === hex.id) parts.push(t('ariaRobber'));
+    parts.push(t('ariaAxial', { q: hex.q, r: hex.r }));
     return parts.join(', ');
   }
 
@@ -280,7 +280,7 @@ export function renderBoardSVG(board) {
 
     const labelFill = (res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712';
     hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
-    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${RESOURCE_META[res].terrain}</text>`;
+    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${tTerrain(res)}</text>`;
 
     if (res === 'council') {
       hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -518,7 +518,7 @@ export function renderBoardSVG(board) {
   <path d="M-14,4 L14,4 L9,11 L-9,11 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
   <line x1="0" y1="4" x2="0" y2="-14" stroke="#2A2620" stroke-width="1.6"/>
   <path d="M0,-13 L11,-3 L0,-3 Z" fill="#9E2B1F" stroke="#000" stroke-width="0.5"/>
-  <text x="0" y="23" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="700" fill="#DCE7EA">PIRATA</text>
+  <text x="0" y="23" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="700" fill="#DCE7EA">${t('pirateLabel')}</text>
 </g>`;
   }
 
@@ -614,11 +614,11 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
     const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
       .filter(v => v.hexIds.includes(hexId));
-    let html = `<b>${RESOURCE_META[res].icon} ${RESOURCE_META[res].terrain}</b><br>`;
-    if (num) html += `Ficha: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} pips)<br>`;
-    if (isRobber) html += `🥷 <b>El Ladrón está aquí</b><br>`;
-    if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => v.label).join(' · ')}</span><br>`;
-    html += `<span class="tooltip-axial">Axial: (${hex.q}, ${hex.r})</span>`;
+    let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
+    if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
+    if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
+    if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
+    html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
 
     tooltip.innerHTML = html;
     tooltip.style.display = 'block';

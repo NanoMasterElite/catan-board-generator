@@ -12,10 +12,12 @@
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML_FILE = path.join(ROOT, 'Generador CATAN V6.html');
 const INDEX_FILE = path.join(ROOT, 'index.html');
+const SW_FILE = path.join(ROOT, 'sw.js');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const DIST_DIR = path.join(ROOT, 'dist');
 const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.html');
@@ -23,6 +25,7 @@ const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.htm
 const MODULE_ORDER = [
   'src/config/constants.js',
   'src/state/appState.js',
+  'src/i18n/i18n.js',
   'src/engine/geometry.js',
   'src/templates/base.js',
   'src/templates/seafarers.js',
@@ -100,28 +103,46 @@ function verifyAnchors(bundle) {
 const bundle = buildBundle();
 verifyAnchors(bundle);
 
+const htmlSource = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
+const buildHash = crypto.createHash('sha256').update(bundle).update('\n').update(htmlSource).digest('hex').slice(0, 8);
+const expectedCacheName = `catan-pwa-v6-58-${buildHash}`;
+
+function computeUpdatedSw(swRaw) {
+  return swRaw.replace(/const CACHE_NAME = 'catan-pwa-[^']+';/, `const CACHE_NAME = '${expectedCacheName}';`);
+}
+
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(OUT_FILE) ? fs.readFileSync(OUT_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== bundle) {
     console.error('❌ main_monolith_v6.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
-  const srcHtml = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
   const idxHtml = fs.existsSync(INDEX_FILE) ? fs.readFileSync(INDEX_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
-  if (idxHtml !== srcHtml) {
+  if (idxHtml !== htmlSource) {
     console.error('❌ index.html está desactualizado respecto a Generador CATAN V6.html. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
-  console.log('✅ main_monolith_v6.js e index.html están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
+  if (fs.existsSync(SW_FILE)) {
+    const swCurrent = fs.readFileSync(SW_FILE, 'utf8').replace(/\r\n/g, '\n');
+    const swExpected = computeUpdatedSw(swCurrent);
+    if (swCurrent !== swExpected) {
+      console.error(`❌ sw.js CACHE_NAME desactualizado (esperado: ${expectedCacheName}). Ejecuta: node scripts/build.js`);
+      process.exit(1);
+    }
+  }
+  console.log('✅ main_monolith_v6.js, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
   process.exit(0);
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
-const htmlSource = fs.readFileSync(HTML_FILE, 'utf8');
 fs.writeFileSync(INDEX_FILE, htmlSource, 'utf8');
+if (fs.existsSync(SW_FILE)) {
+  const swCurrent = fs.readFileSync(SW_FILE, 'utf8').replace(/\r\n/g, '\n');
+  fs.writeFileSync(SW_FILE, computeUpdatedSw(swCurrent), 'utf8');
+}
 const lineCount = bundle.split('\n').length;
 const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + index.html sincronizado`);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + index.html + sw.js (${expectedCacheName})`);
 
 if (process.argv.includes('--standalone')) {
   let html = htmlSource;

@@ -2,10 +2,12 @@
 // PUNTO DE ENTRADA Y AUTODIAGNÓSTICO
 // ============================================================
 import { BOARD_TEMPLATES } from './templates/index.js';
+import { appState } from './state/appState.js';
+import { detectInitialLang, setLang, applyStaticTranslations, t } from './i18n/i18n.js';
 import { generateBoard, validateTemplates } from './engine/solver.js';
-import { setupInteractiveControls } from './renderer/svg.js';
-import { loadAllData, showToast } from './storage/persistence.js';
-import { handleBoardHexClick, initBoardEditor } from './ui/boardEditor.js';
+import { setupInteractiveControls, renderCurrentBoard } from './renderer/svg.js';
+import { loadAllData, showToast, loadKey, saveKey } from './storage/persistence.js';
+import { handleBoardHexClick, initBoardEditor, updateEditToolbarUI } from './ui/boardEditor.js';
 import {
   renderExpansionSeg,
   renderFamilySeg,
@@ -14,6 +16,10 @@ import {
   renderPortPlacementSeg,
   renderCkModule,
   renderVariantsModule,
+  renderBoardStats,
+  renderLegend,
+  renderRecentMaps,
+  updateSidebarSummaries,
   loadGeneratorPrefs,
   loadRecentMaps,
   getSeedFromUrlHash,
@@ -68,7 +74,7 @@ export function initPwaSupport() {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (hadController) {
-        showToast('✨ Nueva versión lista — recarga para ver los cambios.', 'ok', 5000);
+        showToast(t('toastSwUpdated'), 'ok', 5000);
       }
       hadController = true;
     });
@@ -96,7 +102,46 @@ export function initPwaSupport() {
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
     if (installBtn) installBtn.style.display = 'none';
-    showToast('📲 App instalada correctamente en tu dispositivo.', 'ok', 3500);
+    showToast(t('toastPwaInstalled'), 'ok', 3500);
+  });
+}
+
+export function refreshAllLanguageUI() {
+  applyStaticTranslations();
+  renderExpansionSeg();
+  renderFamilySeg();
+  renderPlayerCountSeg();
+  renderFishermenSeg();
+  renderPortPlacementSeg();
+  renderCkModule();
+  renderVariantsModule();
+  renderRecentMaps();
+  updateEditToolbarUI();
+  if (appState.currentBoard) {
+    renderCurrentBoard();
+    renderBoardStats(appState.currentBoard);
+    renderLegend(appState.currentBoard);
+  } else {
+    updateSidebarSummaries();
+  }
+  const activeSubBtn = typeof document !== 'undefined'
+    ? document.querySelector('#statsSubnav button.active')
+    : null;
+  if (activeSubBtn && activeSubBtn.dataset.sub) {
+    switchStatsSub(activeSubBtn.dataset.sub);
+  }
+}
+
+export function initLanguageSwitcher() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.lang;
+      if (!next || next === appState.lang) return;
+      setLang(next);
+      saveKey('catan_lang', next, { silent: true });
+      refreshAllLanguageUI();
+    });
   });
 }
 
@@ -105,6 +150,10 @@ export function initPwaSupport() {
 // ============================================================
 (async function init() {
   try {
+    const savedLang = await loadKey('catan_lang', null);
+    setLang(savedLang || detectInitialLang());
+    applyStaticTranslations();
+    initLanguageSwitcher();
     initPwaSupport();
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
     if (window.location.search.includes('selftest')) { await runSelftest(); }

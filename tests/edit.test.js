@@ -73,8 +73,9 @@ vm.runInContext(code.replace(/\(async function init\(\)[\s\S]*?\)\(\);\s*$/, '')
 const {
   appState,
   NO_NUMBER_TYPES,
-  ALL_EDIT_TERRAINS
-} = vm.runInContext('({ appState, NO_NUMBER_TYPES, ALL_EDIT_TERRAINS })', sandbox);
+  ALL_EDIT_TERRAINS,
+  BOARD_TEMPLATES
+} = vm.runInContext('({ appState, NO_NUMBER_TYPES, ALL_EDIT_TERRAINS, BOARD_TEMPLATES })', sandbox);
 
 const {
   generateBoard,
@@ -544,6 +545,30 @@ const BALANCED = {
   const htmlRaw = fs.readFileSync(path.join(ROOT, 'Generador CATAN V6.html'), 'utf8');
   assert.ok(!htmlRaw.includes('fonts.googleapis.com'), 'El HTML no debe depender de fonts.googleapis.com');
   assert.ok(fs.existsSync(path.join(ROOT, 'index.html')), 'Debe existir index.html sincronizado para GitHub Pages');
+  assert.match(swText, /catan-pwa-v6-58-[0-9a-f]{8}/, 'sw.js debe incluir hash automático de caché generado por build.js');
+
+  // 12. Multiidioma (i18n ES / EN) sin alterar determinismo v58 ni claves internas
+  assert.strictEqual(typeof sandbox.setLang, 'function', 'setLang debe estar disponible');
+  const bEs = generateBoard('base', { pipBalance: true }, 'CATAN-58-I18N');
+  sandbox.setLang('en');
+  assert.strictEqual(sandbox.getLang(), 'en');
+  assert.strictEqual(sandbox.t('appTitle'), 'Catan Board Generator');
+  assert.strictEqual(sandbox.tTerrain('wood'), 'Forest');
+  assert.strictEqual(sandbox.tTerrain('brick'), 'Hills');
+  assert.strictEqual(sandbox.tColor('red'), 'Red');
+  assert.strictEqual(sandbox.tExpansion('Navegantes'), 'Seafarers');
+  Object.values(BOARD_TEMPLATES).forEach(tpl => {
+    const enLabel = sandbox.tTemplateLabel(tpl);
+    assert.ok(enLabel && enLabel !== tpl.label, `Falta traducción EN para plantilla ${tpl.id}`);
+  });
+  const bEn = generateBoard('base', { pipBalance: true }, 'CATAN-58-I18N');
+  assert.deepStrictEqual(bEn.resourceAssignment, bEs.resourceAssignment, 'Cambiar idioma no debe alterar terrenos deterministas');
+  assert.deepStrictEqual(bEn.numberAssignment, bEs.numberAssignment, 'Cambiar idioma no debe alterar números deterministas');
+  bEn.templateId = 'base';
+  const enSvg = renderBoardSVG(bEn);
+  assert.ok(enSvg.includes('Forest') && enSvg.includes('Hills'), 'El SVG en inglés debe mostrar terrenos traducidos (Forest, Hills)');
+  sandbox.setLang('es');
+  assert.strictEqual(sandbox.getLang(), 'es');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D, E, colores, estadísticas y PWA (Etapa 1) superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E, colores, estadísticas, PWA e i18n (ES/EN) superadas.');

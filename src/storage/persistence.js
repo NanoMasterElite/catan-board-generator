@@ -3,6 +3,7 @@
 // ============================================================
 import { GENERATOR_VERSION, SCHEMA_VERSION, ENTRY_NUM_FIELDS, ENTRY_BOOL_FIELDS, getPieceColorMeta } from '../config/constants.js';
 import { appState } from '../state/appState.js';
+import { t, getLang } from '../i18n/i18n.js';
 
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
@@ -14,7 +15,7 @@ export function wireConfirmDelete(btn, onConfirm) {
     e.stopPropagation();
     if (!armed) {
       armed = true;
-      btn.innerHTML = '¿Seguro?';
+      btn.innerHTML = t('confirmSure');
       btn.classList.add('btn-icon-confirm');
       timer = setTimeout(() => { armed = false; btn.innerHTML = original; btn.classList.remove('btn-icon-confirm'); }, 3000);
       return;
@@ -294,19 +295,19 @@ export async function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   appState.lastBackup = { date: payload.exportedAt, gameIds: appState.games.map(g => g.id) };
   await saveKey('catan_last_backup', appState.lastBackup);
-  showToast(`✅ Respaldo exportado: ${appState.players.length} jugadores, ${appState.groups.length} grupos y ${appState.games.length} partidas.`, 'ok');
+  showToast(t('toastBackupExported', { p: appState.players.length, g: appState.groups.length, m: appState.games.length }), 'ok');
 }
 
 export async function importBackup(file, mode) {
   let data;
   try { data = JSON.parse(await file.text()); }
-  catch (e) { showToast('❌ El archivo no es un JSON válido.', 'error'); return; }
+  catch (e) { showToast(t('toastInvalidJson'), 'error'); return; }
   if (!data || !Array.isArray(data.players) || !Array.isArray(data.games)) {
-    showToast('❌ El archivo no parece un respaldo del Generador CATAN.', 'error');
+    showToast(t('toastInvalidBackup'), 'error');
     return;
   }
   if (data.schemaVersion && data.schemaVersion > SCHEMA_VERSION) {
-    showToast('⚠️ El respaldo viene de una versión más nueva del generador; algunos datos podrían no mostrarse.', 'warn', 8000);
+    showToast(t('toastNewerBackup'), 'warn', 8000);
   }
   const inPlayers = migrateCollection(data.players, migratePlayer).out;
   const inGroups = migrateCollection(data.groups || [], migrateGroup).out;
@@ -314,10 +315,10 @@ export async function importBackup(file, mode) {
 
   let summary;
   if (mode === 'replace') {
-    if (!confirm(`Se reemplazarán TODOS los datos actuales (${appState.players.length} jugadores, ${appState.games.length} partidas) por los del archivo (${inPlayers.length} jugadores, ${inGames.length} partidas). ¿Continuar?`)) return;
+    if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return;
     await saveKey('catan_autobackup_before_import', { date: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games }, { silent: true });
     appState.players = inPlayers; appState.groups = inGroups; appState.games = inGames;
-    summary = `✅ Datos reemplazados: ${appState.players.length} jugadores, ${appState.groups.length} grupos y ${appState.games.length} partidas.`;
+    summary = t('toastBackupReplaced', { p: appState.players.length, g: appState.groups.length, m: appState.games.length });
   } else {
     // Combinar: los jugadores con el mismo id o el mismo nombre se unifican.
     const idMap = {};
@@ -338,7 +339,9 @@ export async function importBackup(file, mode) {
     appState.groups = [...appState.groups, ...newGroups];
     appState.games = [...appState.games, ...newGames];
     const skipped = inGames.length - newGames.length;
-    summary = `✅ Importado: ${newPlayers.length} jugadores, ${newGroups.length} grupos y ${newGames.length} partidas nuevas` + (skipped ? ` (${skipped} ya existían).` : '.');
+    summary = skipped
+      ? t('toastBackupMergedSkipped', { p: newPlayers.length, g: newGroups.length, m: newGames.length, s: skipped })
+      : t('toastBackupMerged', { p: newPlayers.length, g: newGroups.length, m: newGames.length });
   }
   const ok = (await saveKey('catan_players', appState.players)) & (await saveKey('catan_groups', appState.groups)) & (await saveKey('catan_games', appState.games));
   if (ok) showToast(summary, 'ok', 7000);
@@ -349,28 +352,29 @@ export function renderBackupView() {
   const el = document.getElementById('sub-backup');
   if (!el) return;
   const since = gamesSinceBackup();
-  const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString('es-MX') : 'Nunca';
+  const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
+  const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
   el.innerHTML = `
     <div class="game-card backup-card">
-      <h2 class="backup-title">💾 Respaldo de datos</h2>
-      <p class="backup-text">Tus jugadores, grupos y partidas se guardan solo en este navegador. Si se borra la caché o cambias de equipo, se pierden. Exporta un respaldo de vez en cuando y guárdalo en la nube o en tu correo.</p>
+      <h2 class="backup-title">${escapeHtml(t('backupTitle'))}</h2>
+      <p class="backup-text">${escapeHtml(t('backupDesc'))}</p>
       <div class="backup-stats">
-        <div><b>${appState.players.length}</b><span>Jugadores</span></div>
-        <div><b>${appState.groups.length}</b><span>Grupos</span></div>
-        <div><b>${appState.games.length}</b><span>Partidas</span></div>
-        <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>Sin respaldar</span></div>
+        <div><b>${appState.players.length}</b><span>${escapeHtml(t('subPlayers'))}</span></div>
+        <div><b>${appState.groups.length}</b><span>${escapeHtml(t('subGroups'))}</span></div>
+        <div><b>${appState.games.length}</b><span>${escapeHtml(t('kpiGames'))}</span></div>
+        <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>${escapeHtml(t('backupUnsaved'))}</span></div>
       </div>
-      <p class="backup-text">Último respaldo: <b>${escapeHtml(last)}</b> · Motor local: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
-      <button class="btn btn-primary" id="btnExportData">⤓ Exportar respaldo (JSON)</button>
+      <p class="backup-text">${escapeHtml(t('backupLast'))}: <b>${escapeHtml(last)}</b> · ${escapeHtml(t('backupEngine'))}: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
+      <button class="btn btn-primary" id="btnExportData">${escapeHtml(t('btnExportBackup'))}</button>
     </div>
     <div class="game-card backup-card">
-      <h3 class="backup-title">⤒ Importar respaldo</h3>
+      <h3 class="backup-title">${escapeHtml(t('importTitle'))}</h3>
       <div class="backup-modes">
-        <label><input type="radio" name="importMode" value="merge" checked> <span><b>Combinar</b> — añade lo que no exista. Los jugadores con el mismo nombre se unifican.</span></label>
-        <label><input type="radio" name="importMode" value="replace"> <span><b>Reemplazar todo</b> — sustituye los datos actuales por los del archivo (se guarda una copia automática antes).</span></label>
+        <label><input type="radio" name="importMode" value="merge" checked> <span>${t('importMerge')}</span></label>
+        <label><input type="radio" name="importMode" value="replace"> <span>${t('importReplace')}</span></label>
       </div>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
-      <button class="btn btn-secondary" id="btnImportData">📂 Elegir archivo de respaldo…</button>
+      <button class="btn btn-secondary" id="btnImportData">${escapeHtml(t('btnImportBackup'))}</button>
     </div>`;
   document.getElementById('btnExportData').addEventListener('click', async () => { await exportBackup(); renderBackupView(); });
   const fileInput = document.getElementById('importFile');

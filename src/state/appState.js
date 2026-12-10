@@ -2,6 +2,7 @@
 // ESTADO COMPARTIDO DE LA APLICACIÓN (UI + SESIÓN)
 // ============================================================
 export const appState = {
+  lang: 'es',
   // Generador de mapas y vista previa SVG
   currentExpansion: 'clasico',
   currentFamilyIdx: 0,

@@ -289,13 +289,16 @@ async function main() {
     assert.ok(desktopCheck.overflow <= 2, `Desbordamiento horizontal en escritorio: ${desktopCheck.overflow}px`);
     assert.ok(desktopCheck.seed.startsWith('CATAN-58-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
 
+    // Forzar idioma inicial 'es' para que las aserciones E2E sean independientes del locale del SO
+    await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);
+
     // === 2. CAMBIO DE ESCENARIO A OCEANÍA 3J ===
     await cdp.eval(`(() => {
       document.querySelector('#expansionSeg button[data-exp="navegantes"]')?.click();
     })()`);
     await waitFor(cdp, `Boolean(document.querySelector('#familySeg button'))`);
     await cdp.eval(`(() => {
-      const btn = [...document.querySelectorAll('#familySeg button')].find(b => b.textContent.includes('Oceanía'));
+      const btn = [...document.querySelectorAll('#familySeg button')].find(b => b.textContent.includes('Oceanía') || b.textContent.includes('Fog Islands'));
       if (btn) btn.click();
     })()`);
     await waitFor(cdp, `Boolean(document.querySelector('#playerCountSeg button[data-pc="3"]'))`);
@@ -570,16 +573,41 @@ async function main() {
       await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_mobile_oceania3.png'));
     }
 
+    // === 6. MULTIIDIOMA EN VIVO (ES ↔ EN) ===
+    await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="en"]')?.click()`);
+    await waitFor(cdp, `document.documentElement.lang === 'en'`);
+    const enCheck = await cdp.eval(`(() => {
+      const h1 = document.querySelector('header h1')?.textContent?.trim() || '';
+      const svgText = document.querySelector('#svgViewport svg')?.textContent || '';
+      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      document.querySelector('#topTabs button[data-tab="stats"]')?.click();
+      document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
+      const statsTabTxt = document.querySelector('#statsSubnav button[data-sub="stats"]')?.textContent?.trim() || '';
+      const statsBody = document.getElementById('sub-stats')?.textContent || '';
+      return { h1, hasEnTerrain: /Forest|Hills|Pasture|Fields|Mountains/.test(svgText), overflow, statsTabTxt, hasEnStats: statsBody.includes('Matches') || statsBody.includes('Win Rate') };
+    })()`);
+    assert.strictEqual(enCheck.h1, 'Catan Board Generator', `Título EN inesperado: ${enCheck.h1}`);
+    assert.strictEqual(enCheck.hasEnTerrain, true, 'El SVG en inglés debe renderizar nombres de terrenos en inglés');
+    assert.ok(enCheck.overflow <= 2, `Desbordamiento horizontal en inglés (390px): ${enCheck.overflow}px`);
+    assert.strictEqual(enCheck.statsTabTxt, 'Statistics', 'La subpestaña de estadísticas debe traducirse a Statistics');
+    assert.strictEqual(enCheck.hasEnStats, true, 'La vista de estadísticas debe traducirse al inglés');
+
+    await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);
+    await waitFor(cdp, `document.documentElement.lang === 'es'`);
+
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
-    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, PWA/SW, IndexedDB, teclado SVG, edición y registro verificados (0 errores).`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, edición y registro verificados (0 errores).`);
   } finally {
+    try { await cdp?.send('Browser.close'); } catch (_) {}
     cdp?.close();
     if (proc && !proc.killed) {
       try { proc.kill(); } catch (_) {}
     }
+    server.closeAllConnections?.();
     server.close();
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
   }
+  process.exit(0);
 }
 
 main().catch(err => {
