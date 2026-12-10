@@ -109,7 +109,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '58';
+    const GENERATOR_VERSION = '59';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -141,6 +141,11 @@
       'helpersOfCatan'
     ];
     const FISHERMEN_MODES = ['none', 'full', 'fisheries_only', 'lakes_only'];
+    // Opciones añadidas en V6.1+: se empaquetan a partir del bit 17 para mantener 100 % compatibilidad con semillas v58 previas
+    const SHARE_EXTRA_OPT_BITS = [
+      'resourcePipBalance'
+    ];
+    const SHARE_EXTRA_BIT_OFFSET = SHARE_OPT_BITS.length + 3;
 
     /** Extrae solo la semilla base (sin `:templateId:flags`) para alimentar el PRNG de forma estable. */
     function extractBaseSeed(rawSeed) {
@@ -160,6 +165,9 @@
       if (opts.portPlacementMode === 'random') mask |= (1 << SHARE_OPT_BITS.length);
       const fishIdx = Math.max(0, FISHERMEN_MODES.indexOf(opts.fishermenMode || 'none'));
       mask |= (fishIdx << (SHARE_OPT_BITS.length + 1));
+      SHARE_EXTRA_OPT_BITS.forEach((key, idx) => {
+        if (opts[key]) mask |= (1 << (SHARE_EXTRA_BIT_OFFSET + idx));
+      });
       return `${cleanBase}:${templateId}:${mask.toString(36)}`;
     }
 
@@ -203,6 +211,9 @@
       opts.portPlacementMode = ((mask >> SHARE_OPT_BITS.length) & 1) ? 'random' : 'official';
       const fishIdx = (mask >> (SHARE_OPT_BITS.length + 1)) & 3;
       opts.fishermenMode = FISHERMEN_MODES[fishIdx] || 'none';
+      SHARE_EXTRA_OPT_BITS.forEach((key, idx) => {
+        opts[key] = Boolean((mask >> (SHARE_EXTRA_BIT_OFFSET + idx)) & 1);
+      });
       return { baseSeed, templateId, opts, isShareCode: true };
     }
 
@@ -275,7 +286,7 @@
         optNoSameResourceNumber: false,
         optNoTwoTwelveAdjacent: false,
         optPipBalance: false,
-        optRandomPorts: true
+        optResourcePipBalance: false
       },
       balanced: {
         optNoSameAdjacent: true,
@@ -284,7 +295,7 @@
         optNoSameResourceNumber: false,
         optNoTwoTwelveAdjacent: true,
         optPipBalance: true,
-        optRandomPorts: true
+        optResourcePipBalance: false
       },
       chaotic: {
         optNoSameAdjacent: false,
@@ -293,19 +304,19 @@
         optNoSameResourceNumber: false,
         optNoTwoTwelveAdjacent: false,
         optPipBalance: false,
-        optRandomPorts: true
+        optResourcePipBalance: false
       }
     };
 
     const CATAN_PIECE_COLORS = [
-      { id: 'red',    name: 'Rojo',    hex: '#B33A3A' },
-      { id: 'blue',   name: 'Azul',    hex: '#2E5C8A' },
-      { id: 'white',  name: 'Blanco',  hex: '#E8DCC0' },
-      { id: 'orange', name: 'Naranja', hex: '#D97B29' },
-      { id: 'green',  name: 'Verde',   hex: '#3E7A45' },
-      { id: 'brown',  name: 'Café',    hex: '#6B4226' },
-      { id: 'purple', name: 'Morado',  hex: '#7A4B8A' },
-      { id: 'black',  name: 'Negro',   hex: '#33323A' }
+      { id: 'red',    name: 'Rojo',    abbr: 'Ro', abbrEn: 'Rd', hex: '#B33A3A' },
+      { id: 'blue',   name: 'Azul',    abbr: 'Az', abbrEn: 'Bl', hex: '#2E5C8A' },
+      { id: 'white',  name: 'Blanco',  abbr: 'Bl', abbrEn: 'Wh', hex: '#E8DCC0' },
+      { id: 'orange', name: 'Naranja', abbr: 'Na', abbrEn: 'Or', hex: '#D97B29' },
+      { id: 'green',  name: 'Verde',   abbr: 'Ve', abbrEn: 'Gr', hex: '#3E7A45' },
+      { id: 'brown',  name: 'Café',    abbr: 'Ca', abbrEn: 'Br', hex: '#6B4226' },
+      { id: 'purple', name: 'Morado',  abbr: 'Mo', abbrEn: 'Pu', hex: '#7A4B8A' },
+      { id: 'black',  name: 'Negro',   abbr: 'Ne', abbrEn: 'Bk', hex: '#33323A' }
     ];
     const PLAYER_COLORS = CATAN_PIECE_COLORS.map(c => c.hex);
     function getPieceColorMeta(idOrHex) {
@@ -314,14 +325,14 @@
       return CATAN_PIECE_COLORS.find(c => c.id === key || c.hex.toLowerCase() === key) || null;
     }
     const SCHEMA_VERSION = 3;
-    const ENTRY_NUM_FIELDS = ['points', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
+    const ENTRY_NUM_FIELDS = ['points', 'extraVp', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
       'missionVp', 'missionBonuses', 'devCards', 'knights', 'monopolies', 'inventions', 'roadCards', 'vpDev'];
     const ENTRY_BOOL_FIELDS = ['botaVieja', 'merchant', 'imprenta', 'constitucion', 'longestRoad', 'largestArmy', 'portCaptain', 'winner'];
     const OPT_CHECKBOXES = {
       optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
       optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
-      optPipBalance: 'pipBalance', optRandomPorts: 'randomPorts', optCitiesAndKnights: 'citiesAndKnights',
-      optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster', optFriendlyRobber: 'friendlyRobber',
+      optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance', optRandomPorts: 'randomPorts',
+      optCitiesAndKnights: 'citiesAndKnights', optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
       optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
     };
 
@@ -351,10 +362,14 @@
       currentFishermenMode: 'none',
       currentPortPlacementMode: 'official',
       currentBoard: null,
-      viewState: { panX: 0, panY: 0, zoom: 1, isDragging: false, startX: 0, startY: 0 },
+      viewState: { panX: 0, panY: 0, zoom: 1, rotation: 0, isDragging: false, startX: 0, startY: 0 },
       activeHeatmap: false,
       activePipsOverlay: false,
       activeEditMode: false,
+      highContrast: false,
+      wakeLockActive: false,
+      buildGuideStep: 0,           // 0 = desactivado, 1 = marco/mar, 2 = terrenos, 3 = fichas/ladrón, 4 = puertos/caladeros
+      buildGuideRow: null,         // null = todas las filas, 0..N-1 = fila resaltada en pasos 2–3
       selectedHexId: null,
       focusedHexId: null,
       swapHexId: null,
@@ -373,9 +388,13 @@
       editingGroupId: null,
       lastBackup: null,            // { date, gameIds }
       pendingBoardSnapshot: null,  // mapa capturado al pulsar "Registrar partida con este mapa"
+      pendingRematch: null,        // configuración precargada al pulsar "Revancha" en Historial
+      newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
+      lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
       statsSortKey: 'gamesPlayed',
       statsSortDir: 'desc',
       statsFilters: { groupId: '', expansion: '', dateFrom: '', dateTo: '' },
+      historyFilters: { groupId: '', expansion: '', query: '' },
       statsH2H: { a: '', b: '' }
     };
 
@@ -517,7 +536,7 @@
       oceania6: 'Official 6th ed. 56-hex frame (24 land, 18 fog, 14 sea). Pirate starts on SE frame. Goal: 12 VP. Reaching fog reveals 1 face-down hex + number token + 1 free resource. Robber starts on 12.',
       desierto3: 'Official 6th ed. 35-hex frame (14 main island, 3 deserts, 8 outer/strip hexes). Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
       desierto4: 'Official 6th ed. 42-hex frame (17 main island, 3 deserts, 10 outer/strip hexes). Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
-      desierto6: 'Official 6th ed. 63-hex frame (21 main island, 5-desert belt, 13 outer/strip hexes). Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
+      desierto6: 'Official 6th ed. 63-hex frame (21 main island, 5-desert belt, 17 outer/strip hexes with variable shapes, 20 sea). Pirate starts on the south frame. Goal: 14 VP (+2 VP per foreign island / beyond the desert).',
       puebloPerdido4: 'Official 6th ed. 49-hex frame (18 main island, 12 unnumbered tribe islets, 19 sea). Goal: 13 VP. Discover Catan chits, development cards, and tribe harbors.',
       puebloPerdido6: 'Official 6th ed. 63-hex frame (29 main island, 12 unnumbered tribe islets, 22 sea). Goal: 13 VP. Discover Catan chits, development cards, and tribe harbors.',
       telasCatan4: 'Official 6th ed. 42-hex frame (20 across 2 large islands, 4 central islets, 2 deserts with cloth villages). Goal: 14 VP. Every 2 cloth = 1 VP.',
@@ -595,9 +614,9 @@
         btnInstallPwaTitle: 'Instalar como aplicación offline en este dispositivo',
         tabMapgen: '🗺️ Generador & Mapa Interactivo',
         tabStats: '👥 Jugadores y Partidas',
-        secExpansion: '1. Expansión / Modo',
-        secScenario: '2. Escenario / Variante',
-        secPlayers: '3. Jugadores',
+        secExpansion: 'Expansión / Modo',
+        secScenario: 'Escenario / Variante',
+        secPlayers: 'Jugadores',
         secModules: '🎛️ Módulos y Puertos',
         secCk: '⚔️ Módulo Ciudades y Caballeros',
         optCkLabel: 'Combinar con Ciudades y Caballeros',
@@ -605,6 +624,7 @@
         secFishermen: '🐟 Módulo Pescadores de Catán',
         secPorts: '⚓ Ubicación de Puertos',
         secVariants: '🧩 Variantes M&B y Mini-expansiones',
+        variantsNoRegenHint: 'Solo reglas de mesa y meta PV — activarlas conserva tu mapa actual.',
         optEntreAmigos: '🤝 Entre Amigos (Frenemies)',
         optEntreAmigosHint: '+1 PV a la meta · fichas de favor por acciones amistosas (0–2 PV / ventajas)',
         optHarbormaster: '⚓ Capitán de Puerto (Harbors)',
@@ -626,20 +646,25 @@
         presetChaoticTitle: 'Sin restricciones de adyacencia ni balanceo (azar total)',
         presetCustom: 'Personalizado',
         secAdvRestrictions: '⚙️ Restricciones avanzadas',
+        restrGroupAdjacency: 'Adyacencia (Reglas del mapa)',
+        restrGroupBalance: 'Equilibrio (Puntuación)',
         optNoSameAdj: 'Sin recursos iguales adyacentes',
         optNoSameAdjHint: 'Ningún hexágono toca a otro del mismo tipo',
         optNoRedAdj: 'Sin 6 y 8 adyacentes',
         optNoRedAdjHint: 'Evita concentrar las fichas de mayor probabilidad',
         optNoSameNum: 'Sin números iguales adyacentes',
-        optNoSameNumHint: 'Regla adicional, más estricta que la anterior',
+        optNoSameNumHint: 'Impide que dos fichas idénticas (ej. dos 5) compartan lado (complementa a 6 y 8)',
         optNoSameResNum: 'Sin números iguales en el mismo recurso',
         optNoSameResNumHint: 'Evita que dos hexágonos del mismo tipo compartan número',
         optNoTwoTwelve: 'Evitar 2 y 12 adyacentes',
         optNoTwoTwelveHint: 'Impide que un hexágono con 2 y uno con 12 compartan lado',
         optPipBalance: 'Distribución equilibrada (pips)',
         optPipBalanceHint: 'Reparte los puntos de intersección de forma justa',
+        optResourcePipBalance: 'Equilibrar pips por recurso',
+        optResourcePipBalanceHint: 'Evita escasez severa repartiendo pips de forma pareja entre madera, arcilla, oveja, trigo y mineral',
+        optResourcePipBalanceAutoHint: 'Incluido automáticamente en Exploradores y Piratas cuando el equilibrio de pips está activo',
         optRandomPorts: 'Mezclar tipos de puertos (2:1 / 3:1)',
-        optRandomPortsHint: 'Aleatoriza qué recurso ofrece cada puerto (aplica tanto en ubicación oficial como aleatoria)',
+        optRandomPortsHint: 'Desactívalo para respetar exactamente qué recurso marca el diagrama oficial en cada arista',
         secSeed: 'Semilla de Mapa (Seed)',
         editedTag: '✏️ Editado',
         editedTagTitle: 'Este mapa fue editado manualmente; la semilla regenera el mapa original',
@@ -662,9 +687,44 @@
         generating: 'Generando…',
         tbNew: '🎲 Nuevo',
         tbReset: '⟲ Ajustar',
+        tbRotate: '↻ Rotar',
+        tbRotateTitle: 'Rotar tablero 60° manteniendo números derechos (Atajo: R)',
         tbHeatmap: '🔥 Mapa de Calor',
         tbPips: '🎯 Pips Intersecciones',
+        tbBuildGuide: '🧩 Armar',
+        tbBuildGuideTitle: 'Modo armado físico paso a paso en mesa',
+        tbWakeLock: '☀️ Pantalla',
+        tbWakeLockTitle: 'Mantener la pantalla encendida mientras armas el tablero',
+        tbHighContrast: '◐ Contraste',
+        tbHighContrastTitle: 'Modo alto contraste y paleta segura para daltonismo (Atajo: C)',
         tbEdit: '✏️ Modo Edición',
+        buildGuideStep1: 'Paso 1/4 · Marco y mar',
+        buildGuideStep2: 'Paso 2/4 · Terrenos',
+        buildGuideStep3: 'Paso 3/4 · Fichas y ladrón',
+        buildGuideStep4: 'Paso 4/4 · Puertos y caladeros',
+        buildGuidePrev: '← Anterior',
+        buildGuideNext: 'Siguiente →',
+        buildGuideClose: 'Salir',
+        buildGuideAllRows: 'Todas las filas',
+        buildGuideRowLabel: 'Fila {cur}/{total}',
+        fairnessLabel: 'Equilibrio',
+        fairnessOptimal: 'Óptimo',
+        fairnessGood: 'Bueno',
+        fairnessUneven: 'Desigual',
+        fairnessTitle: 'Fairness Score {score}/100 · Varianza vértices: {pip} · Máx. vértice: {max} pips',
+        resPipsLabel: 'Pips por recurso',
+        resPipChipTitle: '{terrain}: {pips} pips en {n} hex (prom. {avg}/hex)',
+        resPipLowSuffix: ' · escaso',
+        resPipHighSuffix: ' · abundante',
+        printFairnessLead: 'Equilibrio y pips por recurso:',
+        toastWakeLockOn: '☀️ Pantalla siempre encendida activada para armar el tablero.',
+        toastWakeLockOff: '🌙 Pantalla siempre encendida desactivada.',
+        toastWakeLockUnsupported: 'ℹ️ Tu navegador no soporta mantener la pantalla activa automáticamente.',
+        toastHighContrastOn: '◐ Modo alto contraste / daltonismo activado (paleta Okabe-Ito).',
+        toastHighContrastOff: '◐ Modo alto contraste desactivado.',
+        toastRotated: '↻ Tablero rotado a {deg}° (números derechos).',
+        edCompatSummary: 'ℹ️ Compatibilidad 5.ª vs. 6.ª Edición',
+        edCompatHtml: '<b>¿Tienes la 5.ª edición (2015–2024)?</b> Este generador sigue las 43 plantillas exactas de la <b>6.ª edición (2025)</b>, pero es ~95 % compatible con cajas anteriores:<ul class="compat-list"><li><b>Catán Básico / 5–6j:</b> En 6.ª ed. los puertos vienen impresos en las piezas del marco: usa <i>Marco oficial</i> o <i>Barajar piezas</i>. Si tu caja antigua trae fichas de puerto sueltas, puedes mezclarlas a mano sobre las posiciones indicadas.</li><li><b>Navegantes:</b> En 6.ª ed. el barco pirata inicia sobre el marco en varios escenarios; en 5.ª ed. colócalo en una casilla de mar y usa <i>Mezclar tipos de puertos</i> / <i>Puertos aleatorios</i> si tus fichas son sueltas.</li><li><b>Mercaderes y Bárbaros:</b> Los componentes son equivalentes (carromatos grises en 6.ª ed. = camellos/caravanas de 5.ª ed.).</li><li><b>Ciudades y Caballeros / E&amp;P:</b> La geometría del mapa y las metas de PV funcionan igual en mesa.</li></ul>',
         btnCancelSwap: 'Cancelar (Esc)',
         editModalDefaultTitle: 'Editar Hexágono',
         editModalTerrain: 'CAMBIAR TERRENO',
@@ -684,7 +744,7 @@
         swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Intercambio cancelado.',
         swapDone: '🔀 Hexágonos intercambiados.',
-        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
+        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V6.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
         subPlayers: 'Jugadores',
         subGroups: 'Grupos',
         subNewGame: 'Registrar Partida',
@@ -693,6 +753,7 @@
         subBackup: '💾 Respaldo',
         players3: '3 jugadores',
         players4: '4 jugadores',
+        players34: '3–4 jugadores',
         players24: '2–4 jugadores',
         players56: '5–6 jugadores',
         fishNone: '⚪ Desactivado',
@@ -965,7 +1026,25 @@
         confirmReplaceBackup: 'Se reemplazarán TODOS los datos actuales ({p0} jugadores, {m0} partidas) por los del archivo ({p1} jugadores, {m1} partidas). ¿Continuar?',
         toastBackupReplaced: '✅ Datos reemplazados: {p} jugadores, {g} grupos y {m} partidas.',
         toastBackupMerged: '✅ Importado: {p} jugadores, {g} grupos y {m} partidas nuevas.',
-        toastBackupMergedSkipped: '✅ Importado: {p} jugadores, {g} grupos y {m} partidas nuevas ({s} ya existían).'
+        toastBackupMergedSkipped: '✅ Importado: {p} jugadores, {g} grupos y {m} partidas nuevas ({s} ya existían).',
+        noHabitualColorOpt: 'Sin color habitual',
+        noHabitualColorShort: 'Sin color',
+        dupPlayerNameMsg: '⚠️ Ya existe un jugador llamado "{name}".',
+        playerCardSummary: '{g} partidas · {w} victorias',
+        playerCardNoGames: 'Sin partidas registradas aún',
+        confirmDeletePlayerWithGames: '¿Borrar? ({n} part.)',
+        rematchBanner: '🔁 Revancha: jugadores, escenario y variantes precargados con fecha de hoy.',
+        btnQuickAddPlayer: '+ Jugador rápido',
+        btnAddShort: 'Añadir',
+        captureModeAria: 'Modo de captura de tabla',
+        captureQuick: '⚡ Rápida',
+        captureDetailed: '📊 Detallada',
+        colExtraVp: '± Extra',
+        colExtraVpTitle: 'PV extra o penalizaciones de escenario (Telas, Ríos +1/-2, Caravanas, Pueblo Perdido, etc.)',
+        warnNoWinnerConfirm: '⚠️ No hay ningún ganador marcado. Marca al ganador o pulsa de nuevo Guardar para registrar sin ganador.',
+        histSearchLabel: 'Buscar',
+        histSearchPlaceholder: 'Jugador, tablero o semilla…',
+        histRematchTitle: 'Revancha: precargar estos jugadores y escenario en una nueva partida'
       },
       en: {
         pageTitle: 'Catan Board Generator (6th Ed.) — Interactive Preview',
@@ -975,9 +1054,9 @@
         btnInstallPwaTitle: 'Install as an offline app on this device',
         tabMapgen: '🗺️ Generator & Interactive Board',
         tabStats: '👥 Players & Matches',
-        secExpansion: '1. Expansion / Mode',
-        secScenario: '2. Scenario / Variant',
-        secPlayers: '3. Players',
+        secExpansion: 'Expansion / Mode',
+        secScenario: 'Scenario / Variant',
+        secPlayers: 'Players',
         secModules: '🎛️ Modules & Harbors',
         secCk: '⚔️ Cities & Knights Module',
         optCkLabel: 'Combine with Cities & Knights',
@@ -985,6 +1064,7 @@
         secFishermen: '🐟 Fishermen of Catan Module',
         secPorts: '⚓ Harbor Placement',
         secVariants: '🧩 T&B Variants & Mini-expansions',
+        variantsNoRegenHint: 'Tabletop & VP rules only — toggling these keeps your current board intact.',
         optEntreAmigos: '🤝 Frenemies',
         optEntreAmigosHint: '+1 VP to goal · favor tokens for friendly actions (0–2 VP / perks)',
         optHarbormaster: '⚓ Harbormaster',
@@ -1006,20 +1086,25 @@
         presetChaoticTitle: 'No adjacency constraints or balancing (pure random)',
         presetCustom: 'Custom',
         secAdvRestrictions: '⚙️ Advanced constraints',
+        restrGroupAdjacency: 'Adjacency (Map rules)',
+        restrGroupBalance: 'Balance (Scoring)',
         optNoSameAdj: 'No adjacent matching resources',
         optNoSameAdjHint: 'No hex touches another of the same terrain',
         optNoRedAdj: 'No adjacent 6 and 8',
         optNoRedAdjHint: 'Prevents high-probability red tokens from clustering',
         optNoSameNum: 'No adjacent identical numbers',
-        optNoSameNumHint: 'Extra rule, stricter than red numbers only',
+        optNoSameNumHint: 'Prevents two identical tokens (e.g., two 5s) from touching (complements 6 & 8)',
         optNoSameResNum: 'No duplicate numbers on same resource',
         optNoSameResNumHint: 'Prevents two hexes of the same type sharing a number',
         optNoTwoTwelve: 'Avoid adjacent 2 and 12',
         optNoTwoTwelveHint: 'Prevents a 2 hex and a 12 hex from touching',
         optPipBalance: 'Balanced pip distribution',
         optPipBalanceHint: 'Distributes intersection probability dots fairly',
+        optResourcePipBalance: 'Balance pips per resource',
+        optResourcePipBalanceHint: 'Prevents resource starvation by evening pip averages across wood, brick, sheep, wheat, and ore',
+        optResourcePipBalanceAutoHint: 'Automatically included in Explorers & Pirates when pip balance is enabled',
         optRandomPorts: 'Shuffle harbor types (2:1 / 3:1)',
-        optRandomPortsHint: 'Randomizes which resource each harbor offers (applies to official & random layouts)',
+        optRandomPortsHint: 'Turn off to keep the exact resource harbor shown on each edge in the official rulebook diagram',
         secSeed: 'Board Seed',
         editedTag: '✏️ Edited',
         editedTagTitle: 'This board was manually edited; the seed regenerates the original board',
@@ -1042,9 +1127,44 @@
         generating: 'Generating…',
         tbNew: '🎲 New',
         tbReset: '⟲ Fit',
+        tbRotate: '↻ Rotate',
+        tbRotateTitle: 'Rotate board 60° keeping numbers upright (Shortcut: R)',
         tbHeatmap: '🔥 Heatmap',
         tbPips: '🎯 Vertex Pips',
+        tbBuildGuide: '🧩 Setup',
+        tbBuildGuideTitle: 'Step-by-step tabletop physical setup mode',
+        tbWakeLock: '☀️ Awake',
+        tbWakeLockTitle: 'Keep screen awake while setting up the physical board',
+        tbHighContrast: '◐ Contrast',
+        tbHighContrastTitle: 'High-contrast & colorblind-safe mode (Shortcut: C)',
         tbEdit: '✏️ Edit Mode',
+        buildGuideStep1: 'Step 1/4 · Frame & Sea',
+        buildGuideStep2: 'Step 2/4 · Terrains',
+        buildGuideStep3: 'Step 3/4 · Tokens & Robber',
+        buildGuideStep4: 'Step 4/4 · Harbors & Fisheries',
+        buildGuidePrev: '← Prev',
+        buildGuideNext: 'Next →',
+        buildGuideClose: 'Exit',
+        buildGuideAllRows: 'All rows',
+        buildGuideRowLabel: 'Row {cur}/{total}',
+        fairnessLabel: 'Fairness',
+        fairnessOptimal: 'Optimal',
+        fairnessGood: 'Good',
+        fairnessUneven: 'Uneven',
+        fairnessTitle: 'Fairness Score {score}/100 · Vertex variance: {pip} · Max vertex: {max} pips',
+        resPipsLabel: 'Pips by resource',
+        resPipChipTitle: '{terrain}: {pips} pips across {n} hexes (avg {avg}/hex)',
+        resPipLowSuffix: ' · scarce',
+        resPipHighSuffix: ' · abundant',
+        printFairnessLead: 'Fairness & pips by resource:',
+        toastWakeLockOn: '☀️ Keep-screen-awake enabled for physical board setup.',
+        toastWakeLockOff: '🌙 Keep-screen-awake disabled.',
+        toastWakeLockUnsupported: 'ℹ️ Your browser does not support automatic screen wake lock.',
+        toastHighContrastOn: '◐ High-contrast / colorblind-safe mode enabled (Okabe-Ito palette).',
+        toastHighContrastOff: '◐ High-contrast mode disabled.',
+        toastRotated: '↻ Board rotated to {deg}° (numbers upright).',
+        edCompatSummary: 'ℹ️ 5th vs. 6th Edition Compatibility',
+        edCompatHtml: '<b>Own the 5th edition (2015–2024)?</b> This generator models all 43 exact <b>6th edition (2025)</b> templates, and remains ~95% compatible with older sets:<ul class="compat-list"><li><b>Base / 5–6p:</b> In 6th ed. harbors are printed on the border frame pieces: use <i>Official frame</i> or <i>Shuffle pieces</i>. If your older set uses loose harbor tokens, shuffle them on the marked coastal spots.</li><li><b>Seafarers:</b> In 6th ed. the Pirate starts on the outer frame in several scenarios; on 5th ed. place it on an open sea hex and use <i>Shuffle harbor types</i> / <i>Random harbors</i> for loose tokens.</li><li><b>Traders &amp; Barbarians:</b> Components are functionally identical (6th ed. grey wagons = 5th ed. camels/caravans).</li><li><b>Cities &amp; Knights / E&amp;P:</b> Board geometry and VP goals play identically on the table.</li></ul>',
         btnCancelSwap: 'Cancel (Esc)',
         editModalDefaultTitle: 'Edit Hex',
         editModalTerrain: 'CHANGE TERRAIN',
@@ -1064,7 +1184,7 @@
         swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
-        footerHtml: 'Interactive Catan Board Generator (6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>43 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + variants), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
+        footerHtml: 'Interactive Catan Board Generator (V6.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>43 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + variants), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
         subPlayers: 'Players',
         subGroups: 'Groups',
         subNewGame: 'Log Match',
@@ -1073,6 +1193,7 @@
         subBackup: '💾 Backup',
         players3: '3 players',
         players4: '4 players',
+        players34: '3–4 players',
         players24: '2–4 players',
         players56: '5–6 players',
         fishNone: '⚪ Disabled',
@@ -1345,7 +1466,25 @@
         confirmReplaceBackup: 'ALL current data ({p0} players, {m0} matches) will be replaced by the file ({p1} players, {m1} matches). Continue?',
         toastBackupReplaced: '✅ Data replaced: {p} players, {g} groups, and {m} matches.',
         toastBackupMerged: '✅ Imported: {p} new players, {g} groups, and {m} matches.',
-        toastBackupMergedSkipped: '✅ Imported: {p} new players, {g} groups, and {m} matches ({s} already existed).'
+        toastBackupMergedSkipped: '✅ Imported: {p} new players, {g} groups, and {m} matches ({s} already existed).',
+        noHabitualColorOpt: 'No default color',
+        noHabitualColorShort: 'No color',
+        dupPlayerNameMsg: '⚠️ A player named "{name}" already exists.',
+        playerCardSummary: '{g} matches · {w} wins',
+        playerCardNoGames: 'No matches logged yet',
+        confirmDeletePlayerWithGames: 'Delete? ({n} games)',
+        rematchBanner: '🔁 Rematch: players, board, and variants prefilled with today\'s date.',
+        btnQuickAddPlayer: '+ Quick player',
+        btnAddShort: 'Add',
+        captureModeAria: 'Score entry mode',
+        captureQuick: '⚡ Quick',
+        captureDetailed: '📊 Detailed',
+        colExtraVp: '± Extra',
+        colExtraVpTitle: 'Bonus or penalty scenario VP (Cloth, Rivers +1/-2, Caravans, Forgotten Tribe, etc.)',
+        warnNoWinnerConfirm: '⚠️ No winner selected. Check a winner or click Save again to log without a winner.',
+        histSearchLabel: 'Search',
+        histSearchPlaceholder: 'Player, board, or seed…',
+        histRematchTitle: 'Rematch: prefill these players and board in a new match'
       }
     };
 
@@ -1397,6 +1536,12 @@
       const meta = (idOrMeta && typeof idOrMeta === 'object') ? idOrMeta : getPieceColorMeta(idOrMeta);
       if (!meta) return '';
       return getLang() === 'en' ? (COLOR_EN[meta.id] || meta.name) : meta.name;
+    }
+
+    function tColorAbbr(idOrMeta) {
+      const meta = (idOrMeta && typeof idOrMeta === 'object') ? idOrMeta : getPieceColorMeta(idOrMeta);
+      if (!meta) return '';
+      return getLang() === 'en' ? (meta.abbrEn || meta.abbr || meta.id.slice(0, 2).toUpperCase()) : (meta.abbr || meta.id.slice(0, 2).toUpperCase());
     }
 
     function tExpansion(expKey) {
@@ -2714,8 +2859,9 @@
       },
       desierto6: {
         id: 'desierto6', family: 'desierto', playerCount: '6', seafarers: true, targetVp: 14,
+        pirateOnFrame: 'S_RIGHT',
         label: '4. A Través del Desierto (5–6 jugadores)',
-        rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (21 isla principal, cinturón de 5 desiertos, 17 regiones inexploradas con formas variables tras el desierto y en islotes, 20 mar). Sin 6/8 en ríos auríferos. Fin: 14 PV.',
+        rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (21 isla principal, cinturón de 5 desiertos, 17 regiones inexploradas con formas variables tras el desierto y en islotes, 20 mar). El pirata inicia en el marco sur. Sin 6/8 en ríos auríferos. Fin: 14 PV.',
         gridMap: [
           'I I I I I I I I',
           'I I D D DR D D . I',
@@ -2723,11 +2869,11 @@
           'M M M M M M M . I',
           'M M M M M M M . . I',
           'M M . . . . . I I',
-          'M . I I I I .P I'
+          'M . I I I I I I'
         ],
         regionGroups2: [
           { region: 'main', resourceCounts: { wood: 4, brick: 5, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 2 } },
-          { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3, water: 4 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
+          { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3, water: 5 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
         ],
         portRegions: ['main'],
         portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
@@ -3742,7 +3888,7 @@
 
       const hasAllFixedTypes = officialPortsDef.every(p => !!p.type);
       let pool = poolFromCounts(portCounts);
-      if (opts.randomPorts !== false) pool = shuffle(pool, rng);
+      if (opts.randomPorts !== false || !hasAllFixedTypes) pool = shuffle(pool, rng);
 
       const ports = [];
       for (let i = 0; i < officialPortsDef.length; i++) {
@@ -3845,7 +3991,7 @@
       if (n === 0) return [];
 
       let pool = poolFromCounts(portCounts);
-      if (opts.randomPorts !== false) pool = shuffle(pool, rng);
+      if (isRandomMode || opts.randomPorts !== false) pool = shuffle(pool, rng);
 
       function canUseEdge(edge, relaxLevel, ports, usedVertices, usedWaterHexIds) {
         const kv1 = roundPt(edge.p1), kv2 = roundPt(edge.p2);
@@ -4548,6 +4694,114 @@
       return sums.reduce((a, b) => a + (b - mean) ** 2, 0) / (sums.length || 1);
     }
 
+    const CORE_RESOURCE_ORDER = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+
+    function computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template = null) {
+      const sums = {}, cnts = {};
+      for (let i = 0; i < hexes.length; i++) {
+        const r = resourceAssignment[i], n = numberAssignment[i];
+        if (r && n && !NO_NUMBER_TYPES.has(r)) {
+          sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
+          cnts[r] = (cnts[r] || 0) + 1;
+        }
+      }
+      const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
+      if (avgs.length <= 1) return 0;
+      const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
+      return avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
+    }
+
+    /**
+     * Calcula métricas legibles de equilibrio para mostrar al jugador:
+     * - Pips totales y promedio por recurso básico (madera, arcilla, oveja, trigo, mineral)
+     * - Fairness Score 0–100 y grado ('optimal' | 'good' | 'uneven')
+     * - Top 4 vértices de mayor producción (para resaltar en la capa P)
+     */
+    function computeBoardFairness(board) {
+      if (!board || !Array.isArray(board.hexes)) {
+        return { score: 0, grade: 'uneven', pipScore: 0, resourceVariance: 0, resourcePips: [], maxVertexPips: 0, topVertexKeys: [] };
+      }
+      const { hexes, resourceAssignment, numberAssignment, template } = board;
+      const vertexMap = new Map();
+      const vertexEntries = new Map();
+      hexes.forEach(h => {
+        const res = resourceAssignment[h.id];
+        hexCorners(h).forEach(c => {
+          const k = roundPt(c);
+          if (!vertexMap.has(k)) vertexMap.set(k, []);
+          vertexMap.get(k).push(h.id);
+          if (res !== 'water') {
+            if (!vertexEntries.has(k)) vertexEntries.set(k, { key: k, x: c.x, y: c.y, hexIds: [] });
+            vertexEntries.get(k).hexIds.push(h.id);
+          }
+        });
+      });
+
+      const pipScore = pipBadness(vertexMap, numberAssignment, template);
+
+      const sums = {}, cnts = {};
+      for (let i = 0; i < hexes.length; i++) {
+        const r = resourceAssignment[i], n = numberAssignment[i];
+        if (r && n && !NO_NUMBER_TYPES.has(r)) {
+          sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
+          cnts[r] = (cnts[r] || 0) + 1;
+        }
+      }
+      const presentCore = CORE_RESOURCE_ORDER.filter(r => cnts[r] > 0);
+      const coreAvgs = presentCore.map(r => sums[r] / cnts[r]);
+      const meanCoreAvg = coreAvgs.length ? coreAvgs.reduce((a, b) => a + b, 0) / coreAvgs.length : 0;
+      const resourceVariance = coreAvgs.length > 1
+        ? coreAvgs.reduce((acc, v) => acc + (v - meanCoreAvg) * (v - meanCoreAvg), 0) / coreAvgs.length
+        : 0;
+
+      const resourcePips = presentCore.map(id => {
+        const totalPips = sums[id] || 0;
+        const hexCount = cnts[id] || 0;
+        const avgPips = hexCount ? totalPips / hexCount : 0;
+        let status = 'ok';
+        if (coreAvgs.length > 1) {
+          if (avgPips < meanCoreAvg - 0.75 || (hexCount >= 2 && totalPips <= 4)) status = 'low';
+          else if (avgPips > meanCoreAvg + 0.75) status = 'high';
+        }
+        return { id, totalPips, hexCount, avgPips, status };
+      });
+
+      const rankedVertices = [];
+      let maxVertexPips = 0;
+      vertexEntries.forEach(v => {
+        let sumPips = 0;
+        const resSet = new Set();
+        let numberedCount = 0;
+        v.hexIds.forEach(id => {
+          const n = numberAssignment[id];
+          const r = resourceAssignment[id];
+          if (n && !NO_NUMBER_TYPES.has(r)) {
+            sumPips += effectivePipCount(n, template);
+            numberedCount++;
+            if (r) resSet.add(r);
+          }
+        });
+        if (sumPips > maxVertexPips) maxVertexPips = sumPips;
+        if (sumPips > 0 && numberedCount >= 2) {
+          rankedVertices.push({ key: v.key, sumPips, diversity: resSet.size, x: v.x, y: v.y });
+        }
+      });
+      rankedVertices.sort((a, b) => (b.sumPips - a.sumPips) || (b.diversity - a.diversity) || (a.y - b.y) || (a.x - b.x));
+      const topVertexKeys = rankedVertices.slice(0, 4).map(v => v.key);
+
+      const violationsCount = (board.ruleViolations && Array.isArray(board.ruleViolations.violations))
+        ? board.ruleViolations.violations.reduce((acc, v) => acc + (v.count || 1), 0)
+        : 0;
+      const rawScore = 100
+        - Math.max(0, pipScore - 2.5) * 4.2
+        - Math.sqrt(resourceVariance) * 18
+        - violationsCount * 12;
+      const score = Math.max(0, Math.min(100, Math.round(rawScore)));
+      const grade = score >= 80 ? 'optimal' : (score >= 60 ? 'good' : 'uneven');
+
+      return { score, grade, pipScore, resourceVariance, resourcePips, maxVertexPips, topVertexKeys };
+    }
+
     /**
      * Recalcula el puntaje de equilibrio (pips) y valida reglas rotas en un tablero
      * (especialmente útil tras ediciones manuales del usuario).
@@ -4567,21 +4821,8 @@
         vertexMap.get(k).push(h.id);
       }));
       let pipScore = pipBadness(vertexMap, numberAssignment, template);
-      if (template && template.fixedNumbers) {
-        const sums = {}, cnts = {};
-        for (let i = 0; i < hexes.length; i++) {
-          const r = resourceAssignment[i], n = numberAssignment[i];
-          if (r && n && !NO_NUMBER_TYPES.has(r)) {
-            sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
-            cnts[r] = (cnts[r] || 0) + 1;
-          }
-        }
-        const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
-        if (avgs.length > 1) {
-          const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
-          const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
-          pipScore += variance * 10;
-        }
+      if ((template && template.fixedNumbers) || opts.resourcePipBalance) {
+        pipScore += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
       }
 
       // 2. Validar reglas activas (adyacencias y restricciones de ficha/terreno)
@@ -4823,7 +5064,9 @@
         }
 
         const pipBalance = !!opts.pipBalance;
-        const attempts = pipBalance ? (template.id === 'seisIslas' ? 5 : (opts.pipAttempts || 15)) : 1;
+        const resourcePipBalance = !!opts.resourcePipBalance;
+        const useScoring = pipBalance || resourcePipBalance;
+        const attempts = useScoring ? (template.id === 'seisIslas' ? 5 : (opts.pipAttempts || 15)) : 1;
         let best = null, bestScore = Infinity;
 
         const vertexMap = new Map();
@@ -4922,26 +5165,11 @@
           }
           if (!ok) continue;
           let score = pipBalance ? pipBadness(vertexMap, numberAssignment, template) : 0;
-          if (pipBalance && hasFixedNumbers) {
-            // En escenarios con fichas numéricas fijas (p. ej. Exploradores y Piratas),
-            // prioriza repartir equitativamente los pips entre los 5 tipos de recurso.
-            const sums = {}, cnts = {};
-            for (let i = 0; i < hexes.length; i++) {
-              const r = resourceAssignment[i], n = numberAssignment[i];
-              if (r && n && !NO_NUMBER_TYPES.has(r)) {
-                sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
-                cnts[r] = (cnts[r] || 0) + 1;
-              }
-            }
-            const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
-            if (avgs.length > 1) {
-              const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
-              const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
-              score += variance * 10;
-            }
+          if ((pipBalance && hasFixedNumbers) || resourcePipBalance) {
+            score += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
           }
           if (score < bestScore) { bestScore = score; best = { resourceAssignment, numberAssignment, relaxed: localRelaxed }; }
-          if (!pipBalance) break;
+          if (!useScoring) break;
 
         }
 
@@ -5202,6 +5430,27 @@
     // RENDERIZADO SVG POR CAPAS E INTERACTIVIDAD DE VISTA PREVIA
     // ============================================================
 
+    function getBoardRows(board) {
+      if (!board || !Array.isArray(board.hexes)) return [];
+      const buckets = new Map();
+      board.hexes.forEach(h => {
+        if (board.resourceAssignment && board.resourceAssignment[h.id] === 'water') return;
+        const key = Math.round(h.y / 12);
+        if (!buckets.has(key)) buckets.set(key, { y: h.y, hexIds: [] });
+        buckets.get(key).hexIds.push(h.id);
+      });
+      return Array.from(buckets.values())
+        .sort((a, b) => a.y - b.y)
+        .map(b => b.hexIds);
+    }
+
+    function rotateBoard(deltaDeg) {
+      const cur = appState.viewState.rotation || 0;
+      appState.viewState.rotation = ((cur + deltaDeg) % 360 + 360) % 360;
+      renderCurrentBoard();
+      return appState.viewState.rotation;
+    }
+
     function templateHasResource(template, key) {
       if (template.resourceCounts && template.resourceCounts[key]) return true;
       if (template.regionGroups2 && template.regionGroups2.some(rd => rd.resourceCounts && rd.resourceCounts[key])) return true;
@@ -5341,6 +5590,14 @@
       const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
       const minY = Math.min(...ys) - margin, maxY = Math.max(...ys) + margin;
       const w = maxX - minX, h = maxY - minY;
+      const cx = minX + w / 2, cy = minY + h / 2;
+      const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+      const hc = !!appState.highContrast;
+      const guideStep = appState.buildGuideStep || 0;
+      const boardRows = (guideStep === 2 || guideStep === 3) ? getBoardRows(board) : [];
+      const activeRowSet = (boardRows.length > 0 && appState.buildGuideRow !== null && boardRows[appState.buildGuideRow])
+        ? new Set(boardRows[appState.buildGuideRow])
+        : null;
 
       const frameOuterPath = frame && frame.outerVertices.length
         ? 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
@@ -5434,23 +5691,26 @@
         const isSelected = appState.selectedHexId === hex.id || appState.swapHexId === hex.id;
         const isForbidMid = forbidMidSet.has(hex.id);
         const isViolated = violatedSet.has(hex.id);
-        const isDimmed = appState.highlightedTerrain && appState.highlightedTerrain !== res;
+        const isRowActive = activeRowSet ? activeRowSet.has(hex.id) : false;
+        const isRowDimmed = activeRowSet ? !isRowActive : false;
+        const isDimmed = (appState.highlightedTerrain && appState.highlightedTerrain !== res) || isRowDimmed;
         const tabIdxAttr = hex.id === activeTabHexId ? '0' : '-1';
 
         if (res === 'water') {
-          const wStroke = isSelected ? '#E0B65A' : '#0A2A35';
-          const wStrokeW = isSelected ? '3.2' : '1';
+          const wStroke = isSelected ? '#E0B65A' : (hc ? '#E2E8F0' : '#0A2A35');
+          const wStrokeW = isSelected ? '3.2' : (hc ? '1.5' : '1');
           const wLabel = buildHexAriaLabel(hex, res, null);
-          waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${isDimmed ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
+          waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${(appState.highlightedTerrain && appState.highlightedTerrain !== 'water') ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
           return;
         }
 
         const num = numberAssignment[hex.id];
-        const filterAttr = isSelected ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
-        const opacityAttr = isDimmed ? 'opacity="0.25"' : 'opacity="1"';
+        const filterAttr = (isSelected || isRowActive) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
+        const opacityAttr = isDimmed ? 'opacity="0.22"' : (guideStep === 4 ? 'opacity="0.55"' : 'opacity="1"');
 
-        const strokeColor = isSelected ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : '#1c1712'))));
-        const strokeWidth = isSelected ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : '2.2')));
+        const baseStroke = hc ? '#FFFFFF' : '#1c1712';
+        const strokeColor = (isSelected || isRowActive) ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : baseStroke))));
+        const strokeWidth = (isSelected || isRowActive) ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : (hc ? '2.8' : '2.2'))));
         const ariaLabel = buildHexAriaLabel(hex, res, num);
         hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
         hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
@@ -5469,13 +5729,26 @@
 
         if (num && !NO_NUMBER_TYPES.has(res)) {
           const p = effectivePipCount(num, board.template);
-          const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
-          heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
+          if (hc) {
+            // Paleta Okabe-Ito segura para daltonismo + trazos diferenciados
+            const hcFill = p >= 5 ? 'rgba(213,94,0,0.48)' : p >= 3 ? 'rgba(240,228,66,0.40)' : 'rgba(0,114,178,0.42)';
+            const hcStroke = p >= 5 ? '#D55E00' : p >= 3 ? '#F0E442' : '#0072B2';
+            const hcDash = p >= 5 ? '' : p >= 3 ? ' stroke-dasharray="6,3"' : ' stroke-dasharray="2,3"';
+            heatmapSvg += `<polygon points="${points}" fill="${hcFill}" stroke="${hcStroke}" stroke-width="${p >= 5 ? '3' : '2.2'}"${hcDash} pointer-events="none"/>`;
+          } else {
+            const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
+            heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
+          }
         }
 
-        const labelFill = (res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712';
+        // Contra-rotación de contenido del hexágono para mantener legibles textos y números (evita 6↔9 al rotar 180°)
+        if (rot) hexesSvg += `<g transform="rotate(${-rot} ${hex.x.toFixed(1)} ${hex.y.toFixed(1)})" pointer-events="none">`;
+        const labelFill = hc ? '#FFFFFF' : ((res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712');
         hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
-        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${tTerrain(res)}</text>`;
+        if (hc) {
+          hexesSvg += `<rect x="${(hex.x - 30).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="60" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
+        }
+        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="${hc ? '1' : '0.92'}" pointer-events="none">${tTerrain(res)}</text>`;
 
         if (res === 'council') {
           hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -5484,47 +5757,54 @@
           hexesSvg += `<text x="${hex.x}" y="${(hex.y + 38.2).toFixed(1)}" text-anchor="middle" font-size="9" pointer-events="none">⚓</text>`;
         }
 
-        if (NO_NUMBER_TYPES.has(res) || num === null || num === undefined) {
-          if (res === 'lake') {
-            const lakeNums = [
-              { num: 2, ox: -16, oy: 15 },
-              { num: 12, ox: 16, oy: 15 },
-              { num: 3, ox: -16, oy: 28 },
-              { num: 11, ox: 16, oy: 28 }
-            ];
-            lakeNums.forEach(({ num, ox, oy }) => {
-              hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="7.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1" pointer-events="none"/>`;
-              hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.2}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
-            });
-          } else if (res === 'lake2') {
-            const lakeNums = [
-              { num: 4, ox: -13, oy: 22 },
-              { num: 10, ox: 13, oy: 22 }
-            ];
-            lakeNums.forEach(({ num, ox, oy }) => {
-              hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="8.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1.1" pointer-events="none"/>`;
-              hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.5}" text-anchor="middle" font-family="Inter,sans-serif" font-size="9.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
-            });
-          }
+        const showTokens = guideStep !== 2;
+        if (showTokens) {
+          if (NO_NUMBER_TYPES.has(res) || num === null || num === undefined) {
+            if (res === 'lake') {
+              const lakeNums = [
+                { num: 2, ox: -16, oy: 15 },
+                { num: 12, ox: 16, oy: 15 },
+                { num: 3, ox: -16, oy: 28 },
+                { num: 11, ox: 16, oy: 28 }
+              ];
+              lakeNums.forEach(({ num, ox, oy }) => {
+                hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="7.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1" pointer-events="none"/>`;
+                hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.2}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
+              });
+            } else if (res === 'lake2') {
+              const lakeNums = [
+                { num: 4, ox: -13, oy: 22 },
+                { num: 10, ox: 13, oy: 22 }
+              ];
+              lakeNums.forEach(({ num, ox, oy }) => {
+                hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="8.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1.1" pointer-events="none"/>`;
+                hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.5}" text-anchor="middle" font-family="Inter,sans-serif" font-size="9.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
+              });
+            }
 
-          if (board.robberHexId === hex.id) {
-            hexesSvg += `<g transform="translate(${hex.x},${hex.y + 21})" pointer-events="none">
+            if (board.robberHexId === hex.id) {
+              hexesSvg += `<g transform="translate(${hex.x},${hex.y + 21})" pointer-events="none">
           <ellipse cx="0" cy="9" rx="12" ry="4" fill="#000" opacity="0.3"/>
-          <path d="M0,-13 C7,-13 9,-5 8,3 C11,5 11,10 6,11 L-6,11 C-11,10 -11,5 -8,3 C-9,-5 -7,-13 0,-13 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
-          <circle cx="0" cy="-15" r="5.2" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
+          <path d="M0,-13 C7,-13 9,-5 8,3 C11,5 11,10 6,11 L-6,11 C-11,10 -11,5 -8,3 C-9,-5 -7,-13 0,-13 Z" fill="#2A2620" stroke="${hc ? '#FFF' : '#000'}" stroke-width="${hc ? '1.3' : '0.6'}"/>
+          <circle cx="0" cy="-15" r="5.2" fill="#2A2620" stroke="${hc ? '#FFF' : '#000'}" stroke-width="${hc ? '1.3' : '0.6'}"/>
         </g>`;
+            }
+          } else {
+            const isDual = !!(board.template && board.template.dualTwoTwelve && num === 12);
+            const isRed = (num === 6 || num === 8);
+            const cyTok = hex.y + 22;
+            const labelTxt = formatNumberToken(num, board.template);
+            const redColor = hc ? '#B91C1C' : '#9E2B1F';
+            const tokFill = hc ? '#FFFFFF' : 'url(#grad-token)';
+            const tokStroke = isRed ? redColor : (hc ? '#111827' : '#8a7539');
+            hexesSvg += `<circle cx="${hex.x}" cy="${cyTok}" r="16" fill="${tokFill}" stroke="${tokStroke}" stroke-width="${isRed ? (hc ? '2.6' : '2') : (hc ? '1.8' : '1.3')}" pointer-events="none"/>`;
+            hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isDual ? '12' : '17'}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
+            const pips = effectivePipCount(num, board.template);
+            const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
+            for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cyTok + 11.5}" r="${hc ? '1.35' : '1.15'}" fill="${isRed ? redColor : '#111827'}" pointer-events="none"/>`;
           }
-        } else {
-          const isDual = !!(board.template && board.template.dualTwoTwelve && num === 12);
-          const isRed = (num === 6 || num === 8);
-          const cy = hex.y + 22;
-          const labelTxt = formatNumberToken(num, board.template);
-          hexesSvg += `<circle cx="${hex.x}" cy="${cy}" r="16" fill="url(#grad-token)" stroke="${isRed ? '#9E2B1F' : '#8a7539'}" stroke-width="${isRed ? '2' : '1.3'}" pointer-events="none"/>`;
-          hexesSvg += `<text x="${hex.x}" y="${cy + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isDual ? '12' : '17'}" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}" pointer-events="none">${labelTxt}</text>`;
-          const pips = effectivePipCount(num, board.template);
-          const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
-          for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cy + 11.5}" r="1.15" fill="${isRed ? '#9E2B1F' : '#2A2620'}" pointer-events="none"/>`;
         }
+        if (rot) hexesSvg += `</g>`;
         
         if (isViolated && !isSelected) {
           hexesSvg += `<polygon points="${points}" fill="none" stroke="#EF4444" stroke-width="3.6" stroke-dasharray="7,4" stroke-linejoin="round" pointer-events="none"/>`;
@@ -5572,7 +5852,7 @@
             fisheriesSvg += `<line x1="${f.p2.x.toFixed(1)}" y1="${f.p2.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
           }
 
-          fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})" pointer-events="none">
+          fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})${rot ? ` rotate(${-rot})` : ''}" pointer-events="none">
             <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}" filter="${fishFilter}"/>
             <text x="0" y="-4" text-anchor="middle" font-size="12">🐟</text>
             <circle cx="0" cy="8" r="9.5" fill="#FAF6EC" stroke="${isRed ? '#9E2B1F' : '#8A7539'}" stroke-width="1.2"/>
@@ -5604,10 +5884,11 @@
           portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
           portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
         }
-        portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${badgeStroke}" stroke-width="${badgeStrokeW}" filter="${badgeFilter}"/>`;
+        portsSvg += `<g${rot ? ` transform="rotate(${-rot} ${bx.toFixed(1)} ${by.toFixed(1)})"` : ''}>`;
+        portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}" filter="${badgeFilter}"/>`;
         portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
-        portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="#1c1712">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
-        portsSvg += `</g>`;
+        portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${hc ? '#FFFFFF' : '#1c1712'}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
+        portsSvg += `</g></g>`;
       });
 
       // Capas especiales de escenarios de Navegantes 5–8 (Aldeas de Tela, Pueblo Perdido, Ruta Pirata, Maravillas)
@@ -5706,9 +5987,9 @@
       if (board.template.seafarers && !board.template.noPirate && !(board.opts && board.opts.citiesAndKnights)) {
         const framePirate = board.template.pirateOnFrame ? getFramePiratePos(frame, board.template.pirateOnFrame) : null;
         const pirateHex = framePirate ? null : pickPirateWaterHex(hexes, resourceAssignment, board.template, board.pirateHexCoord);
-        const cx = framePirate ? framePirate.x : (pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length);
-        const cy = framePirate ? framePirate.y : (pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length);
-        pirateSvg = `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})" pointer-events="none">
+        const px = framePirate ? framePirate.x : (pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length);
+        const py = framePirate ? framePirate.y : (pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length);
+        pirateSvg = `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)})${rot ? ` rotate(${-rot})` : ''}" pointer-events="none">
       <ellipse cx="0" cy="7" rx="16" ry="3.2" fill="#000" opacity="0.3"/>
       <path d="M-14,4 L14,4 L9,11 L-9,11 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
       <line x1="0" y1="4" x2="0" y2="-14" stroke="#2A2620" stroke-width="1.6"/>
@@ -5717,15 +5998,17 @@
     </g>`;
       }
 
-      // Pips Overlay en Vértices / Intersecciones (siempre precalculado en su capa para alternar en 0 ms)
+      // Pips Overlay en Vértices / Intersecciones (con resaltado de Top 4 mejores cruces)
       let pipsOverlaySvg = '';
       {
+        const fairness = board.fairness || computeBoardFairness(board);
+        const topSet = new Set(fairness.topVertexKeys || []);
         const vertexMap = new Map();
         hexes.forEach(h => {
           if (resourceAssignment[h.id] === 'water') return;
           hexCorners(h).forEach(c => {
             const k = roundPt(c);
-            if (!vertexMap.has(k)) vertexMap.set(k, { pt: c, hexIds: [] });
+            if (!vertexMap.has(k)) vertexMap.set(k, { key: k, pt: c, hexIds: [] });
             vertexMap.get(k).hexIds.push(h.id);
           });
         });
@@ -5736,27 +6019,44 @@
             if (num) sumPips += effectivePipCount(num, board.template);
           });
           if (sumPips > 0) {
-            const color = sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620';
-            pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="10" fill="#FBF3DC" stroke="${color}" stroke-width="1.5" pointer-events="none"/>`;
-            pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="10" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
+            const isTop = topSet.has(v.key);
+            const color = hc
+              ? (sumPips >= 11 ? '#D55E00' : sumPips >= 8 ? '#0072B2' : '#111827')
+              : (sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620');
+            const haloColor = hc ? '#0072B2' : '#E0B65A';
+            const gStart = rot ? `<g transform="rotate(${-rot} ${v.pt.x.toFixed(1)} ${v.pt.y.toFixed(1)})" pointer-events="none">` : '';
+            const gEnd = rot ? '</g>' : '';
+            pipsOverlaySvg += gStart;
+            if (isTop) {
+              pipsOverlaySvg += `<circle class="pip-top-halo" cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="13.5" fill="none" stroke="${haloColor}" stroke-width="2.6" pointer-events="none"/>`;
+            }
+            pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="${isTop ? '11' : '10'}" fill="${hc ? '#FFFFFF' : '#FBF3DC'}" stroke="${color}" stroke-width="${isTop ? '2.2' : (hc ? '1.9' : '1.5')}" pointer-events="none"/>`;
+            pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isTop ? '10.5' : '10'}" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
+            pipsOverlaySvg += gEnd;
           }
         });
       }
 
+      const hexesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
+      const portsLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
+      const bridgesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
+      const scenarioLayerStyle = (guideStep === 1 || guideStep === 2) ? ' style="display:none"' : (guideStep === 3 ? ' opacity="0.35"' : '');
+      const vpTransform = `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})` : ''}`;
+
       return `<svg id="catanSvg" viewBox="${minX} ${minY} ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
     ${defs}
-    <g id="viewportGroup" transform="translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})">
+    <g id="viewportGroup" data-cx="${cx.toFixed(1)}" data-cy="${cy.toFixed(1)}" transform="${vpTransform}">
       <rect x="${minX - 500}" y="${minY - 500}" width="${w + 1000}" height="${h + 1000}" fill="#0d3542"/>
       <g id="layer-frame">${frameSvg}</g>
       <g id="layer-water">${waterSvg}</g>
-      <g id="layer-ports">${portsSvg}</g>
-      <g id="layer-fisheries">${fisheriesSvg}</g>
-      <g id="layer-hexes">${hexesSvg}</g>
-      <g id="layer-bridges">${bridgesSvg}</g>
-      <g id="layer-heatmap" pointer-events="none" style="display:${appState.activeHeatmap ? '' : 'none'}">${heatmapSvg}</g>
-      <g id="layer-scenario">${scenarioOverlaySvg}</g>
-      <g id="layer-pirate">${pirateSvg}</g>
-      <g id="layer-pips" pointer-events="none" style="display:${appState.activePipsOverlay ? '' : 'none'}">${pipsOverlaySvg}</g>
+      <g id="layer-ports"${portsLayerStyle}>${portsSvg}</g>
+      <g id="layer-fisheries"${portsLayerStyle}>${fisheriesSvg}</g>
+      <g id="layer-hexes"${hexesLayerStyle}>${hexesSvg}</g>
+      <g id="layer-bridges"${bridgesLayerStyle}>${bridgesSvg}</g>
+      <g id="layer-heatmap" pointer-events="none" style="display:${appState.activeHeatmap && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${heatmapSvg}</g>
+      <g id="layer-scenario"${scenarioLayerStyle}>${scenarioOverlaySvg}</g>
+      <g id="layer-pirate"${scenarioLayerStyle}>${pirateSvg}</g>
+      <g id="layer-pips" pointer-events="none" style="display:${appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${pipsOverlaySvg}</g>
     </g>
       </svg>`;
     }
@@ -6029,7 +6329,15 @@
 
       document.getElementById('btnZoomIn').addEventListener('click', () => zoomAtViewportCenter(1.18));
       document.getElementById('btnZoomOut').addEventListener('click', () => zoomAtViewportCenter(0.85));
-      document.getElementById('btnResetView').addEventListener('click', () => { appState.viewState.zoom = 1; appState.viewState.panX = 0; appState.viewState.panY = 0; updateViewportTransform(); });
+      document.getElementById('btnResetView').addEventListener('click', () => {
+        const hadRot = !!(appState.viewState.rotation || 0);
+        appState.viewState.zoom = 1;
+        appState.viewState.panX = 0;
+        appState.viewState.panY = 0;
+        appState.viewState.rotation = 0;
+        if (hadRot) renderCurrentBoard();
+        else updateViewportTransform();
+      });
 
       document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
         appState.activeHeatmap = !appState.activeHeatmap;
@@ -6076,7 +6384,11 @@
 
     function updateViewportTransform() {
       const g = document.getElementById('viewportGroup');
-      if (g) g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})`);
+      if (!g) return;
+      const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+      const cx = g.getAttribute('data-cx') || '0';
+      const cy = g.getAttribute('data-cy') || '0';
+      g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx} ${cy})` : ''}`);
     }
 
     function renderCurrentBoard() {
@@ -6101,7 +6413,7 @@
 
     function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
-    function wireConfirmDelete(btn, onConfirm) {
+    function wireConfirmDelete(btn, onConfirm, confirmLabel = null) {
       let armed = false;
       let timer = null;
       const original = btn.innerHTML;
@@ -6109,7 +6421,7 @@
         e.stopPropagation();
         if (!armed) {
           armed = true;
-          btn.innerHTML = t('confirmSure');
+          btn.innerHTML = confirmLabel || t('confirmSure');
           btn.classList.add('btn-icon-confirm');
           timer = setTimeout(() => { armed = false; btn.innerHTML = original; btn.classList.remove('btn-icon-confirm'); }, 3000);
           return;
@@ -6131,7 +6443,7 @@
     // Sanea colores de jugador antes de interpolarlos en atributos style="background:...".
     // Solo se acepta hexadecimal de 6 dígitos para evitar rupturas de atributos HTML.
     function sanitizeColor(c) {
-      return typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : '#D97706';
+      return typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : '#94A3B8';
     }
 
     function showToast(text, type = 'info', ms = 4500) {
@@ -6446,6 +6758,8 @@
       const el = document.getElementById('sub-backup');
       if (!el) return;
       const since = gamesSinceBackup();
+      const backupSubBtn = document.querySelector('#statsSubnav button[data-sub="backup"]');
+      if (backupSubBtn) backupSubBtn.textContent = since > 0 ? `${t('subBackup')} (${since})` : t('subBackup');
       const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
       const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
       el.innerHTML = `
@@ -6546,13 +6860,20 @@
       if (typeof document === 'undefined') return;
       const undoBtn = document.getElementById('btnUndoEdit');
       const redoBtn = document.getElementById('btnRedoEdit');
+      const showHistoryBtns = Boolean(
+        appState.activeEditMode ||
+        appState.editUndoStack.length > 0 ||
+        appState.editRedoStack.length > 0
+      );
       if (undoBtn) {
+        undoBtn.style.display = showHistoryBtns ? '' : 'none';
         undoBtn.disabled = appState.editUndoStack.length === 0;
         undoBtn.title = appState.editUndoStack.length > 0
           ? t('undoTitle', { n: appState.editUndoStack.length })
           : t('undoEmptyTitle');
       }
       if (redoBtn) {
+        redoBtn.style.display = showHistoryBtns ? '' : 'none';
         redoBtn.disabled = appState.editRedoStack.length === 0;
         redoBtn.title = appState.editRedoStack.length > 0
           ? t('redoTitle', { n: appState.editRedoStack.length })
@@ -6849,6 +7170,7 @@
           cancelSwapMode();
           closeEditModal();
         }
+        updateEditToolbarUI();
         renderCurrentBoard();
       });
 
@@ -6891,6 +7213,7 @@
             appState.activeEditMode = false;
             appState.selectedHexId = null;
             document.getElementById('btnToggleEdit')?.classList.remove('active');
+            updateEditToolbarUI();
             renderCurrentBoard();
           }
           return;
@@ -6924,6 +7247,23 @@
     const GEN_PREFS_KEY = 'catan_gen_prefs';
     const RECENT_MAPS_KEY = 'catan_recent_maps';
     const MAX_RECENT_MAPS = 12;
+    // Opciones puramente de reglas de mesa/PV: no alteran hexágonos ni fichas y por tanto no deben regenerar el mapa
+    const METADATA_ONLY_OPT_IDS = new Set([
+      'optEntreAmigos',
+      'optHarbormaster',
+      'optEventCards',
+      'optCatanForTwo',
+      'optHelpersOfCatan'
+    ]);
+    const RESTRICTION_OPT_IDS = [
+      'optNoSameAdjacent',
+      'optNoRedAdjacent',
+      'optNoSameNumber',
+      'optNoSameResourceNumber',
+      'optNoTwoTwelveAdjacent',
+      'optPipBalance',
+      'optResourcePipBalance'
+    ];
 
     async function loadRecentMaps() {
       const saved = await loadKey(RECENT_MAPS_KEY, []);
@@ -7045,7 +7385,6 @@
         const activeVariants = [
           opts.entreAmigos,
           opts.harbormaster,
-          opts.friendlyRobber,
           opts.eventCards,
           opts.catanForTwo,
           opts.helpersOfCatan
@@ -7062,7 +7401,29 @@
           ? document.querySelector('#presetSeg button.active')
           : null;
         const presetTxt = activePreset && typeof activePreset.textContent === 'string' ? activePreset.textContent.trim() : '';
-        restrMeta.textContent = presetTxt || t('presetCustom');
+        if (presetTxt) {
+          restrMeta.textContent = presetTxt;
+        } else {
+          const activeCount = RESTRICTION_OPT_IDS.filter(id => Boolean(document.getElementById(id)?.checked)).length;
+          restrMeta.textContent = activeCount > 0
+            ? `${t('presetCustom')} · ${activeCount}`
+            : t('presetCustom');
+        }
+      }
+
+      // En Exploradores y Piratas (fixedNumbers), optPipBalance ya balancea pips por recurso internamente
+      const tplForRes = BOARD_TEMPLATES[currentTemplateId()];
+      const rowResPip = document.getElementById('rowOptResourcePipBalance');
+      const cbResPip = document.getElementById('optResourcePipBalance');
+      const hintResPip = rowResPip ? rowResPip.querySelector('.hint') : null;
+      if (rowResPip && cbResPip) {
+        const autoByFixed = Boolean(tplForRes && tplForRes.fixedNumbers && document.getElementById('optPipBalance')?.checked);
+        rowResPip.classList.toggle('is-auto-included', autoByFixed);
+        if (hintResPip) {
+          hintResPip.textContent = autoByFixed
+            ? t('optResourcePipBalanceAutoHint')
+            : t('optResourcePipBalanceHint');
+        }
       }
     }
 
@@ -7199,8 +7560,12 @@
 
     function renderFamilySeg() {
       const el = document.getElementById('familySeg');
+      const titleEl = document.getElementById('scenarioTitle');
       if (!el) return;
       const filtered = FAMILIES.map((f, idx) => ({ ...f, globalIdx: idx })).filter(f => f.expansion === appState.currentExpansion);
+      const singleFamily = filtered.length <= 1;
+      if (titleEl) titleEl.style.display = singleFamily ? 'none' : '';
+      el.style.display = singleFamily ? 'none' : '';
 
       el.innerHTML = filtered.map(f => {
         const tf = tFamily(f);
@@ -7273,17 +7638,24 @@
       const container = document.getElementById('portPlacementContainer');
       const el = document.getElementById('portPlacementSeg');
       const hint = document.getElementById('portPlacementHint');
+      const rowRandomPorts = document.getElementById('rowOptRandomPorts');
       if (!el) return;
 
       const tpl = BOARD_TEMPLATES[currentTemplateId()];
       const expectedPorts = Object.values((tpl && tpl.ports) || {}).reduce((a, b) => a + b, 0);
       if (container) container.style.display = expectedPorts > 0 ? 'block' : 'none';
-      if (expectedPorts === 0) return;
-
       const hasPrintedFrame = !!(tpl && tpl.framePortLayout);
-      const hasOfficial = hasPrintedFrame || !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
+      const officialPortsDef = (tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.find(v => v.officialPorts)?.officialPorts))) || null;
+      const hasAllFixedTypes = Array.isArray(officialPortsDef) && officialPortsDef.length > 0 && officialPortsDef.every(p => !!p.type);
+      const hasOfficial = hasPrintedFrame || !!officialPortsDef;
       const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
       const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
+      if (rowRandomPorts) {
+        // Solo tiene sentido alternar mezcla de tipos cuando el escenario usa posiciones oficiales con tipos fijos del reglamento
+        // (en modo aleatorio o escenarios sin tipos fijos como desierto6 / Un Nuevo Mundo, los tipos siempre se mezclan).
+        rowRandomPorts.style.display = (expectedPorts > 0 && !hasPrintedFrame && mode === 'official' && hasAllFixedTypes) ? 'flex' : 'none';
+      }
+      if (expectedPorts === 0) return;
 
       const officialLabel = hasPrintedFrame ? t('portOfficialFrame') : t('portOfficial');
       const randomLabel = hasPrintedFrame ? t('portShuffleFrame') : t('portRandom');
@@ -7328,11 +7700,21 @@
         appState.currentPlayerCount = fam.variants['4'] ? '4' : Object.keys(fam.variants)[0];
       }
       const isEP = appState.currentExpansion === 'exploradores';
-      el.innerHTML = `
-        <button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}" ${!fam.variants['3'] ? 'disabled' : ''}>${t('players3')}</button>
-        <button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}" ${!fam.variants['4'] ? 'disabled' : ''}>${isEP ? t('players24') : t('players4')}</button>
-        <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>${t('players56')}</button>
-      `;
+      const has3 = Boolean(fam.variants['3']);
+      const has4 = Boolean(fam.variants['4']);
+      const has6 = Boolean(fam.variants['6']);
+      const buttons = [];
+      if (has3) {
+        buttons.push(`<button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}">${t('players3')}</button>`);
+      }
+      if (has4) {
+        const label4 = isEP ? t('players24') : (has3 ? t('players4') : t('players34'));
+        buttons.push(`<button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}">${label4}</button>`);
+      }
+      if (has6) {
+        buttons.push(`<button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}">${t('players56')}</button>`);
+      }
+      el.innerHTML = buttons.join('');
       el.querySelectorAll('button:not([disabled])').forEach(btn => {
         btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
       });
@@ -7380,7 +7762,6 @@
       const rules = [
         ['rowOptEntreAmigos', 'optEntreAmigos', true],
         ['rowOptHarbormaster', 'optHarbormaster', !isEP],
-        ['rowOptFriendlyRobber', 'optFriendlyRobber', hasRobber],
         ['rowOptEventCards', 'optEventCards', !isEP],
         ['rowOptCatanForTwo', 'optCatanForTwo', !isEP && !is56p],
         ['rowOptHelpersOfCatan', 'optHelpersOfCatan', true]
@@ -7409,12 +7790,12 @@
         noSameResourceNumber: document.getElementById('optNoSameResourceNumber').checked,
         noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
         pipBalance: document.getElementById('optPipBalance').checked,
+        resourcePipBalance: checked('optResourcePipBalance'),
         randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
         portPlacementMode: appState.currentPortPlacementMode || 'official',
         citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
         entreAmigos: checked('optEntreAmigos'),
         harbormaster: !isEP && checked('optHarbormaster'),
-        friendlyRobber: hasRobber && checked('optFriendlyRobber'),
         eventCards: !isEP && checked('optEventCards'),
         catanForTwo: !isEP && !is56p && checked('optCatanForTwo'),
         helpersOfCatan: checked('optHelpersOfCatan'),
@@ -7466,7 +7847,33 @@
       const numbersLabel = board.template.dualTwoTwelve
         ? t('numbersDualLabel', { n: totalNumbers })
         : t('statsNumbersLabel', { n: totalNumbers });
-      const scoreDisplay = (opts.pipBalance || board.isEdited) ? qualityBadge(board.pipScore, waterCount > 0) : `<span class="badge mid">${t('qualityUneval')}</span>`;
+      const fairness = board.fairness || computeBoardFairness(board);
+      board.fairness = fairness;
+      const fairnessGradeKey = fairness.grade === 'optimal'
+        ? 'fairnessOptimal'
+        : (fairness.grade === 'good' ? 'fairnessGood' : 'fairnessUneven');
+      const fairnessBadgeCls = fairness.grade === 'optimal' ? 'good' : (fairness.grade === 'good' ? 'mid' : 'low');
+      const fairnessTitle = t('fairnessTitle', {
+        score: fairness.score,
+        pip: fairness.pipScore.toFixed(1),
+        max: fairness.maxVertexPips
+      });
+      const scoreDisplay = `<span class="badge ${fairnessBadgeCls}" title="${escapeHtml(fairnessTitle)}">${fairness.score}/100 · ${escapeHtml(t(fairnessGradeKey))}</span>`;
+
+      let resPipsHtml = '';
+      let printResPipsText = '';
+      if (fairness.resourcePips && fairness.resourcePips.length > 0) {
+        const chips = fairness.resourcePips.map(rp => {
+          const icon = (RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || '';
+          const terrainName = tTerrain(rp.id);
+          const cls = rp.status === 'low' ? ' is-low' : (rp.status === 'high' ? ' is-high' : '');
+          const suffix = rp.status === 'low' ? t('resPipLowSuffix') : (rp.status === 'high' ? t('resPipHighSuffix') : '');
+          const tip = t('resPipChipTitle', { terrain: terrainName, pips: rp.totalPips, n: rp.hexCount, avg: rp.avgPips.toFixed(1) }) + suffix;
+          return `<span class="res-pip-chip${cls}" title="${escapeHtml(tip)}">${icon} ${rp.totalPips}</span>`;
+        }).join('');
+        resPipsHtml = `<div class="fairness-strip"><span class="fairness-strip-label">${escapeHtml(t('resPipsLabel'))}:</span>${chips}</div>`;
+        printResPipsText = fairness.resourcePips.map(rp => `${(RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || ''} ${tTerrain(rp.id)}: ${rp.totalPips}`).join(' · ');
+      }
 
       let islandLine = '';
       if (board.template.family === 'islas') {
@@ -7570,9 +7977,6 @@
       if (opts.harbormaster) {
         warningsHtml += ` <span class="badge badge-blue">${t('statsHarborBadge')}</span>`;
       }
-      if (opts.friendlyRobber) {
-        warningsHtml += ` <span class="badge badge-green">${t('statsFriendlyRobberBadge')}</span>`;
-      }
       if (opts.eventCards) {
         warningsHtml += ` <span class="badge badge-purple">${t('statsEventCardsBadge')}</span>`;
       }
@@ -7642,7 +8046,7 @@
       const statsEl = document.getElementById('statsBox');
       if (statsEl) {
         statsEl.innerHTML =
-          `<div class="stats-summary"><b>${escapeHtml(tplLabel)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>${t('statsBalance')}: ${scoreDisplay} · ${t('statsSeedLabel')}: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
+          `<div class="stats-summary"><b>${escapeHtml(tplLabel)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>${t('fairnessLabel')}: ${scoreDisplay} · ${t('statsSeedLabel')}: <code>${escapeHtml(shareSeed)}</code>${seedNote}${resPipsHtml}</div>${prepSectionHtml}`;
       }
       const printHead = document.getElementById('printSheetHeader');
       if (printHead) {
@@ -7655,6 +8059,9 @@
       if (printFoot) {
         const footLines = [];
         footLines.push(`<div><b>${t('printSummaryLead')}</b> ${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}</div>`);
+        if (printResPipsText) {
+          footLines.push(`<div><b>${escapeHtml(t('printFairnessLead'))}</b> ${fairness.score}/100 (${escapeHtml(t(fairnessGradeKey))}) · ${escapeHtml(printResPipsText)}</div>`);
+        }
         const rulesNoteTxt = tTemplateNote(board.template);
         if (rulesNoteTxt) {
           footLines.push(`<div><b>${t('printRulesLead')}</b> ${escapeHtml(rulesNoteTxt)}</div>`);
@@ -7681,7 +8088,11 @@
         const clone = svgEl.cloneNode(true);
         clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
         const vg = clone.querySelector ? clone.querySelector('#viewportGroup') : null;
-        if (vg) vg.setAttribute('transform', 'translate(0,0) scale(1)');
+        if (vg) {
+          const curTf = vg.getAttribute('transform') || '';
+          const rotMatch = curTf.match(/rotate\([^)]*\)/);
+          vg.setAttribute('transform', `translate(0,0) scale(1)${rotMatch ? ` ${rotMatch[0]}` : ''}`);
+        }
         if (clone.querySelectorAll) {
           clone.querySelectorAll('[tabindex]').forEach(el => el.removeAttribute('tabindex'));
           clone.querySelectorAll('[role="button"]').forEach(el => el.removeAttribute('role'));
@@ -7695,7 +8106,7 @@
       if (!raw.includes('xmlns="http://www.w3.org/2000/svg"')) {
         raw = raw.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
       }
-      raw = raw.replace(/transform="translate\([^)]*\)\s*scale\([^)]*\)"/, 'transform="translate(0,0) scale(1)"');
+      raw = raw.replace(/transform="translate\([^)]*\)\s*scale\([^)]*\)(\s*rotate\([^)]*\))?"/, (_, rotPart) => `transform="translate(0,0) scale(1)${rotPart || ''}"`);
       const vbMatch = raw.match(/viewBox="([^"]+)"/);
       if (vbMatch) {
         const [vx, vy, vw, vh] = vbMatch[1].trim().split(/\s+/);
@@ -7710,8 +8121,134 @@
     }
 
     function onBoardEdited(board) {
+      if (board) board.fairness = computeBoardFairness(board);
       renderBoardStats(board);
       renderLegend(board);
+    }
+
+    function applyHighContrast(enabled, { persist = false, silent = true } = {}) {
+      appState.highContrast = !!enabled;
+      if (typeof document !== 'undefined') {
+        document.body && document.body.classList.toggle('high-contrast', appState.highContrast);
+        const btn = document.getElementById('btnToggleHighContrast');
+        if (btn) {
+          btn.classList.toggle('active', appState.highContrast);
+          btn.setAttribute('aria-pressed', appState.highContrast ? 'true' : 'false');
+        }
+      }
+      if (persist) {
+        saveKey('catan_high_contrast', appState.highContrast, { silent: true });
+      }
+      if (appState.currentBoard) {
+        renderCurrentBoard();
+      }
+      if (!silent) {
+        showToast(t(appState.highContrast ? 'toastHighContrastOn' : 'toastHighContrastOff'), 'info', 2600);
+      }
+    }
+
+    function setBuildGuideStep(step) {
+      const clamped = Math.max(0, Math.min(4, step | 0));
+      appState.buildGuideStep = clamped;
+      if (clamped !== 2 && clamped !== 3) {
+        appState.buildGuideRow = null;
+      }
+      renderBuildGuideBar();
+      if (appState.currentBoard) renderCurrentBoard();
+    }
+
+    function renderBuildGuideBar() {
+      if (typeof document === 'undefined') return;
+      const bar = document.getElementById('buildGuideBar');
+      const btn = document.getElementById('btnBuildGuide');
+      const step = appState.buildGuideStep || 0;
+      if (btn) btn.classList.toggle('active', step > 0);
+      if (!bar) return;
+      if (step <= 0) {
+        bar.classList.remove('is-open');
+        bar.innerHTML = '';
+        return;
+      }
+      bar.classList.add('is-open');
+      const stepLabels = ['', t('buildGuideStep1'), t('buildGuideStep2'), t('buildGuideStep3'), t('buildGuideStep4')];
+      const rows = (step === 2 || step === 3) && appState.currentBoard ? getBoardRows(appState.currentBoard) : [];
+      let rowControls = '';
+      if (rows.length > 1) {
+        const curRow = appState.buildGuideRow;
+        const isAll = curRow === null;
+        const rowLabel = isAll ? t('buildGuideAllRows') : t('buildGuideRowLabel', { cur: curRow + 1, total: rows.length });
+        rowControls = `<div class="build-guide-rows">
+          <button type="button" class="bg-btn${isAll ? ' active' : ''}" data-bg-row="all">${escapeHtml(t('buildGuideAllRows'))}</button>
+          <button type="button" class="bg-btn" data-bg-row="prev" aria-label="Fila anterior">▲</button>
+          <span>${escapeHtml(rowLabel)}</span>
+          <button type="button" class="bg-btn" data-bg-row="next" aria-label="Fila siguiente">▼</button>
+        </div>`;
+      }
+      bar.innerHTML = `
+        <div class="build-guide-steps">
+          <span class="build-guide-title">${escapeHtml(stepLabels[step])}</span>
+        </div>
+        ${rowControls}
+        <div class="build-guide-nav">
+          <button type="button" class="bg-btn" data-bg-step="prev" ${step <= 1 ? 'disabled' : ''}>${escapeHtml(t('buildGuidePrev'))}</button>
+          <button type="button" class="bg-btn" data-bg-step="next" ${step >= 4 ? 'disabled' : ''}>${escapeHtml(t('buildGuideNext'))}</button>
+          <button type="button" class="bg-btn" data-bg-step="close">✕ ${escapeHtml(t('buildGuideClose'))}</button>
+        </div>
+      `;
+      bar.querySelector('[data-bg-step="prev"]')?.addEventListener('click', () => setBuildGuideStep(step - 1));
+      bar.querySelector('[data-bg-step="next"]')?.addEventListener('click', () => setBuildGuideStep(step + 1));
+      bar.querySelector('[data-bg-step="close"]')?.addEventListener('click', () => setBuildGuideStep(0));
+      bar.querySelector('[data-bg-row="all"]')?.addEventListener('click', () => {
+        appState.buildGuideRow = null;
+        renderBuildGuideBar();
+        renderCurrentBoard();
+      });
+      bar.querySelector('[data-bg-row="prev"]')?.addEventListener('click', () => {
+        appState.buildGuideRow = appState.buildGuideRow === null ? rows.length - 1 : Math.max(0, appState.buildGuideRow - 1);
+        renderBuildGuideBar();
+        renderCurrentBoard();
+      });
+      bar.querySelector('[data-bg-row="next"]')?.addEventListener('click', () => {
+        appState.buildGuideRow = appState.buildGuideRow === null ? 0 : Math.min(rows.length - 1, appState.buildGuideRow + 1);
+        renderBuildGuideBar();
+        renderCurrentBoard();
+      });
+    }
+
+    let wakeLockSentinel = null;
+    async function requestScreenWakeLock() {
+      if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+        return false;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener?.('release', () => {
+          if (!appState.wakeLockActive) wakeLockSentinel = null;
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function toggleWakeLock() {
+      const btn = typeof document !== 'undefined' ? document.getElementById('btnWakeLock') : null;
+      if (appState.wakeLockActive) {
+        appState.wakeLockActive = false;
+        try { await wakeLockSentinel?.release(); } catch (_) {}
+        wakeLockSentinel = null;
+        if (btn) btn.classList.remove('active');
+        showToast(t('toastWakeLockOff'), 'info', 2200);
+        return;
+      }
+      const ok = await requestScreenWakeLock();
+      if (!ok) {
+        showToast(t('toastWakeLockUnsupported'), 'warn', 3600);
+        return;
+      }
+      appState.wakeLockActive = true;
+      if (btn) btn.classList.add('active');
+      showToast(t('toastWakeLockOn'), 'ok', 2800);
     }
 
     function doGenerate(customSeed, { skipHistory = false } = {}) {
@@ -7742,13 +8279,16 @@
       board.isEdited = false;
       board.ruleViolations = evaluateBoardRules(board);
       board.pipScore = board.ruleViolations.pipScore;
+      board.fairness = computeBoardFairness(board);
       appState.currentBoard = board;
+      appState.buildGuideRow = null;
       const seedInputEl = document.getElementById('seedInput');
       if (seedInputEl) seedInputEl.value = shareSeed;
 
       renderCurrentBoard();
       renderBoardStats(board);
       renderLegend(board);
+      renderBuildGuideBar();
       if (!skipHistory) recordRecentMap(board);
       return true;
     }
@@ -7906,6 +8446,7 @@
       appState.currentBoard.isEdited = !!snap.edited;
       appState.currentBoard.ruleViolations = evaluateBoardRules(appState.currentBoard);
       appState.currentBoard.pipScore = appState.currentBoard.ruleViolations.pipScore;
+      appState.currentBoard.fairness = computeBoardFairness(appState.currentBoard);
       clearEditHistory();
       renderCurrentBoard();
       renderBoardStats(appState.currentBoard);
@@ -7930,6 +8471,24 @@
         btn.classList.toggle('active', matches);
       });
       updateSidebarSummaries();
+    }
+
+    function applyMetadataOnlyOptsChange() {
+      saveGeneratorPrefs();
+      const board = appState.currentBoard;
+      if (!board) {
+        updateSidebarSummaries();
+        return;
+      }
+      const nextOpts = getOpts();
+      board.opts = { ...(board.opts || {}), ...nextOpts };
+      const tplId = board.templateId || currentTemplateId();
+      const baseSeed = board.seed || extractBaseSeed(board.shareSeed || '');
+      const shareSeed = encodeShareSeed(baseSeed, tplId, board.opts);
+      board.shareSeed = shareSeed;
+      const seedInputEl = document.getElementById('seedInput');
+      if (seedInputEl) seedInputEl.value = shareSeed;
+      renderBoardStats(board);
     }
 
     function initMapgenListeners({ onSwitchStatsSub } = {}) {
@@ -7977,7 +8536,35 @@
         showToast(t('toastRecentCleared'), 'info', 2200);
       });
 
-      // Atajos de teclado del generador y capas (G, H, P, E, +, -, 0)
+      document.getElementById('btnRotateBoard')?.addEventListener('click', () => {
+        const deg = rotateBoard(60);
+        showToast(t('toastRotated', { deg }), 'info', 1800);
+      });
+
+      document.getElementById('btnBuildGuide')?.addEventListener('click', () => {
+        setBuildGuideStep(appState.buildGuideStep > 0 ? 0 : 1);
+      });
+
+      document.getElementById('btnWakeLock')?.addEventListener('click', () => {
+        toggleWakeLock();
+      });
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && appState.wakeLockActive) {
+            requestScreenWakeLock();
+          }
+        });
+      }
+
+      document.getElementById('btnToggleHighContrast')?.addEventListener('click', () => {
+        applyHighContrast(!appState.highContrast, { persist: true, silent: false });
+        const activeSubBtn = document.querySelector('#statsSubnav button.active');
+        if (activeSubBtn && activeSubBtn.dataset.sub && onSwitchStatsSub) {
+          onSwitchStatsSub(activeSubBtn.dataset.sub);
+        }
+      });
+
+      // Atajos de teclado del generador y capas (G, H, P, R, C, E, +, -, 0)
       window.addEventListener('keydown', (e) => {
         const mapgenView = document.getElementById('view-mapgen');
         if (mapgenView && mapgenView.style.display === 'none') return;
@@ -7996,6 +8583,12 @@
         } else if (k === 'p') {
           e.preventDefault();
           document.getElementById('btnTogglePips')?.click();
+        } else if (k === 'r') {
+          e.preventDefault();
+          document.getElementById('btnRotateBoard')?.click();
+        } else if (k === 'c') {
+          e.preventDefault();
+          document.getElementById('btnToggleHighContrast')?.click();
         } else if (k === 'e') {
           e.preventDefault();
           document.getElementById('btnToggleEdit')?.click();
@@ -8124,7 +8717,6 @@
         };
         syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
         syncCb('ngOptPortCaptain', boardOpts.harbormaster);
-        syncCb('ngOptFriendlyRobber', boardOpts.friendlyRobber);
         syncCb('ngOptEventCards', boardOpts.eventCards);
         syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
         syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
@@ -8140,6 +8732,10 @@
 
       Object.keys(OPT_CHECKBOXES).forEach(id => {
         document.getElementById(id)?.addEventListener('change', () => {
+          if (METADATA_ONLY_OPT_IDS.has(id)) {
+            applyMetadataOnlyOptsChange();
+            return;
+          }
           syncPresetButtons();
           saveGeneratorPrefs();
           doGenerate();
@@ -8178,21 +8774,27 @@
       <div class="section-title section-title-compact">${escapeHtml(t('habitualColorLabel'))}</div>
       <div class="color-picker mb-14" id="colorPicker"></div>
       <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
+      <div class="inline-message" id="playerFormMsg"></div>
     </div>
     <div class="list-cards" id="playersList"></div>`;
 
       const input = document.getElementById('newPlayerName');
       if (editPlayer) input.value = editPlayer.name;
 
-      let selectedColor = editPlayer ? sanitizeColor(editPlayer.color) : PLAYER_COLORS[0];
+      let selectedColor = editPlayer ? (editPlayer.color ? sanitizeColor(editPlayer.color) : '') : PLAYER_COLORS[0];
       const colorPicker = document.getElementById('colorPicker');
-      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`).join('');
+      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c =>
+        `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`
+      ).join('') + `<button type="button" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
 
-      colorPicker.querySelectorAll('.color-dot').forEach(dot => {
-        dot.addEventListener('click', () => {
-          colorPicker.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
-          dot.classList.add('selected'); selectedColor = dot.dataset.color;
+      const updatePickerSelection = (colVal) => {
+        selectedColor = colVal;
+        colorPicker.querySelectorAll('[data-color]').forEach(elOpt => {
+          elOpt.classList.toggle('selected', elOpt.dataset.color === selectedColor);
         });
+      };
+      colorPicker.querySelectorAll('[data-color]').forEach(optEl => {
+        optEl.addEventListener('click', () => updatePickerSelection(optEl.dataset.color || ''));
       });
 
       if (editPlayer) {
@@ -8202,9 +8804,14 @@
         });
       }
 
-      document.getElementById('btnAddPlayer').addEventListener('click', async () => {
+      const handleSavePlayer = async () => {
         const name = input.value.trim();
         if (!name) return;
+        const dup = appState.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.id !== appState.editingPlayerId);
+        if (dup) {
+          showInlineMessage('playerFormMsg', t('dupPlayerNameMsg', { name }));
+          return;
+        }
         if (appState.editingPlayerId) {
           const idx = appState.players.findIndex(p => p.id === appState.editingPlayerId);
           if (idx !== -1) {
@@ -8217,19 +8824,40 @@
         }
         await saveKey('catan_players', appState.players);
         renderPlayersView();
+      };
+      document.getElementById('btnAddPlayer').addEventListener('click', handleSavePlayer);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); handleSavePlayer(); }
       });
 
       const listEl = document.getElementById('playersList');
       if (appState.players.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noPlayersYet'))}</div>`; return; }
-      listEl.innerHTML = appState.players.map(p => `
+      const playerSummaryMap = new Map();
+      appState.players.forEach(p => {
+        const s = computePlayerStats(p.id, appState.games);
+        playerSummaryMap.set(p.id, s);
+      });
+      listEl.innerHTML = appState.players.map(p => {
+        const s = playerSummaryMap.get(p.id) || { gamesPlayed: 0, wins: 0 };
+        const dotHtml = p.color
+          ? `<span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>`
+          : `<span class="color-dot piece-color-dot--empty" title="${escapeHtml(t('noHabitualColorOpt'))}"></span>`;
+        const subTxt = s.gamesPlayed > 0
+          ? t('playerCardSummary', { g: s.gamesPlayed, w: s.wins })
+          : t('playerCardNoGames');
+        return `
     <div class="list-card">
-      <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
-      <span class="list-card-name flex-1">${escapeHtml(p.name)}</span>
+      ${dotHtml}
+      <div class="flex-1">
+        <div class="list-card-name">${escapeHtml(p.name)}</div>
+        <div class="list-card-sub">${escapeHtml(subTxt)}</div>
+      </div>
       <div class="inline-actions">
         <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
         <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
       </div>
-    </div>`).join('');
+    </div>`;
+      }).join('');
 
       listEl.querySelectorAll('[data-edit-player]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -8239,12 +8867,14 @@
       });
 
       listEl.querySelectorAll('[data-del-player]').forEach(btn => {
+        const s = playerSummaryMap.get(btn.dataset.delPlayer);
+        const confirmTxt = (s && s.gamesPlayed > 0) ? t('confirmDeletePlayerWithGames', { n: s.gamesPlayed }) : null;
         wireConfirmDelete(btn, async () => {
           if (appState.editingPlayerId === btn.dataset.delPlayer) appState.editingPlayerId = null;
           appState.players = appState.players.filter(p => p.id !== btn.dataset.delPlayer);
           await saveKey('catan_players', appState.players);
           renderPlayersView();
-        });
+        }, confirmTxt);
       });
     }
 
@@ -8285,7 +8915,7 @@
         });
       }
 
-      document.getElementById('btnAddGroup').addEventListener('click', async () => {
+      const handleSaveGroup = async () => {
         const name = document.getElementById('newGroupName').value.trim();
         const checked = [...document.querySelectorAll('#groupMembersPicker input:checked')].map(cb => cb.value);
         if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', t('groupValidationMsg')); return; }
@@ -8301,6 +8931,10 @@
         }
         await saveKey('catan_groups', appState.groups);
         renderGroupsView();
+      };
+      document.getElementById('btnAddGroup').addEventListener('click', handleSaveGroup);
+      document.getElementById('newGroupName')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); handleSaveGroup(); }
       });
 
       const listEl = document.getElementById('groupsList');
@@ -8340,13 +8974,32 @@
 
     function renderNewGameView() {
       let recalcPoints = () => {};
+      let syncPieceColorUi = () => {};
+      let manualWinnerId = null;
+      let noWinnerConfirmed = false;
+      const draftByPlayerId = {};
       const el = document.getElementById('sub-newgame');
       if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}</div>`; return; }
 
       const editGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
       if (appState.editingGameId && !editGame) appState.editingGameId = null;
+      const rematch = (!editGame && appState.pendingRematch) ? appState.pendingRematch : null;
+      if (rematch) appState.pendingRematch = null;
+      if (editGame) {
+        const existingWinner = (editGame.entries || []).find(e => e.winner);
+        if (existingWinner) manualWinnerId = existingWinner.playerId;
+      }
 
-      const boardOptions = Object.values(BOARD_TEMPLATES).map(tpl => `<option value="${tpl.id}">${escapeHtml(tTemplateLabel(tpl))}</option>`).join('');
+      // Agrupar las 43 plantillas en <optgroup> por expansión
+      const boardOptions = EXPANSIONS.map(exp => {
+        const expLabel = tExpansionTab(exp).label;
+        const fams = FAMILIES.filter(f => f.expansion === exp.id);
+        const tplIds = [];
+        fams.forEach(f => Object.values(f.variants || {}).forEach(id => { if (BOARD_TEMPLATES[id] && !tplIds.includes(id)) tplIds.push(id); }));
+        if (!tplIds.length) return '';
+        const opts = tplIds.map(id => `<option value="${id}">${escapeHtml(tTemplateLabel(BOARD_TEMPLATES[id]))}</option>`).join('');
+        return `<optgroup label="${escapeHtml(expLabel)}">${opts}</optgroup>`;
+      }).join('');
       function getAvailableExpansions(boardId) {
         if (!boardId) {
           return [
@@ -8414,16 +9067,22 @@
         }
       }
 
-      const initialBoardId = editGame?.boardId || '';
+      const initialBoardId = editGame?.boardId || rematch?.boardId || '';
       const initialAvailableExp = getAvailableExpansions(initialBoardId);
       const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
       const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+      const quickColorOpts = `<option value="">${escapeHtml(t('noHabitualColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
+        `<option value="${c.hex}">${escapeHtml(tColor(c))}</option>`
+      ).join('');
 
       const editBanner = editGame ? `
         <div class="edit-banner edit-banner--game">
           <span class="edit-banner-title">${escapeHtml(t('editingGameBanner', { date: editGame.date || t('noDate') }))}</span>
           <button type="button" id="btnCancelEdit" class="edit-banner-cancel">${escapeHtml(t('btnCancelEdit'))}</button>
-        </div>` : '';
+        </div>` : (rematch ? `
+        <div class="edit-banner">
+          <span class="edit-banner-title">${escapeHtml(t('rematchBanner'))}</span>
+        </div>` : '');
 
       el.innerHTML = `
     <div class="panel panel-wide">
@@ -8435,7 +9094,7 @@
       </div>
       <div class="form-grid-2 mt-12">
         <div><label>${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
-        <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-58-XXXX"></div>
+        <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-59-XXXX"></div>
       </div>
       <div class="form-grid-2 mt-12">
         <div><label>${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
@@ -8448,7 +9107,16 @@
         </div>
       </div>
 
-      <div class="section-title mt-16">${escapeHtml(t('playersInGameTitle'))}</div>
+      <div class="section-title section-title-row mt-16">
+        <span>${escapeHtml(t('playersInGameTitle'))}</span>
+        <button type="button" class="quick-add-toggle" id="btnToggleQuickPlayer">${escapeHtml(t('btnQuickAddPlayer'))}</button>
+      </div>
+      <div class="quick-player-bar" id="quickPlayerBar" style="display:none">
+        <input type="text" id="quickPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40">
+        <select id="quickPlayerColor" aria-label="${escapeHtml(t('habitualColorLabel'))}">${quickColorOpts}</select>
+        <button type="button" class="btn-small-primary" id="btnSaveQuickPlayer">${escapeHtml(t('btnAddShort'))}</button>
+        <button type="button" class="btn-icon" id="btnCancelQuickPlayer" title="${escapeHtml(t('btnCancel'))}">✕</button>
+      </div>
       <div id="ngPlayerPicker" class="checkbox-list"></div>
 
       <div class="section-title mt-16" id="ngRulesTitle">${escapeHtml(t('rulesVariantsTitle'))}</div>
@@ -8456,13 +9124,18 @@
         <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">${escapeHtml(t('ngOptPortCaptain'))}</label>
         <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">${escapeHtml(t('ngOptEntreAmigos'))}</label>
         <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">${escapeHtml(t('ngOptBotaVieja'))}</label>
-        <label class="checkbox-row" id="ngOptFriendlyRobberRow"><input type="checkbox" id="ngOptFriendlyRobber">${escapeHtml(t('ngOptFriendlyRobber'))}</label>
         <label class="checkbox-row" id="ngOptEventCardsRow"><input type="checkbox" id="ngOptEventCards">${escapeHtml(t('ngOptEventCards'))}</label>
         <label class="checkbox-row" id="ngOptCatanForTwoRow"><input type="checkbox" id="ngOptCatanForTwo">${escapeHtml(t('ngOptCatanForTwo'))}</label>
         <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">${escapeHtml(t('ngOptHelpers'))}</label>
       </div>
 
-      <div class="section-title mt-16">${escapeHtml(t('statsByPlayerTitle'))}</div>
+      <div class="section-title section-title-row mt-16">
+        <span>${escapeHtml(t('statsByPlayerTitle'))}</span>
+        <div class="seg seg-compact" id="ngCaptureModeSeg" role="group" aria-label="${escapeHtml(t('captureModeAria'))}">
+          <button type="button" data-qmode="quick" class="${appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureQuick'))}</button>
+          <button type="button" data-qmode="full" class="${!appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureDetailed'))}</button>
+        </div>
+      </div>
       <div id="ngStatsTable"></div>
       <div class="form-actions">
         <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
@@ -8471,9 +9144,9 @@
     </div>`;
 
       document.getElementById('ngDate').value = editGame?.date || new Date().toISOString().slice(0, 10);
-      if (editGame?.boardId) document.getElementById('ngBoard').value = editGame.boardId;
-      syncExpansionOptions(document.getElementById('ngBoard')?.value || '', editGame?.expansion);
-      if (editGame?.groupId) document.getElementById('ngGroup').value = editGame.groupId;
+      if (initialBoardId) document.getElementById('ngBoard').value = initialBoardId;
+      syncExpansionOptions(document.getElementById('ngBoard')?.value || '', editGame?.expansion || rematch?.expansion);
+      if (editGame?.groupId || rematch?.groupId) document.getElementById('ngGroup').value = editGame?.groupId || rematch?.groupId;
       if (editGame?.seed) document.getElementById('ngSeed').value = editGame.seed;
       if (editGame) {
         const hasPC = !!editGame.portCaptain || editGame.entries.some(e => e.portCaptain);
@@ -8482,10 +9155,16 @@
         document.getElementById('ngOptEntreAmigos').checked = hasEA;
         const hasBV = !!editGame.botaVieja || editGame.entries.some(e => e.botaVieja);
         document.getElementById('ngOptBotaVieja').checked = hasBV;
-        if (document.getElementById('ngOptFriendlyRobber')) document.getElementById('ngOptFriendlyRobber').checked = !!editGame.friendlyRobber;
         if (document.getElementById('ngOptEventCards')) document.getElementById('ngOptEventCards').checked = !!editGame.eventCards;
         if (document.getElementById('ngOptCatanForTwo')) document.getElementById('ngOptCatanForTwo').checked = !!editGame.catanForTwo;
         if (document.getElementById('ngOptHelpers')) document.getElementById('ngOptHelpers').checked = !!editGame.helpersOfCatan;
+      } else if (rematch) {
+        document.getElementById('ngOptPortCaptain').checked = !!rematch.portCaptain;
+        document.getElementById('ngOptEntreAmigos').checked = !!rematch.entreAmigos;
+        document.getElementById('ngOptBotaVieja').checked = !!rematch.botaVieja;
+        if (document.getElementById('ngOptEventCards')) document.getElementById('ngOptEventCards').checked = !!rematch.eventCards;
+        if (document.getElementById('ngOptCatanForTwo')) document.getElementById('ngOptCatanForTwo').checked = !!rematch.catanForTwo;
+        if (document.getElementById('ngOptHelpers')) document.getElementById('ngOptHelpers').checked = !!rematch.helpersOfCatan;
       }
 
       function updateTargetVp(force = false) {
@@ -8533,25 +9212,107 @@
       const pickerEl = document.getElementById('ngPlayerPicker');
       function renderPicker(selectedIds) {
         pickerEl.innerHTML = appState.players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`).join('');
-        pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => renderStatsTable()));
+        pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
+          syncNewGameRulesVisibility();
+          renderStatsTable();
+        }));
       }
 
-      const initialSelectedIds = editGame ? editGame.entries.map(e => e.playerId) : [];
+      function syncNewGameRulesVisibility({ autoFishermen = false } = {}) {
+        const boardId = document.getElementById('ngBoard')?.value || '';
+        const exp = document.getElementById('ngExpansion')?.value || '';
+        const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
+        const isEP = (exp === 'Exploradores y Piratas') || !!(tpl && tpl.explorersPirates);
+        const is56p = (tpl && tpl.playerCount === '6') || getSelectedIds().length >= 5;
+        const rulesMap = [
+          ['ngOptPortCaptainRow', 'ngOptPortCaptain', !isEP],
+          ['ngOptBotaViejaRow', 'ngOptBotaVieja', !isEP],
+          ['ngOptEventCardsRow', 'ngOptEventCards', !isEP],
+          ['ngOptCatanForTwoRow', 'ngOptCatanForTwo', !isEP && !is56p]
+        ];
+        rulesMap.forEach(([rowId, cbId, show]) => {
+          const row = document.getElementById(rowId);
+          const cb = document.getElementById(cbId);
+          if (row) row.style.display = show ? '' : 'none';
+          if (cb && !show && cb.checked) cb.checked = false;
+        });
+        if (autoFishermen && tpl && tpl.autoFishermen && !editGame) {
+          const bvCb = document.getElementById('ngOptBotaVieja');
+          if (bvCb) bvCb.checked = true;
+        }
+      }
+
+      function getSelectedIds() { return [...pickerEl.querySelectorAll('input:checked')].map(cb => cb.value); }
+
+      const initialSelectedIds = editGame
+        ? editGame.entries.map(e => e.playerId)
+        : (rematch ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id)) : []);
       renderPicker(initialSelectedIds);
+      syncNewGameRulesVisibility({ autoFishermen: false });
+
+      // Jugador rápido inline sin salir del formulario ni perder el borrador
+      const quickBar = document.getElementById('quickPlayerBar');
+      const quickNameEl = document.getElementById('quickPlayerName');
+      const quickColorEl = document.getElementById('quickPlayerColor');
+      document.getElementById('btnToggleQuickPlayer')?.addEventListener('click', () => {
+        if (!quickBar) return;
+        const open = quickBar.style.display === 'none';
+        quickBar.style.display = open ? 'flex' : 'none';
+        if (open) quickNameEl?.focus();
+      });
+      document.getElementById('btnCancelQuickPlayer')?.addEventListener('click', () => {
+        if (quickBar) quickBar.style.display = 'none';
+        if (quickNameEl) quickNameEl.value = '';
+      });
+      const submitQuickPlayer = async () => {
+        const name = (quickNameEl?.value || '').trim();
+        if (!name) return;
+        if (appState.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          showInlineMessage('newGameMsg', t('dupPlayerNameMsg', { name }));
+          return;
+        }
+        const color = quickColorEl?.value || '';
+        const newP = { id: uid(), name, color };
+        appState.players.push(newP);
+        await saveKey('catan_players', appState.players);
+        const nextSelected = [...getSelectedIds(), newP.id];
+        renderPicker(nextSelected);
+        if (quickNameEl) quickNameEl.value = '';
+        if (quickBar) quickBar.style.display = 'none';
+        syncNewGameRulesVisibility();
+        renderStatsTable();
+      };
+      document.getElementById('btnSaveQuickPlayer')?.addEventListener('click', submitQuickPlayer);
+      quickNameEl?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); submitQuickPlayer(); }
+      });
+
+      document.getElementById('ngCaptureModeSeg')?.querySelectorAll('button[data-qmode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.newGameQuickMode = btn.dataset.qmode === 'quick';
+          document.querySelectorAll('#ngCaptureModeSeg button[data-qmode]').forEach(b => {
+            b.classList.toggle('active', b === btn);
+          });
+          renderStatsTable();
+        });
+      });
 
       document.getElementById('ngGroup').addEventListener('change', (e) => {
         const g = appState.groups.find(g => g.id === e.target.value);
         renderPicker(g ? g.playerIds : []);
+        syncNewGameRulesVisibility();
         renderStatsTable();
       });
 
       document.getElementById('ngBoard').addEventListener('change', (e) => {
         syncExpansionOptions(e.target.value);
+        syncNewGameRulesVisibility({ autoFishermen: true });
         updateTargetVp();
         renderStatsTable();
       });
 
       document.getElementById('ngExpansion').addEventListener('change', () => {
+        syncNewGameRulesVisibility();
         updateTargetVp();
         renderStatsTable();
       });
@@ -8561,24 +9322,97 @@
         recalcPoints();
       });
 
-      document.getElementById('ngOptPortCaptain').addEventListener('change', (e) => {
+      document.getElementById('ngOptPortCaptain').addEventListener('change', () => {
         updateTargetVp();
         renderStatsTable();
       });
 
-      document.getElementById('ngOptEntreAmigos').addEventListener('change', (e) => {
+      document.getElementById('ngOptEntreAmigos').addEventListener('change', () => {
         updateTargetVp();
         renderStatsTable();
       });
 
-      document.getElementById('ngOptBotaVieja')?.addEventListener('change', (e) => {
+      document.getElementById('ngOptBotaVieja')?.addEventListener('change', () => {
         updateTargetVp();
         renderStatsTable();
       });
 
-      function getSelectedIds() { return [...pickerEl.querySelectorAll('input:checked')].map(cb => cb.value); }
+      function captureCurrentTableDraft() {
+        const tableEl = document.getElementById('ngStatsTable');
+        if (!tableEl) return;
+        tableEl.querySelectorAll('tr[data-player-row]').forEach(row => {
+          const pid = row.dataset.playerRow;
+          if (!pid) return;
+          const cur = draftByPlayerId[pid] || {};
+          const readNum = (sel, key) => {
+            const elIn = row.querySelector(sel);
+            if (elIn) cur[key] = parseInt(elIn.value, 10) || 0;
+          };
+          const readBool = (sel, key) => {
+            const elIn = row.querySelector(sel);
+            if (elIn) cur[key] = !!elIn.checked;
+          };
+          const colorSel = row.querySelector('.ng-piececolor');
+          if (colorSel) cur.pieceColor = colorSel.value || '';
+          readNum('.ng-settlements', 'settlements');
+          readNum('.ng-cities', 'cities');
+          readNum('.ng-extravp', 'extraVp');
+          readNum('.ng-missionvp', 'missionVp');
+          readNum('.ng-missionbonuses', 'missionBonuses');
+          readNum('.ng-metropolis', 'metropolis');
+          readNum('.ng-campeador', 'campeador');
+          readNum('.ng-entreamigos', 'entreAmigos');
+          readNum('.ng-foreign-islands', 'foreignIslands');
+          readNum('.ng-knights', 'knights');
+          readNum('.ng-monopolies', 'monopolies');
+          readNum('.ng-inventions', 'inventions');
+          readNum('.ng-roadcards', 'roadCards');
+          readNum('.ng-vpdev', 'vpDev');
+          readBool('.ng-botavieja', 'botaVieja');
+          readBool('.ng-merchant', 'merchant');
+          readBool('.ng-imprenta', 'imprenta');
+          readBool('.ng-constitucion', 'constitucion');
+          readBool('.ng-longestroad', 'longestRoad');
+          readBool('.ng-largestarmy', 'largestArmy');
+          readBool('.ng-portcaptain', 'portCaptain');
+          readBool('.ng-winner', 'winner');
+          draftByPlayerId[pid] = cur;
+        });
+      }
+
+      const tableHostEl = document.getElementById('ngStatsTable');
+      tableHostEl.addEventListener('focusin', (ev) => {
+        if (ev.target && ev.target.tagName === 'INPUT' && ev.target.type === 'number' && typeof ev.target.select === 'function') {
+          ev.target.select();
+        }
+      });
+      tableHostEl.addEventListener('change', (ev) => {
+        noWinnerConfirmed = false;
+        if (ev.target && ev.target.classList) {
+          if (ev.target.classList.contains('ng-piececolor')) {
+            syncPieceColorUi();
+          } else if (ev.target.classList.contains('ng-winner')) {
+            const row = ev.target.closest('tr[data-player-row]');
+            const pid = row ? row.dataset.playerRow : null;
+            if (ev.target.checked) {
+              tableHostEl.querySelectorAll('.ng-winner').forEach(other => {
+                if (other !== ev.target) other.checked = false;
+              });
+              manualWinnerId = pid;
+            } else if (manualWinnerId === pid) {
+              manualWinnerId = null;
+            }
+          }
+        }
+        recalcPoints();
+      });
+      tableHostEl.addEventListener('input', () => {
+        noWinnerConfirmed = false;
+        recalcPoints();
+      });
 
       function renderStatsTable() {
+        captureCurrentTableDraft();
         const ids = getSelectedIds();
         const tableEl = document.getElementById('ngStatsTable');
         if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
@@ -8587,31 +9421,19 @@
         const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes');
         const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes');
         const isEP = (exp === 'Exploradores y Piratas');
-        const isNavOnly = (exp === 'Navegantes');
-        const isCyCNav = (exp === 'Ciudades y Caballeros + Navegantes');
+        const quickMode = !!appState.newGameQuickMode;
 
-        const pcRow = document.getElementById('ngOptPortCaptainRow');
-        const bvRow = document.getElementById('ngOptBotaViejaRow');
-        const frRow = document.getElementById('ngOptFriendlyRobberRow');
-        const evRow = document.getElementById('ngOptEventCardsRow');
-        const c2Row = document.getElementById('ngOptCatanForTwoRow');
-        if (pcRow) pcRow.style.display = isEP ? 'none' : '';
-        if (bvRow) bvRow.style.display = isEP ? 'none' : '';
-        if (frRow) frRow.style.display = isEP ? 'none' : '';
-        if (evRow) evRow.style.display = isEP ? 'none' : '';
-        if (c2Row) c2Row.style.display = isEP ? 'none' : '';
-        if (isEP) {
-          ['ngOptPortCaptain', 'ngOptBotaVieja', 'ngOptFriendlyRobber', 'ngOptEventCards', 'ngOptCatanForTwo'].forEach(id => {
-            const cb = document.getElementById(id);
-            if (cb && cb.checked) cb.checked = false;
-          });
-        }
+        syncNewGameRulesVisibility();
 
         const boardId = document.getElementById('ngBoard')?.value;
-        const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || BOARD_TEMPLATES[boardId]?.family === 'oceania');
+        const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
+        const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania');
         const foreignIslandVp = getForeignIslandVp(boardId);
+        const specialVpFamily = tpl && ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family);
+        const anyHasExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) !== 0);
+        const showExtraVp = !quickMode || exp === 'Personalizado' || Boolean(specialVpFamily) || anyHasExtraVp;
 
-        const is56p = ids.length >= 5 || (boardId && (boardId.includes('6') || boardId.includes('5') || BOARD_TEMPLATES[boardId]?.maxPlayers === 6));
+        const is56p = ids.length >= 5 || (boardId && (boardId.includes('6') || boardId.includes('5') || tpl?.playerCount === '6'));
         const maxKnights = is56p ? 20 : 14;
         const maxMonopolies = is56p ? 3 : 2;
         const maxInventions = is56p ? 3 : 2;
@@ -8637,7 +9459,7 @@
             renderTh: (col) => `<th title="${escapeHtml(col.title)}">${col.label}</th>`,
             renderTd: (p, id, eData) => {
               let chosen = '';
-              if (eData) {
+              if (eData && eData.pieceColor !== undefined) {
                 chosen = eData.pieceColor || '';
               } else {
                 const pref = getPieceColorMeta(p.color)?.id || '';
@@ -8673,15 +9495,28 @@
           { key: 'imprenta', label: t('colImprenta'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-imprenta' },
           { key: 'constitucion', label: t('colConstitucion'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-constitucion' },
           { key: 'knights', label: t('colKnights'), type: 'number', def: 0, min: 0, max: maxKnights, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-knights', inputStyle: 'text-align:center;' },
-          { key: 'monopolies', label: t('colMonopolies'), type: 'number', def: 0, min: 0, max: maxMonopolies, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-          { key: 'inventions', label: t('colInventions'), type: 'number', def: 0, min: 0, max: maxInventions, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-          { key: 'roadCards', label: t('colRoadCards'), type: 'number', def: 0, min: 0, max: maxRoads, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
+          { key: 'monopolies', label: t('colMonopolies'), type: 'number', def: 0, min: 0, max: maxMonopolies, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode), inputStyle: 'text-align:center;' },
+          { key: 'inventions', label: t('colInventions'), type: 'number', def: 0, min: 0, max: maxInventions, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode), inputStyle: 'text-align:center;' },
+          { key: 'roadCards', label: t('colRoadCards'), type: 'number', def: 0, min: 0, max: maxRoads, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
           { key: 'vpDev', label: t('colVpDev'), type: 'number', def: 0, min: 0, max: maxVpDev, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-vpdev', inputStyle: 'text-align:center;' },
-          { key: 'devCards', label: t('colDevTotal'), type: 'number', def: 0, min: 0, max: maxDevCards, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-devcards', inputStyle: 'text-align:center;font-weight:600;' },
+          { key: 'devCards', label: t('colDevTotal'), type: 'readonly', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode),
+            renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
+            renderTd: (p, id, eData) => {
+              const tot = eData ? ((eData.knights || 0) + (eData.monopolies || 0) + (eData.inventions || 0) + (eData.roadCards || 0) + (eData.vpDev || 0) || (eData.devCards || 0)) : 0;
+              return `<td class="cell-center"><span class="ng-devcards-val">${tot}</span><input type="hidden" class="ng-devcards" value="${tot}"></td>`;
+            }
+          },
           { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
           { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
           { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
-          { key: 'points', label: t('colPoints'), type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
+          { key: 'extraVp', label: t('colExtraVp'), type: 'number', def: 0, min: -2, max: 15, title: t('colExtraVpTitle'), when: () => typeof showExtraVp === 'undefined' || showExtraVp, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
+          { key: 'points', label: t('colPoints'), type: 'readonly',
+            renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
+            renderTd: (p, id, eData) => {
+              const pts = eData ? (eData.points || 0) : 0;
+              return `<td class="cell-center-bold"><span class="ng-points-badge">${pts}</span><input type="hidden" class="ng-points" value="${pts}"></td>`;
+            }
+          },
           { key: 'goalPct', label: t('colGoalPctShort'), type: 'readonly',
             renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
             renderTd: () => `<td class="cell-center-bold ng-goal-pct">0%</td>`
@@ -8699,14 +9534,13 @@
           const centerStyle = isCentered ? 'text-align:center;' : '';
           const combinedStyle = [col.style, centerStyle].filter(Boolean).join(' ');
           const styleAttr = combinedStyle ? ` style="${combinedStyle}"` : '';
-          const titleAttr = col.title ? ` title="${col.title}"` : '';
+          const titleAttr = col.title ? ` title="${escapeHtml(col.title)}"` : '';
           return `<th${classAttr}${styleAttr}${titleAttr}>${col.label}</th>`;
         }).join('') + '</tr>';
 
         const rowsHtml = ids.map(id => {
           const p = appState.players.find(pl => pl.id === id);
-          // Fix bug E (preloadEntries removed):
-          const eData = editGame ? editGame.entries.find(e => e.playerId === id) : null;
+          const eData = draftByPlayerId[id] || (editGame ? editGame.entries.find(e => e.playerId === id) : null);
           
           let rowStr = `<tr data-player-row="${escapeHtml(id)}">`;
           activeColumns.forEach(col => {
@@ -8762,7 +9596,7 @@
           });
         }
 
-        // Auto-sumar Dev Totales (caballeros + monopolios + invención + carreteras + puntos dev)
+        // Auto-sumar Dev Totales (solo lectura; se sincroniza en recalcPoints)
         if (!isCyC) {
           tableEl.querySelectorAll('.ng-knights, .ng-monopolies, .ng-inventions, .ng-roadcards, .ng-vpdev').forEach(input => {
             input.addEventListener('input', (e) => {
@@ -8773,8 +9607,11 @@
                 const inv = parseInt(row.querySelector('.ng-inventions')?.value, 10) || 0;
                 const r = parseInt(row.querySelector('.ng-roadcards')?.value, 10) || 0;
                 const vp = parseInt(row.querySelector('.ng-vpdev')?.value, 10) || 0;
+                const tot = k + m + inv + r + vp;
                 const devInput = row.querySelector('.ng-devcards');
-                if (devInput) devInput.value = k + m + inv + r + vp;
+                const devVal = row.querySelector('.ng-devcards-val');
+                if (devInput) devInput.value = tot;
+                if (devVal) devVal.textContent = String(tot);
               }
             });
           });
@@ -8876,6 +9713,7 @@
 
             let pts = (num('.ng-settlements') * 1) +
               (num('.ng-cities') * 2) +
+              (num('.ng-extravp') * 1) +
               (!currentEP && bool('.ng-longestroad') ? 2 : 0) +
               (!currentEP && bool('.ng-portcaptain') ? 2 : 0);
 
@@ -8898,10 +9736,17 @@
             if (!currentCyC && !currentEP) {
               pts += (num('.ng-vpdev') * 1) +
                 (bool('.ng-largestarmy') ? 2 : 0);
+              const devTot = num('.ng-knights') + num('.ng-monopolies') + num('.ng-inventions') + num('.ng-roadcards') + num('.ng-vpdev');
+              const devIn = row.querySelector('.ng-devcards');
+              const devBadge = row.querySelector('.ng-devcards-val');
+              if (devIn) devIn.value = devTot;
+              if (devBadge) devBadge.textContent = String(devTot);
             }
 
             const ptsInput = row.querySelector('.ng-points');
+            const ptsBadge = row.querySelector('.ng-points-badge');
             if (ptsInput) ptsInput.value = pts;
+            if (ptsBadge) ptsBadge.textContent = String(pts);
 
             const settInput = row.querySelector('.ng-settlements');
             if (settInput) {
@@ -8917,10 +9762,10 @@
             const reached = (pts >= personalTarget);
             row.classList.toggle('target-reached', reached);
 
-            if (ptsInput) {
-              const bootNote = hasBoot ? ' · Bota Vieja +1 PV' : '';
-              ptsInput.title = reached ? `🎯 Meta alcanzada (${pts}/${personalTarget} PV${bootNote})` : `${pts}/${personalTarget} PV (Meta: ${personalTarget} PV${bootNote})`;
-            }
+            const bootNote = hasBoot ? ' · Bota Vieja +1 PV' : '';
+            const ptsTip = reached ? `🎯 Meta alcanzada (${pts}/${personalTarget} PV${bootNote})` : `${pts}/${personalTarget} PV (Meta: ${personalTarget} PV${bootNote})`;
+            if (ptsBadge) ptsBadge.title = ptsTip;
+            if (ptsInput) ptsInput.title = ptsTip;
 
             const pct = personalTarget > 0 ? Math.round((pts / personalTarget) * 100) : 0;
             const pctEl = row.querySelector('.ng-goal-pct');
@@ -8934,18 +9779,19 @@
             playerTotals.push({ id, pts, personalTarget, reached, row });
           });
 
-          const winners = playerTotals.filter(p => p.reached && p.pts === maxPts);
-          if (winners.length === 1) {
-            const anyChecked = [...tableEl.querySelectorAll('.ng-winner')].some(cb => cb.checked);
-            if (!anyChecked) {
-              const winRow = tableEl.querySelector(`[data-player-row="${CSS.escape(String(winners[0].id))}"]`);
-              const winCb = winRow?.querySelector('.ng-winner');
-              if (winCb) winCb.checked = true;
-            }
+          // Auto-ganador dinámico: se actualiza mientras el usuario no haya fijado manualmente un ganador
+          if (!manualWinnerId || !ids.includes(manualWinnerId)) {
+            manualWinnerId = null;
+            const winners = playerTotals.filter(p => p.reached && p.pts === maxPts);
+            const autoWinId = winners.length === 1 ? winners[0].id : null;
+            playerTotals.forEach(p => {
+              const cb = p.row?.querySelector('.ng-winner');
+              if (cb) cb.checked = (autoWinId !== null && p.id === autoWinId);
+            });
           }
-        }
+        };
 
-        function syncPieceColorUi() {
+        syncPieceColorUi = () => {
           const selects = [...tableEl.querySelectorAll('.ng-piececolor')];
           const chosenByRow = selects.map(sel => sel.value);
           selects.forEach((sel, idx) => {
@@ -8965,15 +9811,8 @@
             sel.classList.remove('is-dup-color');
             sel.title = 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
           });
-        }
+        };
 
-        tableEl.addEventListener('change', (ev) => {
-          if (ev.target && ev.target.classList && ev.target.classList.contains('ng-piececolor')) {
-            syncPieceColorUi();
-          }
-          recalcPoints();
-        });
-        tableEl.addEventListener('input', recalcPoints);
         syncPieceColorUi();
         recalcPoints();
       }
@@ -8993,11 +9832,22 @@
             const el = row.querySelector(sel);
             return el ? el.checked : false;
           };
+          const draftRow = draftByPlayerId[id] || {};
+          const numOrDraft = (sel, key) => {
+            const elIn = row.querySelector(sel);
+            return elIn ? (parseInt(elIn.value, 10) || 0) : (draftRow[key] || 0);
+          };
+          const k = numOrDraft('.ng-knights', 'knights');
+          const m = numOrDraft('.ng-monopolies', 'monopolies');
+          const inv = numOrDraft('.ng-inventions', 'inventions');
+          const rc = numOrDraft('.ng-roadcards', 'roadCards');
+          const vpD = numOrDraft('.ng-vpdev', 'vpDev');
           return {
             playerId: id,
             name: appState.players.find(p => p.id === id).name,
             pieceColor: row.querySelector('.ng-piececolor')?.value || null,
             points: num('.ng-points'),
+            extraVp: numOrDraft('.ng-extravp', 'extraVp'),
             settlements: num('.ng-settlements'),
             cities: num('.ng-cities'),
             missionVp: num('.ng-missionvp'),
@@ -9010,18 +9860,25 @@
             imprenta: bool('.ng-imprenta'),
             constitucion: bool('.ng-constitucion'),
             foreignIslands: num('.ng-foreign-islands'),
-            devCards: num('.ng-devcards'),
-            knights: num('.ng-knights'),
-            monopolies: num('.ng-monopolies'),
-            inventions: num('.ng-inventions'),
-            roadCards: num('.ng-roadcards'),
-            vpDev: num('.ng-vpdev'),
+            devCards: k + m + inv + rc + vpD,
+            knights: k,
+            monopolies: m,
+            inventions: inv,
+            roadCards: rc,
+            vpDev: vpD,
             longestRoad: bool('.ng-longestroad'),
             largestArmy: bool('.ng-largestarmy'),
             portCaptain: bool('.ng-portcaptain'),
             winner: bool('.ng-winner')
           };
         });
+
+        // Aviso suave si no hay ganador marcado (permite confirmar con un segundo clic si fue empate/incompleta)
+        if (!entries.some(e => e.winner) && !noWinnerConfirmed) {
+          noWinnerConfirmed = true;
+          showInlineMessage('newGameMsg', t('warnNoWinnerConfirm'));
+          return;
+        }
 
         // Validar que no haya dos jugadores con el mismo color de ficha en la misma partida
         const seenColors = new Set();
@@ -9046,7 +9903,6 @@
         const useEA = document.getElementById('ngOptEntreAmigos')?.checked || false;
         const useBV = document.getElementById('ngOptBotaVieja')?.checked || false;
         const usePC = document.getElementById('ngOptPortCaptain')?.checked || false;
-        const useFR = document.getElementById('ngOptFriendlyRobber')?.checked || false;
         const useEV = document.getElementById('ngOptEventCards')?.checked || false;
         const useC2 = document.getElementById('ngOptCatanForTwo')?.checked || false;
         const useHC = document.getElementById('ngOptHelpers')?.checked || false;
@@ -9079,7 +9935,7 @@
               entreAmigos: useEA,
               botaVieja: useBV,
               portCaptain: usePC,
-              friendlyRobber: useFR,
+              friendlyRobber: !!appState.games[idx].friendlyRobber,
               eventCards: useEV,
               catanForTwo: useC2,
               helpersOfCatan: useHC,
@@ -9102,7 +9958,6 @@
             entreAmigos: useEA,
             botaVieja: useBV,
             portCaptain: usePC,
-            friendlyRobber: useFR,
             eventCards: useEV,
             catanForTwo: useC2,
             helpersOfCatan: useHC,
@@ -9115,6 +9970,7 @@
 
         appState.pendingBoardSnapshot = null;
         await saveKey('catan_games', appState.games);
+        updateBackupBadge();
         switchStatsSub('history');
 
         // Recordatorio de respaldo cada 5 partidas nuevas sin exportar.
@@ -9130,14 +9986,59 @@
       if (appState.games.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}</div>`; return; }
       const isEn = getLang() === 'en';
       const vpUnit = isEn ? 'VP' : 'PV';
-      const sorted = [...appState.games].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      el.innerHTML = sorted.map(g => {
-        const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel;
-        return `
+      const hFilters = appState.historyFilters || (appState.historyFilters = { groupId: '', expansion: '', query: '' });
+      const allGames = appState.games || [];
+      const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
+      const hasUngrouped = allGames.some(g => !g.groupId);
+      const groupOptionsHtml = `<option value="">${escapeHtml(t('allGroups'))}</option>`
+        + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${hFilters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
+        + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${hFilters.groupId === '__none__' ? 'selected' : ''}>${escapeHtml(t('noGroupOpt'))}</option>` : '');
+      const expOptionsHtml = `<option value="">${escapeHtml(t('allExpansions'))}</option>`
+        + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${hFilters.expansion === exp ? 'selected' : ''}>${escapeHtml(tExpansion(exp))}</option>`).join('');
+
+      const qLower = (hFilters.query || '').trim().toLowerCase();
+      const filtered = filterGamesForStats(allGames, { groupId: hFilters.groupId, expansion: hFilters.expansion }).filter(g => {
+        if (!qLower) return true;
+        const seedMatch = (g.seed || '').toLowerCase().includes(qLower);
+        const boardDisp = (g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel) || '';
+        const boardMatch = boardDisp.toLowerCase().includes(qLower);
+        const playerMatch = (g.entries || []).some(e => (e.name || '').toLowerCase().includes(qLower));
+        return seedMatch || boardMatch || playerMatch;
+      });
+      const hasActiveHFilters = Boolean(hFilters.groupId || hFilters.expansion || qLower);
+
+      const filterBarHtml = `
+        <div class="stats-filter-bar" id="historyFilterBar">
+          <div class="stats-filter-field">
+            <label for="histFilterGroup">${escapeHtml(t('filterGroup'))}</label>
+            <select id="histFilterGroup">${groupOptionsHtml}</select>
+          </div>
+          <div class="stats-filter-field">
+            <label for="histFilterExp">${escapeHtml(t('filterExpansion'))}</label>
+            <select id="histFilterExp">${expOptionsHtml}</select>
+          </div>
+          <div class="stats-filter-field">
+            <label for="histFilterQuery">${escapeHtml(t('histSearchLabel'))}</label>
+            <input type="text" id="histFilterQuery" placeholder="${escapeHtml(t('histSearchPlaceholder'))}" value="${escapeHtml(hFilters.query || '')}">
+          </div>
+          <div class="stats-filter-meta">
+            <span class="stats-filter-count" id="histFilterCount">${t('showingGames', { shown: filtered.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+            ${hasActiveHFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearHistFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
+          </div>
+        </div>`;
+
+      const sorted = [...filtered].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const cardsHtml = sorted.length === 0
+        ? `<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`
+        : sorted.map(g => {
+          const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel;
+          const groupObj = g.groupId ? appState.groups.find(gr => gr.id === g.groupId) : null;
+          return `
     <div class="game-card">
       <div class="game-card-head">
         <div class="inline-badges">
           <b>${escapeHtml(g.date || t('noDate'))}</b>
+          ${groupObj ? ` <span class="badge badge-teal">👥 ${escapeHtml(groupObj.name)}</span>` : ''}
           ${g.expansion ? ` <span class="badge good">${escapeHtml(tExpansion(g.expansion))}</span>` : ''}
           ${boardDisp ? ` <span class="badge mid">${escapeHtml(boardDisp)}</span>` : ''}
           ${g.entreAmigos ? ` <span class="badge badge-green">${escapeHtml(t('histFrenemies'))}</span>` : ''}
@@ -9150,6 +10051,7 @@
           ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
         </div>
         <div class="inline-actions">
+          <button class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
           ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
           <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
           <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
@@ -9169,6 +10071,7 @@
         const settShort = isEn ? 'sett' : 'pob';
         const cityShort = isEP ? (isEn ? 'harbor sett.' : 'asent. port.') : (isEn ? 'cit' : 'ciu');
         let details = `${pts} ${vpUnit} <span class="stat-sub-pct">(${pct}%)</span> · ${pob} <span class="stat-sub-built">(${built})</span> ${settShort} · ${ciu} ${cityShort}`;
+        if (e.extraVp) details += ` · ${e.extraVp > 0 ? '+' : ''}${e.extraVp} ${vpUnit}`;
         if (e.missionVp) details += ` · 🧭 ${e.missionVp} ${vpUnit}`;
         if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses}`;
         if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
@@ -9187,8 +10090,9 @@
         if (e.portCaptain) details += ` · ⚓`;
         const pcMeta = getPieceColorMeta(e.pieceColor);
         const pcName = pcMeta ? tColor(pcMeta) : '';
+        const pcAbbr = pcMeta ? tColorAbbr(pcMeta) : '';
         const colorPill = pcMeta
-          ? `<span class="history-color-pill" title="${escapeHtml(t('histPlayedColor', { color: pcName }))}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${escapeHtml(pcName)}</span>`
+          ? `<span class="history-color-pill" title="${escapeHtml(t('histPlayedColor', { color: pcName }))}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${escapeHtml(pcName)}<span class="color-abbr-tag">${escapeHtml(pcAbbr)}</span></span>`
           : '';
         return `<div class="game-entry ${e.winner ? 'is-winner' : ''}">
             <span>${e.winner ? '🏆 ' : ''}${escapeHtml(e.name)}${colorPill}</span>
@@ -9197,7 +10101,55 @@
       }).join('')}
       </div>
     </div>`;
-      }).join('');
+        }).join('');
+
+      el.innerHTML = `${filterBarHtml}${cardsHtml}`;
+
+      document.getElementById('histFilterGroup')?.addEventListener('change', (ev) => {
+        hFilters.groupId = ev.target.value;
+        renderHistoryView();
+      });
+      document.getElementById('histFilterExp')?.addEventListener('change', (ev) => {
+        hFilters.expansion = ev.target.value;
+        renderHistoryView();
+      });
+      document.getElementById('histFilterQuery')?.addEventListener('input', (ev) => {
+        hFilters.query = ev.target.value;
+        const selStart = ev.target.selectionStart;
+        renderHistoryView();
+        const nextIn = document.getElementById('histFilterQuery');
+        if (nextIn) {
+          nextIn.focus();
+          if (typeof selStart === 'number') nextIn.setSelectionRange(selStart, selStart);
+        }
+      });
+      document.getElementById('btnClearHistFilters')?.addEventListener('click', () => {
+        hFilters.groupId = '';
+        hFilters.expansion = '';
+        hFilters.query = '';
+        renderHistoryView();
+      });
+
+      el.querySelectorAll('[data-rematch-game]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const g = appState.games.find(x => x.id === btn.dataset.rematchGame);
+          if (!g) return;
+          appState.editingGameId = null;
+          appState.pendingRematch = {
+            groupId: g.groupId || '',
+            boardId: g.boardId || '',
+            expansion: g.expansion || 'Catán Estándar',
+            playerIds: (g.entries || []).map(e => e.playerId),
+            entreAmigos: !!g.entreAmigos,
+            botaVieja: !!g.botaVieja,
+            portCaptain: !!g.portCaptain,
+            eventCards: !!g.eventCards,
+            catanForTwo: !!g.catanForTwo,
+            helpersOfCatan: !!g.helpersOfCatan
+          };
+          switchStatsSub('newgame');
+        });
+      });
 
       el.querySelectorAll('[data-view-map]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -9219,6 +10171,7 @@
           if (appState.editingGameId === btn.dataset.delGame) appState.editingGameId = null;
           appState.games = appState.games.filter(g => g.id !== btn.dataset.delGame);
           await saveKey('catan_games', appState.games);
+          updateBackupBadge();
           renderHistoryView();
         });
       });
@@ -9299,6 +10252,8 @@
         totalMerchants: entries.filter(e => e.merchant).length,
         totalImprenta: entries.filter(e => e.imprenta).length, totalConstitucion: entries.filter(e => e.constitucion).length,
         totalForeignIslands: sum('foreignIslands'),
+        totalMissionVp: sum('missionVp'),
+        totalMissionBonuses: sum('missionBonuses'),
         totalDev: sum('devCards'), totalKnights: sum('knights'), totalMonopolies: sum('monopolies'), totalInventions: sum('inventions'), totalRoadCards: sum('roadCards'), totalVpDev: sum('vpDev'),
         longestRoads: entries.filter(e => e.longestRoad).length, largestArmies: entries.filter(e => e.largestArmy).length, portCaptains: entries.filter(e => e.portCaptain).length,
         totalBotaVieja: entries.filter(e => e.botaVieja).length
@@ -9500,10 +10455,11 @@
       const colorStatsData = computeColorStats(games);
       let colorCardsHtml = '';
       if (colorStatsData.colors.length > 0) {
-        const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
+        const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
+        const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
         const cRowsUsage = [...colorStatsData.colors]
           .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
-          .map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
+          .map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
         const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
         const colorWinSvg = buildBarSvg(
           cRowsWin,
@@ -9635,7 +10591,7 @@
       if (!colors.length || !rows.length) return '';
 
       const headCols = colors.map(c =>
-        `<th class="cell-center" title="${escapeHtml(tColor(c))}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(tColor(c))}</span></th>`
+        `<th class="cell-center" title="${escapeHtml(tColor(c))}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(tColor(c))}</span><span class="color-abbr-tag">${escapeHtml(tColorAbbr(c))}</span></th>`
       ).join('');
 
       const bodyRows = rows.map(({ player, cells }) => {
@@ -9727,10 +10683,14 @@
 
       const showCyC = exp ? isCycExp(exp) : (filteredGames.length === 0 || [...exps].some(isCycExp));
       const showNav = exp ? isNavExp(exp) : (filteredGames.length === 0 || [...exps].some(isNavExp));
+      const showEpMissions = isEpOnly || filteredGames.some(g => g.expansion === 'Exploradores y Piratas' || (g.entries || []).some(e => (e.missionVp || 0) > 0 || (e.missionBonuses || 0) > 0));
       const showDevCards = !isCycOnly && !isEpOnly;
       const showLongestRoad = !isEpOnly;
-      const showPortCaptain = !isEpOnly;
-      const showBotaVieja = !isEpOnly;
+      const hasEntreAmigos = filteredGames.length === 0 || filteredGames.some(g => g.entreAmigos || (g.entries || []).some(e => (e.entreAmigos || 0) > 0));
+      const hasPortCaptain = filteredGames.length === 0 || filteredGames.some(g => g.portCaptain || (g.entries || []).some(e => e.portCaptain));
+      const hasBotaVieja = filteredGames.length === 0 || filteredGames.some(g => g.botaVieja || (g.entries || []).some(e => e.botaVieja));
+      const showPortCaptain = !isEpOnly && hasPortCaptain;
+      const showBotaVieja = !isEpOnly && hasBotaVieja;
 
       const cols = [
         { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
@@ -9765,7 +10725,15 @@
           { key: 'totalCampeador', label: t('colCampeador'), sortable: true, render: (p, s) => `<td>${s.totalCampeador}</td>` }
         );
       }
-      cols.push({ key: 'totalEntreAmigos', label: t('colEntreAmigos'), sortable: true, render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+      if (showEpMissions) {
+        cols.push(
+          { key: 'totalMissionVp', label: t('colMissionVp'), sortable: true, render: (p, s) => `<td>${s.totalMissionVp || 0}</td>` },
+          { key: 'totalMissionBonuses', label: t('colMissionBonuses'), sortable: true, render: (p, s) => `<td>${s.totalMissionBonuses || 0}</td>` }
+        );
+      }
+      if (hasEntreAmigos) {
+        cols.push({ key: 'totalEntreAmigos', label: t('colEntreAmigos'), sortable: true, render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+      }
       if (showNav) {
         cols.push({ key: 'totalForeignIslands', label: t('colForeignIslands'), sortable: true, render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
       }
@@ -9953,7 +10921,16 @@
       });
     }
 
+    function updateBackupBadge() {
+      if (typeof document === 'undefined') return;
+      const btn = document.querySelector('#statsSubnav button[data-sub="backup"]');
+      if (!btn) return;
+      const unsaved = gamesSinceBackup();
+      btn.textContent = unsaved > 0 ? `${t('subBackup')} (${unsaved})` : t('subBackup');
+    }
+
     function switchStatsSub(sub) {
+      appState.lastStatsSub = sub;
       document.querySelectorAll('#statsSubnav button').forEach(b => {
         const active = b.dataset.sub === sub;
         b.classList.toggle('active', active);
@@ -9962,6 +10939,7 @@
       ['players', 'groups', 'newgame', 'history', 'stats', 'backup'].forEach(s => {
         document.getElementById('sub-' + s).style.display = s === sub ? '' : 'none';
       });
+      updateBackupBadge();
       if (sub === 'backup') renderBackupView();
       if (sub === 'players') { appState.editingPlayerId = null; renderPlayersView(); }
       if (sub === 'groups') { appState.editingGroupId = null; renderGroupsView(); }
@@ -10068,6 +11046,7 @@
       renderCkModule();
       renderVariantsModule();
       renderRecentMaps();
+      renderBuildGuideBar();
       updateEditToolbarUI();
       if (appState.currentBoard) {
         renderCurrentBoard();
@@ -10082,6 +11061,7 @@
       if (activeSubBtn && activeSubBtn.dataset.sub) {
         switchStatsSub(activeSubBtn.dataset.sub);
       }
+      updateBackupBadge();
     }
 
     function initLanguageSwitcher() {
@@ -10107,6 +11087,8 @@
         applyStaticTranslations();
         initLanguageSwitcher();
         initPwaSupport();
+        const savedHc = await loadKey('catan_high_contrast', false);
+        applyHighContrast(!!savedHc, { persist: false, silent: true });
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }
         await loadGeneratorPrefs();
@@ -10133,7 +11115,10 @@
           if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
         });
         await loadAllData();
-        switchStatsSub('players');
+        const initialSub = appState.games.length > 0
+          ? 'stats'
+          : (appState.players.length > 0 ? 'newgame' : 'players');
+        switchStatsSub(initialSub);
       } catch (err) {
         console.error('INIT ERROR:', err);
       }

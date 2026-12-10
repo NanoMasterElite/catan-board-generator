@@ -231,6 +231,114 @@ export function pipBadness(vertexMap, numberAssignment, template = null) {
   return sums.reduce((a, b) => a + (b - mean) ** 2, 0) / (sums.length || 1);
 }
 
+const CORE_RESOURCE_ORDER = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+
+export function computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template = null) {
+  const sums = {}, cnts = {};
+  for (let i = 0; i < hexes.length; i++) {
+    const r = resourceAssignment[i], n = numberAssignment[i];
+    if (r && n && !NO_NUMBER_TYPES.has(r)) {
+      sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
+      cnts[r] = (cnts[r] || 0) + 1;
+    }
+  }
+  const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
+  if (avgs.length <= 1) return 0;
+  const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
+  return avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
+}
+
+/**
+ * Calcula métricas legibles de equilibrio para mostrar al jugador:
+ * - Pips totales y promedio por recurso básico (madera, arcilla, oveja, trigo, mineral)
+ * - Fairness Score 0–100 y grado ('optimal' | 'good' | 'uneven')
+ * - Top 4 vértices de mayor producción (para resaltar en la capa P)
+ */
+export function computeBoardFairness(board) {
+  if (!board || !Array.isArray(board.hexes)) {
+    return { score: 0, grade: 'uneven', pipScore: 0, resourceVariance: 0, resourcePips: [], maxVertexPips: 0, topVertexKeys: [] };
+  }
+  const { hexes, resourceAssignment, numberAssignment, template } = board;
+  const vertexMap = new Map();
+  const vertexEntries = new Map();
+  hexes.forEach(h => {
+    const res = resourceAssignment[h.id];
+    hexCorners(h).forEach(c => {
+      const k = roundPt(c);
+      if (!vertexMap.has(k)) vertexMap.set(k, []);
+      vertexMap.get(k).push(h.id);
+      if (res !== 'water') {
+        if (!vertexEntries.has(k)) vertexEntries.set(k, { key: k, x: c.x, y: c.y, hexIds: [] });
+        vertexEntries.get(k).hexIds.push(h.id);
+      }
+    });
+  });
+
+  const pipScore = pipBadness(vertexMap, numberAssignment, template);
+
+  const sums = {}, cnts = {};
+  for (let i = 0; i < hexes.length; i++) {
+    const r = resourceAssignment[i], n = numberAssignment[i];
+    if (r && n && !NO_NUMBER_TYPES.has(r)) {
+      sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
+      cnts[r] = (cnts[r] || 0) + 1;
+    }
+  }
+  const presentCore = CORE_RESOURCE_ORDER.filter(r => cnts[r] > 0);
+  const coreAvgs = presentCore.map(r => sums[r] / cnts[r]);
+  const meanCoreAvg = coreAvgs.length ? coreAvgs.reduce((a, b) => a + b, 0) / coreAvgs.length : 0;
+  const resourceVariance = coreAvgs.length > 1
+    ? coreAvgs.reduce((acc, v) => acc + (v - meanCoreAvg) * (v - meanCoreAvg), 0) / coreAvgs.length
+    : 0;
+
+  const resourcePips = presentCore.map(id => {
+    const totalPips = sums[id] || 0;
+    const hexCount = cnts[id] || 0;
+    const avgPips = hexCount ? totalPips / hexCount : 0;
+    let status = 'ok';
+    if (coreAvgs.length > 1) {
+      if (avgPips < meanCoreAvg - 0.75 || (hexCount >= 2 && totalPips <= 4)) status = 'low';
+      else if (avgPips > meanCoreAvg + 0.75) status = 'high';
+    }
+    return { id, totalPips, hexCount, avgPips, status };
+  });
+
+  const rankedVertices = [];
+  let maxVertexPips = 0;
+  vertexEntries.forEach(v => {
+    let sumPips = 0;
+    const resSet = new Set();
+    let numberedCount = 0;
+    v.hexIds.forEach(id => {
+      const n = numberAssignment[id];
+      const r = resourceAssignment[id];
+      if (n && !NO_NUMBER_TYPES.has(r)) {
+        sumPips += effectivePipCount(n, template);
+        numberedCount++;
+        if (r) resSet.add(r);
+      }
+    });
+    if (sumPips > maxVertexPips) maxVertexPips = sumPips;
+    if (sumPips > 0 && numberedCount >= 2) {
+      rankedVertices.push({ key: v.key, sumPips, diversity: resSet.size, x: v.x, y: v.y });
+    }
+  });
+  rankedVertices.sort((a, b) => (b.sumPips - a.sumPips) || (b.diversity - a.diversity) || (a.y - b.y) || (a.x - b.x));
+  const topVertexKeys = rankedVertices.slice(0, 4).map(v => v.key);
+
+  const violationsCount = (board.ruleViolations && Array.isArray(board.ruleViolations.violations))
+    ? board.ruleViolations.violations.reduce((acc, v) => acc + (v.count || 1), 0)
+    : 0;
+  const rawScore = 100
+    - Math.max(0, pipScore - 2.5) * 4.2
+    - Math.sqrt(resourceVariance) * 18
+    - violationsCount * 12;
+  const score = Math.max(0, Math.min(100, Math.round(rawScore)));
+  const grade = score >= 80 ? 'optimal' : (score >= 60 ? 'good' : 'uneven');
+
+  return { score, grade, pipScore, resourceVariance, resourcePips, maxVertexPips, topVertexKeys };
+}
+
 /**
  * Recalcula el puntaje de equilibrio (pips) y valida reglas rotas en un tablero
  * (especialmente útil tras ediciones manuales del usuario).
@@ -250,21 +358,8 @@ export function evaluateBoardRules(board) {
     vertexMap.get(k).push(h.id);
   }));
   let pipScore = pipBadness(vertexMap, numberAssignment, template);
-  if (template && template.fixedNumbers) {
-    const sums = {}, cnts = {};
-    for (let i = 0; i < hexes.length; i++) {
-      const r = resourceAssignment[i], n = numberAssignment[i];
-      if (r && n && !NO_NUMBER_TYPES.has(r)) {
-        sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
-        cnts[r] = (cnts[r] || 0) + 1;
-      }
-    }
-    const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
-    if (avgs.length > 1) {
-      const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
-      const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
-      pipScore += variance * 10;
-    }
+  if ((template && template.fixedNumbers) || opts.resourcePipBalance) {
+    pipScore += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
   }
 
   // 2. Validar reglas activas (adyacencias y restricciones de ficha/terreno)
@@ -506,7 +601,9 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
     }
 
     const pipBalance = !!opts.pipBalance;
-    const attempts = pipBalance ? (template.id === 'seisIslas' ? 5 : (opts.pipAttempts || 15)) : 1;
+    const resourcePipBalance = !!opts.resourcePipBalance;
+    const useScoring = pipBalance || resourcePipBalance;
+    const attempts = useScoring ? (template.id === 'seisIslas' ? 5 : (opts.pipAttempts || 15)) : 1;
     let best = null, bestScore = Infinity;
 
     const vertexMap = new Map();
@@ -605,26 +702,11 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
       }
       if (!ok) continue;
       let score = pipBalance ? pipBadness(vertexMap, numberAssignment, template) : 0;
-      if (pipBalance && hasFixedNumbers) {
-        // En escenarios con fichas numéricas fijas (p. ej. Exploradores y Piratas),
-        // prioriza repartir equitativamente los pips entre los 5 tipos de recurso.
-        const sums = {}, cnts = {};
-        for (let i = 0; i < hexes.length; i++) {
-          const r = resourceAssignment[i], n = numberAssignment[i];
-          if (r && n && !NO_NUMBER_TYPES.has(r)) {
-            sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
-            cnts[r] = (cnts[r] || 0) + 1;
-          }
-        }
-        const avgs = Object.keys(sums).map(k => sums[k] / cnts[k]);
-        if (avgs.length > 1) {
-          const mean = avgs.reduce((acc, v) => acc + v, 0) / avgs.length;
-          const variance = avgs.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / avgs.length;
-          score += variance * 10;
-        }
+      if ((pipBalance && hasFixedNumbers) || resourcePipBalance) {
+        score += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
       }
       if (score < bestScore) { bestScore = score; best = { resourceAssignment, numberAssignment, relaxed: localRelaxed }; }
-      if (!pipBalance) break;
+      if (!useScoring) break;
 
     }
 

@@ -603,8 +603,9 @@ export const SEAFARERS_TEMPLATES = {
   },
   desierto6: {
     id: 'desierto6', family: 'desierto', playerCount: '6', seafarers: true, targetVp: 14,
+    pirateOnFrame: 'S_RIGHT',
     label: '4. A Través del Desierto (5–6 jugadores)',
-    rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (21 isla principal, cinturón de 5 desiertos, 17 regiones inexploradas con formas variables tras el desierto y en islotes, 20 mar). Sin 6/8 en ríos auríferos. Fin: 14 PV.',
+    rulesNote: 'Marco oficial 6.ª ed. de 63 hexágonos (21 isla principal, cinturón de 5 desiertos, 17 regiones inexploradas con formas variables tras el desierto y en islotes, 20 mar). El pirata inicia en el marco sur. Sin 6/8 en ríos auríferos. Fin: 14 PV.',
     gridMap: [
       'I I I I I I I I',
       'I I D D DR D D . I',
@@ -612,11 +613,11 @@ export const SEAFARERS_TEMPLATES = {
       'M M M M M M M . I',
       'M M M M M M M . . I',
       'M M . . . . . I I',
-      'M . I I I I .P I'
+      'M . I I I I I I'
     ],
     regionGroups2: [
       { region: 'main', resourceCounts: { wood: 4, brick: 5, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 2 } },
-      { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3, water: 4 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
+      { region: 'islote', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 3, gold: 3, water: 5 }, numberCounts: { 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 1, 11: 2, 12: 1 } }
     ],
     portRegions: ['main'],
     portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },

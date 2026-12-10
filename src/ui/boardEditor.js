@@ -67,13 +67,20 @@ export function updateEditToolbarUI() {
   if (typeof document === 'undefined') return;
   const undoBtn = document.getElementById('btnUndoEdit');
   const redoBtn = document.getElementById('btnRedoEdit');
+  const showHistoryBtns = Boolean(
+    appState.activeEditMode ||
+    appState.editUndoStack.length > 0 ||
+    appState.editRedoStack.length > 0
+  );
   if (undoBtn) {
+    undoBtn.style.display = showHistoryBtns ? '' : 'none';
     undoBtn.disabled = appState.editUndoStack.length === 0;
     undoBtn.title = appState.editUndoStack.length > 0
       ? t('undoTitle', { n: appState.editUndoStack.length })
       : t('undoEmptyTitle');
   }
   if (redoBtn) {
+    redoBtn.style.display = showHistoryBtns ? '' : 'none';
     redoBtn.disabled = appState.editRedoStack.length === 0;
     redoBtn.title = appState.editRedoStack.length > 0
       ? t('redoTitle', { n: appState.editRedoStack.length })
@@ -370,6 +377,7 @@ export function initBoardEditor({ onBoardEdited } = {}) {
       cancelSwapMode();
       closeEditModal();
     }
+    updateEditToolbarUI();
     renderCurrentBoard();
   });
 
@@ -412,6 +420,7 @@ export function initBoardEditor({ onBoardEdited } = {}) {
         appState.activeEditMode = false;
         appState.selectedHexId = null;
         document.getElementById('btnToggleEdit')?.classList.remove('active');
+        updateEditToolbarUI();
         renderCurrentBoard();
       }
       return;

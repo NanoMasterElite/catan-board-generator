@@ -4,8 +4,8 @@
 import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId } from '../engine/solver.js';
-import { templateHasResource, renderCurrentBoard } from '../renderer/svg.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness } from '../engine/solver.js';
+import { templateHasResource, renderCurrentBoard, getBoardRows, rotateBoard } from '../renderer/svg.js';
 import { clearEditHistory, cancelSwapMode, closeEditModal } from './boardEditor.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
 import { t, getLang, tTerrain, tExpansionTab, tFamily, tTemplateLabel, tTemplateNote, tTemplateFog, tHelper, tRuleViolation } from '../i18n/i18n.js';
@@ -13,6 +13,23 @@ import { t, getLang, tTerrain, tExpansionTab, tFamily, tTemplateLabel, tTemplate
 const GEN_PREFS_KEY = 'catan_gen_prefs';
 const RECENT_MAPS_KEY = 'catan_recent_maps';
 const MAX_RECENT_MAPS = 12;
+// Opciones puramente de reglas de mesa/PV: no alteran hexágonos ni fichas y por tanto no deben regenerar el mapa
+const METADATA_ONLY_OPT_IDS = new Set([
+  'optEntreAmigos',
+  'optHarbormaster',
+  'optEventCards',
+  'optCatanForTwo',
+  'optHelpersOfCatan'
+]);
+const RESTRICTION_OPT_IDS = [
+  'optNoSameAdjacent',
+  'optNoRedAdjacent',
+  'optNoSameNumber',
+  'optNoSameResourceNumber',
+  'optNoTwoTwelveAdjacent',
+  'optPipBalance',
+  'optResourcePipBalance'
+];
 
 export async function loadRecentMaps() {
   const saved = await loadKey(RECENT_MAPS_KEY, []);
@@ -134,7 +151,6 @@ export function updateSidebarSummaries() {
     const activeVariants = [
       opts.entreAmigos,
       opts.harbormaster,
-      opts.friendlyRobber,
       opts.eventCards,
       opts.catanForTwo,
       opts.helpersOfCatan
@@ -151,7 +167,29 @@ export function updateSidebarSummaries() {
       ? document.querySelector('#presetSeg button.active')
       : null;
     const presetTxt = activePreset && typeof activePreset.textContent === 'string' ? activePreset.textContent.trim() : '';
-    restrMeta.textContent = presetTxt || t('presetCustom');
+    if (presetTxt) {
+      restrMeta.textContent = presetTxt;
+    } else {
+      const activeCount = RESTRICTION_OPT_IDS.filter(id => Boolean(document.getElementById(id)?.checked)).length;
+      restrMeta.textContent = activeCount > 0
+        ? `${t('presetCustom')} · ${activeCount}`
+        : t('presetCustom');
+    }
+  }
+
+  // En Exploradores y Piratas (fixedNumbers), optPipBalance ya balancea pips por recurso internamente
+  const tplForRes = BOARD_TEMPLATES[currentTemplateId()];
+  const rowResPip = document.getElementById('rowOptResourcePipBalance');
+  const cbResPip = document.getElementById('optResourcePipBalance');
+  const hintResPip = rowResPip ? rowResPip.querySelector('.hint') : null;
+  if (rowResPip && cbResPip) {
+    const autoByFixed = Boolean(tplForRes && tplForRes.fixedNumbers && document.getElementById('optPipBalance')?.checked);
+    rowResPip.classList.toggle('is-auto-included', autoByFixed);
+    if (hintResPip) {
+      hintResPip.textContent = autoByFixed
+        ? t('optResourcePipBalanceAutoHint')
+        : t('optResourcePipBalanceHint');
+    }
   }
 }
 
@@ -288,8 +326,12 @@ export function renderExpansionSeg() {
 
 export function renderFamilySeg() {
   const el = document.getElementById('familySeg');
+  const titleEl = document.getElementById('scenarioTitle');
   if (!el) return;
   const filtered = FAMILIES.map((f, idx) => ({ ...f, globalIdx: idx })).filter(f => f.expansion === appState.currentExpansion);
+  const singleFamily = filtered.length <= 1;
+  if (titleEl) titleEl.style.display = singleFamily ? 'none' : '';
+  el.style.display = singleFamily ? 'none' : '';
 
   el.innerHTML = filtered.map(f => {
     const tf = tFamily(f);
@@ -362,17 +404,24 @@ export function renderPortPlacementSeg() {
   const container = document.getElementById('portPlacementContainer');
   const el = document.getElementById('portPlacementSeg');
   const hint = document.getElementById('portPlacementHint');
+  const rowRandomPorts = document.getElementById('rowOptRandomPorts');
   if (!el) return;
 
   const tpl = BOARD_TEMPLATES[currentTemplateId()];
   const expectedPorts = Object.values((tpl && tpl.ports) || {}).reduce((a, b) => a + b, 0);
   if (container) container.style.display = expectedPorts > 0 ? 'block' : 'none';
-  if (expectedPorts === 0) return;
-
   const hasPrintedFrame = !!(tpl && tpl.framePortLayout);
-  const hasOfficial = hasPrintedFrame || !!(tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.some(v => v.officialPorts))));
+  const officialPortsDef = (tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.find(v => v.officialPorts)?.officialPorts))) || null;
+  const hasAllFixedTypes = Array.isArray(officialPortsDef) && officialPortsDef.length > 0 && officialPortsDef.every(p => !!p.type);
+  const hasOfficial = hasPrintedFrame || !!officialPortsDef;
   const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
   const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
+  if (rowRandomPorts) {
+    // Solo tiene sentido alternar mezcla de tipos cuando el escenario usa posiciones oficiales con tipos fijos del reglamento
+    // (en modo aleatorio o escenarios sin tipos fijos como desierto6 / Un Nuevo Mundo, los tipos siempre se mezclan).
+    rowRandomPorts.style.display = (expectedPorts > 0 && !hasPrintedFrame && mode === 'official' && hasAllFixedTypes) ? 'flex' : 'none';
+  }
+  if (expectedPorts === 0) return;
 
   const officialLabel = hasPrintedFrame ? t('portOfficialFrame') : t('portOfficial');
   const randomLabel = hasPrintedFrame ? t('portShuffleFrame') : t('portRandom');
@@ -417,11 +466,21 @@ export function renderPlayerCountSeg() {
     appState.currentPlayerCount = fam.variants['4'] ? '4' : Object.keys(fam.variants)[0];
   }
   const isEP = appState.currentExpansion === 'exploradores';
-  el.innerHTML = `
-    <button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}" ${!fam.variants['3'] ? 'disabled' : ''}>${t('players3')}</button>
-    <button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}" ${!fam.variants['4'] ? 'disabled' : ''}>${isEP ? t('players24') : t('players4')}</button>
-    <button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}" ${!fam.variants['6'] ? 'disabled' : ''}>${t('players56')}</button>
-  `;
+  const has3 = Boolean(fam.variants['3']);
+  const has4 = Boolean(fam.variants['4']);
+  const has6 = Boolean(fam.variants['6']);
+  const buttons = [];
+  if (has3) {
+    buttons.push(`<button data-pc="3" class="${appState.currentPlayerCount === '3' ? 'active' : ''}">${t('players3')}</button>`);
+  }
+  if (has4) {
+    const label4 = isEP ? t('players24') : (has3 ? t('players4') : t('players34'));
+    buttons.push(`<button data-pc="4" class="${appState.currentPlayerCount === '4' ? 'active' : ''}">${label4}</button>`);
+  }
+  if (has6) {
+    buttons.push(`<button data-pc="6" class="${appState.currentPlayerCount === '6' ? 'active' : ''}">${t('players56')}</button>`);
+  }
+  el.innerHTML = buttons.join('');
   el.querySelectorAll('button:not([disabled])').forEach(btn => {
     btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
   });
@@ -469,7 +528,6 @@ export function renderVariantsModule() {
   const rules = [
     ['rowOptEntreAmigos', 'optEntreAmigos', true],
     ['rowOptHarbormaster', 'optHarbormaster', !isEP],
-    ['rowOptFriendlyRobber', 'optFriendlyRobber', hasRobber],
     ['rowOptEventCards', 'optEventCards', !isEP],
     ['rowOptCatanForTwo', 'optCatanForTwo', !isEP && !is56p],
     ['rowOptHelpersOfCatan', 'optHelpersOfCatan', true]
@@ -498,12 +556,12 @@ export function getOpts() {
     noSameResourceNumber: document.getElementById('optNoSameResourceNumber').checked,
     noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
     pipBalance: document.getElementById('optPipBalance').checked,
+    resourcePipBalance: checked('optResourcePipBalance'),
     randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
     portPlacementMode: appState.currentPortPlacementMode || 'official',
     citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
     entreAmigos: checked('optEntreAmigos'),
     harbormaster: !isEP && checked('optHarbormaster'),
-    friendlyRobber: hasRobber && checked('optFriendlyRobber'),
     eventCards: !isEP && checked('optEventCards'),
     catanForTwo: !isEP && !is56p && checked('optCatanForTwo'),
     helpersOfCatan: checked('optHelpersOfCatan'),
@@ -555,7 +613,33 @@ export function renderBoardStats(board) {
   const numbersLabel = board.template.dualTwoTwelve
     ? t('numbersDualLabel', { n: totalNumbers })
     : t('statsNumbersLabel', { n: totalNumbers });
-  const scoreDisplay = (opts.pipBalance || board.isEdited) ? qualityBadge(board.pipScore, waterCount > 0) : `<span class="badge mid">${t('qualityUneval')}</span>`;
+  const fairness = board.fairness || computeBoardFairness(board);
+  board.fairness = fairness;
+  const fairnessGradeKey = fairness.grade === 'optimal'
+    ? 'fairnessOptimal'
+    : (fairness.grade === 'good' ? 'fairnessGood' : 'fairnessUneven');
+  const fairnessBadgeCls = fairness.grade === 'optimal' ? 'good' : (fairness.grade === 'good' ? 'mid' : 'low');
+  const fairnessTitle = t('fairnessTitle', {
+    score: fairness.score,
+    pip: fairness.pipScore.toFixed(1),
+    max: fairness.maxVertexPips
+  });
+  const scoreDisplay = `<span class="badge ${fairnessBadgeCls}" title="${escapeHtml(fairnessTitle)}">${fairness.score}/100 · ${escapeHtml(t(fairnessGradeKey))}</span>`;
+
+  let resPipsHtml = '';
+  let printResPipsText = '';
+  if (fairness.resourcePips && fairness.resourcePips.length > 0) {
+    const chips = fairness.resourcePips.map(rp => {
+      const icon = (RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || '';
+      const terrainName = tTerrain(rp.id);
+      const cls = rp.status === 'low' ? ' is-low' : (rp.status === 'high' ? ' is-high' : '');
+      const suffix = rp.status === 'low' ? t('resPipLowSuffix') : (rp.status === 'high' ? t('resPipHighSuffix') : '');
+      const tip = t('resPipChipTitle', { terrain: terrainName, pips: rp.totalPips, n: rp.hexCount, avg: rp.avgPips.toFixed(1) }) + suffix;
+      return `<span class="res-pip-chip${cls}" title="${escapeHtml(tip)}">${icon} ${rp.totalPips}</span>`;
+    }).join('');
+    resPipsHtml = `<div class="fairness-strip"><span class="fairness-strip-label">${escapeHtml(t('resPipsLabel'))}:</span>${chips}</div>`;
+    printResPipsText = fairness.resourcePips.map(rp => `${(RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || ''} ${tTerrain(rp.id)}: ${rp.totalPips}`).join(' · ');
+  }
 
   let islandLine = '';
   if (board.template.family === 'islas') {
@@ -659,9 +743,6 @@ export function renderBoardStats(board) {
   if (opts.harbormaster) {
     warningsHtml += ` <span class="badge badge-blue">${t('statsHarborBadge')}</span>`;
   }
-  if (opts.friendlyRobber) {
-    warningsHtml += ` <span class="badge badge-green">${t('statsFriendlyRobberBadge')}</span>`;
-  }
   if (opts.eventCards) {
     warningsHtml += ` <span class="badge badge-purple">${t('statsEventCardsBadge')}</span>`;
   }
@@ -731,7 +812,7 @@ export function renderBoardStats(board) {
   const statsEl = document.getElementById('statsBox');
   if (statsEl) {
     statsEl.innerHTML =
-      `<div class="stats-summary"><b>${escapeHtml(tplLabel)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>${t('statsBalance')}: ${scoreDisplay} · ${t('statsSeedLabel')}: <code>${escapeHtml(shareSeed)}</code>${seedNote}</div>${prepSectionHtml}`;
+      `<div class="stats-summary"><b>${escapeHtml(tplLabel)}</b> ${targetVpBadge}${warningsHtml}<br>${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}<br>${t('fairnessLabel')}: ${scoreDisplay} · ${t('statsSeedLabel')}: <code>${escapeHtml(shareSeed)}</code>${seedNote}${resPipsHtml}</div>${prepSectionHtml}`;
   }
   const printHead = document.getElementById('printSheetHeader');
   if (printHead) {
@@ -744,6 +825,9 @@ export function renderBoardStats(board) {
   if (printFoot) {
     const footLines = [];
     footLines.push(`<div><b>${t('printSummaryLead')}</b> ${islandLine}${landStr}${fogLine}${waterLine}${fishLine} · ${numbersLabel} · ${portsText}</div>`);
+    if (printResPipsText) {
+      footLines.push(`<div><b>${escapeHtml(t('printFairnessLead'))}</b> ${fairness.score}/100 (${escapeHtml(t(fairnessGradeKey))}) · ${escapeHtml(printResPipsText)}</div>`);
+    }
     const rulesNoteTxt = tTemplateNote(board.template);
     if (rulesNoteTxt) {
       footLines.push(`<div><b>${t('printRulesLead')}</b> ${escapeHtml(rulesNoteTxt)}</div>`);
@@ -770,7 +854,11 @@ export function buildStandaloneBoardSvg(svgEl) {
     const clone = svgEl.cloneNode(true);
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     const vg = clone.querySelector ? clone.querySelector('#viewportGroup') : null;
-    if (vg) vg.setAttribute('transform', 'translate(0,0) scale(1)');
+    if (vg) {
+      const curTf = vg.getAttribute('transform') || '';
+      const rotMatch = curTf.match(/rotate\([^)]*\)/);
+      vg.setAttribute('transform', `translate(0,0) scale(1)${rotMatch ? ` ${rotMatch[0]}` : ''}`);
+    }
     if (clone.querySelectorAll) {
       clone.querySelectorAll('[tabindex]').forEach(el => el.removeAttribute('tabindex'));
       clone.querySelectorAll('[role="button"]').forEach(el => el.removeAttribute('role'));
@@ -784,7 +872,7 @@ export function buildStandaloneBoardSvg(svgEl) {
   if (!raw.includes('xmlns="http://www.w3.org/2000/svg"')) {
     raw = raw.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
   }
-  raw = raw.replace(/transform="translate\([^)]*\)\s*scale\([^)]*\)"/, 'transform="translate(0,0) scale(1)"');
+  raw = raw.replace(/transform="translate\([^)]*\)\s*scale\([^)]*\)(\s*rotate\([^)]*\))?"/, (_, rotPart) => `transform="translate(0,0) scale(1)${rotPart || ''}"`);
   const vbMatch = raw.match(/viewBox="([^"]+)"/);
   if (vbMatch) {
     const [vx, vy, vw, vh] = vbMatch[1].trim().split(/\s+/);
@@ -799,8 +887,134 @@ export function buildStandaloneBoardSvg(svgEl) {
 }
 
 export function onBoardEdited(board) {
+  if (board) board.fairness = computeBoardFairness(board);
   renderBoardStats(board);
   renderLegend(board);
+}
+
+export function applyHighContrast(enabled, { persist = false, silent = true } = {}) {
+  appState.highContrast = !!enabled;
+  if (typeof document !== 'undefined') {
+    document.body && document.body.classList.toggle('high-contrast', appState.highContrast);
+    const btn = document.getElementById('btnToggleHighContrast');
+    if (btn) {
+      btn.classList.toggle('active', appState.highContrast);
+      btn.setAttribute('aria-pressed', appState.highContrast ? 'true' : 'false');
+    }
+  }
+  if (persist) {
+    saveKey('catan_high_contrast', appState.highContrast, { silent: true });
+  }
+  if (appState.currentBoard) {
+    renderCurrentBoard();
+  }
+  if (!silent) {
+    showToast(t(appState.highContrast ? 'toastHighContrastOn' : 'toastHighContrastOff'), 'info', 2600);
+  }
+}
+
+export function setBuildGuideStep(step) {
+  const clamped = Math.max(0, Math.min(4, step | 0));
+  appState.buildGuideStep = clamped;
+  if (clamped !== 2 && clamped !== 3) {
+    appState.buildGuideRow = null;
+  }
+  renderBuildGuideBar();
+  if (appState.currentBoard) renderCurrentBoard();
+}
+
+export function renderBuildGuideBar() {
+  if (typeof document === 'undefined') return;
+  const bar = document.getElementById('buildGuideBar');
+  const btn = document.getElementById('btnBuildGuide');
+  const step = appState.buildGuideStep || 0;
+  if (btn) btn.classList.toggle('active', step > 0);
+  if (!bar) return;
+  if (step <= 0) {
+    bar.classList.remove('is-open');
+    bar.innerHTML = '';
+    return;
+  }
+  bar.classList.add('is-open');
+  const stepLabels = ['', t('buildGuideStep1'), t('buildGuideStep2'), t('buildGuideStep3'), t('buildGuideStep4')];
+  const rows = (step === 2 || step === 3) && appState.currentBoard ? getBoardRows(appState.currentBoard) : [];
+  let rowControls = '';
+  if (rows.length > 1) {
+    const curRow = appState.buildGuideRow;
+    const isAll = curRow === null;
+    const rowLabel = isAll ? t('buildGuideAllRows') : t('buildGuideRowLabel', { cur: curRow + 1, total: rows.length });
+    rowControls = `<div class="build-guide-rows">
+      <button type="button" class="bg-btn${isAll ? ' active' : ''}" data-bg-row="all">${escapeHtml(t('buildGuideAllRows'))}</button>
+      <button type="button" class="bg-btn" data-bg-row="prev" aria-label="Fila anterior">▲</button>
+      <span>${escapeHtml(rowLabel)}</span>
+      <button type="button" class="bg-btn" data-bg-row="next" aria-label="Fila siguiente">▼</button>
+    </div>`;
+  }
+  bar.innerHTML = `
+    <div class="build-guide-steps">
+      <span class="build-guide-title">${escapeHtml(stepLabels[step])}</span>
+    </div>
+    ${rowControls}
+    <div class="build-guide-nav">
+      <button type="button" class="bg-btn" data-bg-step="prev" ${step <= 1 ? 'disabled' : ''}>${escapeHtml(t('buildGuidePrev'))}</button>
+      <button type="button" class="bg-btn" data-bg-step="next" ${step >= 4 ? 'disabled' : ''}>${escapeHtml(t('buildGuideNext'))}</button>
+      <button type="button" class="bg-btn" data-bg-step="close">✕ ${escapeHtml(t('buildGuideClose'))}</button>
+    </div>
+  `;
+  bar.querySelector('[data-bg-step="prev"]')?.addEventListener('click', () => setBuildGuideStep(step - 1));
+  bar.querySelector('[data-bg-step="next"]')?.addEventListener('click', () => setBuildGuideStep(step + 1));
+  bar.querySelector('[data-bg-step="close"]')?.addEventListener('click', () => setBuildGuideStep(0));
+  bar.querySelector('[data-bg-row="all"]')?.addEventListener('click', () => {
+    appState.buildGuideRow = null;
+    renderBuildGuideBar();
+    renderCurrentBoard();
+  });
+  bar.querySelector('[data-bg-row="prev"]')?.addEventListener('click', () => {
+    appState.buildGuideRow = appState.buildGuideRow === null ? rows.length - 1 : Math.max(0, appState.buildGuideRow - 1);
+    renderBuildGuideBar();
+    renderCurrentBoard();
+  });
+  bar.querySelector('[data-bg-row="next"]')?.addEventListener('click', () => {
+    appState.buildGuideRow = appState.buildGuideRow === null ? 0 : Math.min(rows.length - 1, appState.buildGuideRow + 1);
+    renderBuildGuideBar();
+    renderCurrentBoard();
+  });
+}
+
+let wakeLockSentinel = null;
+async function requestScreenWakeLock() {
+  if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+    return false;
+  }
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener?.('release', () => {
+      if (!appState.wakeLockActive) wakeLockSentinel = null;
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export async function toggleWakeLock() {
+  const btn = typeof document !== 'undefined' ? document.getElementById('btnWakeLock') : null;
+  if (appState.wakeLockActive) {
+    appState.wakeLockActive = false;
+    try { await wakeLockSentinel?.release(); } catch (_) {}
+    wakeLockSentinel = null;
+    if (btn) btn.classList.remove('active');
+    showToast(t('toastWakeLockOff'), 'info', 2200);
+    return;
+  }
+  const ok = await requestScreenWakeLock();
+  if (!ok) {
+    showToast(t('toastWakeLockUnsupported'), 'warn', 3600);
+    return;
+  }
+  appState.wakeLockActive = true;
+  if (btn) btn.classList.add('active');
+  showToast(t('toastWakeLockOn'), 'ok', 2800);
 }
 
 export function doGenerate(customSeed, { skipHistory = false } = {}) {
@@ -831,13 +1045,16 @@ export function doGenerate(customSeed, { skipHistory = false } = {}) {
   board.isEdited = false;
   board.ruleViolations = evaluateBoardRules(board);
   board.pipScore = board.ruleViolations.pipScore;
+  board.fairness = computeBoardFairness(board);
   appState.currentBoard = board;
+  appState.buildGuideRow = null;
   const seedInputEl = document.getElementById('seedInput');
   if (seedInputEl) seedInputEl.value = shareSeed;
 
   renderCurrentBoard();
   renderBoardStats(board);
   renderLegend(board);
+  renderBuildGuideBar();
   if (!skipHistory) recordRecentMap(board);
   return true;
 }
@@ -995,6 +1212,7 @@ export function restoreBoardSnapshot(snap, label) {
   appState.currentBoard.isEdited = !!snap.edited;
   appState.currentBoard.ruleViolations = evaluateBoardRules(appState.currentBoard);
   appState.currentBoard.pipScore = appState.currentBoard.ruleViolations.pipScore;
+  appState.currentBoard.fairness = computeBoardFairness(appState.currentBoard);
   clearEditHistory();
   renderCurrentBoard();
   renderBoardStats(appState.currentBoard);
@@ -1019,6 +1237,24 @@ export function syncPresetButtons() {
     btn.classList.toggle('active', matches);
   });
   updateSidebarSummaries();
+}
+
+export function applyMetadataOnlyOptsChange() {
+  saveGeneratorPrefs();
+  const board = appState.currentBoard;
+  if (!board) {
+    updateSidebarSummaries();
+    return;
+  }
+  const nextOpts = getOpts();
+  board.opts = { ...(board.opts || {}), ...nextOpts };
+  const tplId = board.templateId || currentTemplateId();
+  const baseSeed = board.seed || extractBaseSeed(board.shareSeed || '');
+  const shareSeed = encodeShareSeed(baseSeed, tplId, board.opts);
+  board.shareSeed = shareSeed;
+  const seedInputEl = document.getElementById('seedInput');
+  if (seedInputEl) seedInputEl.value = shareSeed;
+  renderBoardStats(board);
 }
 
 export function initMapgenListeners({ onSwitchStatsSub } = {}) {
@@ -1066,7 +1302,35 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     showToast(t('toastRecentCleared'), 'info', 2200);
   });
 
-  // Atajos de teclado del generador y capas (G, H, P, E, +, -, 0)
+  document.getElementById('btnRotateBoard')?.addEventListener('click', () => {
+    const deg = rotateBoard(60);
+    showToast(t('toastRotated', { deg }), 'info', 1800);
+  });
+
+  document.getElementById('btnBuildGuide')?.addEventListener('click', () => {
+    setBuildGuideStep(appState.buildGuideStep > 0 ? 0 : 1);
+  });
+
+  document.getElementById('btnWakeLock')?.addEventListener('click', () => {
+    toggleWakeLock();
+  });
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && appState.wakeLockActive) {
+        requestScreenWakeLock();
+      }
+    });
+  }
+
+  document.getElementById('btnToggleHighContrast')?.addEventListener('click', () => {
+    applyHighContrast(!appState.highContrast, { persist: true, silent: false });
+    const activeSubBtn = document.querySelector('#statsSubnav button.active');
+    if (activeSubBtn && activeSubBtn.dataset.sub && onSwitchStatsSub) {
+      onSwitchStatsSub(activeSubBtn.dataset.sub);
+    }
+  });
+
+  // Atajos de teclado del generador y capas (G, H, P, R, C, E, +, -, 0)
   window.addEventListener('keydown', (e) => {
     const mapgenView = document.getElementById('view-mapgen');
     if (mapgenView && mapgenView.style.display === 'none') return;
@@ -1085,6 +1349,12 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     } else if (k === 'p') {
       e.preventDefault();
       document.getElementById('btnTogglePips')?.click();
+    } else if (k === 'r') {
+      e.preventDefault();
+      document.getElementById('btnRotateBoard')?.click();
+    } else if (k === 'c') {
+      e.preventDefault();
+      document.getElementById('btnToggleHighContrast')?.click();
     } else if (k === 'e') {
       e.preventDefault();
       document.getElementById('btnToggleEdit')?.click();
@@ -1213,7 +1483,6 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     };
     syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
     syncCb('ngOptPortCaptain', boardOpts.harbormaster);
-    syncCb('ngOptFriendlyRobber', boardOpts.friendlyRobber);
     syncCb('ngOptEventCards', boardOpts.eventCards);
     syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
     syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
@@ -1229,6 +1498,10 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
 
   Object.keys(OPT_CHECKBOXES).forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
+      if (METADATA_ONLY_OPT_IDS.has(id)) {
+        applyMetadataOnlyOptsChange();
+        return;
+      }
       syncPresetButtons();
       saveGeneratorPrefs();
       doGenerate();

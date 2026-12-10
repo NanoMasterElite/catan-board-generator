@@ -7,7 +7,7 @@ import { t, getLang } from '../i18n/i18n.js';
 
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
-export function wireConfirmDelete(btn, onConfirm) {
+export function wireConfirmDelete(btn, onConfirm, confirmLabel = null) {
   let armed = false;
   let timer = null;
   const original = btn.innerHTML;
@@ -15,7 +15,7 @@ export function wireConfirmDelete(btn, onConfirm) {
     e.stopPropagation();
     if (!armed) {
       armed = true;
-      btn.innerHTML = t('confirmSure');
+      btn.innerHTML = confirmLabel || t('confirmSure');
       btn.classList.add('btn-icon-confirm');
       timer = setTimeout(() => { armed = false; btn.innerHTML = original; btn.classList.remove('btn-icon-confirm'); }, 3000);
       return;
@@ -37,7 +37,7 @@ export function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&'
 // Sanea colores de jugador antes de interpolarlos en atributos style="background:...".
 // Solo se acepta hexadecimal de 6 dígitos para evitar rupturas de atributos HTML.
 export function sanitizeColor(c) {
-  return typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : '#D97706';
+  return typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : '#94A3B8';
 }
 
 export function showToast(text, type = 'info', ms = 4500) {
@@ -352,6 +352,8 @@ export function renderBackupView() {
   const el = document.getElementById('sub-backup');
   if (!el) return;
   const since = gamesSinceBackup();
+  const backupSubBtn = document.querySelector('#statsSubnav button[data-sub="backup"]');
+  if (backupSubBtn) backupSubBtn.textContent = since > 0 ? `${t('subBackup')} (${since})` : t('subBackup');
   const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
   const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
   el.innerHTML = `

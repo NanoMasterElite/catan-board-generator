@@ -17,7 +17,7 @@ const { performance } = require('perf_hooks');
 const ROOT = path.resolve(__dirname, '..');
 const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v6.js'), 'utf8');
 
-const EXPECTED_VERSION = '58';
+const EXPECTED_VERSION = '59';
 
 const BALANCED = {
   noSameAdjacent: true,
@@ -44,7 +44,7 @@ const GOLDEN_CASES = [
   { id: 'oceania6', opts: { ...BALANCED }, seed: 'CATAN-58-OCEANIA6', hash: '41ca74c2c0a28442' },
   { id: 'desierto3', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: '6e198a03e895a8bd' },
   { id: 'desierto4', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: '258bb394442ce601' },
-  { id: 'desierto6', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: 'f2a08bd8734fd8c9' },
+  { id: 'desierto6', opts: { ...BALANCED }, seed: 'CATAN-58-DESIERTO', hash: '9a275c2bc7b1797a' },
   { id: 'puebloPerdido4', opts: { ...BALANCED }, seed: 'CATAN-58-PUEBLOPE', hash: 'b6b4b50a17673e92' },
   { id: 'puebloPerdido6', opts: { ...BALANCED }, seed: 'CATAN-58-PUEBLOPE', hash: '590bbf2cbbf9b212' },
   { id: 'telasCatan4', opts: { ...BALANCED }, seed: 'CATAN-58-TELASCAT', hash: '10898b9d772b8dc6' },
@@ -76,7 +76,7 @@ const GOLDEN_CASES = [
   { id: 'epFull6', opts: { ...BALANCED }, seed: 'CATAN-58-EPFULL6', hash: '0b51844cc0d7fdd6' },
   { id: 'base', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-BASE-SHUF', hash: '527fe25882440670' },
   { id: 'rumboNuevasOrillas4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-RUMB-RND', hash: '7ae6cc0f35a2974e' },
-  { id: 'desierto6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-DES6-FISH', hash: '1c4e00bb4f2e38fe' }
+  { id: 'desierto6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-DES6-FISH', hash: '8eec47ecb76e33a7' }
 ];
 
 // Mock DOM ligero para probar también restoreBoardSnapshot sin dependencias externas
@@ -209,7 +209,8 @@ const sampleOpts = {
   catanForTwo: false,
   helpersOfCatan: true,
   portPlacementMode: 'random',
-  fishermenMode: 'fisheries_only'
+  fishermenMode: 'fisheries_only',
+  resourcePipBalance: true
 };
 const encoded = sandbox.encodeShareSeed('CATAN-58-TEST', 'desierto6', sampleOpts);
 assert.strictEqual(sandbox.encodeShareSeed(encoded, 'desierto6', sampleOpts), encoded, 'encodeShareSeed debe ser idempotente');
@@ -233,12 +234,16 @@ const fromUrlParams = sandbox.decodeShareSeed(`#t=desierto6&o=${maskPart}&s=CATA
 assert.strictEqual(fromUrlParams.templateId, 'desierto6');
 assert.deepStrictEqual({ ...fromUrlParams.opts }, sampleOpts);
 
-// Compatibilidad con semillas antiguas / personalizadas
+// Compatibilidad con semillas antiguas / personalizadas (v58 sin bit 17)
 const legacy = sandbox.decodeShareSeed('CATAN-53-ABCD');
 assert.strictEqual(legacy.isShareCode, false);
 assert.strictEqual(legacy.baseSeed, 'CATAN-53-ABCD');
 assert.strictEqual(legacy.templateId, null);
 assert.strictEqual(sandbox.parseSeedVersion('CATAN-53-ABCD'), '53');
+
+const legacyV58Share = sandbox.decodeShareSeed('CATAN-58-BASE:base:3r');
+assert.strictEqual(legacyV58Share.isShareCode, true);
+assert.strictEqual(legacyV58Share.opts.resourcePipBalance, false, 'Semillas v58 previas deben decodificar resourcePipBalance=false');
 
 // Misma huella al regenerar desde shareSeed vs baseSeed
 const hBase = boardHash(sandbox.generateBoard('desierto6', { ...BALANCED, fishermenMode: 'full' }, 'CATAN-58-DES6-FISH'));
@@ -272,8 +277,8 @@ assert.strictEqual(sandbox.appState.currentPortPlacementMode, 'random', 'restore
 assert.deepStrictEqual([...sandbox.appState.currentBoard.resourceAssignment], customRes, 'restoreBoardSnapshot debe conservar res exacto de snapshots v53');
 assert.deepStrictEqual([...sandbox.appState.currentBoard.numberAssignment], customNum, 'restoreBoardSnapshot debe conservar num exacto de snapshots v53');
 assert.strictEqual(sandbox.appState.currentBoard.robberHexId, firstLandIdx, 'restoreBoardSnapshot debe conservar robberHexId');
-assert.ok(toastMessages.some(m => m.includes('53') && m.includes('58')), 'Debe avisar sobre la diferencia de versión 53 → 58');
-console.log('✅ Restauración de snapshots v53 → v58 (incluyendo portPlacementMode y terrenos/números exactos) verificada.');
+assert.ok(toastMessages.some(m => m.includes('53') && m.includes('59')), 'Debe avisar sobre la diferencia de versión 53 → 59');
+console.log('✅ Restauración de snapshots v53 → v59 (incluyendo portPlacementMode y terrenos/números exactos) verificada.');
 
 // 4. Integridad del marco físico (conteo exacto de piezas), puertos impresos Base/M&B y pirata en el marco en las 43 plantillas
 const EXPECTED_FRAME_PIECES = {
@@ -304,6 +309,12 @@ for (const [id, tpl] of Object.entries(sandbox.BOARD_TEMPLATES)) {
   }
   frameCount++;
 }
+assert.strictEqual(pirateFrameChecked, 14, `Deben verificarse 14 escenarios con pirata en marco (incl. desierto6), obtuvo: ${pirateFrameChecked}`);
+const d6 = sandbox.generateBoard('desierto6', { ...BALANCED }, 'CATAN-59-DES6-CHK');
+assert.strictEqual(d6.template.pirateOnFrame, 'S_RIGHT', 'desierto6 debe colocar el pirata en el marco sur (S_RIGHT)');
+assert.strictEqual((d6.regionHexIds.islote || []).length, 22, 'desierto6 debe incluir los 22 hexágonos remotos en islote (incl. antigua casilla .P)');
+const d6TotalWater = d6.hexes.filter(h => d6.resourceAssignment[h.id] === 'water').length;
+assert.strictEqual(d6TotalWater, 20, `desierto6 debe conservar exactamente 20 hexágonos de mar, obtuvo: ${d6TotalWater}`);
 console.log(`✅ Marcos físicos (${frameCount}/43 plantillas), puertos oficiales Base/M&B (12/12) y pirata en marco (${pirateFrameChecked} escenarios) verificados.`);
 
 // 4b. Regresión Oceanía 3j: alineación de filas 5–6 y 8 puertos oficiales sin choques ni aprietes

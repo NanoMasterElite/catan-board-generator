@@ -1,13 +1,13 @@
 // ============================================================
 // INTERFAZ DE JUGADORES, GRUPOS, PARTIDAS Y ESTADÍSTICAS
 // ============================================================
-import { FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed } from '../config/constants.js';
+import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { uid, wireConfirmDelete, showInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, gamesSinceBackup, renderBackupView } from '../storage/persistence.js';
 import { restoreBoardSnapshot } from './mapgen.js';
-import { t, getLang, tColor, tExpansion, tTemplateLabel } from '../i18n/i18n.js';
+import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
 
 export function renderPlayersView() {
   const el = document.getElementById('sub-players');
@@ -28,21 +28,27 @@ export function renderPlayersView() {
   <div class="section-title section-title-compact">${escapeHtml(t('habitualColorLabel'))}</div>
   <div class="color-picker mb-14" id="colorPicker"></div>
   <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
+  <div class="inline-message" id="playerFormMsg"></div>
 </div>
 <div class="list-cards" id="playersList"></div>`;
 
   const input = document.getElementById('newPlayerName');
   if (editPlayer) input.value = editPlayer.name;
 
-  let selectedColor = editPlayer ? sanitizeColor(editPlayer.color) : PLAYER_COLORS[0];
+  let selectedColor = editPlayer ? (editPlayer.color ? sanitizeColor(editPlayer.color) : '') : PLAYER_COLORS[0];
   const colorPicker = document.getElementById('colorPicker');
-  colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`).join('');
+  colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c =>
+    `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`
+  ).join('') + `<button type="button" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
 
-  colorPicker.querySelectorAll('.color-dot').forEach(dot => {
-    dot.addEventListener('click', () => {
-      colorPicker.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
-      dot.classList.add('selected'); selectedColor = dot.dataset.color;
+  const updatePickerSelection = (colVal) => {
+    selectedColor = colVal;
+    colorPicker.querySelectorAll('[data-color]').forEach(elOpt => {
+      elOpt.classList.toggle('selected', elOpt.dataset.color === selectedColor);
     });
+  };
+  colorPicker.querySelectorAll('[data-color]').forEach(optEl => {
+    optEl.addEventListener('click', () => updatePickerSelection(optEl.dataset.color || ''));
   });
 
   if (editPlayer) {
@@ -52,9 +58,14 @@ export function renderPlayersView() {
     });
   }
 
-  document.getElementById('btnAddPlayer').addEventListener('click', async () => {
+  const handleSavePlayer = async () => {
     const name = input.value.trim();
     if (!name) return;
+    const dup = appState.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.id !== appState.editingPlayerId);
+    if (dup) {
+      showInlineMessage('playerFormMsg', t('dupPlayerNameMsg', { name }));
+      return;
+    }
     if (appState.editingPlayerId) {
       const idx = appState.players.findIndex(p => p.id === appState.editingPlayerId);
       if (idx !== -1) {
@@ -67,19 +78,40 @@ export function renderPlayersView() {
     }
     await saveKey('catan_players', appState.players);
     renderPlayersView();
+  };
+  document.getElementById('btnAddPlayer').addEventListener('click', handleSavePlayer);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleSavePlayer(); }
   });
 
   const listEl = document.getElementById('playersList');
   if (appState.players.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noPlayersYet'))}</div>`; return; }
-  listEl.innerHTML = appState.players.map(p => `
+  const playerSummaryMap = new Map();
+  appState.players.forEach(p => {
+    const s = computePlayerStats(p.id, appState.games);
+    playerSummaryMap.set(p.id, s);
+  });
+  listEl.innerHTML = appState.players.map(p => {
+    const s = playerSummaryMap.get(p.id) || { gamesPlayed: 0, wins: 0 };
+    const dotHtml = p.color
+      ? `<span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>`
+      : `<span class="color-dot piece-color-dot--empty" title="${escapeHtml(t('noHabitualColorOpt'))}"></span>`;
+    const subTxt = s.gamesPlayed > 0
+      ? t('playerCardSummary', { g: s.gamesPlayed, w: s.wins })
+      : t('playerCardNoGames');
+    return `
 <div class="list-card">
-  <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
-  <span class="list-card-name flex-1">${escapeHtml(p.name)}</span>
+  ${dotHtml}
+  <div class="flex-1">
+    <div class="list-card-name">${escapeHtml(p.name)}</div>
+    <div class="list-card-sub">${escapeHtml(subTxt)}</div>
+  </div>
   <div class="inline-actions">
     <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
     <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
   </div>
-</div>`).join('');
+</div>`;
+  }).join('');
 
   listEl.querySelectorAll('[data-edit-player]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -89,12 +121,14 @@ export function renderPlayersView() {
   });
 
   listEl.querySelectorAll('[data-del-player]').forEach(btn => {
+    const s = playerSummaryMap.get(btn.dataset.delPlayer);
+    const confirmTxt = (s && s.gamesPlayed > 0) ? t('confirmDeletePlayerWithGames', { n: s.gamesPlayed }) : null;
     wireConfirmDelete(btn, async () => {
       if (appState.editingPlayerId === btn.dataset.delPlayer) appState.editingPlayerId = null;
       appState.players = appState.players.filter(p => p.id !== btn.dataset.delPlayer);
       await saveKey('catan_players', appState.players);
       renderPlayersView();
-    });
+    }, confirmTxt);
   });
 }
 
@@ -135,7 +169,7 @@ export function renderGroupsView() {
     });
   }
 
-  document.getElementById('btnAddGroup').addEventListener('click', async () => {
+  const handleSaveGroup = async () => {
     const name = document.getElementById('newGroupName').value.trim();
     const checked = [...document.querySelectorAll('#groupMembersPicker input:checked')].map(cb => cb.value);
     if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', t('groupValidationMsg')); return; }
@@ -151,6 +185,10 @@ export function renderGroupsView() {
     }
     await saveKey('catan_groups', appState.groups);
     renderGroupsView();
+  };
+  document.getElementById('btnAddGroup').addEventListener('click', handleSaveGroup);
+  document.getElementById('newGroupName')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleSaveGroup(); }
   });
 
   const listEl = document.getElementById('groupsList');
@@ -190,13 +228,32 @@ export function startEditGame(id) {
 
 export function renderNewGameView() {
   let recalcPoints = () => {};
+  let syncPieceColorUi = () => {};
+  let manualWinnerId = null;
+  let noWinnerConfirmed = false;
+  const draftByPlayerId = {};
   const el = document.getElementById('sub-newgame');
   if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}</div>`; return; }
 
   const editGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
   if (appState.editingGameId && !editGame) appState.editingGameId = null;
+  const rematch = (!editGame && appState.pendingRematch) ? appState.pendingRematch : null;
+  if (rematch) appState.pendingRematch = null;
+  if (editGame) {
+    const existingWinner = (editGame.entries || []).find(e => e.winner);
+    if (existingWinner) manualWinnerId = existingWinner.playerId;
+  }
 
-  const boardOptions = Object.values(BOARD_TEMPLATES).map(tpl => `<option value="${tpl.id}">${escapeHtml(tTemplateLabel(tpl))}</option>`).join('');
+  // Agrupar las 43 plantillas en <optgroup> por expansión
+  const boardOptions = EXPANSIONS.map(exp => {
+    const expLabel = tExpansionTab(exp).label;
+    const fams = FAMILIES.filter(f => f.expansion === exp.id);
+    const tplIds = [];
+    fams.forEach(f => Object.values(f.variants || {}).forEach(id => { if (BOARD_TEMPLATES[id] && !tplIds.includes(id)) tplIds.push(id); }));
+    if (!tplIds.length) return '';
+    const opts = tplIds.map(id => `<option value="${id}">${escapeHtml(tTemplateLabel(BOARD_TEMPLATES[id]))}</option>`).join('');
+    return `<optgroup label="${escapeHtml(expLabel)}">${opts}</optgroup>`;
+  }).join('');
   function getAvailableExpansions(boardId) {
     if (!boardId) {
       return [
@@ -264,16 +321,22 @@ export function renderNewGameView() {
     }
   }
 
-  const initialBoardId = editGame?.boardId || '';
+  const initialBoardId = editGame?.boardId || rematch?.boardId || '';
   const initialAvailableExp = getAvailableExpansions(initialBoardId);
   const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
   const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+  const quickColorOpts = `<option value="">${escapeHtml(t('noHabitualColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
+    `<option value="${c.hex}">${escapeHtml(tColor(c))}</option>`
+  ).join('');
 
   const editBanner = editGame ? `
     <div class="edit-banner edit-banner--game">
       <span class="edit-banner-title">${escapeHtml(t('editingGameBanner', { date: editGame.date || t('noDate') }))}</span>
       <button type="button" id="btnCancelEdit" class="edit-banner-cancel">${escapeHtml(t('btnCancelEdit'))}</button>
-    </div>` : '';
+    </div>` : (rematch ? `
+    <div class="edit-banner">
+      <span class="edit-banner-title">${escapeHtml(t('rematchBanner'))}</span>
+    </div>` : '');
 
   el.innerHTML = `
 <div class="panel panel-wide">
@@ -285,7 +348,7 @@ export function renderNewGameView() {
   </div>
   <div class="form-grid-2 mt-12">
     <div><label>${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
-    <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-58-XXXX"></div>
+    <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-59-XXXX"></div>
   </div>
   <div class="form-grid-2 mt-12">
     <div><label>${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
@@ -298,7 +361,16 @@ export function renderNewGameView() {
     </div>
   </div>
 
-  <div class="section-title mt-16">${escapeHtml(t('playersInGameTitle'))}</div>
+  <div class="section-title section-title-row mt-16">
+    <span>${escapeHtml(t('playersInGameTitle'))}</span>
+    <button type="button" class="quick-add-toggle" id="btnToggleQuickPlayer">${escapeHtml(t('btnQuickAddPlayer'))}</button>
+  </div>
+  <div class="quick-player-bar" id="quickPlayerBar" style="display:none">
+    <input type="text" id="quickPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40">
+    <select id="quickPlayerColor" aria-label="${escapeHtml(t('habitualColorLabel'))}">${quickColorOpts}</select>
+    <button type="button" class="btn-small-primary" id="btnSaveQuickPlayer">${escapeHtml(t('btnAddShort'))}</button>
+    <button type="button" class="btn-icon" id="btnCancelQuickPlayer" title="${escapeHtml(t('btnCancel'))}">✕</button>
+  </div>
   <div id="ngPlayerPicker" class="checkbox-list"></div>
 
   <div class="section-title mt-16" id="ngRulesTitle">${escapeHtml(t('rulesVariantsTitle'))}</div>
@@ -306,13 +378,18 @@ export function renderNewGameView() {
     <label class="checkbox-row" id="ngOptPortCaptainRow"><input type="checkbox" id="ngOptPortCaptain">${escapeHtml(t('ngOptPortCaptain'))}</label>
     <label class="checkbox-row" id="ngOptEntreAmigosRow"><input type="checkbox" id="ngOptEntreAmigos">${escapeHtml(t('ngOptEntreAmigos'))}</label>
     <label class="checkbox-row" id="ngOptBotaViejaRow"><input type="checkbox" id="ngOptBotaVieja">${escapeHtml(t('ngOptBotaVieja'))}</label>
-    <label class="checkbox-row" id="ngOptFriendlyRobberRow"><input type="checkbox" id="ngOptFriendlyRobber">${escapeHtml(t('ngOptFriendlyRobber'))}</label>
     <label class="checkbox-row" id="ngOptEventCardsRow"><input type="checkbox" id="ngOptEventCards">${escapeHtml(t('ngOptEventCards'))}</label>
     <label class="checkbox-row" id="ngOptCatanForTwoRow"><input type="checkbox" id="ngOptCatanForTwo">${escapeHtml(t('ngOptCatanForTwo'))}</label>
     <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">${escapeHtml(t('ngOptHelpers'))}</label>
   </div>
 
-  <div class="section-title mt-16">${escapeHtml(t('statsByPlayerTitle'))}</div>
+  <div class="section-title section-title-row mt-16">
+    <span>${escapeHtml(t('statsByPlayerTitle'))}</span>
+    <div class="seg seg-compact" id="ngCaptureModeSeg" role="group" aria-label="${escapeHtml(t('captureModeAria'))}">
+      <button type="button" data-qmode="quick" class="${appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureQuick'))}</button>
+      <button type="button" data-qmode="full" class="${!appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureDetailed'))}</button>
+    </div>
+  </div>
   <div id="ngStatsTable"></div>
   <div class="form-actions">
     <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
@@ -321,9 +398,9 @@ export function renderNewGameView() {
 </div>`;
 
   document.getElementById('ngDate').value = editGame?.date || new Date().toISOString().slice(0, 10);
-  if (editGame?.boardId) document.getElementById('ngBoard').value = editGame.boardId;
-  syncExpansionOptions(document.getElementById('ngBoard')?.value || '', editGame?.expansion);
-  if (editGame?.groupId) document.getElementById('ngGroup').value = editGame.groupId;
+  if (initialBoardId) document.getElementById('ngBoard').value = initialBoardId;
+  syncExpansionOptions(document.getElementById('ngBoard')?.value || '', editGame?.expansion || rematch?.expansion);
+  if (editGame?.groupId || rematch?.groupId) document.getElementById('ngGroup').value = editGame?.groupId || rematch?.groupId;
   if (editGame?.seed) document.getElementById('ngSeed').value = editGame.seed;
   if (editGame) {
     const hasPC = !!editGame.portCaptain || editGame.entries.some(e => e.portCaptain);
@@ -332,10 +409,16 @@ export function renderNewGameView() {
     document.getElementById('ngOptEntreAmigos').checked = hasEA;
     const hasBV = !!editGame.botaVieja || editGame.entries.some(e => e.botaVieja);
     document.getElementById('ngOptBotaVieja').checked = hasBV;
-    if (document.getElementById('ngOptFriendlyRobber')) document.getElementById('ngOptFriendlyRobber').checked = !!editGame.friendlyRobber;
     if (document.getElementById('ngOptEventCards')) document.getElementById('ngOptEventCards').checked = !!editGame.eventCards;
     if (document.getElementById('ngOptCatanForTwo')) document.getElementById('ngOptCatanForTwo').checked = !!editGame.catanForTwo;
     if (document.getElementById('ngOptHelpers')) document.getElementById('ngOptHelpers').checked = !!editGame.helpersOfCatan;
+  } else if (rematch) {
+    document.getElementById('ngOptPortCaptain').checked = !!rematch.portCaptain;
+    document.getElementById('ngOptEntreAmigos').checked = !!rematch.entreAmigos;
+    document.getElementById('ngOptBotaVieja').checked = !!rematch.botaVieja;
+    if (document.getElementById('ngOptEventCards')) document.getElementById('ngOptEventCards').checked = !!rematch.eventCards;
+    if (document.getElementById('ngOptCatanForTwo')) document.getElementById('ngOptCatanForTwo').checked = !!rematch.catanForTwo;
+    if (document.getElementById('ngOptHelpers')) document.getElementById('ngOptHelpers').checked = !!rematch.helpersOfCatan;
   }
 
   function updateTargetVp(force = false) {
@@ -383,25 +466,107 @@ export function renderNewGameView() {
   const pickerEl = document.getElementById('ngPlayerPicker');
   function renderPicker(selectedIds) {
     pickerEl.innerHTML = appState.players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`).join('');
-    pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => renderStatsTable()));
+    pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
+      syncNewGameRulesVisibility();
+      renderStatsTable();
+    }));
   }
 
-  const initialSelectedIds = editGame ? editGame.entries.map(e => e.playerId) : [];
+  function syncNewGameRulesVisibility({ autoFishermen = false } = {}) {
+    const boardId = document.getElementById('ngBoard')?.value || '';
+    const exp = document.getElementById('ngExpansion')?.value || '';
+    const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
+    const isEP = (exp === 'Exploradores y Piratas') || !!(tpl && tpl.explorersPirates);
+    const is56p = (tpl && tpl.playerCount === '6') || getSelectedIds().length >= 5;
+    const rulesMap = [
+      ['ngOptPortCaptainRow', 'ngOptPortCaptain', !isEP],
+      ['ngOptBotaViejaRow', 'ngOptBotaVieja', !isEP],
+      ['ngOptEventCardsRow', 'ngOptEventCards', !isEP],
+      ['ngOptCatanForTwoRow', 'ngOptCatanForTwo', !isEP && !is56p]
+    ];
+    rulesMap.forEach(([rowId, cbId, show]) => {
+      const row = document.getElementById(rowId);
+      const cb = document.getElementById(cbId);
+      if (row) row.style.display = show ? '' : 'none';
+      if (cb && !show && cb.checked) cb.checked = false;
+    });
+    if (autoFishermen && tpl && tpl.autoFishermen && !editGame) {
+      const bvCb = document.getElementById('ngOptBotaVieja');
+      if (bvCb) bvCb.checked = true;
+    }
+  }
+
+  function getSelectedIds() { return [...pickerEl.querySelectorAll('input:checked')].map(cb => cb.value); }
+
+  const initialSelectedIds = editGame
+    ? editGame.entries.map(e => e.playerId)
+    : (rematch ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id)) : []);
   renderPicker(initialSelectedIds);
+  syncNewGameRulesVisibility({ autoFishermen: false });
+
+  // Jugador rápido inline sin salir del formulario ni perder el borrador
+  const quickBar = document.getElementById('quickPlayerBar');
+  const quickNameEl = document.getElementById('quickPlayerName');
+  const quickColorEl = document.getElementById('quickPlayerColor');
+  document.getElementById('btnToggleQuickPlayer')?.addEventListener('click', () => {
+    if (!quickBar) return;
+    const open = quickBar.style.display === 'none';
+    quickBar.style.display = open ? 'flex' : 'none';
+    if (open) quickNameEl?.focus();
+  });
+  document.getElementById('btnCancelQuickPlayer')?.addEventListener('click', () => {
+    if (quickBar) quickBar.style.display = 'none';
+    if (quickNameEl) quickNameEl.value = '';
+  });
+  const submitQuickPlayer = async () => {
+    const name = (quickNameEl?.value || '').trim();
+    if (!name) return;
+    if (appState.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+      showInlineMessage('newGameMsg', t('dupPlayerNameMsg', { name }));
+      return;
+    }
+    const color = quickColorEl?.value || '';
+    const newP = { id: uid(), name, color };
+    appState.players.push(newP);
+    await saveKey('catan_players', appState.players);
+    const nextSelected = [...getSelectedIds(), newP.id];
+    renderPicker(nextSelected);
+    if (quickNameEl) quickNameEl.value = '';
+    if (quickBar) quickBar.style.display = 'none';
+    syncNewGameRulesVisibility();
+    renderStatsTable();
+  };
+  document.getElementById('btnSaveQuickPlayer')?.addEventListener('click', submitQuickPlayer);
+  quickNameEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submitQuickPlayer(); }
+  });
+
+  document.getElementById('ngCaptureModeSeg')?.querySelectorAll('button[data-qmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.newGameQuickMode = btn.dataset.qmode === 'quick';
+      document.querySelectorAll('#ngCaptureModeSeg button[data-qmode]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderStatsTable();
+    });
+  });
 
   document.getElementById('ngGroup').addEventListener('change', (e) => {
     const g = appState.groups.find(g => g.id === e.target.value);
     renderPicker(g ? g.playerIds : []);
+    syncNewGameRulesVisibility();
     renderStatsTable();
   });
 
   document.getElementById('ngBoard').addEventListener('change', (e) => {
     syncExpansionOptions(e.target.value);
+    syncNewGameRulesVisibility({ autoFishermen: true });
     updateTargetVp();
     renderStatsTable();
   });
 
   document.getElementById('ngExpansion').addEventListener('change', () => {
+    syncNewGameRulesVisibility();
     updateTargetVp();
     renderStatsTable();
   });
@@ -411,24 +576,97 @@ export function renderNewGameView() {
     recalcPoints();
   });
 
-  document.getElementById('ngOptPortCaptain').addEventListener('change', (e) => {
+  document.getElementById('ngOptPortCaptain').addEventListener('change', () => {
     updateTargetVp();
     renderStatsTable();
   });
 
-  document.getElementById('ngOptEntreAmigos').addEventListener('change', (e) => {
+  document.getElementById('ngOptEntreAmigos').addEventListener('change', () => {
     updateTargetVp();
     renderStatsTable();
   });
 
-  document.getElementById('ngOptBotaVieja')?.addEventListener('change', (e) => {
+  document.getElementById('ngOptBotaVieja')?.addEventListener('change', () => {
     updateTargetVp();
     renderStatsTable();
   });
 
-  function getSelectedIds() { return [...pickerEl.querySelectorAll('input:checked')].map(cb => cb.value); }
+  function captureCurrentTableDraft() {
+    const tableEl = document.getElementById('ngStatsTable');
+    if (!tableEl) return;
+    tableEl.querySelectorAll('tr[data-player-row]').forEach(row => {
+      const pid = row.dataset.playerRow;
+      if (!pid) return;
+      const cur = draftByPlayerId[pid] || {};
+      const readNum = (sel, key) => {
+        const elIn = row.querySelector(sel);
+        if (elIn) cur[key] = parseInt(elIn.value, 10) || 0;
+      };
+      const readBool = (sel, key) => {
+        const elIn = row.querySelector(sel);
+        if (elIn) cur[key] = !!elIn.checked;
+      };
+      const colorSel = row.querySelector('.ng-piececolor');
+      if (colorSel) cur.pieceColor = colorSel.value || '';
+      readNum('.ng-settlements', 'settlements');
+      readNum('.ng-cities', 'cities');
+      readNum('.ng-extravp', 'extraVp');
+      readNum('.ng-missionvp', 'missionVp');
+      readNum('.ng-missionbonuses', 'missionBonuses');
+      readNum('.ng-metropolis', 'metropolis');
+      readNum('.ng-campeador', 'campeador');
+      readNum('.ng-entreamigos', 'entreAmigos');
+      readNum('.ng-foreign-islands', 'foreignIslands');
+      readNum('.ng-knights', 'knights');
+      readNum('.ng-monopolies', 'monopolies');
+      readNum('.ng-inventions', 'inventions');
+      readNum('.ng-roadcards', 'roadCards');
+      readNum('.ng-vpdev', 'vpDev');
+      readBool('.ng-botavieja', 'botaVieja');
+      readBool('.ng-merchant', 'merchant');
+      readBool('.ng-imprenta', 'imprenta');
+      readBool('.ng-constitucion', 'constitucion');
+      readBool('.ng-longestroad', 'longestRoad');
+      readBool('.ng-largestarmy', 'largestArmy');
+      readBool('.ng-portcaptain', 'portCaptain');
+      readBool('.ng-winner', 'winner');
+      draftByPlayerId[pid] = cur;
+    });
+  }
+
+  const tableHostEl = document.getElementById('ngStatsTable');
+  tableHostEl.addEventListener('focusin', (ev) => {
+    if (ev.target && ev.target.tagName === 'INPUT' && ev.target.type === 'number' && typeof ev.target.select === 'function') {
+      ev.target.select();
+    }
+  });
+  tableHostEl.addEventListener('change', (ev) => {
+    noWinnerConfirmed = false;
+    if (ev.target && ev.target.classList) {
+      if (ev.target.classList.contains('ng-piececolor')) {
+        syncPieceColorUi();
+      } else if (ev.target.classList.contains('ng-winner')) {
+        const row = ev.target.closest('tr[data-player-row]');
+        const pid = row ? row.dataset.playerRow : null;
+        if (ev.target.checked) {
+          tableHostEl.querySelectorAll('.ng-winner').forEach(other => {
+            if (other !== ev.target) other.checked = false;
+          });
+          manualWinnerId = pid;
+        } else if (manualWinnerId === pid) {
+          manualWinnerId = null;
+        }
+      }
+    }
+    recalcPoints();
+  });
+  tableHostEl.addEventListener('input', () => {
+    noWinnerConfirmed = false;
+    recalcPoints();
+  });
 
   function renderStatsTable() {
+    captureCurrentTableDraft();
     const ids = getSelectedIds();
     const tableEl = document.getElementById('ngStatsTable');
     if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
@@ -437,31 +675,19 @@ export function renderNewGameView() {
     const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes');
     const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes');
     const isEP = (exp === 'Exploradores y Piratas');
-    const isNavOnly = (exp === 'Navegantes');
-    const isCyCNav = (exp === 'Ciudades y Caballeros + Navegantes');
+    const quickMode = !!appState.newGameQuickMode;
 
-    const pcRow = document.getElementById('ngOptPortCaptainRow');
-    const bvRow = document.getElementById('ngOptBotaViejaRow');
-    const frRow = document.getElementById('ngOptFriendlyRobberRow');
-    const evRow = document.getElementById('ngOptEventCardsRow');
-    const c2Row = document.getElementById('ngOptCatanForTwoRow');
-    if (pcRow) pcRow.style.display = isEP ? 'none' : '';
-    if (bvRow) bvRow.style.display = isEP ? 'none' : '';
-    if (frRow) frRow.style.display = isEP ? 'none' : '';
-    if (evRow) evRow.style.display = isEP ? 'none' : '';
-    if (c2Row) c2Row.style.display = isEP ? 'none' : '';
-    if (isEP) {
-      ['ngOptPortCaptain', 'ngOptBotaVieja', 'ngOptFriendlyRobber', 'ngOptEventCards', 'ngOptCatanForTwo'].forEach(id => {
-        const cb = document.getElementById(id);
-        if (cb && cb.checked) cb.checked = false;
-      });
-    }
+    syncNewGameRulesVisibility();
 
     const boardId = document.getElementById('ngBoard')?.value;
-    const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || BOARD_TEMPLATES[boardId]?.family === 'oceania');
+    const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
+    const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania');
     const foreignIslandVp = getForeignIslandVp(boardId);
+    const specialVpFamily = tpl && ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family);
+    const anyHasExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) !== 0);
+    const showExtraVp = !quickMode || exp === 'Personalizado' || Boolean(specialVpFamily) || anyHasExtraVp;
 
-    const is56p = ids.length >= 5 || (boardId && (boardId.includes('6') || boardId.includes('5') || BOARD_TEMPLATES[boardId]?.maxPlayers === 6));
+    const is56p = ids.length >= 5 || (boardId && (boardId.includes('6') || boardId.includes('5') || tpl?.playerCount === '6'));
     const maxKnights = is56p ? 20 : 14;
     const maxMonopolies = is56p ? 3 : 2;
     const maxInventions = is56p ? 3 : 2;
@@ -487,7 +713,7 @@ export function renderNewGameView() {
         renderTh: (col) => `<th title="${escapeHtml(col.title)}">${col.label}</th>`,
         renderTd: (p, id, eData) => {
           let chosen = '';
-          if (eData) {
+          if (eData && eData.pieceColor !== undefined) {
             chosen = eData.pieceColor || '';
           } else {
             const pref = getPieceColorMeta(p.color)?.id || '';
@@ -523,15 +749,28 @@ export function renderNewGameView() {
       { key: 'imprenta', label: t('colImprenta'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-imprenta' },
       { key: 'constitucion', label: t('colConstitucion'), type: 'checkbox', def: false, when: () => isCyC, tdStyle: 'text-align:center', inputClass: 'ng-constitucion' },
       { key: 'knights', label: t('colKnights'), type: 'number', def: 0, min: 0, max: maxKnights, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-knights', inputStyle: 'text-align:center;' },
-      { key: 'monopolies', label: t('colMonopolies'), type: 'number', def: 0, min: 0, max: maxMonopolies, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-      { key: 'inventions', label: t('colInventions'), type: 'number', def: 0, min: 0, max: maxInventions, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputStyle: 'text-align:center;' },
-      { key: 'roadCards', label: t('colRoadCards'), type: 'number', def: 0, min: 0, max: maxRoads, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
+      { key: 'monopolies', label: t('colMonopolies'), type: 'number', def: 0, min: 0, max: maxMonopolies, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode), inputStyle: 'text-align:center;' },
+      { key: 'inventions', label: t('colInventions'), type: 'number', def: 0, min: 0, max: maxInventions, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode), inputStyle: 'text-align:center;' },
+      { key: 'roadCards', label: t('colRoadCards'), type: 'number', def: 0, min: 0, max: maxRoads, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode), inputClass: 'ng-roadcards', inputStyle: 'text-align:center;' },
       { key: 'vpDev', label: t('colVpDev'), type: 'number', def: 0, min: 0, max: maxVpDev, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-vpdev', inputStyle: 'text-align:center;' },
-      { key: 'devCards', label: t('colDevTotal'), type: 'number', def: 0, min: 0, max: maxDevCards, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-devcards', inputStyle: 'text-align:center;font-weight:600;' },
+      { key: 'devCards', label: t('colDevTotal'), type: 'readonly', when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && (typeof quickMode === 'undefined' || !quickMode),
+        renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
+        renderTd: (p, id, eData) => {
+          const tot = eData ? ((eData.knights || 0) + (eData.monopolies || 0) + (eData.inventions || 0) + (eData.roadCards || 0) + (eData.vpDev || 0) || (eData.devCards || 0)) : 0;
+          return `<td class="cell-center"><span class="ng-devcards-val">${tot}</span><input type="hidden" class="ng-devcards" value="${tot}"></td>`;
+        }
+      },
       { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
       { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
       { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
-      { key: 'points', label: t('colPoints'), type: 'number', def: 0, min: 0, inputStyle: 'font-weight:700;color:var(--brass-dark);text-align:center;' },
+      { key: 'extraVp', label: t('colExtraVp'), type: 'number', def: 0, min: -2, max: 15, title: t('colExtraVpTitle'), when: () => typeof showExtraVp === 'undefined' || showExtraVp, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
+      { key: 'points', label: t('colPoints'), type: 'readonly',
+        renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
+        renderTd: (p, id, eData) => {
+          const pts = eData ? (eData.points || 0) : 0;
+          return `<td class="cell-center-bold"><span class="ng-points-badge">${pts}</span><input type="hidden" class="ng-points" value="${pts}"></td>`;
+        }
+      },
       { key: 'goalPct', label: t('colGoalPctShort'), type: 'readonly',
         renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
         renderTd: () => `<td class="cell-center-bold ng-goal-pct">0%</td>`
@@ -549,14 +788,13 @@ export function renderNewGameView() {
       const centerStyle = isCentered ? 'text-align:center;' : '';
       const combinedStyle = [col.style, centerStyle].filter(Boolean).join(' ');
       const styleAttr = combinedStyle ? ` style="${combinedStyle}"` : '';
-      const titleAttr = col.title ? ` title="${col.title}"` : '';
+      const titleAttr = col.title ? ` title="${escapeHtml(col.title)}"` : '';
       return `<th${classAttr}${styleAttr}${titleAttr}>${col.label}</th>`;
     }).join('') + '</tr>';
 
     const rowsHtml = ids.map(id => {
       const p = appState.players.find(pl => pl.id === id);
-      // Fix bug E (preloadEntries removed):
-      const eData = editGame ? editGame.entries.find(e => e.playerId === id) : null;
+      const eData = draftByPlayerId[id] || (editGame ? editGame.entries.find(e => e.playerId === id) : null);
       
       let rowStr = `<tr data-player-row="${escapeHtml(id)}">`;
       activeColumns.forEach(col => {
@@ -612,7 +850,7 @@ export function renderNewGameView() {
       });
     }
 
-    // Auto-sumar Dev Totales (caballeros + monopolios + invención + carreteras + puntos dev)
+    // Auto-sumar Dev Totales (solo lectura; se sincroniza en recalcPoints)
     if (!isCyC) {
       tableEl.querySelectorAll('.ng-knights, .ng-monopolies, .ng-inventions, .ng-roadcards, .ng-vpdev').forEach(input => {
         input.addEventListener('input', (e) => {
@@ -623,8 +861,11 @@ export function renderNewGameView() {
             const inv = parseInt(row.querySelector('.ng-inventions')?.value, 10) || 0;
             const r = parseInt(row.querySelector('.ng-roadcards')?.value, 10) || 0;
             const vp = parseInt(row.querySelector('.ng-vpdev')?.value, 10) || 0;
+            const tot = k + m + inv + r + vp;
             const devInput = row.querySelector('.ng-devcards');
-            if (devInput) devInput.value = k + m + inv + r + vp;
+            const devVal = row.querySelector('.ng-devcards-val');
+            if (devInput) devInput.value = tot;
+            if (devVal) devVal.textContent = String(tot);
           }
         });
       });
@@ -726,6 +967,7 @@ export function renderNewGameView() {
 
         let pts = (num('.ng-settlements') * 1) +
           (num('.ng-cities') * 2) +
+          (num('.ng-extravp') * 1) +
           (!currentEP && bool('.ng-longestroad') ? 2 : 0) +
           (!currentEP && bool('.ng-portcaptain') ? 2 : 0);
 
@@ -748,10 +990,17 @@ export function renderNewGameView() {
         if (!currentCyC && !currentEP) {
           pts += (num('.ng-vpdev') * 1) +
             (bool('.ng-largestarmy') ? 2 : 0);
+          const devTot = num('.ng-knights') + num('.ng-monopolies') + num('.ng-inventions') + num('.ng-roadcards') + num('.ng-vpdev');
+          const devIn = row.querySelector('.ng-devcards');
+          const devBadge = row.querySelector('.ng-devcards-val');
+          if (devIn) devIn.value = devTot;
+          if (devBadge) devBadge.textContent = String(devTot);
         }
 
         const ptsInput = row.querySelector('.ng-points');
+        const ptsBadge = row.querySelector('.ng-points-badge');
         if (ptsInput) ptsInput.value = pts;
+        if (ptsBadge) ptsBadge.textContent = String(pts);
 
         const settInput = row.querySelector('.ng-settlements');
         if (settInput) {
@@ -767,10 +1016,10 @@ export function renderNewGameView() {
         const reached = (pts >= personalTarget);
         row.classList.toggle('target-reached', reached);
 
-        if (ptsInput) {
-          const bootNote = hasBoot ? ' · Bota Vieja +1 PV' : '';
-          ptsInput.title = reached ? `🎯 Meta alcanzada (${pts}/${personalTarget} PV${bootNote})` : `${pts}/${personalTarget} PV (Meta: ${personalTarget} PV${bootNote})`;
-        }
+        const bootNote = hasBoot ? ' · Bota Vieja +1 PV' : '';
+        const ptsTip = reached ? `🎯 Meta alcanzada (${pts}/${personalTarget} PV${bootNote})` : `${pts}/${personalTarget} PV (Meta: ${personalTarget} PV${bootNote})`;
+        if (ptsBadge) ptsBadge.title = ptsTip;
+        if (ptsInput) ptsInput.title = ptsTip;
 
         const pct = personalTarget > 0 ? Math.round((pts / personalTarget) * 100) : 0;
         const pctEl = row.querySelector('.ng-goal-pct');
@@ -784,18 +1033,19 @@ export function renderNewGameView() {
         playerTotals.push({ id, pts, personalTarget, reached, row });
       });
 
-      const winners = playerTotals.filter(p => p.reached && p.pts === maxPts);
-      if (winners.length === 1) {
-        const anyChecked = [...tableEl.querySelectorAll('.ng-winner')].some(cb => cb.checked);
-        if (!anyChecked) {
-          const winRow = tableEl.querySelector(`[data-player-row="${CSS.escape(String(winners[0].id))}"]`);
-          const winCb = winRow?.querySelector('.ng-winner');
-          if (winCb) winCb.checked = true;
-        }
+      // Auto-ganador dinámico: se actualiza mientras el usuario no haya fijado manualmente un ganador
+      if (!manualWinnerId || !ids.includes(manualWinnerId)) {
+        manualWinnerId = null;
+        const winners = playerTotals.filter(p => p.reached && p.pts === maxPts);
+        const autoWinId = winners.length === 1 ? winners[0].id : null;
+        playerTotals.forEach(p => {
+          const cb = p.row?.querySelector('.ng-winner');
+          if (cb) cb.checked = (autoWinId !== null && p.id === autoWinId);
+        });
       }
-    }
+    };
 
-    function syncPieceColorUi() {
+    syncPieceColorUi = () => {
       const selects = [...tableEl.querySelectorAll('.ng-piececolor')];
       const chosenByRow = selects.map(sel => sel.value);
       selects.forEach((sel, idx) => {
@@ -815,15 +1065,8 @@ export function renderNewGameView() {
         sel.classList.remove('is-dup-color');
         sel.title = 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
       });
-    }
+    };
 
-    tableEl.addEventListener('change', (ev) => {
-      if (ev.target && ev.target.classList && ev.target.classList.contains('ng-piececolor')) {
-        syncPieceColorUi();
-      }
-      recalcPoints();
-    });
-    tableEl.addEventListener('input', recalcPoints);
     syncPieceColorUi();
     recalcPoints();
   }
@@ -843,11 +1086,22 @@ export function renderNewGameView() {
         const el = row.querySelector(sel);
         return el ? el.checked : false;
       };
+      const draftRow = draftByPlayerId[id] || {};
+      const numOrDraft = (sel, key) => {
+        const elIn = row.querySelector(sel);
+        return elIn ? (parseInt(elIn.value, 10) || 0) : (draftRow[key] || 0);
+      };
+      const k = numOrDraft('.ng-knights', 'knights');
+      const m = numOrDraft('.ng-monopolies', 'monopolies');
+      const inv = numOrDraft('.ng-inventions', 'inventions');
+      const rc = numOrDraft('.ng-roadcards', 'roadCards');
+      const vpD = numOrDraft('.ng-vpdev', 'vpDev');
       return {
         playerId: id,
         name: appState.players.find(p => p.id === id).name,
         pieceColor: row.querySelector('.ng-piececolor')?.value || null,
         points: num('.ng-points'),
+        extraVp: numOrDraft('.ng-extravp', 'extraVp'),
         settlements: num('.ng-settlements'),
         cities: num('.ng-cities'),
         missionVp: num('.ng-missionvp'),
@@ -860,18 +1114,25 @@ export function renderNewGameView() {
         imprenta: bool('.ng-imprenta'),
         constitucion: bool('.ng-constitucion'),
         foreignIslands: num('.ng-foreign-islands'),
-        devCards: num('.ng-devcards'),
-        knights: num('.ng-knights'),
-        monopolies: num('.ng-monopolies'),
-        inventions: num('.ng-inventions'),
-        roadCards: num('.ng-roadcards'),
-        vpDev: num('.ng-vpdev'),
+        devCards: k + m + inv + rc + vpD,
+        knights: k,
+        monopolies: m,
+        inventions: inv,
+        roadCards: rc,
+        vpDev: vpD,
         longestRoad: bool('.ng-longestroad'),
         largestArmy: bool('.ng-largestarmy'),
         portCaptain: bool('.ng-portcaptain'),
         winner: bool('.ng-winner')
       };
     });
+
+    // Aviso suave si no hay ganador marcado (permite confirmar con un segundo clic si fue empate/incompleta)
+    if (!entries.some(e => e.winner) && !noWinnerConfirmed) {
+      noWinnerConfirmed = true;
+      showInlineMessage('newGameMsg', t('warnNoWinnerConfirm'));
+      return;
+    }
 
     // Validar que no haya dos jugadores con el mismo color de ficha en la misma partida
     const seenColors = new Set();
@@ -896,7 +1157,6 @@ export function renderNewGameView() {
     const useEA = document.getElementById('ngOptEntreAmigos')?.checked || false;
     const useBV = document.getElementById('ngOptBotaVieja')?.checked || false;
     const usePC = document.getElementById('ngOptPortCaptain')?.checked || false;
-    const useFR = document.getElementById('ngOptFriendlyRobber')?.checked || false;
     const useEV = document.getElementById('ngOptEventCards')?.checked || false;
     const useC2 = document.getElementById('ngOptCatanForTwo')?.checked || false;
     const useHC = document.getElementById('ngOptHelpers')?.checked || false;
@@ -929,7 +1189,7 @@ export function renderNewGameView() {
           entreAmigos: useEA,
           botaVieja: useBV,
           portCaptain: usePC,
-          friendlyRobber: useFR,
+          friendlyRobber: !!appState.games[idx].friendlyRobber,
           eventCards: useEV,
           catanForTwo: useC2,
           helpersOfCatan: useHC,
@@ -952,7 +1212,6 @@ export function renderNewGameView() {
         entreAmigos: useEA,
         botaVieja: useBV,
         portCaptain: usePC,
-        friendlyRobber: useFR,
         eventCards: useEV,
         catanForTwo: useC2,
         helpersOfCatan: useHC,
@@ -965,6 +1224,7 @@ export function renderNewGameView() {
 
     appState.pendingBoardSnapshot = null;
     await saveKey('catan_games', appState.games);
+    updateBackupBadge();
     switchStatsSub('history');
 
     // Recordatorio de respaldo cada 5 partidas nuevas sin exportar.
@@ -980,14 +1240,59 @@ export function renderHistoryView() {
   if (appState.games.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}</div>`; return; }
   const isEn = getLang() === 'en';
   const vpUnit = isEn ? 'VP' : 'PV';
-  const sorted = [...appState.games].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  el.innerHTML = sorted.map(g => {
-    const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel;
-    return `
+  const hFilters = appState.historyFilters || (appState.historyFilters = { groupId: '', expansion: '', query: '' });
+  const allGames = appState.games || [];
+  const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
+  const hasUngrouped = allGames.some(g => !g.groupId);
+  const groupOptionsHtml = `<option value="">${escapeHtml(t('allGroups'))}</option>`
+    + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${hFilters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
+    + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${hFilters.groupId === '__none__' ? 'selected' : ''}>${escapeHtml(t('noGroupOpt'))}</option>` : '');
+  const expOptionsHtml = `<option value="">${escapeHtml(t('allExpansions'))}</option>`
+    + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${hFilters.expansion === exp ? 'selected' : ''}>${escapeHtml(tExpansion(exp))}</option>`).join('');
+
+  const qLower = (hFilters.query || '').trim().toLowerCase();
+  const filtered = filterGamesForStats(allGames, { groupId: hFilters.groupId, expansion: hFilters.expansion }).filter(g => {
+    if (!qLower) return true;
+    const seedMatch = (g.seed || '').toLowerCase().includes(qLower);
+    const boardDisp = (g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel) || '';
+    const boardMatch = boardDisp.toLowerCase().includes(qLower);
+    const playerMatch = (g.entries || []).some(e => (e.name || '').toLowerCase().includes(qLower));
+    return seedMatch || boardMatch || playerMatch;
+  });
+  const hasActiveHFilters = Boolean(hFilters.groupId || hFilters.expansion || qLower);
+
+  const filterBarHtml = `
+    <div class="stats-filter-bar" id="historyFilterBar">
+      <div class="stats-filter-field">
+        <label for="histFilterGroup">${escapeHtml(t('filterGroup'))}</label>
+        <select id="histFilterGroup">${groupOptionsHtml}</select>
+      </div>
+      <div class="stats-filter-field">
+        <label for="histFilterExp">${escapeHtml(t('filterExpansion'))}</label>
+        <select id="histFilterExp">${expOptionsHtml}</select>
+      </div>
+      <div class="stats-filter-field">
+        <label for="histFilterQuery">${escapeHtml(t('histSearchLabel'))}</label>
+        <input type="text" id="histFilterQuery" placeholder="${escapeHtml(t('histSearchPlaceholder'))}" value="${escapeHtml(hFilters.query || '')}">
+      </div>
+      <div class="stats-filter-meta">
+        <span class="stats-filter-count" id="histFilterCount">${t('showingGames', { shown: filtered.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+        ${hasActiveHFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearHistFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
+      </div>
+    </div>`;
+
+  const sorted = [...filtered].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const cardsHtml = sorted.length === 0
+    ? `<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`
+    : sorted.map(g => {
+      const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel;
+      const groupObj = g.groupId ? appState.groups.find(gr => gr.id === g.groupId) : null;
+      return `
 <div class="game-card">
   <div class="game-card-head">
     <div class="inline-badges">
       <b>${escapeHtml(g.date || t('noDate'))}</b>
+      ${groupObj ? ` <span class="badge badge-teal">👥 ${escapeHtml(groupObj.name)}</span>` : ''}
       ${g.expansion ? ` <span class="badge good">${escapeHtml(tExpansion(g.expansion))}</span>` : ''}
       ${boardDisp ? ` <span class="badge mid">${escapeHtml(boardDisp)}</span>` : ''}
       ${g.entreAmigos ? ` <span class="badge badge-green">${escapeHtml(t('histFrenemies'))}</span>` : ''}
@@ -1000,6 +1305,7 @@ export function renderHistoryView() {
       ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
     </div>
     <div class="inline-actions">
+      <button class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
       ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
       <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
       <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
@@ -1019,6 +1325,7 @@ export function renderHistoryView() {
     const settShort = isEn ? 'sett' : 'pob';
     const cityShort = isEP ? (isEn ? 'harbor sett.' : 'asent. port.') : (isEn ? 'cit' : 'ciu');
     let details = `${pts} ${vpUnit} <span class="stat-sub-pct">(${pct}%)</span> · ${pob} <span class="stat-sub-built">(${built})</span> ${settShort} · ${ciu} ${cityShort}`;
+    if (e.extraVp) details += ` · ${e.extraVp > 0 ? '+' : ''}${e.extraVp} ${vpUnit}`;
     if (e.missionVp) details += ` · 🧭 ${e.missionVp} ${vpUnit}`;
     if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses}`;
     if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
@@ -1037,8 +1344,9 @@ export function renderHistoryView() {
     if (e.portCaptain) details += ` · ⚓`;
     const pcMeta = getPieceColorMeta(e.pieceColor);
     const pcName = pcMeta ? tColor(pcMeta) : '';
+    const pcAbbr = pcMeta ? tColorAbbr(pcMeta) : '';
     const colorPill = pcMeta
-      ? `<span class="history-color-pill" title="${escapeHtml(t('histPlayedColor', { color: pcName }))}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${escapeHtml(pcName)}</span>`
+      ? `<span class="history-color-pill" title="${escapeHtml(t('histPlayedColor', { color: pcName }))}"><span class="color-dot" style="background:${pcMeta.hex}"></span>${escapeHtml(pcName)}<span class="color-abbr-tag">${escapeHtml(pcAbbr)}</span></span>`
       : '';
     return `<div class="game-entry ${e.winner ? 'is-winner' : ''}">
         <span>${e.winner ? '🏆 ' : ''}${escapeHtml(e.name)}${colorPill}</span>
@@ -1047,7 +1355,55 @@ export function renderHistoryView() {
   }).join('')}
   </div>
 </div>`;
-  }).join('');
+    }).join('');
+
+  el.innerHTML = `${filterBarHtml}${cardsHtml}`;
+
+  document.getElementById('histFilterGroup')?.addEventListener('change', (ev) => {
+    hFilters.groupId = ev.target.value;
+    renderHistoryView();
+  });
+  document.getElementById('histFilterExp')?.addEventListener('change', (ev) => {
+    hFilters.expansion = ev.target.value;
+    renderHistoryView();
+  });
+  document.getElementById('histFilterQuery')?.addEventListener('input', (ev) => {
+    hFilters.query = ev.target.value;
+    const selStart = ev.target.selectionStart;
+    renderHistoryView();
+    const nextIn = document.getElementById('histFilterQuery');
+    if (nextIn) {
+      nextIn.focus();
+      if (typeof selStart === 'number') nextIn.setSelectionRange(selStart, selStart);
+    }
+  });
+  document.getElementById('btnClearHistFilters')?.addEventListener('click', () => {
+    hFilters.groupId = '';
+    hFilters.expansion = '';
+    hFilters.query = '';
+    renderHistoryView();
+  });
+
+  el.querySelectorAll('[data-rematch-game]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const g = appState.games.find(x => x.id === btn.dataset.rematchGame);
+      if (!g) return;
+      appState.editingGameId = null;
+      appState.pendingRematch = {
+        groupId: g.groupId || '',
+        boardId: g.boardId || '',
+        expansion: g.expansion || 'Catán Estándar',
+        playerIds: (g.entries || []).map(e => e.playerId),
+        entreAmigos: !!g.entreAmigos,
+        botaVieja: !!g.botaVieja,
+        portCaptain: !!g.portCaptain,
+        eventCards: !!g.eventCards,
+        catanForTwo: !!g.catanForTwo,
+        helpersOfCatan: !!g.helpersOfCatan
+      };
+      switchStatsSub('newgame');
+    });
+  });
 
   el.querySelectorAll('[data-view-map]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1069,6 +1425,7 @@ export function renderHistoryView() {
       if (appState.editingGameId === btn.dataset.delGame) appState.editingGameId = null;
       appState.games = appState.games.filter(g => g.id !== btn.dataset.delGame);
       await saveKey('catan_games', appState.games);
+      updateBackupBadge();
       renderHistoryView();
     });
   });
@@ -1149,6 +1506,8 @@ export function computePlayerStats(playerId, gamesSource = null) {
     totalMerchants: entries.filter(e => e.merchant).length,
     totalImprenta: entries.filter(e => e.imprenta).length, totalConstitucion: entries.filter(e => e.constitucion).length,
     totalForeignIslands: sum('foreignIslands'),
+    totalMissionVp: sum('missionVp'),
+    totalMissionBonuses: sum('missionBonuses'),
     totalDev: sum('devCards'), totalKnights: sum('knights'), totalMonopolies: sum('monopolies'), totalInventions: sum('inventions'), totalRoadCards: sum('roadCards'), totalVpDev: sum('vpDev'),
     longestRoads: entries.filter(e => e.longestRoad).length, largestArmies: entries.filter(e => e.largestArmy).length, portCaptains: entries.filter(e => e.portCaptain).length,
     totalBotaVieja: entries.filter(e => e.botaVieja).length
@@ -1350,10 +1709,11 @@ export function buildStatsChartsHtml(playerStats, games = []) {
   const colorStatsData = computeColorStats(games);
   let colorCardsHtml = '';
   if (colorStatsData.colors.length > 0) {
-    const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
+    const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
+    const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
     const cRowsUsage = [...colorStatsData.colors]
       .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
-      .map(c => ({ player: { name: tColor(c), color: c.hex }, stats: c }));
+      .map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
     const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
     const colorWinSvg = buildBarSvg(
       cRowsWin,
@@ -1485,7 +1845,7 @@ export function buildPlayerColorMatrixHtml(players, games) {
   if (!colors.length || !rows.length) return '';
 
   const headCols = colors.map(c =>
-    `<th class="cell-center" title="${escapeHtml(tColor(c))}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(tColor(c))}</span></th>`
+    `<th class="cell-center" title="${escapeHtml(tColor(c))}"><span class="color-dot piece-color-dot" style="background:${c.hex}"></span><span>${escapeHtml(tColor(c))}</span><span class="color-abbr-tag">${escapeHtml(tColorAbbr(c))}</span></th>`
   ).join('');
 
   const bodyRows = rows.map(({ player, cells }) => {
@@ -1577,10 +1937,14 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
 
   const showCyC = exp ? isCycExp(exp) : (filteredGames.length === 0 || [...exps].some(isCycExp));
   const showNav = exp ? isNavExp(exp) : (filteredGames.length === 0 || [...exps].some(isNavExp));
+  const showEpMissions = isEpOnly || filteredGames.some(g => g.expansion === 'Exploradores y Piratas' || (g.entries || []).some(e => (e.missionVp || 0) > 0 || (e.missionBonuses || 0) > 0));
   const showDevCards = !isCycOnly && !isEpOnly;
   const showLongestRoad = !isEpOnly;
-  const showPortCaptain = !isEpOnly;
-  const showBotaVieja = !isEpOnly;
+  const hasEntreAmigos = filteredGames.length === 0 || filteredGames.some(g => g.entreAmigos || (g.entries || []).some(e => (e.entreAmigos || 0) > 0));
+  const hasPortCaptain = filteredGames.length === 0 || filteredGames.some(g => g.portCaptain || (g.entries || []).some(e => e.portCaptain));
+  const hasBotaVieja = filteredGames.length === 0 || filteredGames.some(g => g.botaVieja || (g.entries || []).some(e => e.botaVieja));
+  const showPortCaptain = !isEpOnly && hasPortCaptain;
+  const showBotaVieja = !isEpOnly && hasBotaVieja;
 
   const cols = [
     { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
@@ -1615,7 +1979,15 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
       { key: 'totalCampeador', label: t('colCampeador'), sortable: true, render: (p, s) => `<td>${s.totalCampeador}</td>` }
     );
   }
-  cols.push({ key: 'totalEntreAmigos', label: t('colEntreAmigos'), sortable: true, render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+  if (showEpMissions) {
+    cols.push(
+      { key: 'totalMissionVp', label: t('colMissionVp'), sortable: true, render: (p, s) => `<td>${s.totalMissionVp || 0}</td>` },
+      { key: 'totalMissionBonuses', label: t('colMissionBonuses'), sortable: true, render: (p, s) => `<td>${s.totalMissionBonuses || 0}</td>` }
+    );
+  }
+  if (hasEntreAmigos) {
+    cols.push({ key: 'totalEntreAmigos', label: t('colEntreAmigos'), sortable: true, render: (p, s) => `<td>${s.totalEntreAmigos || 0}</td>` });
+  }
   if (showNav) {
     cols.push({ key: 'totalForeignIslands', label: t('colForeignIslands'), sortable: true, render: (p, s) => `<td>${s.totalForeignIslands}</td>` });
   }
@@ -1803,7 +2175,16 @@ export function renderStatsAggView() {
   });
 }
 
+export function updateBackupBadge() {
+  if (typeof document === 'undefined') return;
+  const btn = document.querySelector('#statsSubnav button[data-sub="backup"]');
+  if (!btn) return;
+  const unsaved = gamesSinceBackup();
+  btn.textContent = unsaved > 0 ? `${t('subBackup')} (${unsaved})` : t('subBackup');
+}
+
 export function switchStatsSub(sub) {
+  appState.lastStatsSub = sub;
   document.querySelectorAll('#statsSubnav button').forEach(b => {
     const active = b.dataset.sub === sub;
     b.classList.toggle('active', active);
@@ -1812,6 +2193,7 @@ export function switchStatsSub(sub) {
   ['players', 'groups', 'newgame', 'history', 'stats', 'backup'].forEach(s => {
     document.getElementById('sub-' + s).style.display = s === sub ? '' : 'none';
   });
+  updateBackupBadge();
   if (sub === 'backup') renderBackupView();
   if (sub === 'players') { appState.editingPlayerId = null; renderPlayersView(); }
   if (sub === 'groups') { appState.editingGroupId = null; renderGroupsView(); }

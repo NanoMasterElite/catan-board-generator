@@ -173,7 +173,7 @@ export function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef,
 
   const hasAllFixedTypes = officialPortsDef.every(p => !!p.type);
   let pool = poolFromCounts(portCounts);
-  if (opts.randomPorts !== false) pool = shuffle(pool, rng);
+  if (opts.randomPorts !== false || !hasAllFixedTypes) pool = shuffle(pool, rng);
 
   const ports = [];
   for (let i = 0; i < officialPortsDef.length; i++) {
@@ -276,7 +276,7 @@ export function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds
   if (n === 0) return [];
 
   let pool = poolFromCounts(portCounts);
-  if (opts.randomPorts !== false) pool = shuffle(pool, rng);
+  if (isRandomMode || opts.randomPorts !== false) pool = shuffle(pool, rng);
 
   function canUseEdge(edge, relaxLevel, ports, usedVertices, usedWaterHexIds) {
     const kv1 = roundPt(edge.p1), kv2 = roundPt(edge.p2);

@@ -4,11 +4,11 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 
 ---
 
-## Estado Actual (Base V6 / Motor `v58` · Schema `v3`)
+## Estado Actual (Base V6.1 / Motor `v59` · Schema `v3`)
 
-- **Motor y plantillas:** 43 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros 1–5 + variantes, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos y 46 huellas deterministas.
-- **Edición e interacción:** Render SVG por capas, pan/zoom centrado, edición manual inteligente con validación en vivo, Deshacer/Rehacer (40 pasos), navegación accesible por teclado en hexágonos (`Tab`, flechas, `Enter`/`Esc`), semillas compartibles `#seed=...`, historial reciente (12 mapas), exportación PNG/SVG e impresión/PDF (`@media print`).
-- **Registro y estadísticas:** Jugadores con color habitual opcional, color de fichas exclusivo por partida, historial con instantáneas de mapa, **filtros combinables (Grupo, Expansión y rango de fechas)**, gráficas SVG nativas (KPIs, victorias, rendimiento, estadísticas globales por color y evolución), **Matriz Jugador × Color**, **Cara a cara (Head-to-Head)**, respaldos JSON y 6 suites de pruebas automatizadas (incluyendo E2E en navegador real).
+- **Motor y plantillas:** 43 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9 incluyendo aleatorización completa de los 22 hexágonos remotos y pirata en el marco en *A Través del Desierto 5–6j*, Ciudades y Caballeros, Mercaderes y Bárbaros 1–5 + variantes, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos, **Fairness Score `0–100`** + balance opcional de pips por recurso (bit 17 retrocompatible) y 46 huellas deterministas `v59`.
+- **Edición, mesa e interacción:** Render SVG por capas, pan/zoom centrado, **rotación `60°` con contra-rotación de números/etiquetas**, **Modo Armado por Pasos** (con resaltado fila por fila), **Wake Lock**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + siglas de color en Estadísticas), Top 4 vértices en capa `P`, edición manual inteligente con validación en vivo, Deshacer/Rehacer (40 pasos), navegación accesible por teclado en hexágonos (`Tab`, flechas, `Enter`/`Esc`), semillas compartibles `#seed=...`, historial reciente (12 mapas), guía de compatibilidad 5.ª/6.ª Ed., exportación PNG/SVG e impresión/PDF (`@media print`).
+- **Registro y estadísticas:** Jugadores con color habitual opcional, color de fichas exclusivo por partida, historial con instantáneas de mapa, **filtros combinables (Grupo, Expansión y rango de fechas)**, gráficas SVG nativas (KPIs, victorias, rendimiento, estadísticas globales por color con siglas y evolución), **Matriz Jugador × Color**, **Cara a cara (Head-to-Head)**, respaldos JSON y 6 suites de pruebas automatizadas (incluyendo E2E en navegador real).
 
 ---
 
@@ -18,6 +18,12 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 - [x] **Barra de filtros combinables:** filtrar KPIs, gráficas y tabla por **Grupo**, **Expansión** y **Rango de fechas** (`Desde` / `Hasta`), con indicador de partidas filtradas y botón de limpieza rápida.
 - [x] **Matriz Jugador × Color:** tabla cruzada que muestra victorias/partidas y rendimiento de cada jugador con cada color de ficha.
 - [x] **Cara a cara (Head-to-Head):** comparativa directa entre dos jugadores en las partidas que jugaron juntos (duelos ganados, victorias de partida, promedio de PV y `% Meta PV`).
+
+### 1.1b V6.1: Equilibrio, Armado Físico en Mesa, Accesibilidad y Pulido UX ✅ *(Completado — 2026-12-09)*
+- [x] **Fairness Score `0–100`, pips por recurso y balance por recurso (bit 17):** tira de pips por recurso con alertas de escasez, Top 4 vértices resaltados en capa `P` y opción avanzada `Equilibrar pips por recurso`.
+- [x] **UX de armado físico en mesa:** rotación del tablero (`60°` / `R`) con contra-rotación de números/etiquetas, **Modo Armado por Pasos** (4 pasos con resaltado fila por fila) y **Wake Lock** (*Pantalla encendida*).
+- [x] **Accesibilidad y compatibilidad:** **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + siglas de color en Estadísticas), guía bilingüe `5.ª vs. 6.ª Ed.`, retirada de *Ladrón Amigable* (bit 10 reservado), unificación de puertos y aleatorización completa de los 22 hexágonos remotos + pirata en marco en `desierto6` (`v59`).
+- [x] **Registro de partidas e Historial mejorados:** preservación de borrador en tabla, `Dev Totales` y `Puntos` en solo lectura + columna `± Extra`, `<optgroup>` en 43 tableros, modo `⚡ Rápida / 📊 Detallada`, `+ Jugador rápido` inline, ganador exclusivo automático, filtros + `🔁 Revancha` en Historial, columnas E&P de misiones en Estadísticas y badge `💾 Respaldo (N)`.
 
 ### 1.2 Asistente de Mesa durante la Partida
 - [ ] **Sorteo de orden de turno y colocación inicial (serpiente 1→N→1):** usando los jugadores y colores ya elegidos.
@@ -63,6 +69,7 @@ La base actual en Vanilla JS + SVG (~480 KB, 0 dependencias) permite crecer por 
 1. ~~**Profundidad en Estadísticas**~~ ✅ *(completado: filtros por grupo/expansión/fechas, Matriz Jugador × Color y Cara a cara)*.
 2. ~~**PWA Instalable en GitHub Pages**~~ ✅ *(completado: `index.html`, `manifest.json`, `sw.js`, iconos PNG/SVG, fuentes locales `.woff2`, botón `📲 Instalar App`, `.nojekyll` e IndexedDB)*.
 3. ~~**Multiidioma (`es` / `en`) + Auto-versionado SW**~~ ✅ *(completado: `src/i18n/i18n.js`, selector `ES | EN` en vivo y hash automático en `sw.js`)*.
-4. **Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)** *(siguiente paso recomendado)*: acceso opcional con Google para mantener jugadores, grupos y partidas sincronizados en todos tus dispositivos sin perder el modo offline.
-5. **Asistente de Mesa + Tarjeta compartible / QR**: orden de turno, tiradas de dados/eventos y exportación de resultado.
-6. **Empaquetado Capacitor (Android APK/AAB primero)** si se decide publicar en tiendas.
+4. ~~**V6.1 (`v59`): Feedback comunitario, Armado en Mesa, Alto Contraste y Pulido UX**~~ ✅ *(completado: Fairness Score, pips por recurso, rotación, armado por pasos, Wake Lock, Okabe-Ito, `desierto6` en marco y mejoras A–H en Jugadores/Partidas)*.
+5. **V6.2 · Asistente de Mesa + Compartir con QR / Tarjeta PNG** *(siguiente paso offline recomendado)*: código QR en SVG para `#seed=...`, sorteo serpiente `1→N→1`, lanzador de dados / mazo de Cartas de Evento (M&B) con distribución real vs. teórica y tarjeta PNG de resultado.
+6. **V6.3 · Opcionales de tablero (según demanda):** reglas caseras avanzadas (posición del desierto, tope de pips por vértice, alerta de puerto 2:1 junto a su recurso), niebla interactiva (*click-to-reveal* en Oceanía / E&P) y tema nocturno completo.
+7. **V7 · Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)** y **empaquetado Capacitor (Android APK/AAB primero)** si se decide distribuir en tiendas con nombre neutro.

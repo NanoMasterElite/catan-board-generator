@@ -104,8 +104,10 @@ const bundle = buildBundle();
 verifyAnchors(bundle);
 
 const htmlSource = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
+const genVerMatch = bundle.match(/const GENERATOR_VERSION = '(\d+)';/);
+const genVer = genVerMatch ? genVerMatch[1] : '59';
 const buildHash = crypto.createHash('sha256').update(bundle).update('\n').update(htmlSource).digest('hex').slice(0, 8);
-const expectedCacheName = `catan-pwa-v6-58-${buildHash}`;
+const expectedCacheName = `catan-pwa-v6-${genVer}-${buildHash}`;
 
 function computeUpdatedSw(swRaw) {
   return swRaw.replace(/const CACHE_NAME = 'catan-pwa-[^']+';/, `const CACHE_NAME = '${expectedCacheName}';`);

@@ -5,7 +5,28 @@ import { SIZE, NO_NUMBER_TYPES, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOO
 import { appState } from '../state/appState.js';
 import { t, tTerrain, tRuleViolation } from '../i18n/i18n.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
-import { pipCount, effectivePipCount, formatNumberToken } from '../engine/solver.js';
+import { pipCount, effectivePipCount, formatNumberToken, computeBoardFairness } from '../engine/solver.js';
+
+export function getBoardRows(board) {
+  if (!board || !Array.isArray(board.hexes)) return [];
+  const buckets = new Map();
+  board.hexes.forEach(h => {
+    if (board.resourceAssignment && board.resourceAssignment[h.id] === 'water') return;
+    const key = Math.round(h.y / 12);
+    if (!buckets.has(key)) buckets.set(key, { y: h.y, hexIds: [] });
+    buckets.get(key).hexIds.push(h.id);
+  });
+  return Array.from(buckets.values())
+    .sort((a, b) => a.y - b.y)
+    .map(b => b.hexIds);
+}
+
+export function rotateBoard(deltaDeg) {
+  const cur = appState.viewState.rotation || 0;
+  appState.viewState.rotation = ((cur + deltaDeg) % 360 + 360) % 360;
+  renderCurrentBoard();
+  return appState.viewState.rotation;
+}
 
 export function templateHasResource(template, key) {
   if (template.resourceCounts && template.resourceCounts[key]) return true;
@@ -146,6 +167,14 @@ export function renderBoardSVG(board) {
   const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
   const minY = Math.min(...ys) - margin, maxY = Math.max(...ys) + margin;
   const w = maxX - minX, h = maxY - minY;
+  const cx = minX + w / 2, cy = minY + h / 2;
+  const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+  const hc = !!appState.highContrast;
+  const guideStep = appState.buildGuideStep || 0;
+  const boardRows = (guideStep === 2 || guideStep === 3) ? getBoardRows(board) : [];
+  const activeRowSet = (boardRows.length > 0 && appState.buildGuideRow !== null && boardRows[appState.buildGuideRow])
+    ? new Set(boardRows[appState.buildGuideRow])
+    : null;
 
   const frameOuterPath = frame && frame.outerVertices.length
     ? 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
@@ -239,23 +268,26 @@ export function renderBoardSVG(board) {
     const isSelected = appState.selectedHexId === hex.id || appState.swapHexId === hex.id;
     const isForbidMid = forbidMidSet.has(hex.id);
     const isViolated = violatedSet.has(hex.id);
-    const isDimmed = appState.highlightedTerrain && appState.highlightedTerrain !== res;
+    const isRowActive = activeRowSet ? activeRowSet.has(hex.id) : false;
+    const isRowDimmed = activeRowSet ? !isRowActive : false;
+    const isDimmed = (appState.highlightedTerrain && appState.highlightedTerrain !== res) || isRowDimmed;
     const tabIdxAttr = hex.id === activeTabHexId ? '0' : '-1';
 
     if (res === 'water') {
-      const wStroke = isSelected ? '#E0B65A' : '#0A2A35';
-      const wStrokeW = isSelected ? '3.2' : '1';
+      const wStroke = isSelected ? '#E0B65A' : (hc ? '#E2E8F0' : '#0A2A35');
+      const wStrokeW = isSelected ? '3.2' : (hc ? '1.5' : '1');
       const wLabel = buildHexAriaLabel(hex, res, null);
-      waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${isDimmed ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
+      waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${(appState.highlightedTerrain && appState.highlightedTerrain !== 'water') ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
       return;
     }
 
     const num = numberAssignment[hex.id];
-    const filterAttr = isSelected ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
-    const opacityAttr = isDimmed ? 'opacity="0.25"' : 'opacity="1"';
+    const filterAttr = (isSelected || isRowActive) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
+    const opacityAttr = isDimmed ? 'opacity="0.22"' : (guideStep === 4 ? 'opacity="0.55"' : 'opacity="1"');
 
-    const strokeColor = isSelected ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : '#1c1712'))));
-    const strokeWidth = isSelected ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : '2.2')));
+    const baseStroke = hc ? '#FFFFFF' : '#1c1712';
+    const strokeColor = (isSelected || isRowActive) ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : baseStroke))));
+    const strokeWidth = (isSelected || isRowActive) ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : (hc ? '2.8' : '2.2'))));
     const ariaLabel = buildHexAriaLabel(hex, res, num);
     hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
     hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
@@ -274,13 +306,26 @@ export function renderBoardSVG(board) {
 
     if (num && !NO_NUMBER_TYPES.has(res)) {
       const p = effectivePipCount(num, board.template);
-      const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
-      heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
+      if (hc) {
+        // Paleta Okabe-Ito segura para daltonismo + trazos diferenciados
+        const hcFill = p >= 5 ? 'rgba(213,94,0,0.48)' : p >= 3 ? 'rgba(240,228,66,0.40)' : 'rgba(0,114,178,0.42)';
+        const hcStroke = p >= 5 ? '#D55E00' : p >= 3 ? '#F0E442' : '#0072B2';
+        const hcDash = p >= 5 ? '' : p >= 3 ? ' stroke-dasharray="6,3"' : ' stroke-dasharray="2,3"';
+        heatmapSvg += `<polygon points="${points}" fill="${hcFill}" stroke="${hcStroke}" stroke-width="${p >= 5 ? '3' : '2.2'}"${hcDash} pointer-events="none"/>`;
+      } else {
+        const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
+        heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
+      }
     }
 
-    const labelFill = (res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712';
+    // Contra-rotación de contenido del hexágono para mantener legibles textos y números (evita 6↔9 al rotar 180°)
+    if (rot) hexesSvg += `<g transform="rotate(${-rot} ${hex.x.toFixed(1)} ${hex.y.toFixed(1)})" pointer-events="none">`;
+    const labelFill = hc ? '#FFFFFF' : ((res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712');
     hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
-    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="0.92" pointer-events="none">${tTerrain(res)}</text>`;
+    if (hc) {
+      hexesSvg += `<rect x="${(hex.x - 30).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="60" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
+    }
+    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="${hc ? '1' : '0.92'}" pointer-events="none">${tTerrain(res)}</text>`;
 
     if (res === 'council') {
       hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -289,47 +334,54 @@ export function renderBoardSVG(board) {
       hexesSvg += `<text x="${hex.x}" y="${(hex.y + 38.2).toFixed(1)}" text-anchor="middle" font-size="9" pointer-events="none">⚓</text>`;
     }
 
-    if (NO_NUMBER_TYPES.has(res) || num === null || num === undefined) {
-      if (res === 'lake') {
-        const lakeNums = [
-          { num: 2, ox: -16, oy: 15 },
-          { num: 12, ox: 16, oy: 15 },
-          { num: 3, ox: -16, oy: 28 },
-          { num: 11, ox: 16, oy: 28 }
-        ];
-        lakeNums.forEach(({ num, ox, oy }) => {
-          hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="7.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1" pointer-events="none"/>`;
-          hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.2}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
-        });
-      } else if (res === 'lake2') {
-        const lakeNums = [
-          { num: 4, ox: -13, oy: 22 },
-          { num: 10, ox: 13, oy: 22 }
-        ];
-        lakeNums.forEach(({ num, ox, oy }) => {
-          hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="8.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1.1" pointer-events="none"/>`;
-          hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.5}" text-anchor="middle" font-family="Inter,sans-serif" font-size="9.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
-        });
-      }
+    const showTokens = guideStep !== 2;
+    if (showTokens) {
+      if (NO_NUMBER_TYPES.has(res) || num === null || num === undefined) {
+        if (res === 'lake') {
+          const lakeNums = [
+            { num: 2, ox: -16, oy: 15 },
+            { num: 12, ox: 16, oy: 15 },
+            { num: 3, ox: -16, oy: 28 },
+            { num: 11, ox: 16, oy: 28 }
+          ];
+          lakeNums.forEach(({ num, ox, oy }) => {
+            hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="7.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1" pointer-events="none"/>`;
+            hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.2}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
+          });
+        } else if (res === 'lake2') {
+          const lakeNums = [
+            { num: 4, ox: -13, oy: 22 },
+            { num: 10, ox: 13, oy: 22 }
+          ];
+          lakeNums.forEach(({ num, ox, oy }) => {
+            hexesSvg += `<circle cx="${hex.x + ox}" cy="${hex.y + oy}" r="8.5" fill="#FAF6EC" stroke="#8A7539" stroke-width="1.1" pointer-events="none"/>`;
+            hexesSvg += `<text x="${hex.x + ox}" y="${hex.y + oy + 3.5}" text-anchor="middle" font-family="Inter,sans-serif" font-size="9.5" font-weight="800" fill="#2A2620" pointer-events="none">${num}</text>`;
+          });
+        }
 
-      if (board.robberHexId === hex.id) {
-        hexesSvg += `<g transform="translate(${hex.x},${hex.y + 21})" pointer-events="none">
+        if (board.robberHexId === hex.id) {
+          hexesSvg += `<g transform="translate(${hex.x},${hex.y + 21})" pointer-events="none">
       <ellipse cx="0" cy="9" rx="12" ry="4" fill="#000" opacity="0.3"/>
-      <path d="M0,-13 C7,-13 9,-5 8,3 C11,5 11,10 6,11 L-6,11 C-11,10 -11,5 -8,3 C-9,-5 -7,-13 0,-13 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
-      <circle cx="0" cy="-15" r="5.2" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
+      <path d="M0,-13 C7,-13 9,-5 8,3 C11,5 11,10 6,11 L-6,11 C-11,10 -11,5 -8,3 C-9,-5 -7,-13 0,-13 Z" fill="#2A2620" stroke="${hc ? '#FFF' : '#000'}" stroke-width="${hc ? '1.3' : '0.6'}"/>
+      <circle cx="0" cy="-15" r="5.2" fill="#2A2620" stroke="${hc ? '#FFF' : '#000'}" stroke-width="${hc ? '1.3' : '0.6'}"/>
     </g>`;
+        }
+      } else {
+        const isDual = !!(board.template && board.template.dualTwoTwelve && num === 12);
+        const isRed = (num === 6 || num === 8);
+        const cyTok = hex.y + 22;
+        const labelTxt = formatNumberToken(num, board.template);
+        const redColor = hc ? '#B91C1C' : '#9E2B1F';
+        const tokFill = hc ? '#FFFFFF' : 'url(#grad-token)';
+        const tokStroke = isRed ? redColor : (hc ? '#111827' : '#8a7539');
+        hexesSvg += `<circle cx="${hex.x}" cy="${cyTok}" r="16" fill="${tokFill}" stroke="${tokStroke}" stroke-width="${isRed ? (hc ? '2.6' : '2') : (hc ? '1.8' : '1.3')}" pointer-events="none"/>`;
+        hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isDual ? '12' : '17'}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
+        const pips = effectivePipCount(num, board.template);
+        const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
+        for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cyTok + 11.5}" r="${hc ? '1.35' : '1.15'}" fill="${isRed ? redColor : '#111827'}" pointer-events="none"/>`;
       }
-    } else {
-      const isDual = !!(board.template && board.template.dualTwoTwelve && num === 12);
-      const isRed = (num === 6 || num === 8);
-      const cy = hex.y + 22;
-      const labelTxt = formatNumberToken(num, board.template);
-      hexesSvg += `<circle cx="${hex.x}" cy="${cy}" r="16" fill="url(#grad-token)" stroke="${isRed ? '#9E2B1F' : '#8a7539'}" stroke-width="${isRed ? '2' : '1.3'}" pointer-events="none"/>`;
-      hexesSvg += `<text x="${hex.x}" y="${cy + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isDual ? '12' : '17'}" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}" pointer-events="none">${labelTxt}</text>`;
-      const pips = effectivePipCount(num, board.template);
-      const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
-      for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cy + 11.5}" r="1.15" fill="${isRed ? '#9E2B1F' : '#2A2620'}" pointer-events="none"/>`;
     }
+    if (rot) hexesSvg += `</g>`;
     
     if (isViolated && !isSelected) {
       hexesSvg += `<polygon points="${points}" fill="none" stroke="#EF4444" stroke-width="3.6" stroke-dasharray="7,4" stroke-linejoin="round" pointer-events="none"/>`;
@@ -377,7 +429,7 @@ export function renderBoardSVG(board) {
         fisheriesSvg += `<line x1="${f.p2.x.toFixed(1)}" y1="${f.p2.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
       }
 
-      fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})" pointer-events="none">
+      fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})${rot ? ` rotate(${-rot})` : ''}" pointer-events="none">
         <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}" filter="${fishFilter}"/>
         <text x="0" y="-4" text-anchor="middle" font-size="12">🐟</text>
         <circle cx="0" cy="8" r="9.5" fill="#FAF6EC" stroke="${isRed ? '#9E2B1F' : '#8A7539'}" stroke-width="1.2"/>
@@ -409,10 +461,11 @@ export function renderBoardSVG(board) {
       portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
       portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
     }
-    portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${badgeStroke}" stroke-width="${badgeStrokeW}" filter="${badgeFilter}"/>`;
+    portsSvg += `<g${rot ? ` transform="rotate(${-rot} ${bx.toFixed(1)} ${by.toFixed(1)})"` : ''}>`;
+    portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}" filter="${badgeFilter}"/>`;
     portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
-    portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="#1c1712">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
-    portsSvg += `</g>`;
+    portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${hc ? '#FFFFFF' : '#1c1712'}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
+    portsSvg += `</g></g>`;
   });
 
   // Capas especiales de escenarios de Navegantes 5–8 (Aldeas de Tela, Pueblo Perdido, Ruta Pirata, Maravillas)
@@ -511,9 +564,9 @@ export function renderBoardSVG(board) {
   if (board.template.seafarers && !board.template.noPirate && !(board.opts && board.opts.citiesAndKnights)) {
     const framePirate = board.template.pirateOnFrame ? getFramePiratePos(frame, board.template.pirateOnFrame) : null;
     const pirateHex = framePirate ? null : pickPirateWaterHex(hexes, resourceAssignment, board.template, board.pirateHexCoord);
-    const cx = framePirate ? framePirate.x : (pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length);
-    const cy = framePirate ? framePirate.y : (pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length);
-    pirateSvg = `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})" pointer-events="none">
+    const px = framePirate ? framePirate.x : (pirateHex ? pirateHex.x : hexes.reduce((a, h) => a + h.x, 0) / hexes.length);
+    const py = framePirate ? framePirate.y : (pirateHex ? pirateHex.y : hexes.reduce((a, h) => a + h.y, 0) / hexes.length);
+    pirateSvg = `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)})${rot ? ` rotate(${-rot})` : ''}" pointer-events="none">
   <ellipse cx="0" cy="7" rx="16" ry="3.2" fill="#000" opacity="0.3"/>
   <path d="M-14,4 L14,4 L9,11 L-9,11 Z" fill="#2A2620" stroke="#000" stroke-width="0.6"/>
   <line x1="0" y1="4" x2="0" y2="-14" stroke="#2A2620" stroke-width="1.6"/>
@@ -522,15 +575,17 @@ export function renderBoardSVG(board) {
 </g>`;
   }
 
-  // Pips Overlay en Vértices / Intersecciones (siempre precalculado en su capa para alternar en 0 ms)
+  // Pips Overlay en Vértices / Intersecciones (con resaltado de Top 4 mejores cruces)
   let pipsOverlaySvg = '';
   {
+    const fairness = board.fairness || computeBoardFairness(board);
+    const topSet = new Set(fairness.topVertexKeys || []);
     const vertexMap = new Map();
     hexes.forEach(h => {
       if (resourceAssignment[h.id] === 'water') return;
       hexCorners(h).forEach(c => {
         const k = roundPt(c);
-        if (!vertexMap.has(k)) vertexMap.set(k, { pt: c, hexIds: [] });
+        if (!vertexMap.has(k)) vertexMap.set(k, { key: k, pt: c, hexIds: [] });
         vertexMap.get(k).hexIds.push(h.id);
       });
     });
@@ -541,27 +596,44 @@ export function renderBoardSVG(board) {
         if (num) sumPips += effectivePipCount(num, board.template);
       });
       if (sumPips > 0) {
-        const color = sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620';
-        pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="10" fill="#FBF3DC" stroke="${color}" stroke-width="1.5" pointer-events="none"/>`;
-        pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="10" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
+        const isTop = topSet.has(v.key);
+        const color = hc
+          ? (sumPips >= 11 ? '#D55E00' : sumPips >= 8 ? '#0072B2' : '#111827')
+          : (sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620');
+        const haloColor = hc ? '#0072B2' : '#E0B65A';
+        const gStart = rot ? `<g transform="rotate(${-rot} ${v.pt.x.toFixed(1)} ${v.pt.y.toFixed(1)})" pointer-events="none">` : '';
+        const gEnd = rot ? '</g>' : '';
+        pipsOverlaySvg += gStart;
+        if (isTop) {
+          pipsOverlaySvg += `<circle class="pip-top-halo" cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="13.5" fill="none" stroke="${haloColor}" stroke-width="2.6" pointer-events="none"/>`;
+        }
+        pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="${isTop ? '11' : '10'}" fill="${hc ? '#FFFFFF' : '#FBF3DC'}" stroke="${color}" stroke-width="${isTop ? '2.2' : (hc ? '1.9' : '1.5')}" pointer-events="none"/>`;
+        pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isTop ? '10.5' : '10'}" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
+        pipsOverlaySvg += gEnd;
       }
     });
   }
 
+  const hexesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
+  const portsLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
+  const bridgesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
+  const scenarioLayerStyle = (guideStep === 1 || guideStep === 2) ? ' style="display:none"' : (guideStep === 3 ? ' opacity="0.35"' : '');
+  const vpTransform = `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})` : ''}`;
+
   return `<svg id="catanSvg" viewBox="${minX} ${minY} ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
 ${defs}
-<g id="viewportGroup" transform="translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})">
+<g id="viewportGroup" data-cx="${cx.toFixed(1)}" data-cy="${cy.toFixed(1)}" transform="${vpTransform}">
   <rect x="${minX - 500}" y="${minY - 500}" width="${w + 1000}" height="${h + 1000}" fill="#0d3542"/>
   <g id="layer-frame">${frameSvg}</g>
   <g id="layer-water">${waterSvg}</g>
-  <g id="layer-ports">${portsSvg}</g>
-  <g id="layer-fisheries">${fisheriesSvg}</g>
-  <g id="layer-hexes">${hexesSvg}</g>
-  <g id="layer-bridges">${bridgesSvg}</g>
-  <g id="layer-heatmap" pointer-events="none" style="display:${appState.activeHeatmap ? '' : 'none'}">${heatmapSvg}</g>
-  <g id="layer-scenario">${scenarioOverlaySvg}</g>
-  <g id="layer-pirate">${pirateSvg}</g>
-  <g id="layer-pips" pointer-events="none" style="display:${appState.activePipsOverlay ? '' : 'none'}">${pipsOverlaySvg}</g>
+  <g id="layer-ports"${portsLayerStyle}>${portsSvg}</g>
+  <g id="layer-fisheries"${portsLayerStyle}>${fisheriesSvg}</g>
+  <g id="layer-hexes"${hexesLayerStyle}>${hexesSvg}</g>
+  <g id="layer-bridges"${bridgesLayerStyle}>${bridgesSvg}</g>
+  <g id="layer-heatmap" pointer-events="none" style="display:${appState.activeHeatmap && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${heatmapSvg}</g>
+  <g id="layer-scenario"${scenarioLayerStyle}>${scenarioOverlaySvg}</g>
+  <g id="layer-pirate"${scenarioLayerStyle}>${pirateSvg}</g>
+  <g id="layer-pips" pointer-events="none" style="display:${appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${pipsOverlaySvg}</g>
 </g>
   </svg>`;
 }
@@ -834,7 +906,15 @@ export function setupInteractiveControls({ onHexClick } = {}) {
 
   document.getElementById('btnZoomIn').addEventListener('click', () => zoomAtViewportCenter(1.18));
   document.getElementById('btnZoomOut').addEventListener('click', () => zoomAtViewportCenter(0.85));
-  document.getElementById('btnResetView').addEventListener('click', () => { appState.viewState.zoom = 1; appState.viewState.panX = 0; appState.viewState.panY = 0; updateViewportTransform(); });
+  document.getElementById('btnResetView').addEventListener('click', () => {
+    const hadRot = !!(appState.viewState.rotation || 0);
+    appState.viewState.zoom = 1;
+    appState.viewState.panX = 0;
+    appState.viewState.panY = 0;
+    appState.viewState.rotation = 0;
+    if (hadRot) renderCurrentBoard();
+    else updateViewportTransform();
+  });
 
   document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
     appState.activeHeatmap = !appState.activeHeatmap;
@@ -881,7 +961,11 @@ export function findDirectionalHex(hexes, currentHex, directionKey) {
 
 export function updateViewportTransform() {
   const g = document.getElementById('viewportGroup');
-  if (g) g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})`);
+  if (!g) return;
+  const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+  const cx = g.getAttribute('data-cx') || '0';
+  const cy = g.getAttribute('data-cy') || '0';
+  g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx} ${cy})` : ''}`);
 }
 
 export function renderCurrentBoard() {

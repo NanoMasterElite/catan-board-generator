@@ -19,6 +19,8 @@ import {
   renderBoardStats,
   renderLegend,
   renderRecentMaps,
+  renderBuildGuideBar,
+  applyHighContrast,
   updateSidebarSummaries,
   loadGeneratorPrefs,
   loadRecentMaps,
@@ -28,7 +30,7 @@ import {
   onBoardEdited,
   initMapgenListeners
 } from './ui/mapgen.js';
-import { switchStatsSub, initStatsListeners } from './ui/stats.js';
+import { switchStatsSub, initStatsListeners, updateBackupBadge } from './ui/stats.js';
 
 export async function runSelftest() {
   console.log('--- RUNNING SELFTEST ---');
@@ -116,6 +118,7 @@ export function refreshAllLanguageUI() {
   renderCkModule();
   renderVariantsModule();
   renderRecentMaps();
+  renderBuildGuideBar();
   updateEditToolbarUI();
   if (appState.currentBoard) {
     renderCurrentBoard();
@@ -130,6 +133,7 @@ export function refreshAllLanguageUI() {
   if (activeSubBtn && activeSubBtn.dataset.sub) {
     switchStatsSub(activeSubBtn.dataset.sub);
   }
+  updateBackupBadge();
 }
 
 export function initLanguageSwitcher() {
@@ -155,6 +159,8 @@ export function initLanguageSwitcher() {
     applyStaticTranslations();
     initLanguageSwitcher();
     initPwaSupport();
+    const savedHc = await loadKey('catan_high_contrast', false);
+    applyHighContrast(!!savedHc, { persist: false, silent: true });
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
     if (window.location.search.includes('selftest')) { await runSelftest(); }
     await loadGeneratorPrefs();
@@ -181,7 +187,10 @@ export function initLanguageSwitcher() {
       if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
     });
     await loadAllData();
-    switchStatsSub('players');
+    const initialSub = appState.games.length > 0
+      ? 'stats'
+      : (appState.players.length > 0 ? 'newgame' : 'players');
+    switchStatsSub(initialSub);
   } catch (err) {
     console.error('INIT ERROR:', err);
   }

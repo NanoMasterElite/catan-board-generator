@@ -522,12 +522,19 @@ const BALANCED = {
   assert.strictEqual(h2h.bWins, 1);
   assert.strictEqual(h2h.otherWins, 1);
 
-  // Columnas dinámicas de la tabla de estadísticas según la expansión filtrada
+  // Columnas dinámicas de la tabla de estadísticas según la expansión filtrada y variantes usadas
   const navCols = getVisibleStatsColumns(filterGamesForStats(filterGames, { expansion: 'Navegantes' }), { expansion: 'Navegantes' }).map(c => c.key);
   assert.ok(navCols.includes('totalForeignIslands'), 'En Navegantes debe mostrarse Islas Foráneas');
   assert.ok(!navCols.includes('totalMetropolis') && !navCols.includes('totalCampeador') && !navCols.includes('totalMerchants') && !navCols.includes('totalImprenta') && !navCols.includes('totalConstitucion'), 'En Navegantes deben ocultarse las 5 columnas exclusivas de Ciudades y Caballeros');
+  assert.ok(!navCols.includes('totalEntreAmigos') && !navCols.includes('portCaptains') && !navCols.includes('totalBotaVieja'), 'Si ninguna partida filtrada usó Entre Amigos/Capitán/Bota Vieja, esas columnas deben ocultarse');
   const cycCols = getVisibleStatsColumns([], { expansion: 'Ciudades y Caballeros' }).map(c => c.key);
   assert.ok(cycCols.includes('totalMetropolis') && cycCols.includes('totalCampeador') && !cycCols.includes('totalKnights') && !cycCols.includes('totalForeignIslands'), 'En Ciudades y Caballeros deben mostrarse columnas CyC y ocultarse cartas base e Islas Foráneas');
+  const epGames = [{ id: 'ep1', expansion: 'Exploradores y Piratas', targetVp: 17, entries: [{ playerId: 'p1', name: 'Ana', points: 17, missionVp: 6, missionBonuses: 2, settlements: 3, cities: 3, winner: true }] }];
+  const epCols = getVisibleStatsColumns(epGames, { expansion: 'Exploradores y Piratas' }).map(c => c.key);
+  assert.ok(epCols.includes('totalMissionVp') && epCols.includes('totalMissionBonuses'), 'En Exploradores y Piratas deben mostrarse PV Misiones y Bonos');
+  const epStatsP1 = sandbox.computePlayerStats('p1', epGames);
+  assert.strictEqual(epStatsP1.totalMissionVp, 6, 'computePlayerStats debe sumar missionVp');
+  assert.strictEqual(epStatsP1.totalMissionBonuses, 2, 'computePlayerStats debe sumar missionBonuses');
 
   // 11. Etapa 1 PWA: manifest.json, sw.js, iconos PNG/SVG y fuentes locales .woff2
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
@@ -545,7 +552,7 @@ const BALANCED = {
   const htmlRaw = fs.readFileSync(path.join(ROOT, 'Generador CATAN V6.html'), 'utf8');
   assert.ok(!htmlRaw.includes('fonts.googleapis.com'), 'El HTML no debe depender de fonts.googleapis.com');
   assert.ok(fs.existsSync(path.join(ROOT, 'index.html')), 'Debe existir index.html sincronizado para GitHub Pages');
-  assert.match(swText, /catan-pwa-v6-58-[0-9a-f]{8}/, 'sw.js debe incluir hash automático de caché generado por build.js');
+  assert.match(swText, /catan-pwa-v6-\d+-[0-9a-f]{8}/, 'sw.js debe incluir hash automático de caché generado por build.js');
 
   // 12. Multiidioma (i18n ES / EN) sin alterar determinismo v58 ni claves internas
   assert.strictEqual(typeof sandbox.setLang, 'function', 'setLang debe estar disponible');
@@ -569,6 +576,43 @@ const BALANCED = {
   assert.ok(enSvg.includes('Forest') && enSvg.includes('Hills'), 'El SVG en inglés debe mostrar terrenos traducidos (Forest, Hills)');
   sandbox.setLang('es');
   assert.strictEqual(sandbox.getLang(), 'es');
+
+  // 13. V6.1: Fairness Score, pips por recurso, rotación, armado por pasos y alto contraste
+  const bFair = generateBoard('base', { pipBalance: true, resourcePipBalance: true }, 'CATAN-58-V61');
+  const bFair2 = generateBoard('base', { pipBalance: true, resourcePipBalance: true }, 'CATAN-58-V61');
+  assert.deepStrictEqual(bFair.resourceAssignment, bFair2.resourceAssignment, 'resourcePipBalance debe ser determinista');
+  assert.deepStrictEqual(bFair.numberAssignment, bFair2.numberAssignment, 'resourcePipBalance debe mantener números deterministas');
+  const fair = sandbox.computeBoardFairness(bFair);
+  assert.ok(fair.score >= 0 && fair.score <= 100, `Fairness score fuera de rango: ${fair.score}`);
+  assert.strictEqual(fair.resourcePips.length, 5, 'Catán Básico debe reportar pips para los 5 recursos');
+  assert.strictEqual(fair.topVertexKeys.length, 4, 'Debe identificar Top 4 vértices');
+  assert.ok(fair.maxVertexPips >= 8, `maxVertexPips inesperado: ${fair.maxVertexPips}`);
+
+  const rowsBase = sandbox.getBoardRows(bFair);
+  assert.strictEqual(rowsBase.length, 5, 'Catán Básico debe agruparse en 5 filas para el modo armado');
+
+  bFair.templateId = 'base';
+  appState.viewState.rotation = 180;
+  const rotSvg = renderBoardSVG(bFair);
+  assert.ok(rotSvg.includes('rotate(180 '), 'viewportGroup debe aplicar rotate(180 ...)');
+  assert.ok(rotSvg.includes('rotate(-180 '), 'Las etiquetas y fichas deben contra-rotarse -180° para mantenerse derechas');
+  appState.viewState.rotation = 0;
+
+  appState.buildGuideStep = 1;
+  const step1Svg = renderBoardSVG(bFair);
+  assert.ok(step1Svg.includes('id="layer-hexes" style="display:none"'), 'En paso 1 de armado debe ocultarse layer-hexes');
+  appState.buildGuideStep = 0;
+
+  appState.highContrast = true;
+  const hcSvg = renderBoardSVG(bFair);
+  assert.ok(hcSvg.includes('#D55E00') || hcSvg.includes('#0072B2'), 'En modo alto contraste el SVG debe usar paleta Okabe-Ito');
+  assert.ok(hcSvg.includes('class="pip-top-halo"'), 'layer-pips debe resaltar los Top 4 vértices con halo');
+  appState.highContrast = false;
+
+  assert.strictEqual(sandbox.tColorAbbr('red'), 'Ro');
+  sandbox.setLang('en');
+  assert.strictEqual(sandbox.tColorAbbr('red'), 'Rd');
+  sandbox.setLang('es');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D, E, colores, estadísticas, PWA e i18n (ES/EN) superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA e i18n (ES/EN) superadas.');

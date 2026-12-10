@@ -103,7 +103,7 @@ export function poolFromSequence(sequence) { return sequence.slice(); }
 
 // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
 // haga que una misma semilla produzca un tablero distinto.
-export const GENERATOR_VERSION = '58';
+export const GENERATOR_VERSION = '59';
 
 export function generateRandomSeed() {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -135,6 +135,11 @@ export const SHARE_OPT_BITS = [
   'helpersOfCatan'
 ];
 export const FISHERMEN_MODES = ['none', 'full', 'fisheries_only', 'lakes_only'];
+// Opciones añadidas en V6.1+: se empaquetan a partir del bit 17 para mantener 100 % compatibilidad con semillas v58 previas
+export const SHARE_EXTRA_OPT_BITS = [
+  'resourcePipBalance'
+];
+const SHARE_EXTRA_BIT_OFFSET = SHARE_OPT_BITS.length + 3;
 
 /** Extrae solo la semilla base (sin `:templateId:flags`) para alimentar el PRNG de forma estable. */
 export function extractBaseSeed(rawSeed) {
@@ -154,6 +159,9 @@ export function encodeShareSeed(baseSeed, templateId, opts = {}) {
   if (opts.portPlacementMode === 'random') mask |= (1 << SHARE_OPT_BITS.length);
   const fishIdx = Math.max(0, FISHERMEN_MODES.indexOf(opts.fishermenMode || 'none'));
   mask |= (fishIdx << (SHARE_OPT_BITS.length + 1));
+  SHARE_EXTRA_OPT_BITS.forEach((key, idx) => {
+    if (opts[key]) mask |= (1 << (SHARE_EXTRA_BIT_OFFSET + idx));
+  });
   return `${cleanBase}:${templateId}:${mask.toString(36)}`;
 }
 
@@ -197,6 +205,9 @@ export function decodeShareSeed(rawInput) {
   opts.portPlacementMode = ((mask >> SHARE_OPT_BITS.length) & 1) ? 'random' : 'official';
   const fishIdx = (mask >> (SHARE_OPT_BITS.length + 1)) & 3;
   opts.fishermenMode = FISHERMEN_MODES[fishIdx] || 'none';
+  SHARE_EXTRA_OPT_BITS.forEach((key, idx) => {
+    opts[key] = Boolean((mask >> (SHARE_EXTRA_BIT_OFFSET + idx)) & 1);
+  });
   return { baseSeed, templateId, opts, isShareCode: true };
 }
 
@@ -269,7 +280,7 @@ export const RESTRICTION_PRESETS = {
     optNoSameResourceNumber: false,
     optNoTwoTwelveAdjacent: false,
     optPipBalance: false,
-    optRandomPorts: true
+    optResourcePipBalance: false
   },
   balanced: {
     optNoSameAdjacent: true,
@@ -278,7 +289,7 @@ export const RESTRICTION_PRESETS = {
     optNoSameResourceNumber: false,
     optNoTwoTwelveAdjacent: true,
     optPipBalance: true,
-    optRandomPorts: true
+    optResourcePipBalance: false
   },
   chaotic: {
     optNoSameAdjacent: false,
@@ -287,19 +298,19 @@ export const RESTRICTION_PRESETS = {
     optNoSameResourceNumber: false,
     optNoTwoTwelveAdjacent: false,
     optPipBalance: false,
-    optRandomPorts: true
+    optResourcePipBalance: false
   }
 };
 
 export const CATAN_PIECE_COLORS = [
-  { id: 'red',    name: 'Rojo',    hex: '#B33A3A' },
-  { id: 'blue',   name: 'Azul',    hex: '#2E5C8A' },
-  { id: 'white',  name: 'Blanco',  hex: '#E8DCC0' },
-  { id: 'orange', name: 'Naranja', hex: '#D97B29' },
-  { id: 'green',  name: 'Verde',   hex: '#3E7A45' },
-  { id: 'brown',  name: 'Café',    hex: '#6B4226' },
-  { id: 'purple', name: 'Morado',  hex: '#7A4B8A' },
-  { id: 'black',  name: 'Negro',   hex: '#33323A' }
+  { id: 'red',    name: 'Rojo',    abbr: 'Ro', abbrEn: 'Rd', hex: '#B33A3A' },
+  { id: 'blue',   name: 'Azul',    abbr: 'Az', abbrEn: 'Bl', hex: '#2E5C8A' },
+  { id: 'white',  name: 'Blanco',  abbr: 'Bl', abbrEn: 'Wh', hex: '#E8DCC0' },
+  { id: 'orange', name: 'Naranja', abbr: 'Na', abbrEn: 'Or', hex: '#D97B29' },
+  { id: 'green',  name: 'Verde',   abbr: 'Ve', abbrEn: 'Gr', hex: '#3E7A45' },
+  { id: 'brown',  name: 'Café',    abbr: 'Ca', abbrEn: 'Br', hex: '#6B4226' },
+  { id: 'purple', name: 'Morado',  abbr: 'Mo', abbrEn: 'Pu', hex: '#7A4B8A' },
+  { id: 'black',  name: 'Negro',   abbr: 'Ne', abbrEn: 'Bk', hex: '#33323A' }
 ];
 export const PLAYER_COLORS = CATAN_PIECE_COLORS.map(c => c.hex);
 export function getPieceColorMeta(idOrHex) {
@@ -308,14 +319,14 @@ export function getPieceColorMeta(idOrHex) {
   return CATAN_PIECE_COLORS.find(c => c.id === key || c.hex.toLowerCase() === key) || null;
 }
 export const SCHEMA_VERSION = 3;
-export const ENTRY_NUM_FIELDS = ['points', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
+export const ENTRY_NUM_FIELDS = ['points', 'extraVp', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
   'missionVp', 'missionBonuses', 'devCards', 'knights', 'monopolies', 'inventions', 'roadCards', 'vpDev'];
 export const ENTRY_BOOL_FIELDS = ['botaVieja', 'merchant', 'imprenta', 'constitucion', 'longestRoad', 'largestArmy', 'portCaptain', 'winner'];
 export const OPT_CHECKBOXES = {
   optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
   optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
-  optPipBalance: 'pipBalance', optRandomPorts: 'randomPorts', optCitiesAndKnights: 'citiesAndKnights',
-  optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster', optFriendlyRobber: 'friendlyRobber',
+  optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance', optRandomPorts: 'randomPorts',
+  optCitiesAndKnights: 'citiesAndKnights', optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
   optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
 };
 

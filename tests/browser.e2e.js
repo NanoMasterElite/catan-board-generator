@@ -287,7 +287,7 @@ async function main() {
     assert.strictEqual(desktopCheck.tabZeroCount, 1, 'Debe haber exactamente 1 hexágono con tabindex="0"');
     assert.ok(desktopCheck.portCount > 0, 'Debe renderizar puertos en #layer-ports');
     assert.ok(desktopCheck.overflow <= 2, `Desbordamiento horizontal en escritorio: ${desktopCheck.overflow}px`);
-    assert.ok(desktopCheck.seed.startsWith('CATAN-58-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
+    assert.ok(desktopCheck.seed.startsWith('CATAN-59-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
 
     // Forzar idioma inicial 'es' para que las aserciones E2E sean independientes del locale del SO
     await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);
@@ -444,6 +444,42 @@ async function main() {
     assert.strictEqual(exclusiveCheck.s2HasRed, false, 'El color ya elegido por Ana (red) no debe aparecer en el selector de Luis');
     assert.strictEqual(exclusiveCheck.s2HasRedAfter, true, 'Al cambiar Ana a verde, Rojo debe volver a estar disponible para Luis');
     assert.strictEqual(exclusiveCheck.s2HasGreenAfter, false, 'Al elegir Ana verde, Verde debe desaparecer de las opciones de Luis');
+
+    // Verificar mejoras A–E en Registrar Partida: <optgroup>, preservación de borrador, ±Extra, modo rápido/detallado y ganador exclusivo
+    const newGameUx = await cdp.eval(`(() => {
+      const optgroups = document.querySelectorAll('#ngBoard optgroup').length;
+      const rows = [...document.querySelectorAll('#ngStatsTable tr[data-player-row]')];
+      // Modificar poblados y extraVp de Ana
+      const s0 = rows[0].querySelector('.ng-settlements');
+      s0.value = '4';
+      s0.dispatchEvent(new Event('input', { bubbles: true }));
+      const ex0 = rows[0].querySelector('.ng-extravp');
+      ex0.value = '2';
+      ex0.dispatchEvent(new Event('input', { bubbles: true }));
+      // Alternar modo rápido y volver a detallado: los valores capturados deben conservarse intactos
+      document.querySelector('#ngCaptureModeSeg button[data-qmode="quick"]')?.click();
+      const quickColsCount = document.querySelectorAll('#ngStatsTable thead th').length;
+      document.querySelector('#ngCaptureModeSeg button[data-qmode="full"]')?.click();
+      const fullColsCount = document.querySelectorAll('#ngStatsTable thead th').length;
+      const rowsAfter = [...document.querySelectorAll('#ngStatsTable tr[data-player-row]')];
+      const preservedSett = rowsAfter[0]?.querySelector('.ng-settlements')?.value;
+      const preservedExtra = rowsAfter[0]?.querySelector('.ng-extravp')?.value;
+      const ptsAfter = parseInt(rowsAfter[0]?.querySelector('.ng-points')?.value || '0', 10);
+      // Ganador exclusivo: marcar fila 1 desmarca fila 0
+      const w0 = rowsAfter[0].querySelector('.ng-winner');
+      const w1 = rowsAfter[1].querySelector('.ng-winner');
+      w0.checked = true; w0.dispatchEvent(new Event('change', { bubbles: true }));
+      w1.checked = true; w1.dispatchEvent(new Event('change', { bubbles: true }));
+      const winnerExclusive = (!w0.checked && w1.checked);
+      return { optgroups, quickColsCount, fullColsCount, preservedSett, preservedExtra, ptsAfter, winnerExclusive };
+    })()`);
+    assert.strictEqual(newGameUx.optgroups, 4, '#ngBoard debe agrupar tableros en 4 <optgroup>');
+    assert.ok(newGameUx.quickColsCount < newGameUx.fullColsCount, 'Captura rápida debe mostrar menos columnas que Detallada');
+    assert.strictEqual(newGameUx.preservedSett, '4', 'El borrador de poblados debe preservarse al reconstruir la tabla');
+    assert.strictEqual(newGameUx.preservedExtra, '2', 'El borrador de ± Extra debe preservarse al reconstruir la tabla');
+    assert.strictEqual(newGameUx.ptsAfter, 6, 'Puntos calculados deben incluir 4 poblados + 2 Extra = 6 PV');
+    assert.strictEqual(newGameUx.winnerExclusive, true, 'El checkbox de Ganador debe ser exclusivo');
+
     const statsOverflow = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
     assert.ok(statsOverflow <= 2, `Desbordamiento horizontal en pestaña Registro: ${statsOverflow}px`);
 
@@ -513,6 +549,28 @@ async function main() {
     await cdp.eval(`document.getElementById('btnClearStatsFilters')?.click()`);
     const restoredText = await cdp.eval(`document.getElementById('statsFilterCount')?.textContent || ''`);
     assert.ok(restoredText.includes('2 de 2'), `Limpiar filtros debe restaurar 2 de 2 partidas, obtuvo: ${restoredText}`);
+
+    // Verificar Historial con filtros + Revancha + badge de Respaldo
+    await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="history"]').click()`);
+    await waitFor(cdp, `Boolean(document.getElementById('historyFilterBar'))`);
+    const histCheck = await cdp.eval(`(() => {
+      const backupText = document.querySelector('#statsSubnav button[data-sub="backup"]')?.textContent || '';
+      const hasRematchBtn = Boolean(document.querySelector('#sub-history [data-rematch-game]'));
+      const sel = document.getElementById('histFilterExp');
+      sel.value = 'Navegantes';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const filteredCards = document.querySelectorAll('#sub-history .game-card').length;
+      document.getElementById('btnClearHistFilters')?.click();
+      const allCards = document.querySelectorAll('#sub-history .game-card').length;
+      document.querySelector('#sub-history [data-rematch-game]')?.click();
+      const rematchSelectedPlayers = document.querySelectorAll('#ngPlayerPicker input:checked').length;
+      return { backupText, hasRematchBtn, filteredCards, allCards, rematchSelectedPlayers };
+    })()`);
+    assert.ok(histCheck.backupText.includes('(2)'), `Respaldo debe mostrar contador (2), obtuvo: ${histCheck.backupText}`);
+    assert.strictEqual(histCheck.hasRematchBtn, true, 'El historial debe incluir botón 🔁 Revancha');
+    assert.strictEqual(histCheck.filteredCards, 1, 'El filtro Navegantes en Historial debe mostrar 1 partida');
+    assert.strictEqual(histCheck.allCards, 2, 'Al limpiar filtros en Historial deben verse las 2 partidas');
+    assert.strictEqual(histCheck.rematchSelectedPlayers, 2, 'Revancha debe precargar los 2 jugadores en Registrar Partida');
 
     // Volver al generador y verificar Exportar SVG + vista @media print
     await cdp.eval(`document.querySelector('#topTabs button[data-tab="mapgen"]').click()`);
@@ -595,8 +653,90 @@ async function main() {
     await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);
     await waitFor(cdp, `document.documentElement.lang === 'es'`);
 
+    // === 7. FUNCIONES V6.1 EN NAVEGADOR REAL (Fairness, Rotación, Armado, Alto Contraste, Compatibilidad) ===
+    await cdp.eval(`document.querySelector('#topTabs button[data-tab="mapgen"]')?.click()`);
+    await waitFor(cdp, `document.getElementById('view-mapgen').style.display !== 'none'`);
+    const v61Check = await cdp.eval(`(() => {
+      const pipChips = document.querySelectorAll('#statsBox .res-pip-chip').length;
+      const hasCompat = Boolean(document.getElementById('editionCompatDetails'));
+      document.getElementById('btnRotateBoard')?.click();
+      const rotAfterClick = appState.viewState.rotation;
+      const svgHasCounterRot = (document.getElementById('svgViewport')?.innerHTML || '').includes('rotate(-60 ');
+      document.getElementById('btnResetView')?.click();
+      const rotAfterReset = appState.viewState.rotation;
+
+      document.getElementById('btnBuildGuide')?.click();
+      const guideOpen = document.getElementById('buildGuideBar')?.classList.contains('is-open');
+      const step1HidHexes = document.getElementById('layer-hexes')?.style.display === 'none';
+      document.querySelector('#buildGuideBar [data-bg-step="next"]')?.click();
+      const step2Val = appState.buildGuideStep;
+      document.querySelector('#buildGuideBar [data-bg-step="close"]')?.click();
+      const guideClosed = !document.getElementById('buildGuideBar')?.classList.contains('is-open');
+
+      document.getElementById('btnToggleHighContrast')?.click();
+      const hcOn = document.body.classList.contains('high-contrast');
+      document.getElementById('btnToggleHighContrast')?.click();
+      const hcOff = !document.body.classList.contains('high-contrast');
+
+      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      return { pipChips, hasCompat, rotAfterClick, svgHasCounterRot, rotAfterReset, guideOpen, step1HidHexes, step2Val, guideClosed, hcOn, hcOff, overflow };
+    })()`);
+    assert.ok(v61Check.pipChips >= 5, `Debe mostrar chips de pips por recurso en #statsBox, obtuvo: ${v61Check.pipChips}`);
+    assert.strictEqual(v61Check.hasCompat, true, 'Debe existir el bloque de compatibilidad 5.ª/6.ª edición');
+    assert.strictEqual(v61Check.rotAfterClick, 60, 'Rotar tablero debe avanzar a 60°');
+    assert.strictEqual(v61Check.svgHasCounterRot, true, 'Al rotar 60° las etiquetas deben contra-rotarse -60°');
+    assert.strictEqual(v61Check.rotAfterReset, 0, 'Ajustar vista debe restablecer rotación a 0°');
+    assert.strictEqual(v61Check.guideOpen && v61Check.step1HidHexes && v61Check.step2Val === 2 && v61Check.guideClosed, true, 'El modo Armado por Pasos debe abrir, avanzar y cerrar correctamente');
+    assert.strictEqual(v61Check.hcOn && v61Check.hcOff, true, 'El botón de Alto Contraste debe activar y desactivar body.high-contrast');
+    assert.ok(v61Check.overflow <= 2, `Desbordamiento horizontal tras pruebas V6.1 (390px): ${v61Check.overflow}px`);
+
+    // === 8. PULIDO UX PANEL DE REGLAS (V6.1.1) ===
+    const uxCheck = await cdp.eval(`(() => {
+      // Volver a Catán Básico para verificar ocultamiento de escenario único, etiqueta 3–4j y optRandomPorts oculto
+      document.querySelector('#expansionSeg button[data-exp="clasico"]')?.click();
+      const famHiddenInBase = document.getElementById('familySeg')?.style.display === 'none';
+      const playerBtns = [...document.querySelectorAll('#playerCountSeg button')];
+      const hasDisabledPlayerBtn = playerBtns.some(b => b.disabled);
+      const firstPlayerLabel = playerBtns[0]?.textContent?.trim() || '';
+      const randomPortsHiddenInBase = document.getElementById('rowOptRandomPorts')?.style.display === 'none';
+      const undoHiddenOutsideEdit = document.getElementById('btnUndoEdit')?.style.display === 'none';
+
+      // Comprobar que activar una variante de mesa (Entre Amigos) NO regenera ni cambia los terrenos/números del tablero
+      const beforeRes = JSON.stringify(appState.currentBoard?.resourceAssignment || []);
+      const beforeNum = JSON.stringify(appState.currentBoard?.numberAssignment || []);
+      const ea = document.getElementById('optEntreAmigos');
+      ea.checked = true;
+      ea.dispatchEvent(new Event('change', { bubbles: true }));
+      const afterRes = JSON.stringify(appState.currentBoard?.resourceAssignment || []);
+      const afterNum = JSON.stringify(appState.currentBoard?.numberAssignment || []);
+      const sameBoardAfterVariant = (beforeRes === afterRes && beforeNum === afterNum);
+      ea.checked = false;
+      ea.dispatchEvent(new Event('change', { bubbles: true }));
+
+      // En Navegantes (oficial con tipos fijos), optRandomPorts SÍ debe mostrarse; en modo Aleatorios debe ocultarse; Ladrón Amigable ya no existe
+      document.querySelector('#expansionSeg button[data-exp="navegantes"]')?.click();
+      document.querySelector('#portPlacementSeg button[data-pm="official"]')?.click();
+      const randomPortsVisibleInSeafarers = document.getElementById('rowOptRandomPorts')?.style.display !== 'none';
+      document.querySelector('#portPlacementSeg button[data-pm="random"]')?.click();
+      const randomPortsHiddenInRandomMode = document.getElementById('rowOptRandomPorts')?.style.display === 'none';
+      document.querySelector('#portPlacementSeg button[data-pm="official"]')?.click();
+      const noFriendlyRobber = !document.getElementById('optFriendlyRobber');
+      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      return { famHiddenInBase, hasDisabledPlayerBtn, firstPlayerLabel, randomPortsHiddenInBase, undoHiddenOutsideEdit, sameBoardAfterVariant, randomPortsVisibleInSeafarers, randomPortsHiddenInRandomMode, noFriendlyRobber, overflow };
+    })()`);
+    assert.strictEqual(uxCheck.famHiddenInBase, true, 'En Catán Básico debe ocultarse el bloque Escenario / Variante');
+    assert.strictEqual(uxCheck.hasDisabledPlayerBtn, false, 'No debe haber botones de jugadores deshabilitados');
+    assert.strictEqual(uxCheck.firstPlayerLabel, '3–4 jugadores', `Etiqueta esperada 3–4 jugadores, obtuvo: ${uxCheck.firstPlayerLabel}`);
+    assert.strictEqual(uxCheck.randomPortsHiddenInBase, true, 'Mezclar tipos de puertos debe ocultarse en Catán Básico (marco impreso)');
+    assert.strictEqual(uxCheck.undoHiddenOutsideEdit, true, 'Los botones ↶/↷ deben ocultarse fuera del modo edición');
+    assert.strictEqual(uxCheck.sameBoardAfterVariant, true, 'Activar Entre Amigos no debe regenerar ni alterar el tablero actual');
+    assert.strictEqual(uxCheck.randomPortsVisibleInSeafarers, true, 'Mezclar tipos de puertos debe mostrarse en Navegantes (oficial con tipos fijos)');
+    assert.strictEqual(uxCheck.randomPortsHiddenInRandomMode, true, 'Mezclar tipos de puertos debe ocultarse en modo Aleatorios (siempre mezclados)');
+    assert.strictEqual(uxCheck.noFriendlyRobber, true, 'Ladrón Amigable no debe aparecer en el panel de variantes');
+    assert.ok(uxCheck.overflow <= 2, `Desbordamiento horizontal tras pruebas UX V6.1.1 (390px): ${uxCheck.overflow}px`);
+
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
-    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, edición y registro verificados (0 errores).`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, V6.1, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, edición y registro verificados (0 errores).`);
   } finally {
     try { await cdp?.send('Browser.close'); } catch (_) {}
     cdp?.close();

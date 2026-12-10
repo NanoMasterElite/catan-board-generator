@@ -10,10 +10,14 @@ export const appState = {
   currentFishermenMode: 'none',
   currentPortPlacementMode: 'official',
   currentBoard: null,
-  viewState: { panX: 0, panY: 0, zoom: 1, isDragging: false, startX: 0, startY: 0 },
+  viewState: { panX: 0, panY: 0, zoom: 1, rotation: 0, isDragging: false, startX: 0, startY: 0 },
   activeHeatmap: false,
   activePipsOverlay: false,
   activeEditMode: false,
+  highContrast: false,
+  wakeLockActive: false,
+  buildGuideStep: 0,           // 0 = desactivado, 1 = marco/mar, 2 = terrenos, 3 = fichas/ladrón, 4 = puertos/caladeros
+  buildGuideRow: null,         // null = todas las filas, 0..N-1 = fila resaltada en pasos 2–3
   selectedHexId: null,
   focusedHexId: null,
   swapHexId: null,
@@ -32,8 +36,12 @@ export const appState = {
   editingGroupId: null,
   lastBackup: null,            // { date, gameIds }
   pendingBoardSnapshot: null,  // mapa capturado al pulsar "Registrar partida con este mapa"
+  pendingRematch: null,        // configuración precargada al pulsar "Revancha" en Historial
+  newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
+  lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
   statsSortKey: 'gamesPlayed',
   statsSortDir: 'desc',
   statsFilters: { groupId: '', expansion: '', dateFrom: '', dateTo: '' },
+  historyFilters: { groupId: '', expansion: '', query: '' },
   statsH2H: { a: '', b: '' }
 };

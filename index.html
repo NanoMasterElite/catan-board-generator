@@ -1961,6 +1961,337 @@
       transform: translateY(-1px);
     }
 
+    /* V6.1: Alto contraste, Fairness / Pips por recurso, Armado por pasos y Compatibilidad 5.ª/6.ª Ed. */
+    .btn-hc-toggle {
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .22);
+      color: #DCE7EA;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: .15s;
+    }
+    .btn-hc-toggle:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, .45);
+    }
+    .btn-hc-toggle.active {
+      background: #F0E442;
+      color: #111827;
+      border-color: #111827;
+    }
+    .fairness-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(42, 38, 32, .18);
+      font-size: 11px;
+    }
+    .fairness-strip-label {
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-right: 2px;
+    }
+    .res-pip-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(42, 38, 32, .08);
+      border: 1px solid rgba(42, 38, 32, .16);
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    .res-pip-chip.is-low {
+      background: rgba(185, 28, 28, .13);
+      border-color: rgba(185, 28, 28, .45);
+      color: #8B1D13;
+    }
+    .res-pip-chip.is-high {
+      background: rgba(22, 163, 74, .12);
+      border-color: rgba(22, 163, 74, .42);
+      color: #166534;
+    }
+    .build-guide-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(15, 50, 64, .95);
+      border: 1px solid var(--brass);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      color: #F6EFDA;
+      font-size: 12px;
+    }
+    .build-guide-bar.is-open {
+      display: flex;
+    }
+    .build-guide-steps,
+    .build-guide-nav,
+    .build-guide-rows {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .build-guide-title {
+      font-weight: 800;
+      color: var(--brass-light);
+    }
+    .bg-btn {
+      background: rgba(255, 255, 255, .1);
+      border: 1px solid rgba(255, 255, 255, .24);
+      color: #F6EFDA;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .bg-btn:hover {
+      background: rgba(255, 255, 255, .2);
+    }
+    .bg-btn.active {
+      background: var(--brass-light);
+      color: #2A1B05;
+      border-color: #F3D992;
+    }
+    .bg-btn:disabled {
+      opacity: .42;
+      cursor: not-allowed;
+    }
+    .edition-compat-details {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(42, 38, 32, .16);
+    }
+    .details-meta-note {
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin: 2px 0 6px;
+      padding: 4px 8px;
+      background: rgba(42, 38, 32, .06);
+      border-radius: 6px;
+      line-height: 1.35;
+    }
+    .restr-subhead {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--brass-dark);
+      margin: 10px 0 4px;
+      padding-bottom: 3px;
+      border-bottom: 1px dashed rgba(143, 106, 30, .28);
+    }
+    .restr-subhead:first-of-type {
+      margin-top: 6px;
+    }
+    .toggle-row.is-auto-included {
+      opacity: .72;
+    }
+    .color-none-btn {
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px dashed rgba(42, 38, 32, .45);
+      background: rgba(255, 255, 255, .55);
+      color: var(--ink-soft);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .15s;
+      white-space: nowrap;
+    }
+    .color-none-btn.selected {
+      background: var(--ink);
+      color: var(--parchment);
+      border-style: solid;
+      border-color: var(--ink);
+    }
+    .quick-add-toggle {
+      background: rgba(42, 38, 32, .08);
+      border: 1px solid rgba(42, 38, 32, .22);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .quick-add-toggle:hover {
+      background: rgba(42, 38, 32, .15);
+    }
+    .quick-player-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: rgba(42, 38, 32, .06);
+      border: 1px solid rgba(42, 38, 32, .16);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .quick-player-bar input {
+      flex: 1 1 160px;
+      min-width: 120px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+    }
+    .quick-player-bar select {
+      flex: 0 1 155px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .btn-small-primary {
+      background: var(--wood);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-small-primary:hover {
+      filter: brightness(1.08);
+    }
+    .seg-compact {
+      display: inline-flex;
+      max-width: 240px;
+    }
+    .seg-compact button {
+      padding: 4px 10px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .ng-points-badge {
+      display: inline-block;
+      min-width: 28px;
+      padding: 3px 7px;
+      border-radius: 7px;
+      background: rgba(192, 145, 46, .16);
+      border: 1px solid rgba(143, 106, 30, .35);
+      color: var(--brass-dark);
+      font-weight: 800;
+      font-size: 13px;
+    }
+    tr.target-reached .ng-points-badge {
+      background: rgba(46, 125, 50, .18);
+      border-color: rgba(46, 125, 50, .48);
+      color: #1B5E20;
+    }
+    .ng-devcards-val {
+      display: inline-block;
+      min-width: 22px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    @media (max-width:640px) {
+      .board-toolbar {
+        gap: 5px;
+        margin-bottom: 7px;
+      }
+      .toolbar-group {
+        gap: 4px;
+      }
+      .tb-btn {
+        padding: 5px 7px;
+        font-size: 11px;
+      }
+    }
+    .edition-compat-body {
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: var(--ink-soft);
+      padding-top: 6px;
+    }
+    .compat-list {
+      margin: 6px 0 2px;
+      padding-left: 16px;
+    }
+    .compat-list li {
+      margin-bottom: 4px;
+    }
+    .color-abbr-tag {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(42, 38, 32, .12);
+      color: var(--ink);
+      margin-left: 2px;
+      vertical-align: middle;
+    }
+
+    body.high-contrast {
+      --ink: #0F172A;
+      --ink-soft: #1E293B;
+      --parchment: #FFFFFF;
+      --parchment-2: #F1F5F9;
+      --parchment-edge: #0F172A;
+      --red-ink: #B91C1C;
+    }
+    body.high-contrast .tb-btn.active,
+    body.high-contrast .seg button.active {
+      background: #0072B2 !important;
+      color: #FFFFFF !important;
+      border-color: #0F172A !important;
+    }
+    body.high-contrast .badge.good {
+      background: #0072B2;
+      color: #FFFFFF;
+    }
+    body.high-contrast .badge.mid {
+      background: #F0E442;
+      color: #111827;
+      border: 1px solid #111827;
+    }
+    body.high-contrast .badge.low {
+      background: #D55E00;
+      color: #FFFFFF;
+    }
+    body.high-contrast .res-pip-chip.is-low {
+      background: #D55E00;
+      color: #FFFFFF;
+      border-color: #111827;
+    }
+    body.high-contrast .res-pip-chip.is-high {
+      background: #0072B2;
+      color: #FFFFFF;
+      border-color: #111827;
+    }
+    body.high-contrast .color-dot,
+    body.high-contrast .piece-color-dot {
+      border: 2px solid #0F172A !important;
+    }
+    body.high-contrast .color-abbr-tag {
+      background: #0F172A;
+      color: #FFFFFF;
+    }
+
     /* Bloque D: Fila de exportación (PNG / SVG / Imprimir) y hoja de impresión */
     .export-btn-row {
       display: grid;
@@ -2002,6 +2333,7 @@
       .board-toolbar,
       .board-error-banner,
       .swap-banner,
+      .build-guide-bar,
       .hex-tooltip,
       .edit-modal,
       .toast-host,
@@ -2150,6 +2482,7 @@
         </p>
       </div>
       <div class="header-actions">
+        <button type="button" class="btn-hc-toggle" id="btnToggleHighContrast" aria-pressed="false" data-i18n="tbHighContrast" data-i18n-title="tbHighContrastTitle" title="Modo alto contraste y paleta segura para daltonismo (Atajo: C)">◐ Contraste</button>
         <div class="lang-switcher" id="langSwitcher" role="group" aria-label="Idioma / Language">
           <button type="button" data-lang="es" class="active" aria-pressed="true">ES</button>
           <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -2167,17 +2500,17 @@
     <div id="view-mapgen" role="tabpanel">
       <div class="layout">
         <aside class="panel">
-          <div class="section-title" data-i18n="secExpansion">1. Expansión / Modo</div>
+          <div class="section-title" data-i18n="secExpansion">Expansión / Modo</div>
           <div class="expansion-seg" id="expansionSeg"></div>
 
-          <div class="section-title" id="scenarioTitle" data-i18n="secScenario">2. Escenario / Variante</div>
+          <div class="section-title" id="scenarioTitle" data-i18n="secScenario">Escenario / Variante</div>
           <div class="family-grid" id="familySeg"></div>
 
-          <div class="section-title" data-i18n="secPlayers">3. Jugadores</div>
+          <div class="section-title" data-i18n="secPlayers">Jugadores</div>
           <div class="seg" id="playerCountSeg"></div>
           <div class="scenario-note" id="scenarioNote" style="display:none"></div>
 
-          <details id="modulesDetails" class="sidebar-details" open>
+          <details id="modulesDetails" class="sidebar-details">
             <summary class="section-title details-summary details-summary--spaced">
               <span data-i18n="secModules">🎛️ Módulos y Puertos</span>
               <span class="summary-right"><span class="summary-meta" id="modulesSummaryMeta"></span><span>▾</span></span>
@@ -2202,6 +2535,12 @@
               <div class="section-title section-subtitle" data-i18n="secPorts">⚓ Ubicación de Puertos</div>
               <div class="seg" id="portPlacementSeg"></div>
               <div class="hint port-hint" id="portPlacementHint"></div>
+              <div class="toggle-row" id="rowOptRandomPorts">
+                <label class="txt" for="optRandomPorts"><span data-i18n="optRandomPorts">Mezclar tipos de puertos (2:1 / 3:1)</span>
+                  <span class="hint" data-i18n="optRandomPortsHint">Desactívalo para respetar exactamente qué recurso marca el diagrama oficial en cada arista</span>
+                </label>
+                <label class="switch"><input type="checkbox" id="optRandomPorts" checked><span class="slider"></span></label>
+              </div>
             </div>
           </details>
 
@@ -2210,6 +2549,7 @@
               <span data-i18n="secVariants">🧩 Variantes M&amp;B y Mini-expansiones</span>
               <span class="summary-right"><span class="summary-meta" id="variantsSummaryMeta"></span><span>▾</span></span>
             </summary>
+            <div class="details-meta-note" data-i18n="variantsNoRegenHint">Solo reglas de mesa y meta PV — activarlas conserva tu mapa actual.</div>
 
             <div class="toggle-row" id="rowOptEntreAmigos">
               <label class="txt" for="optEntreAmigos"><span data-i18n="optEntreAmigos">🤝 Entre Amigos (Frenemies)</span>
@@ -2223,13 +2563,6 @@
                 <span class="hint" data-i18n="optHarbormasterHint">+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos</span>
               </label>
               <label class="switch"><input type="checkbox" id="optHarbormaster"><span class="slider"></span></label>
-            </div>
-
-            <div class="toggle-row" id="rowOptFriendlyRobber">
-              <label class="txt" for="optFriendlyRobber"><span data-i18n="optFriendlyRobber">🤝 Ladrón Amigable</span>
-                <span class="hint" data-i18n="optFriendlyRobberHint">No puede moverse junto a jugadores con 2 PV o menos</span>
-              </label>
-              <label class="switch"><input type="checkbox" id="optFriendlyRobber"><span class="slider"></span></label>
             </div>
 
             <div class="toggle-row" id="rowOptEventCards">
@@ -2267,13 +2600,7 @@
               <span class="summary-right"><span class="summary-meta" id="restrictionsSummaryMeta">Equilibrado</span><span>▾</span></span>
             </summary>
 
-            <div class="toggle-row">
-              <label class="txt" for="optNoSameAdjacent"><span data-i18n="optNoSameAdj">Sin recursos iguales adyacentes</span>
-                <span class="hint" data-i18n="optNoSameAdjHint">Ningún hexágono toca a otro del mismo tipo</span>
-              </label>
-              <label class="switch"><input type="checkbox" id="optNoSameAdjacent" checked><span
-                  class="slider"></span></label>
-            </div>
+            <div class="restr-subhead" data-i18n="restrGroupAdjacency">Adyacencia (Reglas del mapa)</div>
 
             <div class="toggle-row">
               <label class="txt" for="optNoRedAdjacent"><span data-i18n="optNoRedAdj">Sin 6 y 8 adyacentes</span>
@@ -2284,17 +2611,10 @@
             </div>
 
             <div class="toggle-row">
-              <label class="txt" for="optNoSameNumber"><span data-i18n="optNoSameNum">Sin números iguales adyacentes</span>
-                <span class="hint" data-i18n="optNoSameNumHint">Regla adicional, más estricta que la anterior</span>
+              <label class="txt" for="optNoSameAdjacent"><span data-i18n="optNoSameAdj">Sin recursos iguales adyacentes</span>
+                <span class="hint" data-i18n="optNoSameAdjHint">Ningún hexágono toca a otro del mismo tipo</span>
               </label>
-              <label class="switch"><input type="checkbox" id="optNoSameNumber"><span class="slider"></span></label>
-            </div>
-
-            <div class="toggle-row">
-              <label class="txt" for="optNoSameResourceNumber"><span data-i18n="optNoSameResNum">Sin números iguales en el mismo recurso</span>
-                <span class="hint" data-i18n="optNoSameResNumHint">Evita que dos hexágonos del mismo tipo compartan número</span>
-              </label>
-              <label class="switch"><input type="checkbox" id="optNoSameResourceNumber"><span
+              <label class="switch"><input type="checkbox" id="optNoSameAdjacent" checked><span
                   class="slider"></span></label>
             </div>
 
@@ -2307,18 +2627,34 @@
             </div>
 
             <div class="toggle-row">
+              <label class="txt" for="optNoSameNumber"><span data-i18n="optNoSameNum">Sin números iguales adyacentes</span>
+                <span class="hint" data-i18n="optNoSameNumHint">Impide que dos fichas idénticas (ej. dos 5) compartan lado (complementa a 6 y 8)</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoSameNumber"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row">
+              <label class="txt" for="optNoSameResourceNumber"><span data-i18n="optNoSameResNum">Sin números iguales en el mismo recurso</span>
+                <span class="hint" data-i18n="optNoSameResNumHint">Evita que dos hexágonos del mismo tipo compartan número</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoSameResourceNumber"><span
+                  class="slider"></span></label>
+            </div>
+
+            <div class="restr-subhead" data-i18n="restrGroupBalance">Equilibrio (Puntuación)</div>
+
+            <div class="toggle-row">
               <label class="txt" for="optPipBalance"><span data-i18n="optPipBalance">Distribución equilibrada (pips)</span>
                 <span class="hint" data-i18n="optPipBalanceHint">Reparte los puntos de intersección de forma justa</span>
               </label>
               <label class="switch"><input type="checkbox" id="optPipBalance" checked><span class="slider"></span></label>
             </div>
 
-            <div class="toggle-row">
-              <label class="txt" for="optRandomPorts"><span data-i18n="optRandomPorts">Mezclar tipos de puertos (2:1 / 3:1)</span>
-                <span class="hint" data-i18n="optRandomPortsHint">Aleatoriza qué recurso ofrece cada puerto (aplica tanto en ubicación oficial como aleatoria)</span>
+            <div class="toggle-row" id="rowOptResourcePipBalance">
+              <label class="txt" for="optResourcePipBalance"><span data-i18n="optResourcePipBalance">Equilibrar pips por recurso</span>
+                <span class="hint" data-i18n="optResourcePipBalanceHint">Evita escasez severa repartiendo pips de forma pareja entre madera, arcilla, oveja, trigo y mineral</span>
               </label>
-              <label class="switch"><input type="checkbox" id="optRandomPorts" checked><span
-                  class="slider"></span></label>
+              <label class="switch"><input type="checkbox" id="optResourcePipBalance"><span class="slider"></span></label>
             </div>
           </details>
 
@@ -2327,7 +2663,7 @@
             <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" data-i18n="editedTag" data-i18n-title="editedTagTitle" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-58-XXXX:base:3r" aria-label="Semilla de mapa">
+            <input type="text" id="seedInput" placeholder="CATAN-59-XXXX:base:3r" aria-label="Semilla de mapa">
             <button type="button" id="btnCopySeed" data-i18n-title="btnCopySeedTitle" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
             <button type="button" id="btnCopyLink" data-i18n-title="btnCopyLinkTitle" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
             <button type="button" id="btnApplySeed" data-i18n="btnApplySeed" data-i18n-title="btnApplySeedTitle" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
@@ -2354,6 +2690,14 @@
             title="Registrar partida usando este escenario y semilla">📝 Registrar partida con este mapa</button>
 
           <div class="stats" id="statsBox" data-i18n="generating">Generando…</div>
+
+          <details id="editionCompatDetails" class="edition-compat-details">
+            <summary class="section-title details-summary details-summary--compact">
+              <span data-i18n="edCompatSummary">ℹ️ Compatibilidad 5.ª vs. 6.ª Edición</span>
+              <span>▾</span>
+            </summary>
+            <div class="edition-compat-body" data-i18n-html="edCompatHtml"></div>
+          </details>
         </aside>
 
         <div class="board-col">
@@ -2364,11 +2708,14 @@
                 <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" data-i18n="tbNew" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
                 <button type="button" class="tb-btn" id="btnZoomIn" title="Acercar (+)">🔍+</button>
                 <button type="button" class="tb-btn" id="btnZoomOut" title="Alejar (-)">🔍-</button>
+                <button type="button" class="tb-btn" id="btnRotateBoard" data-i18n="tbRotate" data-i18n-title="tbRotateTitle" title="Rotar tablero 60° manteniendo números derechos (Atajo: R)">↻ Rotar</button>
                 <button type="button" class="tb-btn" id="btnResetView" data-i18n="tbReset" title="Restablecer vista (0)">⟲ Ajustar</button>
               </div>
               <div class="toolbar-group">
                 <button type="button" class="tb-btn" id="btnToggleHeatmap" data-i18n="tbHeatmap" title="Mapa de calor (H)">🔥 Mapa de Calor</button>
                 <button type="button" class="tb-btn" id="btnTogglePips" data-i18n="tbPips" title="Pips en intersecciones (P)">🎯 Pips Intersecciones</button>
+                <button type="button" class="tb-btn" id="btnBuildGuide" data-i18n="tbBuildGuide" data-i18n-title="tbBuildGuideTitle" title="Modo armado físico paso a paso en mesa">🧩 Armar</button>
+                <button type="button" class="tb-btn" id="btnWakeLock" data-i18n="tbWakeLock" data-i18n-title="tbWakeLockTitle" title="Mantener la pantalla encendida mientras armas el tablero">☀️ Pantalla</button>
                 <button type="button" class="tb-btn" id="btnToggleEdit" data-i18n="tbEdit" title="Modo edición (E · Esc)">✏️ Modo Edición</button>
                 <button type="button" class="tb-btn" id="btnUndoEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
                 <button type="button" class="tb-btn" id="btnRedoEdit" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
@@ -2376,6 +2723,7 @@
             </div>
 
             <div class="board-error-banner" id="boardErrorBanner" role="alert"></div>
+            <div class="build-guide-bar" id="buildGuideBar" role="region" aria-label="Modo armado paso a paso"></div>
             <div class="swap-banner" id="swapBanner" role="status">
               <span id="swapBannerText"></span>
               <button type="button" id="btnCancelSwap" data-i18n="btnCancelSwap">Cancelar (Esc)</button>
