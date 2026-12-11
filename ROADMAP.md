@@ -4,9 +4,9 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 
 ---
 
-## Estado Actual (Base V6.1 / Motor `v59` · Schema `v3`)
+## Estado Actual (Base V6.2 / Motor `v60` · Schema `v3`)
 
-- **Motor y plantillas:** 43 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9 incluyendo aleatorización completa de los 22 hexágonos remotos y pirata en el marco en *A Través del Desierto 5–6j*, Ciudades y Caballeros, Mercaderes y Bárbaros 1–5 + variantes, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos, **Fairness Score `0–100`** + balance opcional de pips por recurso (bit 17 retrocompatible) y 46 huellas deterministas `v59`.
+- **Motor y plantillas:** 76 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9 + 27 combinaciones oficiales con M&B, Ciudades y Caballeros + combos M&B/Navegantes, Mercaderes y Bárbaros 1–5 + 6 combinaciones internas, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos, losetas de río estrictamente rectas, **Fairness Score `0–100`** + balance opcional de pips por recurso (bit 17 retrocompatible) y 79 huellas deterministas `v60`.
 - **Edición, mesa e interacción:** Render SVG por capas, pan/zoom centrado, **rotación `60°` con contra-rotación de números/etiquetas**, **Modo Armado por Pasos** (con resaltado fila por fila), **Wake Lock**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + siglas de color en Estadísticas), Top 4 vértices en capa `P`, edición manual inteligente con validación en vivo, Deshacer/Rehacer (40 pasos), navegación accesible por teclado en hexágonos (`Tab`, flechas, `Enter`/`Esc`), semillas compartibles `#seed=...`, historial reciente (12 mapas), guía de compatibilidad 5.ª/6.ª Ed., exportación PNG/SVG e impresión/PDF (`@media print`).
 - **Registro y estadísticas:** Jugadores con color habitual opcional, color de fichas exclusivo por partida, historial con instantáneas de mapa, **filtros combinables (Grupo, Expansión y rango de fechas)**, gráficas SVG nativas (KPIs, victorias, rendimiento, estadísticas globales por color con siglas y evolución), **Matriz Jugador × Color**, **Cara a cara (Head-to-Head)**, respaldos JSON y 6 suites de pruebas automatizadas (incluyendo E2E en navegador real).
 
@@ -24,6 +24,11 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 - [x] **UX de armado físico en mesa:** rotación del tablero (`60°` / `R`) con contra-rotación de números/etiquetas, **Modo Armado por Pasos** (4 pasos con resaltado fila por fila) y **Wake Lock** (*Pantalla encendida*).
 - [x] **Accesibilidad y compatibilidad:** **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + siglas de color en Estadísticas), guía bilingüe `5.ª vs. 6.ª Ed.`, retirada de *Ladrón Amigable* (bit 10 reservado), unificación de puertos y aleatorización completa de los 22 hexágonos remotos + pirata en marco en `desierto6` (`v59`).
 - [x] **Registro de partidas e Historial mejorados:** preservación de borrador en tabla, `Dev Totales` y `Puntos` en solo lectura + columna `± Extra`, `<optgroup>` en 43 tableros, modo `⚡ Rápida / 📊 Detallada`, `+ Jugador rápido` inline, ganador exclusivo automático, filtros + `🔁 Revancha` en Historial, columnas E&P de misiones en Estadísticas y badge `💾 Respaldo (N)`.
+
+### 1.1c V6.2: Combinaciones Oficiales M&B (CyC, Navegantes y M&B Interno) y Motor `v60` ✅ *(Completado — 2026-12-10)*
+- [x] **76 plantillas oficiales de 6.ª edición (2025):** añadidas las reglas y tableros oficiales de **M&B + Ciudades y Caballeros**, **27 combinaciones Navegantes + M&B (3–4j)** y **6 combinaciones internas de M&B (3–4j)** con fichas dobles genéricas y reglas de Pescadores.
+- [x] **Geometría exacta de ríos y auditoría de diagramas:** tiras de río estrictamente rectas en plantillas estáticas y en `placeDynamicRivers()` (`v60`), ícono distintivo de pantano (`🌿`), y validación completa de castillos, desiertos y destinos contra los PDF oficiales.
+- [x] **Menú unificado de 4 expansiones:** combinaciones Navegantes + M&B integradas bajo `⛵ Navegantes` con puente inteligente `⛵ + Navegantes ↗` desde `🏰 Mercaderes & Bárbaros` y estilos nativos `.subgroup-seg`.
 
 ### 1.2 Asistente de Mesa durante la Partida
 - [ ] **Sorteo de orden de turno y colocación inicial (serpiente 1→N→1):** usando los jugadores y colores ya elegidos.
@@ -70,6 +75,7 @@ La base actual en Vanilla JS + SVG (~480 KB, 0 dependencias) permite crecer por 
 2. ~~**PWA Instalable en GitHub Pages**~~ ✅ *(completado: `index.html`, `manifest.json`, `sw.js`, iconos PNG/SVG, fuentes locales `.woff2`, botón `📲 Instalar App`, `.nojekyll` e IndexedDB)*.
 3. ~~**Multiidioma (`es` / `en`) + Auto-versionado SW**~~ ✅ *(completado: `src/i18n/i18n.js`, selector `ES | EN` en vivo y hash automático en `sw.js`)*.
 4. ~~**V6.1 (`v59`): Feedback comunitario, Armado en Mesa, Alto Contraste y Pulido UX**~~ ✅ *(completado: Fairness Score, pips por recurso, rotación, armado por pasos, Wake Lock, Okabe-Ito, `desierto6` en marco y mejoras A–H en Jugadores/Partidas)*.
-5. **V6.2 · Asistente de Mesa + Compartir con QR / Tarjeta PNG** *(siguiente paso offline recomendado)*: código QR en SVG para `#seed=...`, sorteo serpiente `1→N→1`, lanzador de dados / mazo de Cartas de Evento (M&B) con distribución real vs. teórica y tarjeta PNG de resultado.
-6. **V6.3 · Opcionales de tablero (según demanda):** reglas caseras avanzadas (posición del desierto, tope de pips por vértice, alerta de puerto 2:1 junto a su recurso), niebla interactiva (*click-to-reveal* en Oceanía / E&P) y tema nocturno completo.
-7. **V7 · Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)** y **empaquetado Capacitor (Android APK/AAB primero)** si se decide distribuir en tiendas con nombre neutro.
+5. ~~**V6.2 (`v60`): Combinaciones oficiales M&B (CyC, Navegantes y M&B interno) + Menú unificado**~~ ✅ *(completado: 76 plantillas exactas, ríos estrictamente rectos, auditoría de diagramas 2025 y selector `.subgroup-seg` con puente desde M&B)*.
+6. **V6.3 · Asistente de Mesa + Compartir con QR / Tarjeta PNG** *(siguiente paso offline recomendado)*: código QR en SVG para `#seed=...`, sorteo serpiente `1→N→1`, lanzador de dados / mazo de Cartas de Evento (M&B) con distribución real vs. teórica y tarjeta PNG de resultado.
+7. **V6.4 · Opcionales de tablero y 5–6 jugadores en combinaciones:** reglas caseras avanzadas (posición del desierto, tope de pips por vértice, alerta de puerto 2:1 junto a su recurso), niebla interactiva (*click-to-reveal* en Oceanía / E&P), tema nocturno completo y (si salen reglamentos/extensión 5–6j) ampliar las combinaciones Navegantes + M&B a 5–6 jugadores.
+8. **V7 · Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)** y **empaquetado Capacitor (Android APK/AAB primero)** si se decide distribuir en tiendas con nombre neutro.

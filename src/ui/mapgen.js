@@ -4,7 +4,7 @@
 import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness } from '../engine/solver.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness, isDualToken } from '../engine/solver.js';
 import { templateHasResource, renderCurrentBoard, getBoardRows, rotateBoard } from '../renderer/svg.js';
 import { clearEditHistory, cancelSwapMode, closeEditModal } from './boardEditor.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
@@ -242,12 +242,17 @@ export function saveGeneratorPrefs() {
 export async function loadGeneratorPrefs() {
   const prefs = await loadKey(GEN_PREFS_KEY, null);
   if (!prefs || typeof prefs !== 'object') return false;
-  if (prefs.expansion && EXPANSIONS.some(e => e.id === prefs.expansion)) {
-    appState.currentExpansion = prefs.expansion;
+  const migratedExp = prefs.expansion === 'nav_barbaros' ? 'navegantes' : prefs.expansion;
+  if (migratedExp && EXPANSIONS.some(e => e.id === migratedExp)) {
+    appState.currentExpansion = migratedExp;
   }
   if (prefs.familyId) {
     const idx = FAMILIES.findIndex(f => f.id === prefs.familyId && f.expansion === appState.currentExpansion);
-    if (idx !== -1) appState.currentFamilyIdx = idx;
+    if (idx !== -1) {
+      appState.currentFamilyIdx = idx;
+      if (FAMILIES[idx].tbGroup) appState.currentNavTbGroup = FAMILIES[idx].tbGroup;
+      if (FAMILIES[idx].tbSubGroup) appState.currentTbSubGroup = FAMILIES[idx].tbSubGroup;
+    }
   }
   const fam = FAMILIES[appState.currentFamilyIdx];
   if (prefs.playerCount && fam && fam.variants[prefs.playerCount]) {
@@ -307,9 +312,14 @@ export function renderExpansionSeg() {
     btn.addEventListener('click', () => {
       if (appState.currentExpansion === btn.dataset.exp) return;
       appState.currentExpansion = btn.dataset.exp;
-      const firstIdx = FAMILIES.findIndex(f => f.expansion === appState.currentExpansion);
-      if (firstIdx !== -1) {
-        appState.currentFamilyIdx = firstIdx;
+      const firstIdx = appState.currentExpansion === 'navegantes'
+        ? FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === (appState.currentNavTbGroup || 'base'))
+        : (appState.currentExpansion === 'barbaros'
+          ? FAMILIES.findIndex(f => f.expansion === 'barbaros' && f.tbSubGroup === (appState.currentTbSubGroup || 'base'))
+          : FAMILIES.findIndex(f => f.expansion === appState.currentExpansion));
+      const fallbackIdx = firstIdx !== -1 ? firstIdx : FAMILIES.findIndex(f => f.expansion === appState.currentExpansion);
+      if (fallbackIdx !== -1) {
+        appState.currentFamilyIdx = fallbackIdx;
       }
       renderExpansionSeg();
       renderFamilySeg();
@@ -328,8 +338,122 @@ export function renderFamilySeg() {
   const el = document.getElementById('familySeg');
   const titleEl = document.getElementById('scenarioTitle');
   if (!el) return;
-  const filtered = FAMILIES.map((f, idx) => ({ ...f, globalIdx: idx })).filter(f => f.expansion === appState.currentExpansion);
-  const singleFamily = filtered.length <= 1;
+  const isNavegantes = appState.currentExpansion === 'navegantes';
+  const isBarbaros = appState.currentExpansion === 'barbaros';
+  let subGroupEl = typeof document.createElement === 'function' ? document.getElementById('subGroupSeg') : null;
+  if (!subGroupEl && el.parentNode && typeof document.createElement === 'function' && typeof el.parentNode.insertBefore === 'function') {
+    subGroupEl = document.createElement('div');
+    subGroupEl.id = 'subGroupSeg';
+    subGroupEl.className = 'subgroup-seg';
+    el.parentNode.insertBefore(subGroupEl, el);
+  }
+  if (subGroupEl) {
+    if (isNavegantes) {
+      const curFam = FAMILIES[appState.currentFamilyIdx];
+      if (curFam && curFam.expansion === 'navegantes' && curFam.tbGroup) {
+        appState.currentNavTbGroup = curFam.tbGroup;
+      }
+      const groups = [
+        { id: 'base', label: t('navTbGroupBase') },
+        { id: 'rios', label: t('navTbGroupRios') },
+        { id: 'caravanas', label: t('navTbGroupCaravanas') },
+        { id: 'ataquebarbaros', label: t('navTbGroupBarbaros') },
+        { id: 'mercaderes', label: t('navTbGroupMercaderes') }
+      ];
+      subGroupEl.style.display = '';
+      subGroupEl.innerHTML = groups.map(g => `
+        <button data-tbgroup="${g.id}" class="${appState.currentNavTbGroup === g.id ? 'active' : ''}">${g.label}</button>
+      `).join('');
+      subGroupEl.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (appState.currentNavTbGroup === btn.dataset.tbgroup) return;
+          const prevFam = FAMILIES[appState.currentFamilyIdx];
+          const prevBase = prevFam && (prevFam.baseFamily || prevFam.id);
+          appState.currentNavTbGroup = btn.dataset.tbgroup;
+          // Conserva el mismo escenario de Navegantes si existe en el nuevo módulo M&B
+          let idx = prevBase
+            ? FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === appState.currentNavTbGroup && (f.baseFamily === prevBase || f.id === prevBase))
+            : -1;
+          if (idx === -1) {
+            idx = FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === appState.currentNavTbGroup);
+          }
+          if (idx !== -1) appState.currentFamilyIdx = idx;
+          renderFamilySeg();
+          renderPlayerCountSeg();
+          renderFishermenSeg();
+          renderPortPlacementSeg();
+          renderCkModule();
+          renderVariantsModule();
+          saveGeneratorPrefs();
+          doGenerate();
+        });
+      });
+    } else if (isBarbaros) {
+      const curFam = FAMILIES[appState.currentFamilyIdx];
+      if (curFam && curFam.expansion === 'barbaros' && curFam.tbSubGroup) {
+        appState.currentTbSubGroup = curFam.tbSubGroup;
+      }
+      const groups = [
+        { id: 'base', label: t('tbSubGroupBase') },
+        { id: 'combos', label: t('tbSubGroupCombos') },
+        { id: 'to_nav', label: t('tbSubGroupToNav') }
+      ];
+      subGroupEl.style.display = '';
+      subGroupEl.innerHTML = groups.map(g => `
+        <button data-tbsubgroup="${g.id}" class="${appState.currentTbSubGroup === g.id ? 'active' : ''}">${g.label}</button>
+      `).join('');
+      subGroupEl.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.tbsubgroup === 'to_nav') {
+            // Puente directo desde M&B hacia el combo correspondiente bajo Navegantes
+            const cur = FAMILIES[appState.currentFamilyIdx];
+            const mapToNav = { rios: 'rios', caravanas: 'caravanas', ataquebarbaros: 'ataquebarbaros', mercaderes: 'mercaderes' };
+            appState.currentExpansion = 'navegantes';
+            if (cur && cur.id === 'pescadores') {
+              appState.currentNavTbGroup = 'base';
+              appState.currentFishermenMode = 'full';
+            } else {
+              appState.currentNavTbGroup = (cur && mapToNav[cur.id]) || 'rios';
+            }
+            const idx = FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === appState.currentNavTbGroup);
+            if (idx !== -1) appState.currentFamilyIdx = idx;
+            renderExpansionSeg();
+            renderFamilySeg();
+            renderPlayerCountSeg();
+            renderFishermenSeg();
+            renderPortPlacementSeg();
+            renderCkModule();
+            renderVariantsModule();
+            saveGeneratorPrefs();
+            doGenerate();
+            return;
+          }
+          if (appState.currentTbSubGroup === btn.dataset.tbsubgroup) return;
+          appState.currentTbSubGroup = btn.dataset.tbsubgroup;
+          const idx = FAMILIES.findIndex(f => f.expansion === 'barbaros' && f.tbSubGroup === appState.currentTbSubGroup);
+          if (idx !== -1) appState.currentFamilyIdx = idx;
+          renderFamilySeg();
+          renderPlayerCountSeg();
+          renderFishermenSeg();
+          renderPortPlacementSeg();
+          renderCkModule();
+          renderVariantsModule();
+          saveGeneratorPrefs();
+          doGenerate();
+        });
+      });
+    } else {
+      subGroupEl.style.display = 'none';
+      subGroupEl.innerHTML = '';
+    }
+  }
+
+  const filtered = FAMILIES
+    .map((f, idx) => ({ ...f, globalIdx: idx }))
+    .filter(f => f.expansion === appState.currentExpansion
+      && (!isNavegantes || f.tbGroup === appState.currentNavTbGroup)
+      && (!isBarbaros || f.tbSubGroup === appState.currentTbSubGroup));
+  const singleFamily = filtered.length <= 1 && !isNavegantes && !isBarbaros;
   if (titleEl) titleEl.style.display = singleFamily ? 'none' : '';
   el.style.display = singleFamily ? 'none' : '';
 
@@ -364,26 +488,54 @@ export function renderFishermenSeg() {
   
   const fishContainer = document.getElementById('fishermenModuleContainer');
   const fam = FAMILIES[appState.currentFamilyIdx];
+  const tplId = fam && (fam.variants[appState.currentPlayerCount] || Object.values(fam.variants)[0]);
   const isClasico = appState.currentExpansion === 'clasico';
   const isExploradores = appState.currentExpansion === 'exploradores';
+  const isNavBarbaros = !!(fam && fam.tbGroup && fam.tbGroup !== 'base');
   const isPescadores = fam && fam.id === 'pescadores';
+  const isPiratas = fam && fam.id === 'piratas';
+  const isTbCombo = fam && fam.id.startsWith('tb_');
+  const noLakeSeafarers34 = [
+    'tresIslas', 'cuatroIslas', 'oceania3', 'oceania4', 'telasCatan4', 'maravillas4', 'unNuevoMundo4',
+    'ataqueBarbaros4', 'mercaderesBarbaros4'
+  ].includes(tplId);
 
   if (fishContainer) {
-    fishContainer.style.display = (isClasico || isExploradores || isPescadores) ? 'none' : 'block';
+    fishContainer.style.display = (isClasico || isExploradores || isNavBarbaros || isPescadores || isPiratas || isTbCombo) ? 'none' : 'block';
   }
 
-  if (isClasico || isExploradores) {
+  if (isClasico || isExploradores || isNavBarbaros || isPiratas || isTbCombo) {
     appState.currentFishermenMode = 'none';
   } else if (isPescadores) {
     appState.currentFishermenMode = 'full';
+  } else if (noLakeSeafarers34) {
+    if (appState.currentFishermenMode === 'full') appState.currentFishermenMode = 'fisheries_only';
+    else if (appState.currentFishermenMode === 'lakes_only') appState.currentFishermenMode = 'none';
   }
 
-  const modes = [
-    { id: 'none', label: t('fishNone') },
-    { id: 'full', label: t('fishFull') },
-    { id: 'fisheries_only', label: t('fishOnly') },
-    { id: 'lakes_only', label: t('fishLakes') }
-  ];
+  const modes = noLakeSeafarers34
+    ? [
+        { id: 'none', label: t('fishNone') },
+        { id: 'fisheries_only', label: t('fishOnly') }
+      ]
+    : [
+        { id: 'none', label: t('fishNone') },
+        { id: 'full', label: t('fishFull') },
+        { id: 'fisheries_only', label: t('fishOnly') },
+        { id: 'lakes_only', label: t('fishLakes') }
+      ];
+  let fishHint = document.getElementById('fishNoLakeHint');
+  if (!fishHint && fishContainer && typeof document.createElement === 'function' && typeof fishContainer.appendChild === 'function') {
+    fishHint = document.createElement('div');
+    fishHint.id = 'fishNoLakeHint';
+    fishHint.className = 'hint';
+    fishHint.style.marginTop = '4px';
+    fishContainer.appendChild(fishHint);
+  }
+  if (fishHint) {
+    fishHint.style.display = noLakeSeafarers34 ? 'block' : 'none';
+    fishHint.textContent = noLakeSeafarers34 ? t('fishNoLakeHint') : '';
+  }
   el.innerHTML = modes.map(m => `
     <button data-mode="${m.id}" class="${appState.currentFishermenMode === m.id ? 'active' : ''}">
       ${m.label}
@@ -414,7 +566,7 @@ export function renderPortPlacementSeg() {
   const officialPortsDef = (tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.find(v => v.officialPorts)?.officialPorts))) || null;
   const hasAllFixedTypes = Array.isArray(officialPortsDef) && officialPortsDef.length > 0 && officialPortsDef.every(p => !!p.type);
   const hasOfficial = hasPrintedFrame || !!officialPortsDef;
-  const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
+  const isFreeNewWorld = !!(tpl && (tpl.family === 'nuevomundo' || tpl.baseSeafarersFamily === 'nuevomundo'));
   const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
   if (rowRandomPorts) {
     // Solo tiene sentido alternar mezcla de tipos cuando el escenario usa posiciones oficiales con tipos fijos del reglamento
@@ -482,7 +634,7 @@ export function renderPlayerCountSeg() {
   }
   el.innerHTML = buttons.join('');
   el.querySelectorAll('button:not([disabled])').forEach(btn => {
-    btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
+    btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderFishermenSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
   });
 
   const noteBox = document.getElementById('scenarioNote');
@@ -497,7 +649,8 @@ export function renderPlayerCountSeg() {
 }
 
 export function isCkCompatibleFamily(famId) {
-  return famId !== 'ataquebarbaros' && famId !== 'mercaderes' && !String(famId || '').startsWith('ep_');
+  const id = String(famId || '');
+  return !id.startsWith('ep_') && !id.startsWith('nav_') && !id.startsWith('tb_');
 }
 
 export function renderCkModule() {
@@ -513,6 +666,14 @@ export function renderCkModule() {
       hint.textContent = t('ckHintRec');
     } else if (fam.id === 'oceania' || fam.id === 'islas') {
       hint.textContent = t('ckHintNotRec');
+    } else if (fam.id === 'ataquebarbaros') {
+      hint.textContent = t('ckHintBarbarianAttack');
+    } else if (fam.id === 'mercaderes') {
+      hint.textContent = t('ckHintTradersBarbarians');
+    } else if (fam.id === 'caravanas') {
+      hint.textContent = t('ckHintCaravans');
+    } else if (fam.id === 'pescadores' || fam.id === 'rios') {
+      hint.textContent = t('ckHintTbDefault');
     } else {
       hint.textContent = t('ckHintDefault');
     }
@@ -609,8 +770,9 @@ export function renderBoardStats(board) {
   const waterCount = board.hexes.filter(h => board.resourceAssignment[h.id] === 'water').length;
   const landHexes = board.hexes.length - waterCount - fogs - fogsParrot - fogsGoose - councilCount;
   const isEn = getLang() === 'en';
-  const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + (board.template.dualTwoTwelve ? 1 : 0);
-  const numbersLabel = board.template.dualTwoTwelve
+  const dualCount = board.numberAssignment.filter(n => isDualToken(n, board.template)).length;
+  const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + dualCount;
+  const numbersLabel = dualCount > 0
     ? t('numbersDualLabel', { n: totalNumbers })
     : t('statsNumbersLabel', { n: totalNumbers });
   const fairness = board.fairness || computeBoardFairness(board);
@@ -707,12 +869,18 @@ export function renderBoardStats(board) {
   const fogLine = (fogs > 0 ? t('statsFogHexes', { n: fogs }) : '') + epFogLine + councilLine;
   const waterLine = waterCount > 0 ? t('statsWaterHexes', { n: waterCount }) : '';
   const fishLine = (board.fisheries && board.fisheries.length > 0) ? `${t('statsFisheries', { n: board.fisheries.length })} 🐟` : '';
+  const isTbTpl = !!board.template.tbCombo || ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(board.template.family);
   const activeExpForVp = board.template.explorersPirates
     ? 'Exploradores y Piratas'
-    : (opts.citiesAndKnights
-      ? (board.template.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros')
-      : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
-  const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster);
+    : (board.template.seafarersTb
+      ? 'Navegantes + Mercaderes y Bárbaros'
+      : (opts.citiesAndKnights
+        ? (board.template.seafarers
+          ? 'Ciudades y Caballeros + Navegantes'
+          : (isTbTpl ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros'))
+        : (board.template.seafarers ? 'Navegantes' : (isTbTpl ? 'Mercaderes y Bárbaros' : 'Catán Estándar'))));
+  const useFishForVp = !!(opts.fishermenMode && opts.fishermenMode !== 'none');
+  const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster, useFishForVp);
   const targetVpBadge = `<span class="badge badge-vp">${t('statsGoalBadge', { vp: effectiveVp })}</span>`;
 
   const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
@@ -729,8 +897,14 @@ export function renderBoardStats(board) {
     warningsHtml += ` <span class="badge low">⚠️ ${escapeHtml(vLbl)}${cnt}</span>`;
   });
   if (opts.citiesAndKnights) {
-    const pieceNote = (board.template.seafarers && !board.template.noPirate) ? t('statsRobberPirate') : t('statsRobberOnly');
-    warningsHtml += ` <span class="badge badge-ck">${t('statsCkBadge', { pieces: pieceNote })}</span>`;
+    if (board.template.ckNoBarbarianTrack) {
+      warningsHtml += ` <span class="badge badge-ck">${t('statsCkNoTrackBadge')}</span>`;
+    } else if (board.template.noRobber) {
+      warningsHtml += ` <span class="badge badge-ck">${t('statsCkTrackOnlyBadge')}</span>`;
+    } else {
+      const pieceNote = (board.template.seafarers && !board.template.noPirate) ? t('statsRobberPirate') : t('statsRobberOnly');
+      warningsHtml += ` <span class="badge badge-ck">${t('statsCkBadge', { pieces: pieceNote })}</span>`;
+    }
     if (board.template.family === 'rumbo' || board.template.family === 'desierto') {
       warningsHtml += ` <span class="badge good">${t('statsCkRec')}</span>`;
     } else if (board.template.family === 'oceania' || board.template.family === 'islas') {
@@ -767,6 +941,19 @@ export function renderBoardStats(board) {
   }
 
   const extraNotes = [];
+  if (opts.citiesAndKnights) {
+    if (board.template.family === 'pescadores') extraNotes.push(t('noteCkPescadores'));
+    else if (board.template.family === 'rios') extraNotes.push(t('noteCkRios'));
+    else if (board.template.family === 'caravanas') extraNotes.push(t('noteCkCaravanas'));
+    else if (board.template.family === 'ataquebarbaros') extraNotes.push(t('noteCkAtaqueBarbaros'));
+    else if (board.template.family === 'mercaderes') {
+      extraNotes.push(board.template.playerCount === '6' ? t('noteCkMercaderes6') : t('noteCkMercaderes4'));
+    }
+  } else if (useFishForVp) {
+    if (board.template.id === 'caravanas4') extraNotes.push(t('noteFishCaravanas'));
+    else if (board.template.id === 'ataqueBarbaros4') extraNotes.push(t('noteFishAtaqueBarbaros'));
+    else if (board.template.id === 'mercaderesBarbaros4') extraNotes.push(t('noteFishMercaderes'));
+  }
   if (opts.entreAmigos) {
     extraNotes.push(t('noteEntreAmigos'));
   }
@@ -774,7 +961,7 @@ export function renderBoardStats(board) {
     extraNotes.push(opts.citiesAndKnights ? t('noteEventCardsCk') : t('noteEventCards'));
   }
   if (opts.catanForTwo) {
-    extraNotes.push(t('noteCatanForTwo'));
+    extraNotes.push(opts.citiesAndKnights ? t('noteCatanForTwoCk') : t('noteCatanForTwo'));
   }
   let helpersBox = '';
   if (opts.helpersOfCatan) {
@@ -1130,6 +1317,8 @@ export function applyTemplateAndOpts(templateId, opts) {
   if (famIdx === -1) return false;
   const fam = FAMILIES[famIdx];
   appState.currentExpansion = fam.expansion;
+  if (fam.tbGroup) appState.currentNavTbGroup = fam.tbGroup;
+  if (fam.tbSubGroup) appState.currentTbSubGroup = fam.tbSubGroup;
   appState.currentFamilyIdx = famIdx;
   appState.currentPlayerCount = Object.keys(fam.variants).find(k => fam.variants[k] === templateId) || appState.currentPlayerCount;
   if (opts) {
@@ -1465,15 +1654,30 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
       boardEl.dispatchEvent(new Event('change'));
     }
 
+    const boardOpts = appState.currentBoard?.opts || {};
     const expEl = document.getElementById('ngExpansion');
-    if (expEl && appState.currentBoard?.opts?.citiesAndKnights) {
-      const preferredCk = tpl?.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros';
+    if (expEl && tpl?.seafarersTb) {
+      if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
+        expEl.value = 'Navegantes + Mercaderes y Bárbaros';
+        expEl.dispatchEvent(new Event('change'));
+      }
+    } else if (expEl && tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
+      if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
+        expEl.value = 'Navegantes + Mercaderes y Bárbaros';
+        expEl.dispatchEvent(new Event('change'));
+      }
+    } else if (expEl && boardOpts.citiesAndKnights) {
+      const isTbScenario = ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family);
+      const hasTbVariantOnClassic = !tpl?.seafarers && !tpl?.explorersPirates
+        && (boardOpts.catanForTwo || (boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none'));
+      const preferredCk = tpl?.seafarers
+        ? 'Ciudades y Caballeros + Navegantes'
+        : ((isTbScenario || hasTbVariantOnClassic) ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros');
       if ([...expEl.options].some(o => o.value === preferredCk)) {
         expEl.value = preferredCk;
         expEl.dispatchEvent(new Event('change'));
       }
     }
-    const boardOpts = appState.currentBoard?.opts || {};
     const syncCb = (id, val) => {
       const el = document.getElementById(id);
       if (el && val !== undefined) {
@@ -1483,6 +1687,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     };
     syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
     syncCb('ngOptPortCaptain', boardOpts.harbormaster);
+    syncCb('ngOptBotaVieja', boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none');
     syncCb('ngOptEventCards', boardOpts.eventCards);
     syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
     syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
@@ -1490,7 +1695,13 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     const vpInput = document.getElementById('ngTargetVp');
     if (vpInput) {
       vpInput._userCustomized = false;
-      vpInput.value = getEffectiveTargetVp(tplId, expEl ? expEl.value : 'Catán Estándar', !!boardOpts.entreAmigos, !!boardOpts.harbormaster);
+      vpInput.value = getEffectiveTargetVp(
+        tplId,
+        expEl ? expEl.value : 'Catán Estándar',
+        !!boardOpts.entreAmigos,
+        !!boardOpts.harbormaster,
+        !!(boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none')
+      );
       const badge = document.getElementById('targetVpBadge');
       if (badge) badge.textContent = t('officialVpBadge', { vp: vpInput.value });
     }

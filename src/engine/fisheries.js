@@ -104,13 +104,13 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
     return !fisheries.some(f => Math.hypot(f.fx - spot.fx, f.fy - spot.fy) < minBadgeDist);
   }
 
-  function addFishery(spot) {
+  function addFishery(spot, explicitNum = null) {
     usedEdges.add(spot.ek1);
     usedEdges.add(spot.ek2);
     usedInnerVertices.add(spot.vKeys[1]);
     spot.vKeys.forEach(vk => usedVertices.add(vk));
     fisheries.push({
-      num: shuffledTokens[fisheries.length],
+      num: explicitNum !== null ? explicitNum : shuffledTokens[fisheries.length],
       x: spot.V.x, y: spot.V.y,
       outX: spot.outX, outY: spot.outY,
       fx: spot.fx, fy: spot.fy,
@@ -187,6 +187,32 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
         break;
       }
     }
+  }
+
+  if (!is6p && Array.isArray(opts.islandTokenGroups) && opts.islandTokenGroups.length > 0) {
+    const byLoop = new Map();
+    primaryValleys.forEach(sp => {
+      if (!byLoop.has(sp.loopId)) byLoop.set(sp.loopId, []);
+      byLoop.get(sp.loopId).push(sp);
+    });
+    const sortedLoops = [...byLoop.values()].sort((a, b) => b.length - a.length);
+    const remTokens = [];
+    opts.islandTokenGroups.forEach((group, gIdx) => {
+      const loopSpots = sortedLoops[gIdx] ? shuffle(sortedLoops[gIdx], rng) : [];
+      shuffle(group, rng).forEach(tok => {
+        const spot = loopSpots.find(sp => canPlaceSpot(sp, 38, false)) || loopSpots.find(sp => canPlaceSpot(sp, 30, true));
+        if (spot) addFishery(spot, tok);
+        else remTokens.push(tok);
+      });
+    });
+    if (remTokens.length > 0) {
+      const restSpots = shuffle([...primaryValleys, ...fallbackValleys], rng);
+      remTokens.forEach(tok => {
+        const spot = restSpots.find(sp => canPlaceSpot(sp, 30, true));
+        if (spot) addFishery(spot, tok);
+      });
+    }
+    return fisheries;
   }
 
   // En escenarios con áreas remotas (como A Través del Desierto), variar cuántas y cuáles

@@ -287,7 +287,7 @@ async function main() {
     assert.strictEqual(desktopCheck.tabZeroCount, 1, 'Debe haber exactamente 1 hexágono con tabindex="0"');
     assert.ok(desktopCheck.portCount > 0, 'Debe renderizar puertos en #layer-ports');
     assert.ok(desktopCheck.overflow <= 2, `Desbordamiento horizontal en escritorio: ${desktopCheck.overflow}px`);
-    assert.ok(desktopCheck.seed.startsWith('CATAN-59-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
+    assert.ok(desktopCheck.seed.startsWith('CATAN-60-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
 
     // Forzar idioma inicial 'es' para que las aserciones E2E sean independientes del locale del SO
     await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);

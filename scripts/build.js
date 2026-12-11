@@ -31,6 +31,7 @@ const MODULE_ORDER = [
   'src/templates/seafarers.js',
   'src/templates/traders_barbarians.js',
   'src/templates/explorers_pirates.js',
+  'src/templates/seafarers_tb.js',
   'src/templates/normalize.js',
   'src/templates/index.js',
   'src/engine/ports.js',

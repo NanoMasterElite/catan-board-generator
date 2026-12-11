@@ -1,7 +1,7 @@
 // ============================================================
 // EDITOR INTERACTIVO DE TABLERO (HISTORIAL, MODAL, INTERCAMBIO)
 // ============================================================
-import { NO_NUMBER_TYPES, RESOURCE_META } from '../config/constants.js';
+import { NO_NUMBER_TYPES, isNoNumberHex, RESOURCE_META } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { t, tTerrain } from '../i18n/i18n.js';
 import { formatNumberToken, evaluateBoardRules } from '../engine/solver.js';
@@ -236,7 +236,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
 
   const curRes = board.resourceAssignment[hexId];
   const curNum = board.numberAssignment[hexId];
-  const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
+  const isNoNumTerrain = isNoNumberHex(curRes, hexId, board.template);
 
   if (titleEl) {
     titleEl.textContent = t('editHexTitle', { q: hex.q, r: hex.r });
@@ -266,12 +266,16 @@ export function openEditModal(hexId, { focus = true } = {}) {
     }
   }
 
-  const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, null];
+  const dualTokensOnBoard = [...new Set(board.numberAssignment.filter(v => typeof v === 'string' && v.includes('/')))];
+  const hasDualMode = !!(board.template && board.template.dualTwoTwelve) || dualTokensOnBoard.length > 0;
+  const dualExtras = hasDualMode ? [...new Set([...dualTokensOnBoard, '2/12', '2/3', '2/11', '3/12', '11/12'])] : [];
+  const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, ...dualExtras, null];
   numberGrid.innerHTML = numbers.map(n => {
     const key = n === null ? 'none' : String(n);
     const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
     const disabledAttr = (isNoNumTerrain && n !== null) ? ` disabled title="${t('editNoNumTitle')}"` : '';
-    const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
+    const isRedTok = (n === 6 || n === 8 || (typeof n === 'string' && n.split('/').some(x => x === '6' || x === '8')));
+    const classes = [isActive ? 'active' : '', isRedTok ? 'num-red' : ''].filter(Boolean).join(' ');
     const classAttr = classes ? ` class="${classes}"` : '';
     const label = n === null ? t('editNoNum') : formatNumberToken(n, board.template);
     return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
@@ -284,7 +288,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
       const nextRes = btn.dataset.editRes;
       applyBoardMutation(b => {
         b.resourceAssignment[hexId] = nextRes;
-        if (NO_NUMBER_TYPES.has(nextRes)) b.numberAssignment[hexId] = null;
+        if (isNoNumberHex(nextRes, hexId, b.template)) b.numberAssignment[hexId] = null;
       });
       openEditModal(hexId, { focus: false });
     });
@@ -294,7 +298,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
     btn.addEventListener('click', () => {
       const val = btn.dataset.editNum;
       applyBoardMutation(b => {
-        b.numberAssignment[hexId] = val === 'none' ? null : parseInt(val, 10);
+        b.numberAssignment[hexId] = val === 'none' ? null : (val.includes('/') ? val : parseInt(val, 10));
       });
       openEditModal(hexId, { focus: false });
     });

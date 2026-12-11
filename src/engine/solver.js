@@ -1,20 +1,45 @@
 // ============================================================
 // MOTOR CSP DE GENERACIÓN Y VALIDACIÓN DE TABLEROS
 // ============================================================
-import { NO_NUMBER_TYPES, getExpRules, createPRNG, shuffle, poolFromCounts, poolFromSequence, generateRandomSeed } from '../config/constants.js';
+import { NO_NUMBER_TYPES, isNoNumberHex, getExpRules, createPRNG, shuffle, poolFromCounts, poolFromSequence, generateRandomSeed } from '../config/constants.js';
 import { buildHexes, axialToPixel, hexCorner, hexCorners, roundPt, buildAdjacency, buildBoundaryLoops, buildTemplateHexes, detectDuplicateCells } from './geometry.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { assignPrintedFramePorts, assignOfficialPorts, assignPorts } from './ports.js';
 import { assignFisheries } from './fisheries.js';
 
 // ---------- Utilidades de Fichas y Pips ----------
-export function isRedNumber(n) { return n === 6 || n === 8; }
-export function pipCount(n) { const m = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 }; return m[n] || 0; }
+const PIP_MAP = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+export function isDualToken(n, template = null) {
+  if (typeof n === 'string' && n.includes('/')) return true;
+  return !!(template && template.dualTwoTwelve && n === 12);
+}
+export function parseTokenNumbers(n, template = null) {
+  if (typeof n === 'string' && n.includes('/')) return n.split('/').map(Number).filter(Number.isFinite);
+  if (template && template.dualTwoTwelve && n === 12) return [2, 12];
+  return typeof n === 'number' && Number.isFinite(n) ? [n] : [];
+}
+function tokenHasNum(n, target) {
+  if (typeof n === 'number') return n === target;
+  if (typeof n === 'string' && n.includes('/')) return n.split('/').some(p => Number(p) === target);
+  return false;
+}
+export function isRedNumber(n) {
+  if (typeof n === 'number') return n === 6 || n === 8;
+  if (typeof n === 'string' && n.includes('/')) return n.split('/').some(p => p === '6' || p === '8');
+  return false;
+}
+export function pipCount(n) {
+  if (typeof n === 'string' && n.includes('/')) {
+    return n.split('/').reduce((s, p) => s + (PIP_MAP[Number(p)] || 0), 0);
+  }
+  return PIP_MAP[n] || 0;
+}
 export function effectivePipCount(n, template) {
   if (template && template.dualTwoTwelve && n === 12) return 2;
   return pipCount(n);
 }
 export function formatNumberToken(n, template) {
+  if (typeof n === 'string') return n;
   if (template && template.dualTwoTwelve && n === 12) return '2/12';
   return String(n);
 }
@@ -22,9 +47,10 @@ export function getForeignIslandVp(boardId) {
   if (!boardId) return 2;
   const tpl = BOARD_TEMPLATES[boardId];
   if (!tpl) return 2;
-  if (tpl.family === 'rumbo' || tpl.family === 'islas' || tpl.family === 'desierto') return 2;
-  if (tpl.family === 'maravillas' || tpl.family === 'nuevomundo') return 1;
-  if (tpl.family === 'oceania' || tpl.family === 'pueblo' || tpl.family === 'telas' || tpl.family === 'piratas') return 0;
+  const famKey = tpl.baseSeafarersFamily || tpl.family;
+  if (famKey === 'rumbo' || famKey === 'islas' || famKey === 'desierto') return 2;
+  if (famKey === 'maravillas' || famKey === 'nuevomundo') return 1;
+  if (famKey === 'oceania' || famKey === 'pueblo' || famKey === 'telas' || famKey === 'piratas') return 0;
   return 2;
 }
 
@@ -140,7 +166,7 @@ export function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, n
   const noSameNumberAdjacent = !!opts.noSameNumberAdjacent;
   const noSameResourceNumber = !!opts.noSameResourceNumber;
   const noTwoTwelveAdjacent = opts.noTwoTwelveAdjacent !== false;
-  const targetIds = hexIds.filter(id => !NO_NUMBER_TYPES.has(resourceAssignment[id]));
+  const targetIds = hexIds.filter(id => !isNoNumberHex(resourceAssignment[id], id, opts._template));
 
   targetIds.sort((a, b) => {
     const diff = adjacency[b].length - adjacency[a].length;
@@ -162,18 +188,18 @@ export function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, n
     const hexId = targetIds[pos];
     const hexRes = resourceAssignment[hexId];
     const neighborNums = adjacency[hexId].map(getNum).filter(v => v !== null);
-    const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(Number), rng);
+    const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(k => (k.includes('/') ? k : Number(k))), rng);
 
     for (const num of candidates) {
       if (hexRes === 'gold' && isRedNumber(num) && !opts._allowRedOnGold) continue;
-      if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && (num === 2 || num === 3 || num === 11 || num === 12)) continue;
-      if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && (num === 5 || num === 6 || num === 8 || num === 9)) continue;
+      if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && parseTokenNumbers(num).some(v => v === 2 || v === 3 || v === 11 || v === 12)) continue;
+      if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && parseTokenNumbers(num).some(v => v === 5 || v === 6 || v === 8 || v === 9)) continue;
       if (opts._noRedAdjacentToDesert && isRedNumber(num) && adjacency[hexId].some(n => resourceAssignment[n] === 'desert')) continue;
       let blocked = false;
       for (const nn of neighborNums) {
         if (noRedAdjacent && isRedNumber(num) && isRedNumber(nn)) blocked = true;
         if (noSameNumberAdjacent && nn === num) blocked = true;
-        if (noTwoTwelveAdjacent && ((num === 2 && nn === 12) || (num === 12 && nn === 2))) blocked = true;
+        if (noTwoTwelveAdjacent && ((tokenHasNum(num, 2) && tokenHasNum(nn, 12)) || (tokenHasNum(num, 12) && tokenHasNum(nn, 2)))) blocked = true;
       }
       if (blocked) continue;
 
@@ -237,7 +263,7 @@ export function computeResourcePipVariance(hexes, resourceAssignment, numberAssi
   const sums = {}, cnts = {};
   for (let i = 0; i < hexes.length; i++) {
     const r = resourceAssignment[i], n = numberAssignment[i];
-    if (r && n && !NO_NUMBER_TYPES.has(r)) {
+    if (r && n && !isNoNumberHex(r, i, template)) {
       sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
       cnts[r] = (cnts[r] || 0) + 1;
     }
@@ -279,7 +305,7 @@ export function computeBoardFairness(board) {
   const sums = {}, cnts = {};
   for (let i = 0; i < hexes.length; i++) {
     const r = resourceAssignment[i], n = numberAssignment[i];
-    if (r && n && !NO_NUMBER_TYPES.has(r)) {
+    if (r && n && !isNoNumberHex(r, i, template)) {
       sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
       cnts[r] = (cnts[r] || 0) + 1;
     }
@@ -312,7 +338,7 @@ export function computeBoardFairness(board) {
     v.hexIds.forEach(id => {
       const n = numberAssignment[id];
       const r = resourceAssignment[id];
-      if (n && !NO_NUMBER_TYPES.has(r)) {
+      if (n && !isNoNumberHex(r, id, template)) {
         sumPips += effectivePipCount(n, template);
         numberedCount++;
         if (r) resSet.add(r);
@@ -405,7 +431,7 @@ export function evaluateBoardRules(board) {
         buckets.sameResource.hexSet.add(i);
         buckets.sameResource.hexSet.add(j);
       }
-      if (n1 && n2 && !NO_NUMBER_TYPES.has(r1) && !NO_NUMBER_TYPES.has(r2)) {
+      if (n1 && n2 && !isNoNumberHex(r1, i, template) && !isNoNumberHex(r2, j, template)) {
         if (checkRedAdj && isRedNumber(n1) && isRedNumber(n2)) {
           buckets.redAdjacent.count++;
           buckets.redAdjacent.hexSet.add(i);
@@ -416,7 +442,7 @@ export function evaluateBoardRules(board) {
           buckets.sameNumber.hexSet.add(i);
           buckets.sameNumber.hexSet.add(j);
         }
-        if (checkTwoTwelve && ((n1 === 2 && n2 === 12) || (n1 === 12 && n2 === 2))) {
+        if (checkTwoTwelve && ((tokenHasNum(n1, 2) && tokenHasNum(n2, 12)) || (tokenHasNum(n1, 12) && tokenHasNum(n2, 2)))) {
           buckets.twoTwelve.count++;
           buckets.twoTwelve.hexSet.add(i);
           buckets.twoTwelve.hexSet.add(j);
@@ -429,7 +455,7 @@ export function evaluateBoardRules(board) {
     const seen = new Map();
     for (let i = 0; i < hexes.length; i++) {
       const r = resourceAssignment[i], n = numberAssignment[i];
-      if (!r || !n || NO_NUMBER_TYPES.has(r)) continue;
+      if (!r || !n || isNoNumberHex(r, i, template)) continue;
       const key = `${r}:${n}`;
       if (!seen.has(key)) seen.set(key, []);
       seen.get(key).push(i);
@@ -533,6 +559,68 @@ export function validateIslands(hexes, adjacency, resourceAssignment, expectedIs
   return components.every(comp => comp.length >= minSize);
 }
 
+// Reglas oficiales 3–4j de Los Pescadores de Catán + Navegantes / M&B (6.ª ed.)
+const NO_LAKE_SEAFARERS_34 = new Set([
+  'tresIslas', 'cuatroIslas', 'oceania3', 'oceania4', 'telasCatan4', 'maravillas4', 'unNuevoMundo4',
+  'ataqueBarbaros4', 'mercaderesBarbaros4'
+]);
+const REPLACE_MAIN_LAKE_34 = new Set([
+  'rumboNuevasOrillas3', 'desierto3', 'desierto4', 'puebloPerdido4'
+]);
+
+function placeDynamicRivers(dynCfg, hexes, regionHexIds, frameFixed, adjacency, rng) {
+  const baseIds = dynCfg.region === '__all' ? hexes.map(h => h.id) : (regionHexIds[dynCfg.region] || []);
+  const pool = baseIds.filter(id => frameFixed[id] === undefined);
+  const availSet = new Set(pool);
+  const isSeaAdjacent = id => adjacency[id].length < 6 || adjacency[id].some(nb => frameFixed[nb] === 'water');
+  const isValidEnd = dynCfg.allowInteriorSwamp ? (() => true) : isSeaAdjacent;
+
+  // Solo permite tiras estrictamente rectas en la cuadrícula hexagonal (como las losetas físicas de M&B)
+  const findStraightPaths = (length, allowedSet) => {
+    const results = [];
+    for (const endId of allowedSet) {
+      if (!isValidEnd(endId)) continue;
+      const hEnd = hexes[endId];
+      for (const n1 of (adjacency[endId] || [])) {
+        if (!allowedSet.has(n1)) continue;
+        const dx = hexes[n1].x - hEnd.x;
+        const dy = hexes[n1].y - hEnd.y;
+        const rev = [endId, n1];
+        let cur = n1;
+        while (rev.length < length) {
+          const hCur = hexes[cur];
+          const next = (adjacency[cur] || []).find(nb =>
+            allowedSet.has(nb) &&
+            Math.hypot((hexes[nb].x - hCur.x) - dx, (hexes[nb].y - hCur.y) - dy) < 2.0
+          );
+          if (next === undefined) break;
+          rev.push(next);
+          cur = next;
+        }
+        if (rev.length === length) results.push(rev.reverse());
+      }
+    }
+    return results;
+  };
+
+  const lengths = dynCfg.lengths || [4, 3];
+  const terrains4 = ['ore', 'brick', 'sheep', 'swamp'];
+  const terrains3 = ['ore', 'brick', 'swamp'];
+  const p4List = shuffle(findStraightPaths(lengths[0] || 4, availSet), rng);
+  for (const p4 of p4List) {
+    const blocked = new Set(p4);
+    p4.forEach(id => (adjacency[id] || []).forEach(nb => blocked.add(nb)));
+    const rem = new Set([...availSet].filter(id => !blocked.has(id)));
+    const p3List = findStraightPaths(lengths[1] || 3, rem);
+    if (!p3List.length) continue;
+    const p3 = p3List[Math.floor(rng() * p3List.length)];
+    p4.forEach((id, idx) => { frameFixed[id] = terrains4[idx] || 'ore'; });
+    p3.forEach((id, idx) => { frameFixed[id] = terrains3[idx] || 'ore'; });
+    return [p4, p3];
+  }
+  return null;
+}
+
 // ---------- Generación Completa del Tablero ----------
 export function generateBoard(templateId, opts = {}, seedStr = generateRandomSeed()) {
   const template = BOARD_TEMPLATES[templateId];
@@ -557,15 +645,22 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
     const rng = createPRNG(currentSeed);
 
     const tRes = buildTemplateHexes(template, rng, BOARD_TEMPLATES);
-    const { hexes, regionHexIds, fixedHexes: frameFixed, fixedNumbers: rawFixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord } = tRes;
+    const { hexes, regionHexIds, fixedHexes: frameFixed, fixedNumbers: rawFixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord, riverPaths } = tRes;
     const frameFixedNumbers = rawFixedNumbers || {};
     const hasFixedNumbers = Object.keys(frameFixedNumbers).length > 0;
     const adjacency = buildAdjacency(hexes);
     const forbidMidSet = (forbidMidHexIds && forbidMidHexIds.length) ? new Set(forbidMidHexIds) : null;
-    
-    const regions = template.regionGroups2
-      ? template.regionGroups2.map(rg => ({ hexIds: regionHexIds[rg.region], resourceCounts: rg.resourceCounts, numberCounts: rg.numberCounts, fixedHexes: {}, noNumbers: rg.noNumbers, priority: rg.priority || 0, allowRedOnGold: !!rg.allowRedOnGold }))
-      : [{ hexIds: hexes.map(h => h.id), resourceCounts: template.resourceCounts, numberCounts: template.numberCounts, fixedHexes: template.fixedHexes || {}, noNumbers: false, priority: 0, allowRedOnGold: !!template.allowRedOnGold }];
+    const resolvedRiverPaths = template.dynamicRivers
+      ? placeDynamicRivers(template.dynamicRivers, hexes, regionHexIds, frameFixed, adjacency, rng)
+      : null;
+
+    const effectiveResourceCounts = (opts && opts.citiesAndKnights && template.ckResourceCounts)
+      ? template.ckResourceCounts
+      : template.resourceCounts;
+    const rgSource = (selectedVariant && selectedVariant.regionGroups2) || template.regionGroups2;
+    const regions = rgSource
+      ? rgSource.map(rg => ({ hexIds: regionHexIds[rg.region], resourceCounts: rg.resourceCounts, numberCounts: rg.numberCounts, fixedHexes: {}, noNumbers: rg.noNumbers, priority: rg.priority || 0, allowRedOnGold: !!rg.allowRedOnGold }))
+      : [{ hexIds: hexes.map(h => h.id), resourceCounts: effectiveResourceCounts, numberCounts: template.numberCounts, fixedHexes: template.fixedHexes || {}, noNumbers: false, priority: 0, allowRedOnGold: !!template.allowRedOnGold }];
 
     for (const region of regions) {
        const rc = region.resourceCounts || {};
@@ -583,9 +678,9 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
           }
        }
        if (!region.noNumbers) {
-          const fixedExtraNumerable = fixedIds.filter(i => rc[combinedFixed[i]] === undefined && !NO_NUMBER_TYPES.has(combinedFixed[i])).length;
+          const fixedExtraNumerable = fixedIds.filter(i => rc[combinedFixed[i]] === undefined && !isNoNumberHex(combinedFixed[i], Number(i), template)).length;
           const numerable = Object.entries(rc)
-            .filter(([k]) => !NO_NUMBER_TYPES.has(k))
+            .filter(([k]) => !isNoNumberHex(k, null, template))
             .reduce((a, [, b]) => a + b, 0)
             + fixedExtraNumerable;
           const nums = Object.values(region.numberCounts || {})
@@ -629,6 +724,14 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
     const tStart = performance.now();
     const TIME_BUDGET_MS = typeof opts.timeBudgetMs === 'number' ? opts.timeBudgetMs : 0;
 
+    const rawFishermenMode = opts.fishermenMode || template.autoFishermen || 'none';
+    const effectiveFishermenMode = (template.family === 'piratas' || template.seafarersTb || template.tbCombo)
+      ? 'none'
+      : (NO_LAKE_SEAFARERS_34.has(template.id)
+        ? (rawFishermenMode === 'full' ? 'fisheries_only' : (rawFishermenMode === 'lakes_only' ? 'none' : rawFishermenMode))
+        : rawFishermenMode);
+    const fishermenUsesDesert = (effectiveFishermenMode === 'full' || effectiveFishermenMode === 'lakes_only') && !REPLACE_MAIN_LAKE_34.has(template.id);
+
     for (let a = 0; a < attempts; a++) {
       if (TIME_BUDGET_MS > 0 && (performance.now() - tStart > TIME_BUDGET_MS)) {
         console.warn(`Timeout: se detiene el balance de pips tras ${a} intentos (presupuesto ${TIME_BUDGET_MS} ms)`);
@@ -642,9 +745,7 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
         Object.entries(frameFixedNumbers).forEach(([id, n]) => { numberAssignment[id] = n; });
       }
       let ok = true;
-      const fishermenActive =
-        opts.fishermenMode === 'full' || opts.fishermenMode === 'lakes_only' ||
-        template.autoFishermen === 'full' || template.autoFishermen === 'lakes_only';
+      const fishermenActive = fishermenUsesDesert;
       const boardHasWater = fishermenActive && (
         Object.values(frameFixed).some(v => v === 'water') ||
         regions.some(r => r.resourceCounts && (r.resourceCounts.water || 0) > 0)
@@ -664,11 +765,12 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
         let subNum = {};
         if (region.noNumbers) {
           region.hexIds.forEach(id => { subNum[id] = frameFixedNumbers[id] !== undefined ? frameFixedNumbers[id] : null; });
-        } else if (hasFixedNumbers && region.hexIds.every(id => NO_NUMBER_TYPES.has(resourceAssignment[id]) || frameFixedNumbers[id] !== undefined)) {
-          region.hexIds.forEach(id => { subNum[id] = NO_NUMBER_TYPES.has(resourceAssignment[id]) ? null : frameFixedNumbers[id]; });
+        } else if (hasFixedNumbers && region.hexIds.every(id => isNoNumberHex(resourceAssignment[id], id, template) || frameFixedNumbers[id] !== undefined)) {
+          region.hexIds.forEach(id => { subNum[id] = isNoNumberHex(resourceAssignment[id], id, template) ? null : frameFixedNumbers[id]; });
         } else {
           const numOpts = {
             ...opts,
+            _template: template,
             _noLowOnWoodSheep: !!template.noLowOnWoodSheep,
             _noRedAdjacentToDesert: !!template.noRedAdjacentToDesert,
             _forbidMidHexIds: forbidMidSet,
@@ -718,30 +820,93 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
       if (!valid) continue; // Si la validación falla (islas unidas o tamaño menor), reintenta
     }
 
-    // 1. Convertir desiertos en lagos PRIMERO
-    const fishermenMode = opts.fishermenMode || template.autoFishermen || 'none';
+    // 1. Convertir desiertos en lagos (o sustituir 1 hexágono en escenarios 3–4j de Navegantes sin desierto en isla principal)
+    const fishermenMode = effectiveFishermenMode;
     if (fishermenMode === 'full' || fishermenMode === 'lakes_only') {
-      let lakeCount = 0;
-      const desertHexes = hexes
-        .filter(h => best.resourceAssignment[h.id] === 'desert')
-        .sort((a, b) => {
-          const aC = (adjacency[a.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
-          const bC = (adjacency[b.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
-          return aC - bC;
-        });
-      desertHexes.forEach(h => {
-        if (best.resourceAssignment[h.id] === 'desert') {
-          if (lakeCount === 0) {
-            best.resourceAssignment[h.id] = 'lake';
-            best.numberAssignment[h.id] = null;
-            lakeCount++;
-          } else if (lakeCount === 1 && template.playerCount === '6') {
-            best.resourceAssignment[h.id] = 'lake2';
-            best.numberAssignment[h.id] = null;
-            lakeCount++;
+      if (REPLACE_MAIN_LAKE_34.has(template.id)) {
+        const mainIds = regionHexIds.main || hexes.map(h => h.id);
+        const candidates = mainIds
+          .filter(id => !NO_NUMBER_TYPES.has(best.resourceAssignment[id]) && best.numberAssignment[id] != null)
+          .sort((a, b) => {
+            const aW = (adjacency[a] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+            const bW = (adjacency[b] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+            if (aW !== bW) return aW - bW;
+            const aRed = isRedNumber(best.numberAssignment[a]) ? 1 : 0;
+            const bRed = isRedNumber(best.numberAssignment[b]) ? 1 : 0;
+            if (aRed !== bRed) return aRed - bRed;
+            const aExt = (best.numberAssignment[a] === 2 || best.numberAssignment[a] === 12) ? 1 : 0;
+            const bExt = (best.numberAssignment[b] === 2 || best.numberAssignment[b] === 12) ? 1 : 0;
+            return aExt - bExt;
+          });
+        if (candidates.length > 0) {
+          const lakeId = candidates[0];
+          const displaced = best.numberAssignment[lakeId];
+          best.resourceAssignment[lakeId] = 'lake';
+          best.numberAssignment[lakeId] = null;
+          const mainSet = new Set(mainIds);
+          const stackCandidates = hexes
+            .filter(h => h.id !== lakeId && (best.numberAssignment[h.id] === 2 || best.numberAssignment[h.id] === 12) && best.numberAssignment[h.id] !== displaced)
+            .sort((a, b) => (mainSet.has(b.id) ? 1 : 0) - (mainSet.has(a.id) ? 1 : 0));
+          if (stackCandidates.length > 0) {
+            const tgt = stackCandidates[0];
+            const base = best.numberAssignment[tgt.id];
+            const lo = Math.min(base, displaced), hi = Math.max(base, displaced);
+            best.numberAssignment[tgt.id] = `${lo}/${hi}`;
           }
         }
-      });
+      } else if (template.id === 'caravanas4') {
+        const oasisId = hexes.findIndex(h => best.resourceAssignment[h.id] === 'oasis');
+        if (oasisId !== -1) {
+          const nbs = adjacency[oasisId] || [];
+          let lakeId = nbs.find(nId => best.resourceAssignment[nId] === 'wood');
+          if (lakeId === undefined) {
+            const swapNb = nbs.find(nId => !isNoNumberHex(best.resourceAssignment[nId], nId, template));
+            const remoteWood = hexes.findIndex(h => h.id !== oasisId && !nbs.includes(h.id) && best.resourceAssignment[h.id] === 'wood');
+            if (swapNb !== undefined && remoteWood !== -1) {
+              best.resourceAssignment[remoteWood] = best.resourceAssignment[swapNb];
+              best.resourceAssignment[swapNb] = 'wood';
+              lakeId = swapNb;
+            }
+          }
+          if (lakeId !== undefined) {
+            const displaced = best.numberAssignment[lakeId];
+            best.resourceAssignment[lakeId] = 'lake';
+            best.numberAssignment[lakeId] = null;
+            const id2 = best.numberAssignment.findIndex(n => n === 2);
+            const id12 = best.numberAssignment.findIndex(n => n === 12);
+            if (displaced === 12 && id2 !== -1) {
+              best.numberAssignment[id2] = '2/12';
+            } else if (displaced === 2 && id12 !== -1) {
+              best.numberAssignment[id12] = '2/12';
+            } else if (id2 !== -1 && id12 !== -1) {
+              best.numberAssignment[id12] = displaced;
+              best.numberAssignment[id2] = '2/12';
+            }
+          }
+        }
+      } else {
+        let lakeCount = 0;
+        const desertHexes = hexes
+          .filter(h => best.resourceAssignment[h.id] === 'desert')
+          .sort((a, b) => {
+            const aC = (adjacency[a.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+            const bC = (adjacency[b.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+            return aC - bC;
+          });
+        desertHexes.forEach(h => {
+          if (best.resourceAssignment[h.id] === 'desert') {
+            if (lakeCount === 0) {
+              best.resourceAssignment[h.id] = 'lake';
+              best.numberAssignment[h.id] = null;
+              lakeCount++;
+            } else if (lakeCount === 1 && template.playerCount === '6') {
+              best.resourceAssignment[h.id] = 'lake2';
+              best.numberAssignment[h.id] = null;
+              lakeCount++;
+            }
+          }
+        });
+      }
     }
 
     // 2. Coordinación de Puertos (Oficiales vs Aleatorios con Patrones) + Caladeros de pesca ("V" de 2 hexágonos)
@@ -764,6 +929,13 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
     const fisheryOpts = {
       varyRemoteFisheries: template.family === 'desierto' || !!(template.seafarers && template.portRegions && template.portRegions.includes('main'))
     };
+    if (wantFisheries) {
+      if (template.id === 'tresIslas' || template.id === 'cuatroIslas') {
+        fisheryOpts.islandTokenGroups = [[4, 8], [6, 10], [5], [9]];
+      } else if (template.id === 'telasCatan4') {
+        fisheryOpts.islandTokenGroups = [[4, 6, 9], [5, 8, 10]];
+      }
+    }
 
     let ports = [];
     let fisheries = [];
@@ -873,7 +1045,7 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
       boardWarnings.push(template.dataWarning || 'Lagos costeros por diseño del template (islotes)');
     }
 
-    finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings, forbidMidHexIds: forbidMidHexIds || [], pirateHexCoord: pirateHexCoord || null, robberHexCoord: robberHexCoord || null };
+    finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings, forbidMidHexIds: forbidMidHexIds || [], pirateHexCoord: pirateHexCoord || null, robberHexCoord: robberHexCoord || null, rivers: resolvedRiverPaths || riverPaths || template.rivers || null };
     break;
   }
 
@@ -905,7 +1077,8 @@ export function validateTemplates() {
     const dups = detectDuplicateCells(tr.hexes);
     if (dups.length > 0) problems.push({ id: label, region: 'N/A', error: `Duplicados: ${dups.join(' | ')}` });
 
-    const groups = templateDef.regionGroups2 || [{ region: '__all', resourceCounts: templateDef.resourceCounts, numberCounts: templateDef.numberCounts }];
+    const rgSource = (tr.selectedVariant && tr.selectedVariant.regionGroups2) || templateDef.regionGroups2;
+    const groups = rgSource || [{ region: '__all', resourceCounts: templateDef.resourceCounts, numberCounts: templateDef.numberCounts }];
     for (const g of groups) {
       const ids = g.region === '__all' ? tr.hexes.map(h => h.id) : (tr.regionHexIds[g.region] || []);
       const FX  = g.region === '__all' ? (templateDef.fixedHexes || {}) : tr.fixedHexes;
@@ -914,8 +1087,8 @@ export function validateTemplates() {
       const free = ids.length - fixedIds.length;
       const consumed = fixedIds.filter(i => rc[FX[i]] !== undefined);
       const eff = Object.values(rc).reduce((a, b) => a + b, 0) - consumed.length;
-      const fixedExtraNumerable = fixedIds.filter(i => rc[FX[i]] === undefined && !NO_NUMBER_TYPES.has(FX[i])).length;
-      const numerable = Object.entries(rc).filter(([k]) => !NO_NUMBER_TYPES.has(k))
+      const fixedExtraNumerable = fixedIds.filter(i => rc[FX[i]] === undefined && !isNoNumberHex(FX[i], Number(i), templateDef)).length;
+      const numerable = Object.entries(rc).filter(([k]) => !isNoNumberHex(k, null, templateDef))
                           .reduce((a, [, b]) => a + b, 0)
                         + fixedExtraNumerable;
       const nums = Object.values(g.numberCounts || {}).reduce((a, b) => a + b, 0);
@@ -925,6 +1098,21 @@ export function validateTemplates() {
       }
       if (!g.noNumbers && numerable !== nums) {
         problems.push({ id: label, region: g.region, error: `${numerable} numerables ≠ ${nums} fichas` });
+      }
+      if (!templateDef.regionGroups2 && templateDef.ckResourceCounts) {
+        const rcCk = templateDef.ckResourceCounts;
+        const consumedCk = fixedIds.filter(i => rcCk[FX[i]] !== undefined);
+        const effCk = Object.values(rcCk).reduce((a, b) => a + b, 0) - consumedCk.length;
+        const fixedExtraNumCk = fixedIds.filter(i => rcCk[FX[i]] === undefined && !isNoNumberHex(FX[i], Number(i), templateDef)).length;
+        const numCk = Object.entries(rcCk).filter(([k]) => !isNoNumberHex(k, null, templateDef))
+                            .reduce((a, [, b]) => a + b, 0)
+                          + fixedExtraNumCk;
+        if (free !== effCk) {
+          problems.push({ id: label, region: g.region, error: `${free} hex libres ≠ ${effCk} recursos (C&K)` });
+        }
+        if (!g.noNumbers && numCk !== nums) {
+          problems.push({ id: label, region: g.region, error: `${numCk} numerables ≠ ${nums} fichas (C&K)` });
+        }
       }
     }
   };
@@ -943,14 +1131,20 @@ export function validateTemplates() {
   return problems;
 }
 
-export function getEffectiveTargetVp(boardId, expansion, useEntreAmigos = false, usePortCaptain = false) {
+export function getEffectiveTargetVp(boardId, expansion, useEntreAmigos = false, usePortCaptain = false, useFishermen = false) {
   const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
   let rules = getExpRules(expansion);
   let baseVp = tpl?.targetVp || rules.baseTargetVp;
-  
+
+  if (boardId === 'mercaderesBarbaros4' && useFishermen && (!expansion || !expansion.includes('Ciudades y Caballeros'))) {
+    baseVp = 12;
+  }
+
   // Ajuste específico si es escenario clásico jugado con CyC
-  if (expansion.includes('Ciudades y Caballeros')) {
-    if (!tpl || tpl.family === 'clasico') {
+  if (expansion && expansion.includes('Ciudades y Caballeros')) {
+    if (tpl && typeof tpl.ckTargetVp === 'number') {
+      baseVp = tpl.ckTargetVp;
+    } else if (!tpl || tpl.family === 'clasico') {
       baseVp = 13;
     } else {
       baseVp = Math.max(13, baseVp + 2); // escenarios de Navegantes jugados con CyC suman +2

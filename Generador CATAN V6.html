@@ -324,6 +324,51 @@
       border-color: #0E3E4E;
     }
 
+    .subgroup-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .subgroup-seg button {
+      padding: 7px 8px;
+      background: rgba(255, 255, 255, .5);
+      border: 1px solid rgba(0, 0, 0, .2);
+      border-radius: 8px;
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      transition: .15s;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .subgroup-seg button[data-tbgroup="base"],
+    .subgroup-seg button[data-tbsubgroup="to_nav"] {
+      grid-column: 1 / -1;
+    }
+
+    .subgroup-seg button[data-tbsubgroup="to_nav"] {
+      border-style: dashed;
+      border-color: var(--brass-dark);
+      color: var(--brass-dark);
+    }
+
+    .subgroup-seg button:hover:not(.active) {
+      background: rgba(255, 255, 255, .85);
+      border-color: var(--brass-light);
+    }
+
+    .subgroup-seg button.active {
+      background: var(--wood);
+      color: #fff;
+      border-color: var(--wood);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+    }
+
     .seg {
       display: flex;
       border-radius: 9px;
@@ -2255,7 +2300,8 @@
       --red-ink: #B91C1C;
     }
     body.high-contrast .tb-btn.active,
-    body.high-contrast .seg button.active {
+    body.high-contrast .seg button.active,
+    body.high-contrast .subgroup-seg button.active {
       background: #0072B2 !important;
       color: #FFFFFF !important;
       border-color: #0F172A !important;
@@ -2478,7 +2524,7 @@
       </svg>
       <div>
         <h1 data-i18n="appTitle">Generador de Mapas de Catán</h1>
-        <p data-i18n="appSubtitle">5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.
+        <p data-i18n="appSubtitle">5 expansiones oficiales 6.ª edición (76 plantillas exactas: Base, Navegantes 1–9 + combos M&amp;B, Ciudades y Caballeros, Mercaderes y Bárbaros 1–5 + combos internos, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.
         </p>
       </div>
       <div class="header-actions">
@@ -2757,7 +2803,7 @@
       <footer data-i18n-html="footerHtml">
         Generador de mapas de Catán con vista previa interactiva (6.ª Edición 2025).<br>
         Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>
-        43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>
+        76 plantillas oficiales: Catán Básico, Navegantes (1–9 + 27 combinaciones con M&amp;B), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + 6 combinaciones internas), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>
         Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.
       </footer>
     </div>

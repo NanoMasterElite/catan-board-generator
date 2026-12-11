@@ -262,6 +262,8 @@ export function renderNewGameView() {
         'Navegantes',
         'Ciudades y Caballeros + Navegantes',
         'Mercaderes y Bárbaros',
+        'Ciudades y Caballeros + Mercaderes y Bárbaros',
+        'Navegantes + Mercaderes y Bárbaros',
         'Exploradores y Piratas',
         'Personalizado'
       ];
@@ -269,6 +271,7 @@ export function renderNewGameView() {
     const tpl = BOARD_TEMPLATES[boardId];
     const fam = FAMILIES.find(f => f.id === tpl?.family);
     const isEP = tpl?.explorersPirates || fam?.expansion === 'exploradores';
+    const isSeafarersTb = tpl?.seafarersTb || (fam?.expansion === 'navegantes' && fam?.tbGroup && fam.tbGroup !== 'base');
     const isSeafarers = tpl?.seafarers || fam?.expansion === 'navegantes';
     const isBarbaros = fam?.expansion === 'barbaros';
     const isClasico = fam?.expansion === 'clasico' || boardId === 'base' || boardId === 'extension56';
@@ -278,22 +281,28 @@ export function renderNewGameView() {
         'Exploradores y Piratas',
         'Personalizado'
       ];
+    } else if (isSeafarersTb) {
+      return [
+        'Navegantes + Mercaderes y Bárbaros',
+        'Personalizado'
+      ];
     } else if (isSeafarers) {
       return [
         'Navegantes',
         'Ciudades y Caballeros + Navegantes',
+        'Navegantes + Mercaderes y Bárbaros',
         'Personalizado'
       ];
+    } else if (tpl?.tbCombo) {
+      return ['Mercaderes y Bárbaros', 'Personalizado'];
     } else if (isBarbaros) {
-      const ckCompat = !tpl || (tpl.family !== 'ataquebarbaros' && tpl.family !== 'mercaderes');
-      return ckCompat
-        ? ['Mercaderes y Bárbaros', 'Catán Estándar', 'Ciudades y Caballeros', 'Personalizado']
-        : ['Mercaderes y Bárbaros', 'Catán Estándar', 'Personalizado'];
+      return ['Mercaderes y Bárbaros', 'Ciudades y Caballeros + Mercaderes y Bárbaros', 'Catán Estándar', 'Personalizado'];
     } else if (isClasico) {
       return [
         'Catán Estándar',
         'Ciudades y Caballeros',
         'Mercaderes y Bárbaros',
+        'Ciudades y Caballeros + Mercaderes y Bárbaros',
         'Personalizado'
       ];
     }
@@ -303,6 +312,8 @@ export function renderNewGameView() {
       'Navegantes',
       'Ciudades y Caballeros + Navegantes',
       'Mercaderes y Bárbaros',
+      'Ciudades y Caballeros + Mercaderes y Bárbaros',
+      'Navegantes + Mercaderes y Bárbaros',
       'Exploradores y Piratas',
       'Personalizado'
     ];
@@ -311,8 +322,11 @@ export function renderNewGameView() {
   function syncExpansionOptions(boardId, preferredValue) {
     const expSelect = document.getElementById('ngExpansion');
     if (!expSelect) return;
-    const available = getAvailableExpansions(boardId);
+    const available = getAvailableExpansions(boardId).slice();
     const currentVal = preferredValue !== undefined ? preferredValue : expSelect.value;
+    if (currentVal && !available.includes(currentVal) && EXPANSION_RULES[currentVal]) {
+      available.push(currentVal);
+    }
     expSelect.innerHTML = available.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
     if (available.includes(currentVal)) {
       expSelect.value = currentVal;
@@ -430,7 +444,7 @@ export function renderNewGameView() {
     const vpInput = document.getElementById('ngTargetVp');
     const badge = document.getElementById('targetVpBadge');
     if (!vpInput) return;
-    const defVp = getEffectiveTargetVp(boardId, exp, useEA, usePC);
+    const defVp = getEffectiveTargetVp(boardId, exp, useEA, usePC, useBV);
     if (force || !vpInput._userCustomized) {
       vpInput.value = defVp;
     }
@@ -438,7 +452,13 @@ export function renderNewGameView() {
       const isCyC = exp && exp.includes('Ciudades');
       const isEn = getLang() === 'en';
       const extras = [];
-      if (isCyC) extras.push(isEn ? 'C&K +2' : 'CyC +2');
+      if (isCyC) {
+        const tplForVp = boardId ? BOARD_TEMPLATES[boardId] : null;
+        const baseWithoutCk = tplForVp?.targetVp || 10;
+        const ckBaseVp = getEffectiveTargetVp(boardId, exp, false, false);
+        const ckDelta = ckBaseVp - baseWithoutCk;
+        extras.push(ckDelta > 0 ? (isEn ? `C&K +${ckDelta}` : `CyC +${ckDelta}`) : (isEn ? 'C&K' : 'CyC'));
+      }
       if (useEA) extras.push(isEn ? 'Frenemies +1' : 'Entre amigos +1');
       if (usePC) extras.push(isEn ? 'Harbormaster +1' : 'Capitán +1');
       if (useBV) extras.push(t('summaryFishermen'));
@@ -672,8 +692,8 @@ export function renderNewGameView() {
     if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
     const exp = document.getElementById('ngExpansion').value;
-    const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes');
-    const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes');
+    const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+    const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Navegantes + Mercaderes y Bárbaros');
     const isEP = (exp === 'Exploradores y Piratas');
     const quickMode = !!appState.newGameQuickMode;
 
@@ -681,9 +701,12 @@ export function renderNewGameView() {
 
     const boardId = document.getElementById('ngBoard')?.value;
     const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
-    const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania');
+    const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania' || tpl?.baseSeafarersFamily === 'oceania');
     const foreignIslandVp = getForeignIslandVp(boardId);
-    const specialVpFamily = tpl && ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family);
+    const noCampeador = Boolean(isCyC && (tpl?.ckNoBarbarianTrack || tpl?.family === 'ataquebarbaros'));
+    const noLongestRoad = Boolean(isEP || tpl?.noLongestRoad || tpl?.family === 'mercaderes');
+    const noLargestArmy = Boolean(isCyC || isEP || tpl?.noLargestArmy || tpl?.family === 'ataquebarbaros');
+    const specialVpFamily = tpl && (tpl.seafarersTb || tpl.tbCombo || ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family));
     const anyHasExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) !== 0);
     const showExtraVp = !quickMode || exp === 'Personalizado' || Boolean(specialVpFamily) || anyHasExtraVp;
 
@@ -736,7 +759,7 @@ export function renderNewGameView() {
       { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: 9, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
       { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: 3, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
       { key: 'metropolis', label: t('colMetropolis'), type: 'number', def: 0, min: 0, max: 3, when: () => isCyC },
-      { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC,
+      { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC && !(typeof noCampeador !== 'undefined' && noCampeador),
         valueGetter: (eData) => {
           if (!eData || eData.campeador === undefined || eData.campeador === null) return 0;
           return typeof eData.campeador === 'number' ? eData.campeador : (eData.campeador ? 1 : 0);
@@ -760,8 +783,8 @@ export function renderNewGameView() {
           return `<td class="cell-center"><span class="ng-devcards-val">${tot}</span><input type="hidden" class="ng-devcards" value="${tot}"></td>`;
         }
       },
-      { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
-      { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
+      { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP) && !(typeof noLongestRoad !== 'undefined' && noLongestRoad), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
+      { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && !(typeof noLargestArmy !== 'undefined' && noLargestArmy), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
       { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
       { key: 'extraVp', label: t('colExtraVp'), type: 'number', def: 0, min: -2, max: 15, title: t('colExtraVpTitle'), when: () => typeof showExtraVp === 'undefined' || showExtraVp, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
       { key: 'points', label: t('colPoints'), type: 'readonly',
@@ -941,11 +964,11 @@ export function renderNewGameView() {
 
     recalcPoints = () => {
       const currentExp = document.getElementById('ngExpansion').value;
-      const currentCyC = (currentExp === 'Ciudades y Caballeros' || currentExp === 'Ciudades y Caballeros + Navegantes');
-      const currentNav = (currentExp === 'Navegantes' || currentExp === 'Ciudades y Caballeros + Navegantes');
+      const currentCyC = (currentExp === 'Ciudades y Caballeros' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+      const currentNav = (currentExp === 'Navegantes' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Navegantes + Mercaderes y Bárbaros');
       const currentEP = (currentExp === 'Exploradores y Piratas');
       const currentBoardId = document.getElementById('ngBoard')?.value;
-      const currentIsOceania = (currentBoardId === 'oceania3' || currentBoardId === 'oceania4' || currentBoardId === 'oceania6' || BOARD_TEMPLATES[currentBoardId]?.family === 'oceania');
+      const currentIsOceania = (currentBoardId === 'oceania3' || currentBoardId === 'oceania4' || currentBoardId === 'oceania6' || BOARD_TEMPLATES[currentBoardId]?.family === 'oceania' || BOARD_TEMPLATES[currentBoardId]?.baseSeafarersFamily === 'oceania');
       const currentForeignVp = getForeignIslandVp(currentBoardId);
       const useEA = document.getElementById('ngOptEntreAmigos')?.checked;
       const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || 10;
@@ -1313,7 +1336,7 @@ export function renderHistoryView() {
   </div>
   <div class="game-card-body">
     ${g.entries.map(e => {
-    const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes');
+    const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
     const isEP = (g.expansion === 'Exploradores y Piratas');
     const personalTarget = (g.targetVp || 10) + (e.botaVieja ? 1 : 0);
     const pts = e.points || 0;
@@ -1455,7 +1478,7 @@ export function computePlayerStats(playerId, gamesSource = null) {
   let sumGoalPct = 0;
   const colorMap = new Map();
   games.forEach(g => {
-    const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes');
+    const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
     const baseTargetVp = g.targetVp || 10;
     g.entries.forEach(e => {
       if (e.playerId === playerId) {
@@ -1928,12 +1951,12 @@ export function buildHeadToHeadHtml(players, games, h2hState) {
 export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
   const exp = (filters && filters.expansion) || '';
   const exps = new Set((filteredGames || []).map(g => g.expansion || 'Catán Estándar'));
-  const isCycExp = e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Personalizado';
-  const isNavExp = e => e === 'Navegantes' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Personalizado';
+  const isCycExp = e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Ciudades y Caballeros + Mercaderes y Bárbaros' || e === 'Personalizado';
+  const isNavExp = e => e === 'Navegantes' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Navegantes + Mercaderes y Bárbaros' || e === 'Personalizado';
 
   const isEpOnly = exp === 'Exploradores y Piratas' || (filteredGames.length > 0 && [...exps].every(e => e === 'Exploradores y Piratas'));
-  const isCycOnly = exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes'
-    || (filteredGames.length > 0 && [...exps].every(e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes'));
+  const isCycOnly = exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Ciudades y Caballeros + Mercaderes y Bárbaros'
+    || (filteredGames.length > 0 && [...exps].every(e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Ciudades y Caballeros + Mercaderes y Bárbaros'));
 
   const showCyC = exp ? isCycExp(exp) : (filteredGames.length === 0 || [...exps].some(isCycExp));
   const showNav = exp ? isNavExp(exp) : (filteredGames.length === 0 || [...exps].some(isNavExp));

@@ -336,6 +336,23 @@ const BALANCED = {
   const si = generateBoard('seisIslas', { ...BALANCED }, 'CATAN-57-ROB4');
   assert.strictEqual(si.numberAssignment[si.robberHexId], 12, 'En Las Seis Islas el ladrón debe iniciar en un 12');
   assert.strictEqual(computeRobberHexId(si), si.robberHexId);
+
+  const mb4Base = generateBoard('mercaderesBarbaros4', { ...BALANCED }, 'CATAN-59-MB4-BASE');
+  const mb4BaseRes = Object.values(mb4Base.resourceAssignment);
+  assert.strictEqual(mb4BaseRes.filter(r => r === 'wood').length, 4, 'Mercaderes 3-4j sin CyC debe tener 4 bosques');
+  assert.strictEqual(mb4BaseRes.filter(r => r === 'wheat').length, 3, 'Mercaderes 3-4j sin CyC debe tener 3 campos');
+  const mb4Ck = generateBoard('mercaderesBarbaros4', { ...BALANCED, citiesAndKnights: true }, 'CATAN-59-MB4-CK');
+  const mb4CkRes = Object.values(mb4Ck.resourceAssignment);
+  assert.strictEqual(mb4CkRes.filter(r => r === 'wood').length, 3, 'Mercaderes 3-4j con CyC debe retirar 1 bosque (3 bosques)');
+  assert.strictEqual(mb4CkRes.filter(r => r === 'wheat').length, 4, 'Mercaderes 3-4j con CyC debe conservar los 4 campos');
+  assert.strictEqual(mb4Ck.robberHexId, null, 'Mercaderes 3-4j con CyC debe mantener el ladrón fuera del tablero');
+
+  const ckTbExp = 'Ciudades y Caballeros + Mercaderes y Bárbaros';
+  assert.strictEqual(sandbox.getEffectiveTargetVp('pescadores4', ckTbExp), 13, 'Pescadores + CyC debe tener meta de 13 PV');
+  assert.strictEqual(sandbox.getEffectiveTargetVp('riosCatan4', ckTbExp), 13, 'Ríos + CyC debe tener meta de 13 PV');
+  assert.strictEqual(sandbox.getEffectiveTargetVp('caravanas4', ckTbExp), 15, 'Caravanas + CyC debe tener meta de 15 PV');
+  assert.strictEqual(sandbox.getEffectiveTargetVp('ataqueBarbaros4', ckTbExp), 13, 'Ataque de los Bárbaros + CyC debe tener meta de 13 PV');
+  assert.strictEqual(sandbox.getEffectiveTargetVp('mercaderesBarbaros4', ckTbExp), 15, 'Mercaderes y Bárbaros + CyC debe tener meta de 15 PV');
 }
 
 // 6. Bloque C: historial de mapas recientes, separación Resumen/Preparación y foco del modal
@@ -529,6 +546,8 @@ const BALANCED = {
   assert.ok(!navCols.includes('totalEntreAmigos') && !navCols.includes('portCaptains') && !navCols.includes('totalBotaVieja'), 'Si ninguna partida filtrada usó Entre Amigos/Capitán/Bota Vieja, esas columnas deben ocultarse');
   const cycCols = getVisibleStatsColumns([], { expansion: 'Ciudades y Caballeros' }).map(c => c.key);
   assert.ok(cycCols.includes('totalMetropolis') && cycCols.includes('totalCampeador') && !cycCols.includes('totalKnights') && !cycCols.includes('totalForeignIslands'), 'En Ciudades y Caballeros deben mostrarse columnas CyC y ocultarse cartas base e Islas Foráneas');
+  const cycTbCols = getVisibleStatsColumns([], { expansion: 'Ciudades y Caballeros + Mercaderes y Bárbaros' }).map(c => c.key);
+  assert.ok(cycTbCols.includes('totalMetropolis') && cycTbCols.includes('totalCampeador') && !cycTbCols.includes('totalKnights') && !cycTbCols.includes('totalForeignIslands'), 'En CyC + Mercaderes y Bárbaros deben mostrarse columnas CyC y ocultarse cartas base e Islas Foráneas');
   const epGames = [{ id: 'ep1', expansion: 'Exploradores y Piratas', targetVp: 17, entries: [{ playerId: 'p1', name: 'Ana', points: 17, missionVp: 6, missionBonuses: 2, settlements: 3, cities: 3, winner: true }] }];
   const epCols = getVisibleStatsColumns(epGames, { expansion: 'Exploradores y Piratas' }).map(c => c.key);
   assert.ok(epCols.includes('totalMissionVp') && epCols.includes('totalMissionBonuses'), 'En Exploradores y Piratas deben mostrarse PV Misiones y Bonos');

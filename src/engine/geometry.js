@@ -161,6 +161,7 @@ export function buildSeafarersGridMap(template, rng = Math.random) {
   const rows = t.gridMap.map(line => line.trim().split(/\s+/));
   const maxLen = Math.max(...rows.map(r => r.length));
   const hexes = [];
+  const rcToId = new Map();
   const regionHexIds = {};
   const fixedHexes = {};
   const fixedNumbers = {};
@@ -176,6 +177,12 @@ export function buildSeafarersGridMap(template, rng = Math.random) {
     'G': 'fogGoose',
     'C': 'council',
     'D': 'desert',
+    'S': 'swamp',
+    'O': 'oasis',
+    'K': 'castle',
+    'Q': 'quarry',
+    'V': 'glassworks',
+    'W': 'lake',
     'g': 'gold',
     'w': 'wood',
     'b': 'brick',
@@ -187,7 +194,9 @@ export function buildSeafarersGridMap(template, rng = Math.random) {
     'M': 'main',
     'E': 'main',
     'I': 'islote',
-    'L': 'land'
+    'L': 'land',
+    'A': 'coastal',
+    'N': 'inner'
   };
 
   rows.forEach((tokens, r) => {
@@ -198,6 +207,7 @@ export function buildSeafarersGridMap(template, rng = Math.random) {
       const q = (maxLen - len) / 2 + c - r / 2;
       const x = rowXStart + c * HEX_WIDTH;
       hexes.push({ id, x, y, q, r, _rc: [r, c] });
+      rcToId.set(`${r},${c}`, id);
       const baseCode = tok[0];
       const suffix = tok.slice(1);
       if (suffix.includes('P')) pirateHexCoord = { q, r };
@@ -219,7 +229,21 @@ export function buildSeafarersGridMap(template, rng = Math.random) {
     });
   });
 
-  return { hexes, regionHexIds, fixedHexes, fixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord };
+  if (t.fixedHexCoords) {
+    Object.entries(t.fixedHexCoords).forEach(([coordStr, res]) => {
+      const hid = rcToId.get(coordStr);
+      if (hid !== undefined) fixedHexes[hid] = res;
+    });
+  }
+
+  let riverPaths = null;
+  if (Array.isArray(t.riverCoords)) {
+    riverPaths = t.riverCoords
+      .map(path => path.map(([r, c]) => rcToId.get(`${r},${c}`)).filter(hid => hid !== undefined))
+      .filter(p => p.length > 0);
+  }
+
+  return { hexes, regionHexIds, fixedHexes, fixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord, riverPaths };
 }
 
 export function buildTemplateHexes(template, rng = Math.random, templates = null) {
@@ -253,7 +277,8 @@ export function buildTemplateHexes(template, rng = Math.random, templates = null
   const hexes = buildHexes(template.rows);
   const regionHexIds = template.regionIds ? JSON.parse(JSON.stringify(template.regionIds)) : {};
   const fixedHexes = template.fixedHexes ? { ...template.fixedHexes } : {};
-  return { hexes, regionHexIds, fixedHexes };
+  const fixedNumbers = template.fixedNumbers ? { ...template.fixedNumbers } : undefined;
+  return { hexes, regionHexIds, fixedHexes, fixedNumbers };
 }
 
 export function detectDuplicateCells(hexes) {

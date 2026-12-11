@@ -2,6 +2,26 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-10] - V6.2: Combinaciones Oficiales M&B (CyC, Navegantes y M&B Interno), Geometría de Ríos Rectos y Motor `v60`
+- **Combinaciones oficiales Mercaderes y Bárbaros + Ciudades y Caballeros (`src/templates/traders_barbarians.js`, `src/config/constants.js`, `src/ui/mapgen.js`, `src/ui/stats.js`):**
+  - Añadida categoría `Ciudades y Caballeros + Mercaderes y Bárbaros` en reglas y registro de partidas (`EXPANSION_RULES`, `COLUMNS` y estadísticas).
+  - Aplicadas reglas oficiales de tablero y metas de PV (6.ª ed. 2025) para cada escenario de M&B con CyC (incluyendo ajuste de terrenos `ckResourceCounts` en *Mercaderes y Bárbaros* y pista bárbara desactivada en *Ataque de los Bárbaros*).
+- **Combinaciones oficiales Navegantes + Mercaderes y Bárbaros — 27 plantillas 3–4j (`src/templates/seafarers_tb.js`, `src/engine/fisheries.js`, `src/engine/solver.js`, `src/config/constants.js`, `src/i18n/i18n.js`):**
+  - Incorporadas las 17 combinaciones oficiales (27 plantillas 3–4j) de los reglamentos 2025 (*Ríos*, *Caravanas*, *Ataque Bárbaro* y *Mercaderes y Bárbaros* combinados con *Navegantes*), además de reglas de *Pescadores + Navegantes* (escenarios sin Lago, solo caladeros costeros) y soporte generalizado para fichas dobles (`2/12`, `2/11`, `3/12`, `11/12`).
+  - **Auditoría y corrección exacta contra diagramas oficiales 2025:** corregidos los 6 mapas estáticos de *Ríos + Navegantes* (tiras 100 % rectas y pantanos exactos en `riosRumbo3/4`, `riosOceania3/4` y variantes #1/#2 de `riosDesierto3/4`), castillos/desiertos/`noPirate` en *Ataque Bárbaro + Navegantes* (`barbarosRumbo4`, `barbarosDesierto3/4`, `barbarosPueblo4`, `barbarosPiratas4`, `barbarosMaravillas4`) y cuadrícula/destinos en *Mercaderes y Bárbaros + Navegantes* (`mbRumbo3/4`, `mbDesierto3/4`).
+- **Combinaciones internas entre escenarios de Mercaderes y Bárbaros — 6 plantillas 3–4j (`src/templates/traders_barbarians.js`, `src/engine/solver.js`, `src/renderer/svg.js`):**
+  - Añadidas las 6 combinaciones oficiales internas (`riosCaravanas4`, `riosBarbaros4`, `riosMercaderes4`, `caravanasBarbaros4`, `caravanasMercaderes4`, `barbarosMercaderes4`), soporte para destinos numerables (`allowNumbersOnTypes`) y notas oficiales de *Pescadores* con cada escenario de M&B.
+- **Motor `v60`, ríos rectos garantizados y mejoras visuales (`src/engine/solver.js`, `src/renderer/svg.js`, `src/config/constants.js`):**
+  - Reescrito `placeDynamicRivers()` para generar exclusivamente tiras hexagonales estrictamente rectas (ángulo constante, sin tocarse y con pantano en costa), corrigiendo `riosPueblo4`, `riosNuevoMundo4` y `riosMercaderes4`.
+  - Cambiado el ícono de `Pantano` (`swamp`) de `🌾` a `🌿` y ajustada la desembocadura azul del río en `svg.js` para no solapar el texto ni el ladrón.
+  - Subido `GENERATOR_VERSION` a **`'60'`** (caché PWA `catan-pwa-v6-60-<hash>`).
+- **Reestructuración limpia del menú lateral (`src/config/constants.js`, `src/ui/mapgen.js`, `src/state/appState.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`):**
+  - Eliminada la tarjeta separada `Nav. + M&B` del selector `EXPANSIÓN / MODO`, dejando únicamente las 4 cajas principales (`Catán Básico`, `Navegantes`, `Mercaderes & Bárbaros`, `Exploradores & Piratas`) con migración automática de preferencias guardadas.
+  - Integradas las combinaciones con M&B bajo `⛵ Navegantes` (`Solo Navegantes | + Ríos | + Caravanas | + At. Bárbaro | + Mercaderes`, preservando el escenario actual al cambiar de módulo) y añadido puente directo `⛵ + Navegantes ↗` dentro de `🏰 Mercaderes & Bárbaros`.
+  - Estilizado `#subGroupSeg` con `.subgroup-seg` (cuadrícula de 2 columnas acorde al tema pergamino/madera y soporte `high-contrast`).
+- **Pruebas automatizadas (`tests/determinism.test.js`, `tests/columns.test.js`, `tests/edit.test.js`, `tests/browser.e2e.js`):**
+  - Cobertura ampliada a **76 plantillas / 79 huellas deterministas `v60`**, verificación de 0 dobleces en los 188 tableros con río probados, selftest `76×5`, reglas/columnas y E2E en Chrome real (escritorio + móvil).
+
 ## [2026-12-09] - V6.1: Fairness Score, Armado en Mesa, Alto Contraste, Pulido UX y Motor `v59`
 - **A Través del Desierto 5–6j (`desierto6`), puertos y variantes (`src/templates/seafarers.js`, `src/engine/ports.js`, `src/config/constants.js`, `src/ui/mapgen.js`, `src/ui/stats.js`, `Generador CATAN V6.html`):**
   - **Aleatorización completa en *A Través del Desierto 5–6j* (`desierto6`):** liberada la casilla `.P` de la fila inferior al pool de regiones inexploradas (`22` espacios: `17` tierra + `5` mar, conservando exactamente los `20` hexágonos de mar totales) y reubicado el barco pirata sobre el marco sur (`pirateOnFrame: 'S_RIGHT'`), consistente con `desierto3`/`desierto4` y los otros 13 escenarios con pirata en marco (14 en total). Sube `GENERATOR_VERSION` de `'58'` → **`'59'`** (con auto-versionado dinámico en `scripts/build.js` → `catan-pwa-v6-59-<hash>`).

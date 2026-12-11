@@ -12,6 +12,13 @@
     const ROW_SPACING = 1.5 * SIZE;
     const NO_NUMBER_TYPES = new Set(['desert', 'castle', 'water', 'fog', 'fogParrot', 'fogGoose', 'council', 'lake', 'lake2', 'swamp', 'oasis', 'quarry', 'glassworks']);
 
+    function isNoNumberHex(resType, hexId = null, template = null) {
+      if (!NO_NUMBER_TYPES.has(resType)) return false;
+      if (template && Array.isArray(template.allowNumbersOnTypes) && template.allowNumbersOnTypes.includes(resType)) return false;
+      if (template && hexId !== null && hexId !== undefined && template.fixedNumbers && template.fixedNumbers[hexId] !== undefined) return false;
+      return true;
+    }
+
     const EXPANSION_RULES = {
       'Catán Estándar': {
         baseTargetVp: 10,
@@ -70,6 +77,31 @@
           { id: 'constitucion', label: 'Constitución', emoji: '📜', vp: 1, title: 'Carta de progreso: Constitución (Política, 1 VP)' }
         ]
       },
+      'Ciudades y Caballeros + Mercaderes y Bárbaros': {
+        baseTargetVp: 13,
+        initialStructures: { settlements: 1, cities: 1 },
+        hasDevCards: false,
+        hasLargestArmy: false,
+        scoreFields: [
+          { id: 'metropolis', label: 'Metrópolis', emoji: '🏛️', type: 'number', vpEach: 4, max: 3, title: 'Metrópolis (4 VP c/u: 2 ciudad + 2 metrópoli)' },
+          { id: 'campeador', label: 'Campeador', emoji: '🛡️', type: 'number', vpEach: 1, title: 'Puntos de Campeador de Catán (1 VP c/u)' }
+        ],
+        uniqueTitles: [
+          { id: 'merchant', label: 'Comerciante', emoji: '💼', vp: 1, title: 'Comerciante / Mercader (1 VP)' },
+          { id: 'imprenta', label: 'Imprenta', emoji: '📜', vp: 1, title: 'Carta de progreso: Imprenta (Ciencia, 1 VP)' },
+          { id: 'constitucion', label: 'Constitución', emoji: '📜', vp: 1, title: 'Carta de progreso: Constitución (Política, 1 VP)' }
+        ]
+      },
+      'Navegantes + Mercaderes y Bárbaros': {
+        baseTargetVp: 12,
+        initialStructures: { settlements: 2, cities: 0 },
+        hasDevCards: true,
+        hasLargestArmy: true,
+        scoreFields: [
+          { id: 'foreignIslands', label: 'Islas Foráneas', emoji: '🏝️', type: 'number', vpEach: 2, title: 'Islas foráneas alcanzadas (2 VP c/u)', omitInOceania: true }
+        ],
+        uniqueTitles: []
+      },
       'Exploradores y Piratas': {
         baseTargetVp: 17,
         initialStructures: { settlements: 1, cities: 1 },
@@ -109,7 +141,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '59';
+    const GENERATOR_VERSION = '60';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -222,8 +254,8 @@
 
     const EXPANSIONS = [
       { id: 'clasico', label: '🏠 Catán Básico', desc: 'Juego base original' },
-      { id: 'navegantes', label: '⛵ Navegantes', desc: 'Escenarios marítimos 1–9' },
-      { id: 'barbaros', label: '🏰 Mercaderes & Bárbaros', desc: '5 Escenarios de campaña' },
+      { id: 'navegantes', label: '⛵ Navegantes', desc: 'Escenarios 1–9 (+ combos M&B)' },
+      { id: 'barbaros', label: '🏰 Mercaderes & Bárbaros', desc: '5 Escenarios (+ combos)' },
       { id: 'exploradores', label: '🧭 Exploradores & Piratas', desc: '5 Escenarios de exploración (2–6j)' }
     ];
 
@@ -232,29 +264,57 @@
       { id: 'clasico', expansion: 'clasico', label: 'Catán Básico', sublabel: 'El original', variants: { '4': 'base', '6': 'extension56' } },
 
       // Navegantes (1 al 9)
-      { id: 'rumbo', expansion: 'navegantes', label: '1. Rumbo a Nuevas Orillas', sublabel: 'Navegantes', variants: { '3': 'rumboNuevasOrillas3', '4': 'rumboNuevasOrillas4', '6': 'rumboNuevasOrillas6' } },
-      { id: 'islas', expansion: 'navegantes', label: '2. Las Islas', sublabel: 'Navegantes', variants: { '3': 'tresIslas', '4': 'cuatroIslas', '6': 'seisIslas' } },
-      { id: 'oceania', expansion: 'navegantes', label: '3. Oceanía', sublabel: 'Navegantes', variants: { '3': 'oceania3', '4': 'oceania4', '6': 'oceania6' } },
-      { id: 'desierto', expansion: 'navegantes', label: '4. A Través del Desierto', sublabel: 'Navegantes', variants: { '3': 'desierto3', '4': 'desierto4', '6': 'desierto6' } },
-      { id: 'pueblo', expansion: 'navegantes', label: '5. El Pueblo Perdido', sublabel: 'Navegantes', variants: { '4': 'puebloPerdido4', '6': 'puebloPerdido6' } },
-      { id: 'telas', expansion: 'navegantes', label: '6. Telas para Catán', sublabel: 'Navegantes', variants: { '4': 'telasCatan4', '6': 'telasCatan6' } },
-      { id: 'piratas', expansion: 'navegantes', label: '7. Las Islas Piratas', sublabel: 'Navegantes', variants: { '4': 'islasPiratas4', '6': 'islasPiratas6' } },
-      { id: 'maravillas', expansion: 'navegantes', label: '8. Las Maravillas Catanas', sublabel: 'Navegantes', variants: { '4': 'maravillas4', '6': 'maravillas6' } },
-      { id: 'nuevomundo', expansion: 'navegantes', label: '9. Un Nuevo Mundo', sublabel: 'Navegantes · libre', variants: { '4': 'unNuevoMundo4', '6': 'unNuevoMundo6' } },
+      { id: 'rumbo', expansion: 'navegantes', tbGroup: 'base', label: '1. Rumbo a Nuevas Orillas', sublabel: 'Navegantes', variants: { '3': 'rumboNuevasOrillas3', '4': 'rumboNuevasOrillas4', '6': 'rumboNuevasOrillas6' } },
+      { id: 'islas', expansion: 'navegantes', tbGroup: 'base', label: '2. Las Islas', sublabel: 'Navegantes', variants: { '3': 'tresIslas', '4': 'cuatroIslas', '6': 'seisIslas' } },
+      { id: 'oceania', expansion: 'navegantes', tbGroup: 'base', label: '3. Oceanía', sublabel: 'Navegantes', variants: { '3': 'oceania3', '4': 'oceania4', '6': 'oceania6' } },
+      { id: 'desierto', expansion: 'navegantes', tbGroup: 'base', label: '4. A Través del Desierto', sublabel: 'Navegantes', variants: { '3': 'desierto3', '4': 'desierto4', '6': 'desierto6' } },
+      { id: 'pueblo', expansion: 'navegantes', tbGroup: 'base', label: '5. El Pueblo Perdido', sublabel: 'Navegantes', variants: { '4': 'puebloPerdido4', '6': 'puebloPerdido6' } },
+      { id: 'telas', expansion: 'navegantes', tbGroup: 'base', label: '6. Telas para Catán', sublabel: 'Navegantes', variants: { '4': 'telasCatan4', '6': 'telasCatan6' } },
+      { id: 'piratas', expansion: 'navegantes', tbGroup: 'base', label: '7. Las Islas Piratas', sublabel: 'Navegantes', variants: { '4': 'islasPiratas4', '6': 'islasPiratas6' } },
+      { id: 'maravillas', expansion: 'navegantes', tbGroup: 'base', label: '8. Las Maravillas Catanas', sublabel: 'Navegantes', variants: { '4': 'maravillas4', '6': 'maravillas6' } },
+      { id: 'nuevomundo', expansion: 'navegantes', tbGroup: 'base', label: '9. Un Nuevo Mundo', sublabel: 'Navegantes · libre', variants: { '4': 'unNuevoMundo4', '6': 'unNuevoMundo6' } },
 
-      // Mercaderes & Bárbaros (1 al 5)
-      { id: 'pescadores', expansion: 'barbaros', label: '1. Los Pescadores de Catán', sublabel: 'M&B · Lago y Caladeros', variants: { '4': 'pescadores4', '6': 'pescadores6' } },
-      { id: 'rios', expansion: 'barbaros', label: '2. Los Ríos de Catán', sublabel: 'M&B · Pantanos y Oro', variants: { '4': 'riosCatan4', '6': 'riosCatan6' } },
-      { id: 'caravanas', expansion: 'barbaros', label: '3. La Ruta de las Caravanas', sublabel: 'M&B · Oasis y Camellos', variants: { '4': 'caravanas4', '6': 'caravanas6' } },
-      { id: 'ataquebarbaros', expansion: 'barbaros', label: '4. El Ataque de los Bárbaros', sublabel: 'M&B · Castillo e Invasión', variants: { '4': 'ataqueBarbaros4', '6': 'ataqueBarbaros6' } },
-      { id: 'mercaderes', expansion: 'barbaros', label: '5. Mercaderes y Bárbaros', sublabel: 'M&B · Carromatos y Destinos', variants: { '4': 'mercaderesBarbaros4', '6': 'mercaderesBarbaros6' } },
+      // Mercaderes & Bárbaros (1 al 5) + combinaciones internas (3–4j)
+      { id: 'pescadores', expansion: 'barbaros', tbSubGroup: 'base', label: '1. Los Pescadores de Catán', sublabel: 'M&B · Lago y Caladeros', variants: { '4': 'pescadores4', '6': 'pescadores6' } },
+      { id: 'rios', expansion: 'barbaros', tbSubGroup: 'base', label: '2. Los Ríos de Catán', sublabel: 'M&B · Pantanos y Oro', variants: { '4': 'riosCatan4', '6': 'riosCatan6' } },
+      { id: 'caravanas', expansion: 'barbaros', tbSubGroup: 'base', label: '3. La Ruta de las Caravanas', sublabel: 'M&B · Oasis y Camellos', variants: { '4': 'caravanas4', '6': 'caravanas6' } },
+      { id: 'ataquebarbaros', expansion: 'barbaros', tbSubGroup: 'base', label: '4. El Ataque de los Bárbaros', sublabel: 'M&B · Castillo e Invasión', variants: { '4': 'ataqueBarbaros4', '6': 'ataqueBarbaros6' } },
+      { id: 'mercaderes', expansion: 'barbaros', tbSubGroup: 'base', label: '5. Mercaderes y Bárbaros', sublabel: 'M&B · Carromatos y Destinos', variants: { '4': 'mercaderesBarbaros4', '6': 'mercaderesBarbaros6' } },
+      { id: 'tb_rios_caravanas', expansion: 'barbaros', tbSubGroup: 'combos', label: 'Ríos + Caravanas', sublabel: 'M&B · 12 PV', variants: { '4': 'riosCaravanas4' } },
+      { id: 'tb_rios_barbaros', expansion: 'barbaros', tbSubGroup: 'combos', label: 'Ríos + Ataque Bárbaro', sublabel: 'M&B · 12 PV', variants: { '4': 'riosBarbaros4' } },
+      { id: 'tb_rios_mercaderes', expansion: 'barbaros', tbSubGroup: 'combos', label: 'Ríos + Mercaderes', sublabel: 'M&B · 13 PV', variants: { '4': 'riosMercaderes4' } },
+      { id: 'tb_caravanas_barbaros', expansion: 'barbaros', tbSubGroup: 'combos', label: 'Caravanas + At. Bárbaro', sublabel: 'M&B · 12 PV', variants: { '4': 'caravanasBarbaros4' } },
+      { id: 'tb_caravanas_mercaderes', expansion: 'barbaros', tbSubGroup: 'combos', label: 'Caravanas + Mercaderes', sublabel: 'M&B · 15 PV', variants: { '4': 'caravanasMercaderes4' } },
+      { id: 'tb_barbaros_mercaderes', expansion: 'barbaros', tbSubGroup: 'combos', label: 'At. Bárbaro + Mercaderes', sublabel: 'M&B · 14 PV', variants: { '4': 'barbarosMercaderes4' } },
 
       // Exploradores y Piratas (1 al 5, 6.ª ed. 2025)
       { id: 'ep_landho', expansion: 'exploradores', label: '1. ¡Tierra a la Vista!', sublabel: 'E&P · Introducción (2–4j)', variants: { '4': 'epLandHo4' } },
       { id: 'ep_lairs', expansion: 'exploradores', label: '2. Guaridas Piratas', sublabel: 'E&P · Oro y Guaridas', variants: { '4': 'epPirateLairs4', '6': 'epPirateLairs6' } },
       { id: 'ep_fish', expansion: 'exploradores', label: '3. Peces para Catán', sublabel: 'E&P · Cardúmenes y Consejo', variants: { '4': 'epFish4', '6': 'epFish6' } },
       { id: 'ep_spices', expansion: 'exploradores', label: '4. Especias para Catán', sublabel: 'E&P · Aldeas y Especias', variants: { '4': 'epSpices4', '6': 'epSpices6' } },
-      { id: 'ep_full', expansion: 'exploradores', label: '5. Exploradores y Piratas', sublabel: 'E&P · Campaña completa', variants: { '4': 'epFull4', '6': 'epFull6' } }
+      { id: 'ep_full', expansion: 'exploradores', label: '5. Exploradores y Piratas', sublabel: 'E&P · Campaña completa', variants: { '4': 'epFull4', '6': 'epFull6' } },
+
+      // Navegantes + Mercaderes y Bárbaros (17 combinaciones oficiales 3–4j, integradas bajo Navegantes)
+      { id: 'nav_rios_rumbo', expansion: 'navegantes', tbGroup: 'rios', baseFamily: 'rumbo', label: '1. Rumbo a Nuevas Orillas', sublabel: 'Ríos · 14 PV', variants: { '3': 'riosRumbo3', '4': 'riosRumbo4' } },
+      { id: 'nav_rios_oceania', expansion: 'navegantes', tbGroup: 'rios', baseFamily: 'oceania', label: '3. Oceanía', sublabel: 'Ríos · 12 PV', variants: { '3': 'riosOceania3', '4': 'riosOceania4' } },
+      { id: 'nav_rios_desierto', expansion: 'navegantes', tbGroup: 'rios', baseFamily: 'desierto', label: '4. A Través del Desierto', sublabel: 'Ríos · 2 variantes · 14 PV', variants: { '3': 'riosDesierto3', '4': 'riosDesierto4' } },
+      { id: 'nav_rios_pueblo', expansion: 'navegantes', tbGroup: 'rios', baseFamily: 'pueblo', label: '5. El Pueblo Perdido', sublabel: 'Ríos · 13 PV', variants: { '4': 'riosPueblo4' } },
+      { id: 'nav_rios_nuevomundo', expansion: 'navegantes', tbGroup: 'rios', baseFamily: 'nuevomundo', label: '9. Un Nuevo Mundo', sublabel: 'Ríos · libre · 12 PV', variants: { '4': 'riosNuevoMundo4' } },
+
+      { id: 'nav_caravanas_rumbo', expansion: 'navegantes', tbGroup: 'caravanas', baseFamily: 'rumbo', label: '1. Rumbo a Nuevas Orillas', sublabel: 'Caravanas · 16 PV', variants: { '3': 'caravanasRumbo3', '4': 'caravanasRumbo4' } },
+      { id: 'nav_caravanas_islas', expansion: 'navegantes', tbGroup: 'caravanas', baseFamily: 'islas', label: '2. Las Cuatro Islas', sublabel: 'Caravanas · Oasis central · 15 PV', variants: { '3': 'caravanasIslas3', '4': 'caravanasIslas4' } },
+      { id: 'nav_caravanas_desierto', expansion: 'navegantes', tbGroup: 'caravanas', baseFamily: 'desierto', label: '4. A Través del Desierto', sublabel: 'Caravanas · 16 PV', variants: { '3': 'caravanasDesierto3', '4': 'caravanasDesierto4' } },
+      { id: 'nav_caravanas_pueblo', expansion: 'navegantes', tbGroup: 'caravanas', baseFamily: 'pueblo', label: '5. El Pueblo Perdido', sublabel: 'Caravanas · 15 PV', variants: { '4': 'caravanasPueblo4' } },
+      { id: 'nav_caravanas_nuevomundo', expansion: 'navegantes', tbGroup: 'caravanas', baseFamily: 'nuevomundo', label: '9. Un Nuevo Mundo', sublabel: 'Caravanas · libre · 14 PV', variants: { '4': 'caravanasNuevoMundo4' } },
+
+      { id: 'nav_barbaros_rumbo', expansion: 'navegantes', tbGroup: 'ataquebarbaros', baseFamily: 'rumbo', label: '1. Rumbo a Nuevas Orillas', sublabel: 'At. Bárbaro · 14 PV', variants: { '3': 'barbarosRumbo3', '4': 'barbarosRumbo4' } },
+      { id: 'nav_barbaros_desierto', expansion: 'navegantes', tbGroup: 'ataquebarbaros', baseFamily: 'desierto', label: '4. A Través del Desierto', sublabel: 'At. Bárbaro · 14 PV', variants: { '3': 'barbarosDesierto3', '4': 'barbarosDesierto4' } },
+      { id: 'nav_barbaros_pueblo', expansion: 'navegantes', tbGroup: 'ataquebarbaros', baseFamily: 'pueblo', label: '5. El Pueblo Perdido', sublabel: 'At. Bárbaro · 13 PV', variants: { '4': 'barbarosPueblo4' } },
+      { id: 'nav_barbaros_piratas', expansion: 'navegantes', tbGroup: 'ataquebarbaros', baseFamily: 'piratas', label: '7. Las Islas Piratas', sublabel: 'At. Bárbaro · 12 PV', variants: { '4': 'barbarosPiratas4' } },
+      { id: 'nav_barbaros_maravillas', expansion: 'navegantes', tbGroup: 'ataquebarbaros', baseFamily: 'maravillas', label: '8. Las Maravillas Catanas', sublabel: 'At. Bárbaro · 12 PV', variants: { '4': 'barbarosMaravillas4' } },
+
+      { id: 'nav_mb_rumbo', expansion: 'navegantes', tbGroup: 'mercaderes', baseFamily: 'rumbo', label: '1. Rumbo a Nuevas Orillas', sublabel: 'M&B · 17 PV', variants: { '3': 'mbRumbo3', '4': 'mbRumbo4' } },
+      { id: 'nav_mb_desierto', expansion: 'navegantes', tbGroup: 'mercaderes', baseFamily: 'desierto', label: '4. A Través del Desierto', sublabel: 'M&B · 17 PV', variants: { '3': 'mbDesierto3', '4': 'mbDesierto4' } }
     ];
 
     const RESOURCE_META = {
@@ -263,7 +323,7 @@
       ore: { terrain: 'Montañas', icon: '⛰️' }, desert: { terrain: 'Desierto', icon: '🏜️' },
       gold: { terrain: 'Río Aurífero', icon: '🪙' }, castle: { terrain: 'Castillo', icon: '🏰' },
       lake: { terrain: 'Lago', icon: '🐟' }, lake2: { terrain: 'Lago (4/10)', icon: '🐟' },
-      swamp: { terrain: 'Pantano', icon: '🌾' }, oasis: { terrain: 'Oasis', icon: '🌴' },
+      swamp: { terrain: 'Pantano', icon: '🌿' }, oasis: { terrain: 'Oasis', icon: '🌴' },
       quarry: { terrain: 'Cantera Mármol', icon: '⛏️' }, glassworks: { terrain: 'Fábrica Vidrio', icon: '🧪' },
       fog: { terrain: 'Tierra Ignota (Niebla)', icon: '🌫️' },
       fogParrot: { terrain: 'Región Loro', icon: '🦜' },
@@ -357,6 +417,8 @@
       lang: 'es',
       // Generador de mapas y vista previa SVG
       currentExpansion: 'clasico',
+      currentNavTbGroup: 'base',
+      currentTbSubGroup: 'base',
       currentFamilyIdx: 0,
       currentPlayerCount: '4',
       currentFishermenMode: 'none',
@@ -444,14 +506,16 @@
       'Mercaderes y Bárbaros': 'Traders & Barbarians',
       'Ciudades y Caballeros': 'Cities & Knights',
       'Ciudades y Caballeros + Navegantes': 'Cities & Knights + Seafarers',
+      'Ciudades y Caballeros + Mercaderes y Bárbaros': 'Cities & Knights + Traders & Barbarians',
+      'Navegantes + Mercaderes y Bárbaros': 'Seafarers + Traders & Barbarians',
       'Exploradores y Piratas': 'Explorers & Pirates',
       'Personalizado': 'Custom'
     };
 
     const EXPANSION_TAB_EN = {
       clasico: { label: '🏠 Catan Base', desc: 'Original base game' },
-      navegantes: { label: '⛵ Seafarers', desc: 'Maritime scenarios 1–9' },
-      barbaros: { label: '🏰 Traders & Barbarians', desc: '5 Campaign scenarios' },
+      navegantes: { label: '⛵ Seafarers', desc: 'Scenarios 1–9 (+ T&B combos)' },
+      barbaros: { label: '🏰 Traders & Barbarians', desc: '5 Scenarios (+ combos)' },
       exploradores: { label: '🧭 Explorers & Pirates', desc: '5 Exploration scenarios (2–6p)' }
     };
 
@@ -466,16 +530,39 @@
       piratas: { label: '7. The Pirate Islands', sublabel: 'Seafarers' },
       maravillas: { label: '8. The Wonders of Catan', sublabel: 'Seafarers' },
       nuevomundo: { label: '9. New World', sublabel: 'Seafarers · freeform' },
-      pescadores: { label: '1. The Fishermen of Catan', sublabel: 'T&B · Lake & Fisheries' },
+      pescadores: { label: '1. Fishing on Catan', sublabel: 'T&B · Lake & Fisheries' },
       rios: { label: '2. The Rivers of Catan', sublabel: 'T&B · Swamps & Gold' },
-      caravanas: { label: '3. The Caravans', sublabel: 'T&B · Oasis & Camels' },
+      caravanas: { label: '3. Merchant Trains', sublabel: 'T&B · Oasis & Camels' },
       ataquebarbaros: { label: '4. Barbarian Attack', sublabel: 'T&B · Castle & Invasion' },
       mercaderes: { label: '5. Traders & Barbarians', sublabel: 'T&B · Wagons & Destinations' },
       ep_landho: { label: '1. Land Ho!', sublabel: 'E&P · Intro (2–4p)' },
       ep_lairs: { label: '2. Pirate Lairs', sublabel: 'E&P · Gold & Lairs' },
       ep_fish: { label: '3. Fish for Catan', sublabel: 'E&P · Fish Shoals & Council' },
       ep_spices: { label: '4. Spices for Catan', sublabel: 'E&P · Villages & Spices' },
-      ep_full: { label: '5. Explorers & Pirates', sublabel: 'E&P · Full campaign' }
+      ep_full: { label: '5. Explorers & Pirates', sublabel: 'E&P · Full campaign' },
+      nav_rios_rumbo: { label: '1. Heading for New Shores', sublabel: 'Rivers · 14 VP' },
+      nav_rios_oceania: { label: '3. The Fog Islands', sublabel: 'Rivers · 12 VP' },
+      nav_rios_desierto: { label: '4. Through the Desert', sublabel: 'Rivers · 2 variants · 14 VP' },
+      nav_rios_pueblo: { label: '5. The Forgotten Tribe', sublabel: 'Rivers · 13 VP' },
+      nav_rios_nuevomundo: { label: '9. New World', sublabel: 'Rivers · freeform · 12 VP' },
+      nav_caravanas_rumbo: { label: '1. Heading for New Shores', sublabel: 'Merchant Trains · 16 VP' },
+      nav_caravanas_islas: { label: '2. The Four Islands', sublabel: 'Merchant Trains · Central Oasis · 15 VP' },
+      nav_caravanas_desierto: { label: '4. Through the Desert', sublabel: 'Merchant Trains · 16 VP' },
+      nav_caravanas_pueblo: { label: '5. The Forgotten Tribe', sublabel: 'Merchant Trains · 15 VP' },
+      nav_caravanas_nuevomundo: { label: '9. New World', sublabel: 'Merchant Trains · freeform · 14 VP' },
+      nav_barbaros_rumbo: { label: '1. Heading for New Shores', sublabel: 'Barbarian Attack · 14 VP' },
+      nav_barbaros_desierto: { label: '4. Through the Desert', sublabel: 'Barbarian Attack · 14 VP' },
+      nav_barbaros_pueblo: { label: '5. The Forgotten Tribe', sublabel: 'Barbarian Attack · 13 VP' },
+      nav_barbaros_piratas: { label: '7. The Pirate Islands', sublabel: 'Barbarian Attack · 12 VP' },
+      nav_barbaros_maravillas: { label: '8. The Wonders of Catan', sublabel: 'Barbarian Attack · 12 VP' },
+      nav_mb_rumbo: { label: '1. Heading for New Shores', sublabel: 'T&B · 17 VP' },
+      nav_mb_desierto: { label: '4. Through the Desert', sublabel: 'T&B · 17 VP' },
+      tb_rios_caravanas: { label: 'Rivers + Merchant Trains', sublabel: 'T&B · 12 VP' },
+      tb_rios_barbaros: { label: 'Rivers + Barbarian Attack', sublabel: 'T&B · 12 VP' },
+      tb_rios_mercaderes: { label: 'Rivers + Traders', sublabel: 'T&B · 13 VP' },
+      tb_caravanas_barbaros: { label: 'Trains + Barbarian Attack', sublabel: 'T&B · 12 VP' },
+      tb_caravanas_mercaderes: { label: 'Trains + Traders', sublabel: 'T&B · 15 VP' },
+      tb_barbaros_mercaderes: { label: 'Barbarian Attack + Traders', sublabel: 'T&B · 14 VP' }
     };
 
     const TEMPLATE_LABEL_EN = {
@@ -503,12 +590,12 @@
       maravillas6: '8. The Wonders of Catan (5–6 players)',
       unNuevoMundo4: '9. New World (3–4 players)',
       unNuevoMundo6: '9. New World (5–6 players)',
-      pescadores4: '1. The Fishermen of Catan (3–4 players)',
-      pescadores6: '1. The Fishermen of Catan (5–6 players)',
+      pescadores4: '1. Fishing on Catan (3–4 players)',
+      pescadores6: '1. Fishing on Catan (5–6 players)',
       riosCatan4: '2. The Rivers of Catan (3–4 players)',
       riosCatan6: '2. The Rivers of Catan (5–6 players)',
-      caravanas4: '3. The Caravans (3–4 players)',
-      caravanas6: '3. The Caravans (5–6 players)',
+      caravanas4: '3. Merchant Trains (3–4 players)',
+      caravanas6: '3. Merchant Trains (5–6 players)',
       ataqueBarbaros4: '4. Barbarian Attack (3–4 players)',
       ataqueBarbaros6: '4. Barbarian Attack (5–6 players)',
       mercaderesBarbaros4: '5. Traders & Barbarians (3–4 players)',
@@ -521,7 +608,40 @@
       epSpices4: '4. Spices for Catan (2–4 players)',
       epSpices6: '4. Spices for Catan (5–6 players)',
       epFull4: '5. Explorers & Pirates (2–4 players)',
-      epFull6: '5. Explorers & Pirates (5–6 players)'
+      epFull6: '5. Explorers & Pirates (5–6 players)',
+      riosRumbo3: 'Rivers + 1. Heading for New Shores (3 players)',
+      riosRumbo4: 'Rivers + 1. Heading for New Shores (4 players)',
+      riosOceania3: 'Rivers + 3. The Fog Islands (3 players)',
+      riosOceania4: 'Rivers + 3. The Fog Islands (4 players)',
+      riosDesierto3: 'Rivers + 4. Through the Desert (3 players)',
+      riosDesierto4: 'Rivers + 4. Through the Desert (4 players)',
+      riosPueblo4: 'Rivers + 5. The Forgotten Tribe (3–4 players)',
+      riosNuevoMundo4: 'Rivers + 9. New World (3–4 players)',
+      caravanasRumbo3: 'Merchant Trains + 1. Heading for New Shores (3 players)',
+      caravanasRumbo4: 'Merchant Trains + 1. Heading for New Shores (4 players)',
+      caravanasIslas3: 'Merchant Trains + 2. The Four Islands (3 players)',
+      caravanasIslas4: 'Merchant Trains + 2. The Four Islands (4 players)',
+      caravanasDesierto3: 'Merchant Trains + 4. Through the Desert (3 players)',
+      caravanasDesierto4: 'Merchant Trains + 4. Through the Desert (4 players)',
+      caravanasPueblo4: 'Merchant Trains + 5. The Forgotten Tribe (3–4 players)',
+      caravanasNuevoMundo4: 'Merchant Trains + 9. New World (3–4 players)',
+      barbarosRumbo3: 'Barbarian Attack + 1. Heading for New Shores (3 players)',
+      barbarosRumbo4: 'Barbarian Attack + 1. Heading for New Shores (4 players)',
+      barbarosDesierto3: 'Barbarian Attack + 4. Through the Desert (3 players)',
+      barbarosDesierto4: 'Barbarian Attack + 4. Through the Desert (4 players)',
+      barbarosPueblo4: 'Barbarian Attack + 5. The Forgotten Tribe (3–4 players)',
+      barbarosPiratas4: 'Barbarian Attack + 7. The Pirate Islands (3–4 players)',
+      barbarosMaravillas4: 'Barbarian Attack + 8. The Wonders of Catan (3–4 players)',
+      mbRumbo3: 'Traders & Barbarians + 1. Heading for New Shores (3 players)',
+      mbRumbo4: 'Traders & Barbarians + 1. Heading for New Shores (4 players)',
+      mbDesierto3: 'Traders & Barbarians + 4. Through the Desert (3 players)',
+      mbDesierto4: 'Traders & Barbarians + 4. Through the Desert (4 players)',
+      riosCaravanas4: 'Rivers + Merchant Trains (3–4 players)',
+      riosBarbaros4: 'Rivers + Barbarian Attack (3–4 players)',
+      riosMercaderes4: 'Rivers + Traders & Barbarians (3–4 players)',
+      caravanasBarbaros4: 'Merchant Trains + Barbarian Attack (3–4 players)',
+      caravanasMercaderes4: 'Merchant Trains + Traders & Barbarians (3–4 players)',
+      barbarosMercaderes4: 'Barbarian Attack + Traders & Barbarians (3–4 players)'
     };
 
     const TEMPLATE_NOTE_EN = {
@@ -565,7 +685,40 @@
       epSpices4: '6th ed. 65-hex frame (15 starting island + Council of Catan + 13 Parrot + 13 Goose). Goal: 15 VP. Pirate Lairs + Spices for Catan mission tracks.',
       epSpices6: '6th ed. 5–6p 88-hex frame (22 starting island + Council of Catan + 16 Parrot + 16 Goose). Goal: 15 VP. Pirate Lairs + Spices for Catan mission tracks.',
       epFull4: '6th ed. full campaign 72-hex frame (15 starting island + Council of Catan + 16 Parrot + 16 Goose). Goal: 17 VP. All 3 mission tracks active.',
-      epFull6: '6th ed. 5–6p full campaign 97-hex frame (22 starting island + Council of Catan + 18 Parrot + 18 Goose). Goal: 17 VP. All 3 mission tracks active.'
+      epFull6: '6th ed. 5–6p full campaign 97-hex frame (22 starting island + Council of Catan + 18 Parrot + 18 Goose). Goal: 17 VP. All 3 mission tracks active.',
+      riosRumbo3: '2 river tiles on the main island with coastal swamps. Stacked 2/12 on main island. Gold hexes yield resource cards instead of gold coins. Goal: 14 VP.',
+      riosRumbo4: '2 river tiles on the 19-hex main island (no desert). Stacked 2/12 on main island; robber starts on a swamp. Gold yields resource cards. Goal: 14 VP.',
+      riosOceania3: '3-hex river on NE island, 4-hex river on SW island. 12 face-up hexes with two dual tokens (3/12 & 2/11). Fog zone intact. Goal: 12 VP.',
+      riosOceania4: '4-hex river on NE island, 3-hex river on SW island. 15 face-up hexes with 2/12 dual token; robber on swamp. Fog zone intact. Goal: 12 VP.',
+      riosDesierto3: '2 official variants: Variant #1 (river cuts desert belt · 2 deserts, no dual token) and Variant #2 (3 deserts intact · stacked 2/12). Goal: 14 VP.',
+      riosDesierto4: '2 official variants: Variant #1 (2 deserts, no dual token) and Variant #2 (3 deserts intact · stacked 2/12). Goal: 14 VP.',
+      riosPueblo4: '2 non-adjacent river tiles draining to sea on main island; 2 and 12 stacked (2/11 & 11/12). Robber starts on desert/swamp. Goal: 13 VP.',
+      riosNuevoMundo4: 'Freeform archipelago with 2 non-adjacent river tiles draining to frame/sea. All 23 number tokens kept without stacking. Goal: 12 VP.',
+      caravanasRumbo3: 'Oasis centered on main island; stacked 2/12 on the outer islet. Robber starts off-board. Caravans do not cross sea. Goal (+2 VP): 16 VP.',
+      caravanasRumbo4: 'Oasis replaces the main island desert. Robber starts off-board. Caravans do not cross sea. Goal (+2 VP): 16 VP.',
+      caravanasIslas3: 'Oasis occupies the central sea hex between all 4 islands. Pirate removed; robber starts off-board. Goal (+2 VP): 15 VP.',
+      caravanasIslas4: 'Oasis occupies the central sea hex between all 4 islands. Pirate removed; robber starts off-board. Goal (+2 VP): 15 VP.',
+      caravanasDesierto3: 'Oasis replaces 1 field on main island; 2 stacked onto 12 (2/12 on islet). Robber starts off-board. Goal (+2 VP): 16 VP.',
+      caravanasDesierto4: 'Oasis replaces 1 hill on main island; 11 stacked onto 2 (2/11 on islet). Robber starts off-board. Goal (+2 VP): 16 VP.',
+      caravanasPueblo4: 'Oasis replaces 1 field on main island with stacked 2/12. Robber starts ON the Oasis. Goal (+2 VP): 15 VP.',
+      caravanasNuevoMundo4: 'Freeform archipelago with Oasis in the center instead of 1 sea hex. Robber starts off-board. Goal (+2 VP): 14 VP.',
+      barbarosRumbo3: 'Fixed Castle (SW); 9 coastal main hexes with unique landing numbers (incl. 2/12) + 4 interior (4, 5, 9, 10). No robber or pirate. Goal: 14 VP.',
+      barbarosRumbo4: 'Main island uses Barbarian Attack layout (NE Castle, opposite Desert, unique coastal 2–12). No robber or pirate. Goal: 14 VP.',
+      barbarosDesierto3: 'Fixed Castle on west bay; 9 unique coastal hexes (2–11) + 4 interior + 3 deserts. No robber or pirate. Goal: 14 VP.',
+      barbarosDesierto4: 'Fixed Castle on north coast of main island; 11 coastal + 5 interior + 3 deserts. No robber or pirate. Goal: 14 VP.',
+      barbarosPueblo4: 'No Castle hex: 14 coastal hexes include two 2s and two 12s (starting with 4 barbarians) + 4 interior hexes. No robber or pirate. Goal: 13 VP.',
+      barbarosPiratas4: 'Uses Barbarian Attack dev cards with no barbarians or Castle; all starting pieces are settlements. 16 east hexes w/ 2/12; pirate patrols. Goal: 12 VP + fortress.',
+      barbarosMaravillas4: 'Fixed Castle (north); 20 main hexes w/ 2/12. All 3 deserts start conquered holding 12 barbarians each. No robber or pirate. Goal: 12 VP or Wonder.',
+      mbRumbo3: 'Quarry, Glassworks, Castle & 1 desert on main island (10 numbered) + 8 islets w/ 2/12. Wagons cross sea edges. No robber, pirate or Longest Road. Goal (+3 VP): 17 VP.',
+      mbRumbo4: 'Quarry, Glassworks & Castle on main island (16 numbered, no 2/12) + 9 islets w/ 2/12. No robber, pirate or Longest Road. Goal (+3 VP): 17 VP.',
+      mbDesierto3: 'Quarry, Glassworks & Castle triangle on main island (11 numbered) + 3 deserts + 8 islets. No robber, pirate or Longest Road. Goal (+3 VP): 17 VP.',
+      mbDesierto4: 'Quarry, Glassworks & Castle triangle on main island (14 numbered) + 3 deserts + 10 islets. No robber, pirate or Longest Road. Goal (+3 VP): 17 VP.',
+      riosCaravanas4: '2 fixed river tiles + Oasis at center (hex 9). 2 stacked on a 3 (2/3) and 12 on the other 3 (3/12). Wagons cross bridge sites with or without a bridge. Goal: 12 VP.',
+      riosBarbaros4: 'Fixed Castle (SW) + 2 river tiles with coastal swamps (0 deserts). 9 coastal hexes with stacked 2/12 (both roll a barbarian & produce). Poor Settler has no -VP; no robber/Largest Army. Goal: 12 VP.',
+      riosMercaderes4: '3 commodity hexes + 2 dynamic non-adjacent river tiles (swamps do not need to touch frame). Commodity hexes receive number tokens & produce resources, w/ stacked 2/12. No robber/Longest Road. Goal: 13 VP.',
+      caravanasBarbaros4: 'Barbarian Attack setup with Oasis replacing coastal desert (only 2 starting caravan spots). Barbarians do not block wagons/camels. No robber/Largest Army. Goal: 12 VP.',
+      caravanasMercaderes4: '3 commodity hexes + Oasis at center (hex 9). All 18 non-oasis hexes (including Quarry, Glassworks, Castle) receive full number tokens 2–12. No robber or Longest Road. Goal: 15 VP.',
+      barbarosMercaderes4: 'Defense Castle (SW) + Quarry NE + Castle W (fixed 12, 1 barbarian) + Glassworks SE (fixed 2, 1 barbarian). Barbarian Attack dev deck; 7 steals 1 random card. No robber, Longest Road or Largest Army. Goal: 14 VP.'
     };
 
     const TEMPLATE_FOG_EN = {
@@ -609,7 +762,7 @@
       es: {
         pageTitle: 'Generador de Mapas de Catán (6.ª Ed.) — Vista Previa Interactiva',
         appTitle: 'Generador de Mapas de Catán',
-        appSubtitle: '5 expansiones oficiales 6.ª edición (43 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros, Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.',
+        appSubtitle: '5 expansiones oficiales 6.ª edición (76 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros + combinaciones, Navegantes + M&B y Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.',
         btnInstallPwa: '📲 Instalar App',
         btnInstallPwaTitle: 'Instalar como aplicación offline en este dispositivo',
         tabMapgen: '🗺️ Generador & Mapa Interactivo',
@@ -724,7 +877,7 @@
         toastHighContrastOff: '◐ Modo alto contraste desactivado.',
         toastRotated: '↻ Tablero rotado a {deg}° (números derechos).',
         edCompatSummary: 'ℹ️ Compatibilidad 5.ª vs. 6.ª Edición',
-        edCompatHtml: '<b>¿Tienes la 5.ª edición (2015–2024)?</b> Este generador sigue las 43 plantillas exactas de la <b>6.ª edición (2025)</b>, pero es ~95 % compatible con cajas anteriores:<ul class="compat-list"><li><b>Catán Básico / 5–6j:</b> En 6.ª ed. los puertos vienen impresos en las piezas del marco: usa <i>Marco oficial</i> o <i>Barajar piezas</i>. Si tu caja antigua trae fichas de puerto sueltas, puedes mezclarlas a mano sobre las posiciones indicadas.</li><li><b>Navegantes:</b> En 6.ª ed. el barco pirata inicia sobre el marco en varios escenarios; en 5.ª ed. colócalo en una casilla de mar y usa <i>Mezclar tipos de puertos</i> / <i>Puertos aleatorios</i> si tus fichas son sueltas.</li><li><b>Mercaderes y Bárbaros:</b> Los componentes son equivalentes (carromatos grises en 6.ª ed. = camellos/caravanas de 5.ª ed.).</li><li><b>Ciudades y Caballeros / E&amp;P:</b> La geometría del mapa y las metas de PV funcionan igual en mesa.</li></ul>',
+        edCompatHtml: '<b>¿Tienes la 5.ª edición (2015–2024)?</b> Este generador sigue las 76 plantillas exactas de la <b>6.ª edición (2025)</b>, pero es ~95 % compatible con cajas anteriores:<ul class="compat-list"><li><b>Catán Básico / 5–6j:</b> En 6.ª ed. los puertos vienen impresos en las piezas del marco: usa <i>Marco oficial</i> o <i>Barajar piezas</i>. Si tu caja antigua trae fichas de puerto sueltas, puedes mezclarlas a mano sobre las posiciones indicadas.</li><li><b>Navegantes:</b> En 6.ª ed. el barco pirata inicia sobre el marco en varios escenarios; en 5.ª ed. colócalo en una casilla de mar y usa <i>Mezclar tipos de puertos</i> / <i>Puertos aleatorios</i> si tus fichas son sueltas.</li><li><b>Mercaderes y Bárbaros:</b> Los componentes son equivalentes (carromatos grises en 6.ª ed. = camellos/caravanas de 5.ª ed.).</li><li><b>Ciudades y Caballeros / E&amp;P:</b> La geometría del mapa y las metas de PV funcionan igual en mesa.</li></ul>',
         btnCancelSwap: 'Cancelar (Esc)',
         editModalDefaultTitle: 'Editar Hexágono',
         editModalTerrain: 'CAMBIAR TERRENO',
@@ -744,7 +897,7 @@
         swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Intercambio cancelado.',
         swapDone: '🔀 Hexágonos intercambiados.',
-        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V6.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>43 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + variantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
+        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V6.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
         subPlayers: 'Jugadores',
         subGroups: 'Grupos',
         subNewGame: 'Registrar Partida',
@@ -795,6 +948,8 @@
         legendRiver: 'Río (Oro)',
         statsGoalBadge: '🎯 Meta: {vp} PV',
         statsCkBadge: '⚔️ C&K ({pieces} en pista bárbara)',
+        statsCkNoTrackBadge: '⚔️ C&K (sin pista bárbara)',
+        statsCkTrackOnlyBadge: '⚔️ C&K (pista bárbara, sin ladrón)',
         statsRobberPirate: 'Ladrón y Pirata',
         statsRobberOnly: 'Ladrón',
         statsCkRec: '✅ Recomendado para C&K',
@@ -964,11 +1119,27 @@
         ckHintRec: '✅ Recomendado con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV',
         ckHintNotRec: '⚠ No recomendado por 6.ª ed. (p. 12): niebla o muchas islas potencian a los bárbaros',
         ckHintDefault: '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes',
+        ckHintBarbarianAttack: 'Sin pista ni barco bárbaro de C&K · Caballeros C&K en castillo · 3 prisioneros = 1 PV · Meta: 13 PV',
+        ckHintTradersBarbarians: '3–4j: retira 1 bosque en vez de 1 campo · Con pista bárbara · Sin cartas de desarrollo · Meta: 15 PV',
+        ckHintCaravans: 'Votación con ladrillo/madera · Ladrón entra tras 1.er ataque bárbaro · Meta: 15 PV',
+        ckHintTbDefault: 'Reglas oficiales M&B + C&K (6.ª ed.) · Ladrón en pista bárbara · Meta: 13 PV',
         qualityGood: 'Excelente',
         qualityMid: 'Buena',
         qualityLow: 'Irregular',
         qualityUneval: 'No evaluado',
-        numbersDualLabel: '{n} fichas numéricas (2/12 apiladas)',
+        numbersDualLabel: '{n} fichas numéricas (con fichas dobles)',
+        navTbGroupBase: '⛵ Solo Navegantes',
+        navTbGroupRios: '🏞️ + Ríos',
+        navTbGroupCaravanas: '🐪 + Caravanas',
+        navTbGroupBarbaros: '⚔️ + At. Bárbaro',
+        navTbGroupMercaderes: '🛒 + Mercaderes',
+        tbSubGroupBase: '📜 Escenarios base (1–5)',
+        tbSubGroupCombos: '🔀 Combinaciones internas (3–4j)',
+        tbSubGroupToNav: '⛵ + Navegantes ↗',
+        fishNoLakeHint: 'Regla oficial 3–4j: este escenario solo usa losetas de caladero costero (sin Lago).',
+        noteFishCaravanas: '🐟 <b>Pescadores + Caravanas:</b> El Lago reemplaza 1 bosque adyacente al Oasis y la ficha 12 se apila sobre el 2 (2/12). Meta: 12 PV (13 con Bota Vieja).',
+        noteFishAtaqueBarbaros: '🐟 <b>Pescadores + Ataque Bárbaro:</b> Sin Lago. Paga 2 peces para mover 1 caballero hasta 5 aristas (no hay ladrón). Prohibido construir en casillas conquistadas con peces. Meta: 12 PV (13 con Bota Vieja).',
+        noteFishMercaderes: '🐟 <b>Pescadores + Mercaderes y Bárbaros:</b> Sin Lago. Paga 2 peces para dar +2 PM a tu carromato (como 1 trigo). Meta reducida: 12 PV (13 con Bota Vieja).',
         summaryFishermen: 'Pescadores',
         recentLoadTitle: 'Cargar {seed}',
         legendGold: 'Río Aurífero (río azul en fondo dorado)',
@@ -984,6 +1155,13 @@
         noteEventCardsCk: '🃏 <b>Cartas de Evento + C&K:</b> Baraja 36 cartas, pon 5 bajo Año Nuevo; tira además el dado de eventos y el dado rojo.',
         noteEventCards: '🃏 <b>Cartas de Evento:</b> Baraja 36 cartas, coloca 5 bajo Año Nuevo y usa el mazo en lugar de los dados.',
         noteCatanForTwo: '👥 <b>Catán para Dos:</b> 5 fichas de comercio por jugador (10 en reserva), 2 poblados neutrales iniciales y 2 tiradas de producción distintas por turno.',
+        noteCatanForTwoCk: '👥 <b>Catán para Dos + C&K:</b> 2 fases completas de tirada+producción (resultados distintos), caballeros neutrales (máx. fuertes, nunca activos), retira caballero propio por 1/2/3 fichas de comercio e intercambio forzado separado (recursos 1× / mercancías 2×).',
+        noteCkPescadores: '🐟 <b>Pescadores + C&K:</b> Peces ≠ recursos/mercancías (Ciencia nv. 3 activa si solo cobras peces). 3 peces roba recurso/mercancía · 4 toma recurso (no mercancía) · 7 toma carta de progreso. Meta: 13 PV (14 con Bota Vieja).',
+        noteCkRios: '🌊 <b>Ríos + C&K:</b> +1 oro por poblado/ciudad inicial junto a río (solo setup). Oro compra solo recursos (máx. 2/turno); Ciencia nv. 3 activa si solo cobras oro. Caballeros cruzan/desplazan por puentes; 5 oro evita saqueo; Diplomacia no quita puentes.',
+        noteCkCaravanas: '🐪 <b>Caravanas + C&K:</b> El ladrón entra tras el 1.er ataque bárbaro. En la votación se puja con <b>ladrillo y/o madera</b> en vez de lana/trigo. Meta: 15 PV.',
+        noteCkAtaqueBarbaros: '⚔️ <b>Ataque de los Bárbaros + C&K:</b> Sin marco de pista ni barco bárbaro de C&K, ni caballeros/dev de M&B. Dado barco y mejoras de ciudad desembarcan bárbaros en costa. Metrópolis inconquistable (4 PV). Caballeros C&K actúan al final del turno; <b>3 prisioneros = 1 PV</b>. Meta: 13 PV.',
+        noteCkMercaderes4: '🚛 <b>Mercaderes y Bárbaros + C&K (3–4j):</b> Se retira <b>1 bosque en lugar de 1 campo</b> (4 campos, 3 bosques) y se usa la pista bárbara de C&K (coexisten barco bárbaro y 3 bárbaros de camino). Sin cartas de desarrollo; caballeros activos mueven bárbaros de camino. Meta: 15 PV.',
+        noteCkMercaderes6: '🚛 <b>Mercaderes y Bárbaros + C&K (5–6j):</b> Se usa la pista bárbara de C&K (coexisten barco bárbaro y 3 bárbaros de camino). Sin cartas de desarrollo; monedas solo compran recursos; caballeros activos mueven bárbaros de camino. Meta: 15 PV.',
         officialVpBadge: 'Oficial ({vp} PV)',
         officialVpBadgeExtras: 'Oficial ({vp} PV · {extras})',
         toastSeedLoaded: '🗺️ Escenario, opciones y semilla cargados.',
@@ -1049,7 +1227,7 @@
       en: {
         pageTitle: 'Catan Board Generator (6th Ed.) — Interactive Preview',
         appTitle: 'Catan Board Generator',
-        appSubtitle: '5 official 6th edition expansions (43 exact templates: Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians, Explorers & Pirates + Helpers), shareable seeds & match tracker.',
+        appSubtitle: '5 official 6th edition expansions (76 exact templates: Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians + internal combos, Seafarers + T&B, Explorers & Pirates + Helpers), shareable seeds & match tracker.',
         btnInstallPwa: '📲 Install App',
         btnInstallPwaTitle: 'Install as an offline app on this device',
         tabMapgen: '🗺️ Generator & Interactive Board',
@@ -1164,7 +1342,7 @@
         toastHighContrastOff: '◐ High-contrast mode disabled.',
         toastRotated: '↻ Board rotated to {deg}° (numbers upright).',
         edCompatSummary: 'ℹ️ 5th vs. 6th Edition Compatibility',
-        edCompatHtml: '<b>Own the 5th edition (2015–2024)?</b> This generator models all 43 exact <b>6th edition (2025)</b> templates, and remains ~95% compatible with older sets:<ul class="compat-list"><li><b>Base / 5–6p:</b> In 6th ed. harbors are printed on the border frame pieces: use <i>Official frame</i> or <i>Shuffle pieces</i>. If your older set uses loose harbor tokens, shuffle them on the marked coastal spots.</li><li><b>Seafarers:</b> In 6th ed. the Pirate starts on the outer frame in several scenarios; on 5th ed. place it on an open sea hex and use <i>Shuffle harbor types</i> / <i>Random harbors</i> for loose tokens.</li><li><b>Traders &amp; Barbarians:</b> Components are functionally identical (6th ed. grey wagons = 5th ed. camels/caravans).</li><li><b>Cities &amp; Knights / E&amp;P:</b> Board geometry and VP goals play identically on the table.</li></ul>',
+        edCompatHtml: '<b>Own the 5th edition (2015–2024)?</b> This generator models all 76 exact <b>6th edition (2025)</b> templates, and remains ~95% compatible with older sets:<ul class="compat-list"><li><b>Base / 5–6p:</b> In 6th ed. harbors are printed on the border frame pieces: use <i>Official frame</i> or <i>Shuffle pieces</i>. If your older set uses loose harbor tokens, shuffle them on the marked coastal spots.</li><li><b>Seafarers:</b> In 6th ed. the Pirate starts on the outer frame in several scenarios; on 5th ed. place it on an open sea hex and use <i>Shuffle harbor types</i> / <i>Random harbors</i> for loose tokens.</li><li><b>Traders &amp; Barbarians:</b> Components are functionally identical (6th ed. grey wagons = 5th ed. camels/caravans).</li><li><b>Cities &amp; Knights / E&amp;P:</b> Board geometry and VP goals play identically on the table.</li></ul>',
         btnCancelSwap: 'Cancel (Esc)',
         editModalDefaultTitle: 'Edit Hex',
         editModalTerrain: 'CHANGE TERRAIN',
@@ -1184,7 +1362,7 @@
         swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
-        footerHtml: 'Interactive Catan Board Generator (V6.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>43 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + variants), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
+        footerHtml: 'Interactive Catan Board Generator (V6.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
         subPlayers: 'Players',
         subGroups: 'Groups',
         subNewGame: 'Log Match',
@@ -1235,6 +1413,8 @@
         legendRiver: 'River (Gold)',
         statsGoalBadge: '🎯 Goal: {vp} VP',
         statsCkBadge: '⚔️ C&K ({pieces} on barbarian track)',
+        statsCkNoTrackBadge: '⚔️ C&K (no barbarian track)',
+        statsCkTrackOnlyBadge: '⚔️ C&K (barbarian track, no robber)',
         statsRobberPirate: 'Robber & Pirate',
         statsRobberOnly: 'Robber',
         statsCkRec: '✅ Recommended for C&K',
@@ -1404,11 +1584,27 @@
         ckHintRec: '✅ Recommended with C&K (6th ed. p. 12) · Robber/Pirate on barbarian track · +2 VP',
         ckHintNotRec: '⚠ Not recommended by 6th ed. (p. 12): fog or many small islands empower barbarians',
         ckHintDefault: '6th ed.: Robber/Pirate start off-board (barbarian track) · +2 VP in Seafarers',
+        ckHintBarbarianAttack: 'No C&K barbarian track/ship · C&K knights at castle · 3 prisoners = 1 VP · Goal: 13 VP',
+        ckHintTradersBarbarians: '3–4p: remove 1 forest instead of 1 field · Uses barbarian track · No dev cards · Goal: 15 VP',
+        ckHintCaravans: 'Vote with brick/wood · Robber enters after 1st barbarian attack · Goal: 15 VP',
+        ckHintTbDefault: 'Official T&B + C&K (6th ed.) · Robber on barbarian track · Goal: 13 VP',
         qualityGood: 'Excellent',
         qualityMid: 'Good',
         qualityLow: 'Uneven',
         qualityUneval: 'Not evaluated',
-        numbersDualLabel: '{n} number tokens (stacked 2/12)',
+        numbersDualLabel: '{n} number tokens (with dual tokens)',
+        navTbGroupBase: '⛵ Seafarers only',
+        navTbGroupRios: '🏞️ + Rivers',
+        navTbGroupCaravanas: '🐪 + Caravans',
+        navTbGroupBarbaros: '⚔️ + Barbarian Att.',
+        navTbGroupMercaderes: '🛒 + T&B',
+        tbSubGroupBase: '📜 Base scenarios (1–5)',
+        tbSubGroupCombos: '🔀 Combined T&B scenarios (3–4p)',
+        tbSubGroupToNav: '⛵ + Seafarers ↗',
+        fishNoLakeHint: 'Official 3–4p rule: this scenario uses coastal fishery tiles only (no Lake).',
+        noteFishCaravanas: '🐟 <b>Fishing + Merchant Trains:</b> The Lake replaces 1 forest hex next to the Oasis, and 12 stacks on 2 (2/12). Goal: 12 VP (13 with Old Boot).',
+        noteFishAtaqueBarbaros: '🐟 <b>Fishing + Barbarian Attack:</b> No Lake. Spend 2 fish to move a knight up to 5 edges (no robber). Cannot spend fish on conquered hex edges. Goal: 12 VP (13 with Old Boot).',
+        noteFishMercaderes: '🐟 <b>Fishing + Traders & Barbarians:</b> No Lake. Spend 2 fish to gain +2 wagon MPs (as if 1 grain). Reduced goal: 12 VP (13 with Old Boot).',
         summaryFishermen: 'Fishermen',
         recentLoadTitle: 'Load {seed}',
         legendGold: 'Gold River (blue river on gold hex)',
@@ -1424,6 +1620,13 @@
         noteEventCardsCk: '🃏 <b>Event Cards + C&K:</b> Shuffle 36 cards, put 5 under New Year; also roll the event die and red die.',
         noteEventCards: '🃏 <b>Event Cards:</b> Shuffle 36 cards, place 5 under New Year, and use the deck instead of dice.',
         noteCatanForTwo: '👥 <b>Catan for Two:</b> 5 trade tokens per player (10 supply), 2 neutral starting settlements, and 2 distinct production rolls per turn.',
+        noteCatanForTwoCk: '👥 <b>Catan for Two + C&K:</b> 2 full Roll+Production phases (distinct totals), neutral knights (max strong, never active), remove your knight for 1/2/3 trade tokens, and split Forced Trade (resources 1× / commodities 2×).',
+        noteCkPescadores: '🐟 <b>Fishing + C&K:</b> Fish ≠ resources/commodities (Science lvl 3 triggers if only fish gained). 3 fish steal resource/commodity · 4 take resource (no commodity) · 7 take progress card. Goal: 13 VP (14 with Old Boot).',
+        noteCkRios: '🌊 <b>Rivers + C&K:</b> +1 gold per starting settlement/city on a river tile (setup only). Gold buys resources only (max 2/turn); Science lvl 3 triggers if only gold gained. Knights cross/displace across bridges; pay 5 gold to prevent pillage; Diplomacy cannot remove bridges.',
+        noteCkCaravanas: '🐪 <b>Merchant Trains + C&K:</b> Robber enters after the 1st barbarian attack. Bid <b>brick and/or wood</b> instead of wool/grain during voting. Goal: 15 VP.',
+        noteCkAtaqueBarbaros: '⚔️ <b>Barbarian Attack + C&K:</b> Do not use C&K barbarian track/ship or T&B knights/dev cards. Ship die & city improvements land barbarians on coast. Metropolis cannot be conquered (4 VP). C&K knights act at End of Turn; <b>3 prisoners = 1 VP</b>. Goal: 13 VP.',
+        noteCkMercaderes4: '🚛 <b>Traders & Barbarians + C&K (3–4p):</b> Remove <b>1 forest instead of 1 field</b> (4 fields, 3 forests) and use the C&K barbarian track (both barbarian ship and 3 path barbarians apply). No dev cards; active knights drive away path barbarians. Goal: 15 VP.',
+        noteCkMercaderes6: '🚛 <b>Traders & Barbarians + C&K (5–6p):</b> Uses the C&K barbarian track (both barbarian ship and 3 path barbarians apply). No dev cards; coins buy resources only; active knights drive away path barbarians. Goal: 15 VP.',
         officialVpBadge: 'Official ({vp} VP)',
         officialVpBadgeExtras: 'Official ({vp} VP · {extras})',
         toastSeedLoaded: '🗺️ Scenario, options, and seed loaded.',
@@ -1778,6 +1981,7 @@
       const rows = t.gridMap.map(line => line.trim().split(/\s+/));
       const maxLen = Math.max(...rows.map(r => r.length));
       const hexes = [];
+      const rcToId = new Map();
       const regionHexIds = {};
       const fixedHexes = {};
       const fixedNumbers = {};
@@ -1793,6 +1997,12 @@
         'G': 'fogGoose',
         'C': 'council',
         'D': 'desert',
+        'S': 'swamp',
+        'O': 'oasis',
+        'K': 'castle',
+        'Q': 'quarry',
+        'V': 'glassworks',
+        'W': 'lake',
         'g': 'gold',
         'w': 'wood',
         'b': 'brick',
@@ -1804,7 +2014,9 @@
         'M': 'main',
         'E': 'main',
         'I': 'islote',
-        'L': 'land'
+        'L': 'land',
+        'A': 'coastal',
+        'N': 'inner'
       };
 
       rows.forEach((tokens, r) => {
@@ -1815,6 +2027,7 @@
           const q = (maxLen - len) / 2 + c - r / 2;
           const x = rowXStart + c * HEX_WIDTH;
           hexes.push({ id, x, y, q, r, _rc: [r, c] });
+          rcToId.set(`${r},${c}`, id);
           const baseCode = tok[0];
           const suffix = tok.slice(1);
           if (suffix.includes('P')) pirateHexCoord = { q, r };
@@ -1836,7 +2049,21 @@
         });
       });
 
-      return { hexes, regionHexIds, fixedHexes, fixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord };
+      if (t.fixedHexCoords) {
+        Object.entries(t.fixedHexCoords).forEach(([coordStr, res]) => {
+          const hid = rcToId.get(coordStr);
+          if (hid !== undefined) fixedHexes[hid] = res;
+        });
+      }
+
+      let riverPaths = null;
+      if (Array.isArray(t.riverCoords)) {
+        riverPaths = t.riverCoords
+          .map(path => path.map(([r, c]) => rcToId.get(`${r},${c}`)).filter(hid => hid !== undefined))
+          .filter(p => p.length > 0);
+      }
+
+      return { hexes, regionHexIds, fixedHexes, fixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord, riverPaths };
     }
 
     function buildTemplateHexes(template, rng = Math.random, templates = null) {
@@ -1870,7 +2097,8 @@
       const hexes = buildHexes(template.rows);
       const regionHexIds = template.regionIds ? JSON.parse(JSON.stringify(template.regionIds)) : {};
       const fixedHexes = template.fixedHexes ? { ...template.fixedHexes } : {};
-      return { hexes, regionHexIds, fixedHexes };
+      const fixedNumbers = template.fixedNumbers ? { ...template.fixedNumbers } : undefined;
+      return { hexes, regionHexIds, fixedHexes, fixedNumbers };
     }
 
     function detectDuplicateCells(hexes) {
@@ -3259,7 +3487,7 @@
     const TB_TEMPLATES = {
       // ---------- ESCENARIOS DE MERCADERES Y BÁRBAROS (1 AL 5) ----------
       pescadores4: {
-        id: 'pescadores4', family: 'pescadores', playerCount: '4', targetVp: 10, autoFishermen: 'full',
+        id: 'pescadores4', family: 'pescadores', playerCount: '4', targetVp: 10, ckTargetVp: 13, autoFishermen: 'full',
         label: '1. Los Pescadores de Catán (3–4 jugadores)',
         rulesNote: 'El desierto/lago se coloca aleatoriamente (montaje variable del reglamento sección 4). 6 caladeros de pesca en costas (4, 5, 6, 8, 9, 10). El ladrón empieza fuera del tablero. Fin: 10 PV (11 con Bota Vieja).',
         rows: [3, 4, 5, 4, 3],
@@ -3271,7 +3499,7 @@
       },
 
       pescadores6: {
-        id: 'pescadores6', family: 'pescadores', playerCount: '6', targetVp: 10, autoFishermen: 'full',
+        id: 'pescadores6', family: 'pescadores', playerCount: '6', targetVp: 10, ckTargetVp: 13, autoFishermen: 'full',
         label: '1. Los Pescadores de Catán (5–6 jugadores)',
         rulesNote: 'Dos lagos interiores (el 1° produce con 2, 3, 11, 12; el 2° con 4 y 10). 8 caladeros costeros (4, 5, 6, 8, 9, 10, 5, 9). El ladrón empieza fuera del tablero. Fin: 10 PV (11 con Bota Vieja).',
         rows: [3, 4, 5, 6, 5, 4, 3],
@@ -3283,7 +3511,7 @@
       },
 
       riosCatan4: {
-        id: 'riosCatan4', family: 'rios', playerCount: '4', targetVp: 10, dualTwoTwelve: true,
+        id: 'riosCatan4', family: 'rios', playerCount: '4', targetVp: 10, ckTargetVp: 13, dualTwoTwelve: true,
         label: '2. Los Ríos de Catán (3–4 jugadores)',
         rulesNote: '2 losetas fijas de río (4 hex: Montaña→Colina→Pasto→Pantano y 3 hex: Montaña→Colina→Pantano) con pasos de puente. 18 fichas en 17 hexágonos: el 2 y el 12 se apilan en el mismo hexágono (2/12). El ladrón inicia en un pantano. Colono más rico (+1 PV) y pobre (-2 PV). Fin: 10 PV.',
         rows: [3, 4, 5, 4, 3],
@@ -3296,7 +3524,7 @@
       },
 
       riosCatan6: {
-        id: 'riosCatan6', family: 'rios', playerCount: '6', targetVp: 10,
+        id: 'riosCatan6', family: 'rios', playerCount: '6', targetVp: 10, ckTargetVp: 13,
         label: '2. Los Ríos de Catán (5–6 jugadores)',
         rulesNote: '3 losetas de río (4-hex, 3-hex y 3-hex sin pantano) con 2 pantanos y 0 desiertos (28 hexágonos numerables con las 28 fichas completas de 5–6j, sin apilar 2/12). El ladrón inicia en un pantano. Fin: 10 PV.',
         rows: [3, 4, 5, 6, 5, 4, 3],
@@ -3309,7 +3537,7 @@
       },
 
       caravanas4: {
-        id: 'caravanas4', family: 'caravanas', playerCount: '4', targetVp: 12, robberOffBoard: true,
+        id: 'caravanas4', family: 'caravanas', playerCount: '4', targetVp: 12, ckTargetVp: 15, robberOffBoard: true,
         label: '3. La Ruta de las Caravanas (3–4 jugadores)',
         rulesNote: 'Oasis / Abrevadero en el centro exacto (hex 9). El ladrón inicia fuera del tablero (entra con un 7 o Caballero). Al construir poblados/ciudades se vota con lana y trigo para colocar camellos/vagones. Edificios entre dos vagones valen +1 PV; carreteras con vagón valen doble para Gran Ruta. Fin: 12 PV.',
         rows: [3, 4, 5, 4, 3],
@@ -3321,7 +3549,7 @@
       },
 
       caravanas6: {
-        id: 'caravanas6', family: 'caravanas', playerCount: '6', targetVp: 12, robberOffBoard: true,
+        id: 'caravanas6', family: 'caravanas', playerCount: '6', targetVp: 12, ckTargetVp: 15, robberOffBoard: true,
         label: '3. La Ruta de las Caravanas (5–6 jugadores)',
         rulesNote: 'Dos Oasis / Abrevaderos interiores simétricos (hex 8 y 21) con hasta 6 rutas de caravanas. El ladrón inicia fuera del tablero. Edificios entre vagones valen +1 PV. Fin: 12 PV.',
         rows: [3, 4, 5, 6, 5, 4, 3],
@@ -3333,7 +3561,7 @@
       },
 
       ataqueBarbaros4: {
-        id: 'ataqueBarbaros4', family: 'ataquebarbaros', playerCount: '4', noRobber: true, targetVp: 12,
+        id: 'ataqueBarbaros4', family: 'ataquebarbaros', playerCount: '4', noRobber: true, targetVp: 12, ckTargetVp: 13, ckNoBarbarianTrack: true,
         label: '4. El Ataque de los Bárbaros (3–4 jugadores)',
         rulesNote: 'Castillo (esq. SO) y Desierto (esq. NE) fijos. 2 zonas de terreno (costa e interior) y 17 fichas (se retira un 11): la costa tiene los 10 números únicos 2–12 para el desembarco bárbaro (inician con 1 bárbaro en 2 y 12). Se empieza con 1 poblado y 1 ciudad. Sin ladrón ni Gran Ejército. Cada 2 prisioneros = 1 PV. Fin: 12 PV.',
         rows: [3, 4, 5, 4, 3],
@@ -3351,7 +3579,7 @@
       },
 
       ataqueBarbaros6: {
-        id: 'ataqueBarbaros6', family: 'ataquebarbaros', playerCount: '6', noRobber: true, targetVp: 12,
+        id: 'ataqueBarbaros6', family: 'ataquebarbaros', playerCount: '6', noRobber: true, targetVp: 12, ckTargetVp: 13, ckNoBarbarianTrack: true,
         label: '4. El Ataque de los Bárbaros (5–6 jugadores)',
         rulesNote: '2 Castillos (extremos O y E) y 2 Desiertos costeros fijos. 2 zonas de terreno y 26 fichas (se retiran un 2 y un 12): la costa tiene los 10 números 2–12 más un 5 y un 9 extra (al salir 5 o 9 desembarcan en ambos). Se empieza con 1 poblado y 1 ciudad. Sin ladrón ni Gran Ejército. Fin: 12 PV.',
         rows: [3, 4, 5, 6, 5, 4, 3],
@@ -3369,19 +3597,20 @@
       },
 
       mercaderesBarbaros4: {
-        id: 'mercaderesBarbaros4', family: 'mercaderes', playerCount: '4', noRobber: true, targetVp: 13,
+        id: 'mercaderesBarbaros4', family: 'mercaderes', playerCount: '4', noRobber: true, targetVp: 13, ckTargetVp: 15, noLongestRoad: true,
         label: '5. Mercaderes y Bárbaros (3–4 jugadores)',
         rulesNote: '3 Hexágonos de destino en triángulo equilátero (Cantera NE, Castillo O, Fábrica SE). Se retiran 1 pasto, 1 campo, 1 desierto y las fichas 2 y 12 (si sale 2 o 12 se vuelve a tirar). Se empieza con 1 poblado y 1 ciudad. Cada entrega = oro + 1 PV; carromato nivel 5 = +1 PV. Sin ladrón ni Gran Ruta. Fin: 13 PV.',
         rows: [3, 4, 5, 4, 3],
         fixedHexes: { 2: 'quarry', 7: 'castle', 18: 'glassworks' },
         resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3 },
+        ckResourceCounts: { wood: 3, brick: 3, sheep: 3, wheat: 4, ore: 3 },
         numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 },
         framePortLayout: FRAME_LAYOUT_BASE4,
         ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       },
 
       mercaderesBarbaros6: {
-        id: 'mercaderesBarbaros6', family: 'mercaderes', playerCount: '6', noRobber: true, targetVp: 13,
+        id: 'mercaderesBarbaros6', family: 'mercaderes', playerCount: '6', noRobber: true, targetVp: 13, ckTargetVp: 15, noLongestRoad: true,
         label: '5. Mercaderes y Bárbaros (5–6 jugadores)',
         rulesNote: 'Tablero ampliado de 37 hexágonos (+2 piezas de marco): 1 Castillo central, 3 Canteras, 3 Fábricas de Vidrio, 2 Desiertos y los 28 terrenos + 28 fichas completas (en 5–6j SÍ se usan el 2 y el 12). Se empieza con 1 poblado y 1 ciudad. Sin ladrón ni Gran Ruta. Fin: 13 PV.',
         rows: [4, 5, 6, 7, 6, 5, 4],
@@ -3390,6 +3619,103 @@
         numberCounts: { 2: 2, 3: 3, 4: 3, 5: 3, 6: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 2 },
         framePortLayout: FRAME_LAYOUT_TB6_37,
         ports: { generic: 5, wood: 1, brick: 1, sheep: 2, wheat: 1, ore: 1 }
+      },
+
+      // ---------- COMBINACIONES INTERNAS M&B (3–4 JUGADORES, 6.ª ED.) ----------
+      riosCaravanas4: {
+        id: 'riosCaravanas4', family: 'tb_rios_caravanas', tbCombo: true, playerCount: '4', targetVp: 12,
+        label: 'Ríos + Caravanas (3–4 jugadores)',
+        rulesNote: '2 losetas fijas de río (4-hex y 3-hex) y Oasis en el centro (hex 9). Se apilan el 2 sobre un 3 (2/3) y el 12 sobre el otro 3 (3/12). Los carromatos cruzan los emplazamientos de puente haya o no puente construido. Meta: 12 PV.',
+        rows: [3, 4, 5, 4, 3],
+        rivers: [[3, 8, 13, 17], [5, 10, 15]],
+        fixedHexes: { 3: 'ore', 8: 'brick', 13: 'sheep', 17: 'swamp', 5: 'ore', 10: 'brick', 15: 'swamp', 9: 'oasis' },
+        resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3 },
+        numberCounts: { '2/3': 1, '3/12': 1, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosBarbaros4: {
+        id: 'riosBarbaros4', family: 'tb_rios_barbaros', tbCombo: true, playerCount: '4', noRobber: true, noLargestArmy: true, targetVp: 12,
+        label: 'Ríos + Ataque Bárbaro (3–4 jugadores)',
+        rulesNote: 'Castillo fijo (esq. SO) y 2 losetas de río con pantanos costeros (sin desierto). 9 hexágonos costeros con ficha doble 2/12 (al salir 2 o 12 desembarca un bárbaro allí y produce). Pobre Colono no resta PV. Sin ladrón ni Gran Ejército. Meta: 12 PV.',
+        rows: [3, 4, 5, 4, 3],
+        rivers: [[13, 9, 5, 2], [11, 15, 18]],
+        fixedHexes: { 2: 'swamp', 5: 'sheep', 9: 'brick', 13: 'ore', 11: 'ore', 15: 'brick', 18: 'swamp', 16: 'castle' },
+        regionIds: {
+          coastal: [0, 1, 3, 6, 7, 11, 12, 15, 17],
+          inner: [4, 5, 8, 9, 10, 13, 14]
+        },
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { brick: 2, wood: 2, sheep: 2, wheat: 2, ore: 1 }, numberCounts: { '2/12': 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { brick: 1, wood: 1, sheep: 1, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } }
+        ],
+        framePortLayout: FRAME_LAYOUT_BASE4,
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosMercaderes4: {
+        id: 'riosMercaderes4', family: 'tb_rios_mercaderes', tbCombo: true, playerCount: '4', noRobber: true, noLongestRoad: true, targetVp: 13,
+        allowNumbersOnTypes: ['quarry', 'castle', 'glassworks'],
+        dynamicRivers: { lengths: [4, 3], region: '__all', allowInteriorSwamp: true },
+        label: 'Ríos + Mercaderes y Bárbaros (3–4 jugadores)',
+        rulesNote: '3 hexágonos de destino fijos + 2 losetas de río sin tocarse (los pantanos no requieren tocar el marco). Los destinos SÍ llevan ficha numérica (Cantera=ladrillo, Fábrica=madera, Castillo=lana) y hay ficha doble 2/12. Pobre Colono no resta PV; cruzar río sin puente cuesta 3 PM (+2 oro por puente). Meta: 13 PV.',
+        rows: [3, 4, 5, 4, 3],
+        fixedHexes: { 2: 'quarry', 7: 'castle', 18: 'glassworks' },
+        resourceCounts: { wood: 3, brick: 3, sheep: 2, wheat: 3, ore: 3, swamp: 2 },
+        numberCounts: { '2/12': 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasBarbaros4: {
+        id: 'caravanasBarbaros4', family: 'tb_caravanas_barbaros', tbCombo: true, playerCount: '4', noRobber: true, noLargestArmy: true, targetVp: 12,
+        label: 'Caravanas + Ataque Bárbaro (3–4 jugadores)',
+        rulesNote: 'Montaje de Ataque Bárbaro con el Oasis reemplazando al desierto costero (solo 2 direcciones iniciales para las caravanas). Los bárbaros no bloquean los camellos/carromatos. Sin ladrón ni Gran Ejército. Meta: 12 PV.',
+        rows: [3, 4, 5, 4, 3],
+        fixedHexes: { 2: 'oasis', 16: 'castle' },
+        regionIds: {
+          coastal: [0, 1, 3, 6, 7, 11, 12, 15, 17, 18],
+          inner: [4, 5, 8, 9, 10, 13, 14]
+        },
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { brick: 2, wood: 2, sheep: 3, wheat: 2, ore: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { brick: 1, wood: 1, sheep: 1, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } }
+        ],
+        framePortLayout: FRAME_LAYOUT_BASE4,
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasMercaderes4: {
+        id: 'caravanasMercaderes4', family: 'tb_caravanas_mercaderes', tbCombo: true, playerCount: '4', noRobber: true, noLongestRoad: true, targetVp: 15,
+        allowNumbersOnTypes: ['quarry', 'castle', 'glassworks'],
+        label: 'Caravanas + Mercaderes y Bárbaros (3–4 jugadores)',
+        rulesNote: '3 hexágonos de destino en triángulo + Oasis en el centro (hex 9). Las 18 casillas (incluidos los destinos: Cantera=ladrillo, Fábrica=madera, Castillo=lana) reciben fichas numéricas completas (2–12). Sin ladrón ni Gran Ruta. Meta (+2 PV): 15 PV.',
+        rows: [3, 4, 5, 4, 3],
+        fixedHexes: { 2: 'quarry', 7: 'castle', 18: 'glassworks', 9: 'oasis' },
+        resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 4, ore: 3 },
+        numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 },
+        framePortLayout: FRAME_LAYOUT_BASE4,
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosMercaderes4: {
+        id: 'barbarosMercaderes4', family: 'tb_barbaros_mercaderes', tbCombo: true, playerCount: '4', noRobber: true, noLongestRoad: true, noLargestArmy: true, targetVp: 14,
+        label: 'Ataque Bárbaro + Mercaderes y Bárbaros (3–4 jugadores)',
+        rulesNote: 'Castillo de defensa (SO, hex 16) + 3 hexágonos de destino (Cantera NE, Castillo O con 12 fijo y 1 bárbaro, Fábrica SE con 2 fijo y 1 bárbaro). Mazo de desarrollo de Ataque Bárbaro; al salir 7 se roba carta al azar sin mover bárbaro; al expulsar bárbaros se reubican en casillas no conquistadas. Sin ladrón, Gran Ruta ni Gran Ejército. Meta: 14 PV.',
+        rows: [3, 4, 5, 4, 3],
+        fixedHexes: { 2: 'quarry', 7: 'castle', 16: 'castle', 18: 'glassworks' },
+        fixedNumbers: { 7: 12, 18: 2 },
+        regionIds: {
+          coastal: [0, 1, 3, 6, 11, 12, 15, 17],
+          inner: [4, 5, 8, 9, 10, 13, 14]
+        },
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { brick: 2, wood: 1, sheep: 2, wheat: 2, ore: 1 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { brick: 1, wood: 1, sheep: 1, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } }
+        ],
+        framePortLayout: FRAME_LAYOUT_BASE4,
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
       }
     };
 
@@ -3651,6 +3977,992 @@
       }
     };
 
+    // >>> MODULE: src/templates/seafarers_tb.js
+    // ============================================================
+    // PLANTILLAS: NAVEGANTES + MERCADERES Y BÁRBAROS (6.ª ED. 2025)
+    // 17 combinaciones oficiales (27 plantillas 3–4 jugadores)
+    // ============================================================
+    const SEAFARERS_TB_TEMPLATES = {
+      // ---------- 1. RÍOS DE CATÁN + NAVEGANTES ----------
+      riosRumbo3: {
+        id: 'riosRumbo3', family: 'nav_rios_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 14, pirateOnFrame: 'E',
+        label: 'Ríos + 1. Rumbo a Nuevas Orillas (3 jugadores)',
+        rulesNote: '2 losetas de río en la isla principal (4 hex: Montaña→Colina→Pasto→Pantano y 3 hex: Montaña→Colina→Pantano) con pantanos en la costa. 12 hexágonos numerados en isla principal + 8 islotes con ficha doble 2/12. Los ríos auríferos producen cartas de recurso (no monedas de oro). Meta: 14 PV.',
+        gridMap: [
+          'I I I I',
+          '. . . I I',
+          '. M M . I I',
+          'M M M . I',
+          'M M M S . I',
+          'M M M . I',
+          'M S . I'
+        ],
+        riverCoords: [[[3, 0], [4, 1], [5, 1], [6, 1]], [[2, 2], [3, 2], [4, 3]]],
+        fixedHexCoords: { '3,0': 'ore', '4,1': 'brick', '5,1': 'sheep', '2,2': 'ore', '3,2': 'brick' },
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 3, brick: 2, sheep: 2, wheat: 3, ore: 2 }, numberCounts: { '2/12': 1, 3: 1, 4: 1, 5: 1, 6: 2, 8: 2, 9: 1, 10: 2, 11: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, water: 4 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'wheat' },
+          { r: 2, c: 2, dir: 'E',  type: 'generic' },
+          { r: 4, c: 3, dir: 'NE', type: 'sheep' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'brick' },
+          { r: 4, c: 0, dir: 'SW', type: 'generic' },
+          { r: 4, c: 0, dir: 'NW', type: 'ore' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosRumbo4: {
+        id: 'riosRumbo4', family: 'nav_rios_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 14, pirateOnFrame: 'E',
+        label: 'Ríos + 1. Rumbo a Nuevas Orillas (4 jugadores)',
+        rulesNote: '2 losetas de río en la isla principal de 19 hexágonos (sin desierto). Ficha doble 2/12 en isla principal. El ladrón inicia en un pantano. Los ríos auríferos dan cartas de recurso (no oro). Meta: 14 PV.',
+        gridMap: [
+          'I I I I I',
+          '. . . . I I',
+          '. M M M . I I',
+          'S M M M . I',
+          'M M M M M . I',
+          'S M M M . I',
+          'M M M . I'
+        ],
+        riverCoords: [[[3, 3], [3, 2], [3, 1], [3, 0]], [[5, 2], [5, 1], [5, 0]]],
+        fixedHexCoords: { '3,3': 'ore', '3,2': 'brick', '3,1': 'sheep', '5,2': 'ore', '5,1': 'brick' },
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 4, ore: 3 }, numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, '2/12': 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 4 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'generic' },
+          { r: 2, c: 3, dir: 'NW', type: 'ore' },
+          { r: 3, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+          { r: 6, c: 2, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' },
+          { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosOceania3: {
+        id: 'riosOceania3', family: 'nav_rios_oceania', baseSeafarersFamily: 'oceania', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 12, pirateOnFrame: 'SE_CORNER',
+        label: 'Ríos + 3. Oceanía (3 jugadores)',
+        rulesNote: 'Río de 3 hexágonos en isla NE y río de 4 hexágonos en isla SO. 12 hexágonos numerados boca arriba con 2 fichas dobles (3/12 en NE y 2/11 en SO). Zona de niebla intacta (oros dan cartas de recurso). Meta: 12 PV.',
+        fogStackNote: '12 hexes (2 mar, 2 oro, 2 colinas, 1 bosque, 1 pasto, 2 campos, 2 montañas) + 10 fichas (3×2, 4, 5, 6, 8, 9, 10, 11, 12)',
+        gridMap: [
+          'F F . M M',
+          'F F F . M M',
+          '. . . F . M S',
+          'M M . F . M',
+          '. M M . F . .',
+          '. M M . F F',
+          '. S . F F'
+        ],
+        riverCoords: [[[0, 4], [1, 5], [2, 6]], [[3, 0], [4, 1], [5, 1], [6, 1]]],
+        fixedHexCoords: { '0,4': 'ore', '1,5': 'brick', '3,0': 'ore', '4,1': 'brick', '5,1': 'sheep' },
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 3, sheep: 3, wheat: 2, brick: 2, ore: 2 }, numberCounts: { '3/12': 1, '2/11': 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 2, 10: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 3, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 3, dir: 'NE', type: 'generic' },
+          { r: 0, c: 4, dir: 'E',  type: 'sheep' },
+          { r: 2, c: 6, dir: 'NE', type: 'wheat' },
+          { r: 3, c: 5, dir: 'E',  type: 'generic' },
+          { r: 5, c: 2, dir: 'SE', type: 'brick' },
+          { r: 6, c: 1, dir: 'W',  type: 'generic' },
+          { r: 4, c: 1, dir: 'SW', type: 'wood' },
+          { r: 3, c: 0, dir: 'SW', type: 'ore' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosOceania4: {
+        id: 'riosOceania4', family: 'nav_rios_oceania', baseSeafarersFamily: 'oceania', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 12, pirateOnFrame: 'S_RIGHT',
+        label: 'Ríos + 3. Oceanía (4 jugadores)',
+        rulesNote: 'Río de 4 hexágonos en isla NE y río de 3 hexágonos en isla SO. 15 hexágonos numerados boca arriba con 1 ficha doble (2/12). El ladrón inicia en un pantano. Zona de niebla intacta. Meta: 12 PV.',
+        fogStackNote: '12 hexes (2 mar, 2 oro, 2 colinas, 1 bosque, 1 pasto, 2 campos, 2 montañas) + 10 fichas (3, 4, 5, 6, 8, 9, 10, 11×2, 12)',
+        gridMap: [
+          'F . M M M',
+          'F F . M M M',
+          '. . F . . M M',
+          'M . F F . S',
+          'M M . F F . M',
+          'M M . F F .',
+          'M S . F F'
+        ],
+        riverCoords: [[[0, 3], [1, 4], [2, 5], [3, 5]], [[4, 1], [5, 1], [6, 1]]],
+        fixedHexCoords: { '0,3': 'ore', '1,4': 'brick', '2,5': 'sheep', '4,1': 'ore', '5,1': 'brick' },
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, sheep: 3, wheat: 2, brick: 3, ore: 3 }, numberCounts: { '2/12': 1, 3: 1, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'per_island', minPerIsland: 4, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'NE', type: 'sheep' },
+          { r: 0, c: 4, dir: 'NW', type: 'wheat' },
+          { r: 0, c: 4, dir: 'E',  type: 'generic' },
+          { r: 2, c: 6, dir: 'NE', type: 'brick' },
+          { r: 4, c: 6, dir: 'NE', type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'generic' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'ore' },
+          { r: 3, c: 0, dir: 'W',  type: 'wood' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosDesierto3: {
+        id: 'riosDesierto3', family: 'nav_rios_desierto', baseSeafarersFamily: 'desierto', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 14, pirateOnFrame: 'N_LEFT',
+        label: 'Ríos + 4. A Través del Desierto (3 jugadores)',
+        rulesNote: '2 variantes oficiales: Versión #1 (los dos pantanos reemplazan 2 desiertos, queda 1 desierto con el ladrón, sin ficha doble) y Versión #2 (cinturón de 3 desiertos intacto, río de 3 hex en la franja NO y ficha doble 2/12). Meta: 14 PV.',
+        gridVariants: [
+          {
+            variantName: 'Versión #1 (ríos reemplazan 2 desiertos · 1 desierto)',
+            gridMap: [
+              'I S . I',
+              'I DR M . I',
+              'I S M M . I',
+              '. M M . I',
+              'M M M M . I',
+              'M M M . I',
+              'M M . I'
+            ],
+            riverCoords: [[[5, 2], [4, 2], [3, 1], [2, 1]], [[2, 3], [1, 2], [0, 1]]],
+            fixedHexCoords: { '5,2': 'ore', '4,2': 'brick', '3,1': 'sheep', '2,3': 'ore', '1,2': 'brick' },
+            regionGroups2: [
+              { region: 'main', resourceCounts: { wood: 4, brick: 4, sheep: 3, wheat: 1, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 2, 5: 1, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1 } },
+              { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1, water: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
+            ]
+          },
+          {
+            variantName: 'Versión #2 (3 desiertos intactos · ficha 2/12)',
+            gridMap: [
+              'I D . I',
+              'I DR S . I',
+              'S D M M . I',
+              '. M M . I',
+              'M M M M . I',
+              'M M M . I',
+              'M M . I'
+            ],
+            riverCoords: [[[4, 1], [3, 1], [2, 2], [1, 2]], [[0, 0], [1, 0], [2, 0]]],
+            fixedHexCoords: { '4,1': 'ore', '3,1': 'brick', '2,2': 'sheep', '0,0': 'ore', '1,0': 'brick' },
+            regionGroups2: [
+              { region: 'main', resourceCounts: { wood: 3, brick: 3, sheep: 3, wheat: 2, ore: 2 }, numberCounts: { '2/12': 1, 3: 1, 4: 1, 5: 1, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1 } },
+              { region: 'islote', resourceCounts: { gold: 1, wheat: 1, ore: 3, brick: 1, sheep: 1, water: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 8: 1, 9: 1, 12: 1 } }
+            ]
+          }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 1, c: 2, dir: 'NE', type: 'wood' },
+          { r: 4, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'brick' },
+          { r: 6, c: 0, dir: 'W',  type: 'ore' },
+          { r: 4, c: 0, dir: 'SW', type: 'sheep' },
+          { r: 4, c: 1, dir: 'NW', type: 'wheat' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosDesierto4: {
+        id: 'riosDesierto4', family: 'nav_rios_desierto', baseSeafarersFamily: 'desierto', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 14, pirateOnFrame: 'N_LEFT',
+        label: 'Ríos + 4. A Través del Desierto (4 jugadores)',
+        rulesNote: '2 variantes oficiales: Versión #1 (los dos pantanos reemplazan 2 desiertos, queda 1 desierto con el ladrón, sin ficha doble) y Versión #2 (cinturón de 3 desiertos intacto, río de 3 hex en la franja NO y ficha doble 2/12). Meta: 14 PV.',
+        gridVariants: [
+          {
+            variantName: 'Versión #1 (ríos reemplazan 2 desiertos · 1 desierto)',
+            gridMap: [
+              'I S M . I',
+              'I DR M M . I',
+              'I S M M M . I',
+              '. M M M . I',
+              'M M M M . I I',
+              'M M M . . I',
+              '. M . I I'
+            ],
+            riverCoords: [[[5, 2], [4, 2], [3, 1], [2, 1]], [[2, 3], [1, 2], [0, 1]]],
+            fixedHexCoords: { '5,2': 'ore', '4,2': 'brick', '3,1': 'sheep', '2,3': 'ore', '1,2': 'brick' },
+            regionGroups2: [
+              { region: 'main', resourceCounts: { wood: 5, brick: 4, sheep: 4, wheat: 2, ore: 2 }, numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } },
+              { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1, water: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
+            ]
+          },
+          {
+            variantName: 'Versión #2 (3 desiertos intactos · ficha 2/12)',
+            gridMap: [
+              'I D M . I',
+              'I DR M S . I',
+              'S D M M M . I',
+              '. M M M . I',
+              'M M M M . I I',
+              'M M M . . I',
+              '. M . I I'
+            ],
+            riverCoords: [[[4, 2], [3, 2], [2, 3], [1, 3]], [[0, 0], [1, 0], [2, 0]]],
+            fixedHexCoords: { '4,2': 'ore', '3,2': 'brick', '2,3': 'sheep', '0,0': 'ore', '1,0': 'brick' },
+            regionGroups2: [
+              { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 2, ore: 3 }, numberCounts: { '2/12': 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1 } },
+              { region: 'islote', resourceCounts: { gold: 1, wheat: 2, brick: 2, ore: 3, sheep: 1, water: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
+            ]
+          }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'E',  type: 'brick' },
+          { r: 2, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'wood' },
+          { r: 6, c: 1, dir: 'SW', type: 'generic' },
+          { r: 5, c: 0, dir: 'SE', type: 'ore' },
+          { r: 5, c: 0, dir: 'W',  type: 'wheat' },
+          { r: 3, c: 1, dir: 'W',  type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosPueblo4: {
+        id: 'riosPueblo4', family: 'nav_rios_pueblo', baseSeafarersFamily: 'pueblo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 13,
+        dynamicRivers: { lengths: [4, 3], region: 'main' },
+        label: 'Ríos + 5. El Pueblo Perdido (3–4 jugadores)',
+        rulesNote: '2 losetas de río colocadas dinámicamente sin tocarse y con pantanos al mar. 16 hexágonos numerados con las fichas 2 y 12 apiladas en los números más bajos (2/11 y 11/12). El ladrón inicia en el desierto/pantano. Meta: 13 PV.',
+        gridMap: [
+          'g! o! .P D! o! h!',
+          '. . . . . . .',
+          'M M M M M E . s!',
+          'M M M M M E .',
+          'M M M M M E . w!',
+          '. . . . . . .',
+          'D! b! . b! DR! g!'
+        ],
+        tribalRewards: [
+          { r: 0, c: 0, icon: '🃏', label: 'Dev' },
+          { r: 0, c: 1, icon: '🏆', label: '1 PV' },
+          { r: 0, c: 3, icon: '🏆', label: '1 PV' },
+          { r: 0, c: 5, icon: '🃏', label: 'Dev' },
+          { r: 2, c: 7, icon: '🏆', label: '1 PV' },
+          { r: 4, c: 7, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 0, icon: '🃏', label: 'Dev' },
+          { r: 6, c: 1, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 3, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 5, icon: '🃏', label: 'Dev' }
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3, swamp: 2 }, numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, '2/11': 1, '11/12': 1 } }
+        ],
+        portRegions: ['islote'],
+        portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NW' },
+          { r: 0, c: 3, dir: 'NW' },
+          { r: 2, c: 7, dir: 'NE' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 6, c: 3, dir: 'SE' },
+          { r: 6, c: 0, dir: 'SW' }
+        ],
+        ports: { generic: 1, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      riosNuevoMundo4: {
+        id: 'riosNuevoMundo4', family: 'nav_rios_nuevomundo', baseSeafarersFamily: 'nuevomundo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'rios', targetVp: 12, pirateOnFrame: 'W',
+        dynamicRivers: { lengths: [4, 3], region: 'land' },
+        label: 'Ríos + 9. Un Nuevo Mundo (3–4 jugadores)',
+        rulesNote: 'Archipiélago libre con 2 losetas de río sin tocarse y pantanos hacia el marco/mar. Conserva 23 hexágonos numerables con las 23 fichas completas (sin ficha doble). El ladrón inicia en un pantano. Meta: 12 PV.',
+        gridMap: [
+          'L L L L L',
+          'L L L L L L',
+          'L L L L L L L',
+          'L L L L L L',
+          'L L L L L L L',
+          'L L L L L L',
+          'L L L L L'
+        ],
+        regionGroups2: [
+          { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4, swamp: 2, water: 17 }, numberCounts: { 2: 1, 3: 3, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 1 } }
+        ],
+        portPattern: { style: 'any_coast', minGap: 1 },
+        ports: { generic: 5, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      // ---------- 2. LA RUTA DE LAS CARAVANAS + NAVEGANTES (+2 PV) ----------
+      caravanasRumbo3: {
+        id: 'caravanasRumbo3', family: 'nav_caravanas_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', targetVp: 16, robberOffBoard: true, pirateOnFrame: 'E',
+        label: 'Caravanas + 1. Rumbo a Nuevas Orillas (3 jugadores)',
+        rulesNote: 'Oasis / Abrevadero en el centro de la isla principal; ficha doble 2/12 en el islote. El ladrón inicia fuera del tablero. Las caravanas no cruzan el mar. Meta ampliada (+2 PV): 16 PV.',
+        gridMap: [
+          'I I I I',
+          '. . . I I',
+          '. M M . I I',
+          'M M M . I',
+          'M O M M . I',
+          'M M M . I',
+          'M M . I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 3, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 2, 8: 2, 9: 1, 10: 2, 11: 2 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, water: 4 }, numberCounts: { '2/12': 1, 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'wheat' },
+          { r: 2, c: 2, dir: 'E',  type: 'generic' },
+          { r: 4, c: 3, dir: 'NE', type: 'sheep' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'brick' },
+          { r: 4, c: 0, dir: 'SW', type: 'generic' },
+          { r: 4, c: 0, dir: 'NW', type: 'ore' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasRumbo4: {
+        id: 'caravanasRumbo4', family: 'nav_caravanas_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', targetVp: 16, robberOffBoard: true, pirateOnFrame: 'E',
+        label: 'Caravanas + 1. Rumbo a Nuevas Orillas (4 jugadores)',
+        rulesNote: 'El Oasis reemplaza el desierto en la isla principal. El ladrón inicia fuera del tablero. Meta ampliada (+2 PV): 16 PV.',
+        gridMap: [
+          'I I I I I',
+          '. . . . I I',
+          '. M M M . I I',
+          'M M M M . I',
+          'M M O M M . I',
+          'M M M M . I',
+          'M M M . I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 4 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'generic' },
+          { r: 2, c: 3, dir: 'NW', type: 'ore' },
+          { r: 3, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+          { r: 6, c: 2, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' },
+          { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasIslas3: {
+        id: 'caravanasIslas3', family: 'nav_caravanas_islas', baseSeafarersFamily: 'islas', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', noDesert: true, noLowOnWoodSheep: true,
+        noPirate: true, robberOffBoard: true, targetVp: 15,
+        label: 'Caravanas + 2. Las Cuatro Islas (3 jugadores)',
+        rulesNote: 'El Oasis ocupa la casilla central de mar rodeado por las 4 islas. Se retira el barco pirata y el ladrón inicia fuera del tablero. Bosques y Pastos no reciben 2, 3, 11 ni 12. Meta (+2 PV): 15 PV.',
+        gridMap: [
+          '. . L L',
+          'L L . L L',
+          'L L . L L .',
+          '. . O . .',
+          'L L L . L L',
+          'L L . L L',
+          'L . . .'
+        ],
+        regionGroups2: [
+          { region: 'land', resourceCounts: { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 2, 5: 3, 6: 2, 8: 2, 9: 3, 10: 2, 11: 2, 12: 1 } }
+        ],
+        portRegions: ['land'],
+        portPattern: { style: 'per_island', minPerIsland: 2, minGap: 2 },
+        officialPorts: [
+          { r: 2, c: 0, dir: 'NW', type: 'generic' },
+          { r: 1, c: 1, dir: 'SE', type: 'ore' },
+          { r: 1, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SW', type: 'brick' },
+          { r: 4, c: 5, dir: 'SE', type: 'wheat' },
+          { r: 5, c: 3, dir: 'NW', type: 'generic' },
+          { r: 4, c: 0, dir: 'NE', type: 'wood' },
+          { r: 4, c: 0, dir: 'SW', type: 'generic' },
+          { r: 5, c: 1, dir: 'SE', type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasIslas4: {
+        id: 'caravanasIslas4', family: 'nav_caravanas_islas', baseSeafarersFamily: 'islas', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', noDesert: true, noLowOnWoodSheep: true,
+        noPirate: true, robberOffBoard: true, targetVp: 15,
+        label: 'Caravanas + 2. Las Cuatro Islas (4 jugadores)',
+        rulesNote: 'El Oasis ocupa la casilla central de mar entre las 4 islas (6/5/7/5). Se retira el barco pirata y el ladrón inicia fuera del tablero. Meta (+2 PV): 15 PV.',
+        gridMap: [
+          'L L . L',
+          'L L . L L',
+          'L L . L L .',
+          '. . O . .',
+          'L L L . L L',
+          'L L . L L',
+          'L L . L'
+        ],
+        regionGroups2: [
+          { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4 }, numberCounts: { 2: 1, 3: 2, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 3, 12: 1 } }
+        ],
+        portRegions: ['land'],
+        portPattern: { style: 'per_island', minPerIsland: 2, minGap: 2 },
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasDesierto3: {
+        id: 'caravanasDesierto3', family: 'nav_caravanas_desierto', baseSeafarersFamily: 'desierto', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', targetVp: 16, robberOffBoard: true, pirateOnFrame: 'N_LEFT',
+        label: 'Caravanas + 4. A Través del Desierto (3 jugadores)',
+        rulesNote: 'El Oasis reemplaza 1 campo en la isla principal y apila el 2 sobre el 12 (2/12 en islote). El ladrón inicia fuera del tablero. Meta (+2 PV): 16 PV.',
+        gridMap: [
+          'I D . I',
+          'I DR M . I',
+          'I D M M . I',
+          '. M M . I',
+          'M M O M . I',
+          'M M M . I',
+          'M M . I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 1, ore: 2 }, numberCounts: { 3: 1, 4: 2, 5: 1, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1, water: 2 }, numberCounts: { '2/12': 1, 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 1, c: 2, dir: 'NE', type: 'wood' },
+          { r: 4, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'brick' },
+          { r: 6, c: 0, dir: 'W',  type: 'ore' },
+          { r: 4, c: 0, dir: 'SW', type: 'sheep' },
+          { r: 4, c: 1, dir: 'NW', type: 'wheat' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasDesierto4: {
+        id: 'caravanasDesierto4', family: 'nav_caravanas_desierto', baseSeafarersFamily: 'desierto', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', targetVp: 16, robberOffBoard: true, pirateOnFrame: 'N_LEFT',
+        label: 'Caravanas + 4. A Través del Desierto (4 jugadores)',
+        rulesNote: 'El Oasis reemplaza 1 colina en la isla principal y apila el 11 sobre el 2 (2/11 en islote). El ladrón inicia fuera del tablero. Meta (+2 PV): 16 PV.',
+        gridMap: [
+          'I D M . I',
+          'I DR M M . I',
+          'I D M M M . I',
+          '. M O M . I',
+          'M M M M . I I',
+          'M M M . . I',
+          '. M . I I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 5, brick: 3, sheep: 4, wheat: 2, ore: 2 }, numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 1, 12: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1, water: 2 }, numberCounts: { '2/11': 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'E',  type: 'brick' },
+          { r: 2, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'wood' },
+          { r: 6, c: 1, dir: 'SW', type: 'generic' },
+          { r: 5, c: 0, dir: 'SE', type: 'ore' },
+          { r: 5, c: 0, dir: 'W',  type: 'wheat' },
+          { r: 3, c: 1, dir: 'W',  type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasPueblo4: {
+        id: 'caravanasPueblo4', family: 'nav_caravanas_pueblo', baseSeafarersFamily: 'pueblo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', targetVp: 15,
+        label: 'Caravanas + 5. El Pueblo Perdido (3–4 jugadores)',
+        rulesNote: 'El Oasis reemplaza 1 campo en la isla principal con ficha doble 2/12. El ladrón inicia SOBRE el Oasis. Meta (+2 PV): 15 PV.',
+        gridMap: [
+          'g! o! .P D! o! h!',
+          '. . . . . . .',
+          'M M M M M E . s!',
+          'M M OR M M E .',
+          'M M M M M E . w!',
+          '. . . . . . .',
+          'D! b! . b! D! g!'
+        ],
+        tribalRewards: [
+          { r: 0, c: 0, icon: '🃏', label: 'Dev' },
+          { r: 0, c: 1, icon: '🏆', label: '1 PV' },
+          { r: 0, c: 3, icon: '🏆', label: '1 PV' },
+          { r: 0, c: 5, icon: '🃏', label: 'Dev' },
+          { r: 2, c: 7, icon: '🏆', label: '1 PV' },
+          { r: 4, c: 7, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 0, icon: '🃏', label: 'Dev' },
+          { r: 6, c: 1, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 3, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 5, icon: '🃏', label: 'Dev' }
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 4, wheat: 3, ore: 3 }, numberCounts: { '2/12': 1, 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 } }
+        ],
+        portRegions: ['islote'],
+        portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NW' },
+          { r: 0, c: 3, dir: 'NW' },
+          { r: 2, c: 7, dir: 'NE' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 6, c: 3, dir: 'SE' },
+          { r: 6, c: 0, dir: 'SW' }
+        ],
+        ports: { generic: 1, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      caravanasNuevoMundo4: {
+        id: 'caravanasNuevoMundo4', family: 'nav_caravanas_nuevomundo', baseSeafarersFamily: 'nuevomundo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'caravanas', noDesert: true,
+        robberOffBoard: true, targetVp: 14, pirateOnFrame: 'W',
+        label: 'Caravanas + 9. Un Nuevo Mundo (3–4 jugadores)',
+        rulesNote: 'Archipiélago libre con el Oasis en el centro (en lugar de 1 casilla de mar). El ladrón inicia fuera del tablero. Meta (+2 PV): 14 PV.',
+        gridMap: [
+          'L L L L L',
+          'L L L L L L',
+          'L L L L L L L',
+          'L L L O L L',
+          'L L L L L L L',
+          'L L L L L L',
+          'L L L L L'
+        ],
+        regionGroups2: [
+          { region: 'land', resourceCounts: { wood: 5, brick: 4, sheep: 5, wheat: 5, ore: 4, water: 18 }, numberCounts: { 2: 1, 3: 3, 4: 3, 5: 3, 6: 2, 8: 2, 9: 3, 10: 3, 11: 2, 12: 1 } }
+        ],
+        portRegions: ['land'],
+        portPattern: { style: 'any_coast', minGap: 1 },
+        ports: { generic: 5, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      // ---------- 3. EL ATAQUE DE LOS BÁRBAROS + NAVEGANTES ----------
+      barbarosRumbo3: {
+        id: 'barbarosRumbo3', family: 'nav_barbaros_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true, targetVp: 14,
+        label: 'Ataque Bárbaro + 1. Rumbo a Nuevas Orillas (3 jugadores)',
+        rulesNote: 'Castillo fijo en esquina SO de la isla principal. 9 hexágonos costeros con números únicos (incl. 2/12) para el desembarco bárbaro + 4 interiores (4, 5, 9, 10). Sin ladrón ni pirata; bárbaros y caballeros permanecen en la isla principal. Meta: 14 PV.',
+        gridMap: [
+          'I I I I',
+          '. . . I I',
+          '. A A . I I',
+          'A N A . I',
+          'A N N A . I',
+          'A N A . I',
+          'K A . I'
+        ],
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { brick: 2, wood: 2, sheep: 2, wheat: 2, ore: 1 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, '2/12': 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { wood: 1, sheep: 1, wheat: 1, ore: 1 }, numberCounts: { 4: 1, 5: 1, 9: 1, 10: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, water: 4 }, numberCounts: { 3: 1, 4: 2, 5: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
+        ],
+        portRegions: ['coastal'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'wheat' },
+          { r: 2, c: 2, dir: 'E',  type: 'generic' },
+          { r: 4, c: 3, dir: 'NE', type: 'sheep' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'brick' },
+          { r: 4, c: 0, dir: 'SW', type: 'generic' },
+          { r: 4, c: 0, dir: 'NW', type: 'ore' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosRumbo4: {
+        id: 'barbarosRumbo4', family: 'nav_barbaros_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true, targetVp: 14,
+        label: 'Ataque Bárbaro + 1. Rumbo a Nuevas Orillas (4 jugadores)',
+        rulesNote: 'La isla principal sigue el montaje oficial de Ataque Bárbaro (Castillo en esquina SO, Desierto en NE, 10 costeros con 2–12 únicos + 7 interiores). Sin ladrón ni pirata. Meta: 14 PV.',
+        gridMap: [
+          'I I I I I',
+          '. . . . I I',
+          '. A A D . I I',
+          'A N N A . I',
+          'A N N N A . I',
+          'A N N A . I',
+          'K A A . I'
+        ],
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { brick: 2, wood: 2, sheep: 3, wheat: 2, ore: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { brick: 1, wood: 1, sheep: 1, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 4 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
+        ],
+        portRegions: ['coastal'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'generic' },
+          { r: 2, c: 3, dir: 'NW', type: 'ore' },
+          { r: 3, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+          { r: 6, c: 2, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' },
+          { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosDesierto3: {
+        id: 'barbarosDesierto3', family: 'nav_barbaros_desierto', baseSeafarersFamily: 'desierto', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true, targetVp: 14,
+        label: 'Ataque Bárbaro + 4. A Través del Desierto (3 jugadores)',
+        rulesNote: 'Castillo fijo en la costa oeste; 9 hexágonos costeros con números únicos (2–5, 8–12; inician bárbaros en 2 y 12) + 4 interiores (6, 8, 9, 11) + 3 desiertos. Sin ladrón ni pirata. Meta: 14 PV.',
+        gridMap: [
+          'I D . I',
+          'I D A . I',
+          'I D N A . I',
+          '. A A . I',
+          'K N N A . I',
+          'A N A . I',
+          'A A . I'
+        ],
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { wood: 3, brick: 2, sheep: 2, wheat: 1, ore: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { wood: 1, brick: 1, sheep: 1, ore: 1 }, numberCounts: { 6: 1, 8: 1, 9: 1, 11: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 2, ore: 2, wood: 1, sheep: 1, water: 2 }, numberCounts: { 3: 1, 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
+        ],
+        portRegions: ['coastal'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 1, c: 2, dir: 'NE', type: 'wood' },
+          { r: 4, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'brick' },
+          { r: 6, c: 0, dir: 'W',  type: 'ore' },
+          { r: 4, c: 0, dir: 'SW', type: 'sheep' },
+          { r: 4, c: 1, dir: 'NW', type: 'wheat' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosDesierto4: {
+        id: 'barbarosDesierto4', family: 'nav_barbaros_desierto', baseSeafarersFamily: 'desierto', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true, targetVp: 14,
+        label: 'Ataque Bárbaro + 4. A Través del Desierto (4 jugadores)',
+        rulesNote: 'Castillo fijo en la bahía centro-oeste de la isla principal; 11 hexágonos costeros + 5 interiores + 3 desiertos. Sin ladrón ni pirata. Meta: 14 PV.',
+        gridMap: [
+          'I D A . I',
+          'I D A A . I',
+          'I D N N A . I',
+          '. K N A . I',
+          'A N N A . I I',
+          'A A A . . I',
+          '. A . I I'
+        ],
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { wood: 3, brick: 3, sheep: 3, wheat: 1, ore: 1 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 2, 12: 1 } },
+          { region: 'inner', priority: 1, resourceCounts: { wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }, numberCounts: { 3: 1, 5: 1, 8: 1, 9: 1, 10: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 3, sheep: 1, water: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 } }
+        ],
+        portRegions: ['coastal'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'E',  type: 'brick' },
+          { r: 2, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'wood' },
+          { r: 6, c: 1, dir: 'SW', type: 'generic' },
+          { r: 5, c: 0, dir: 'SE', type: 'ore' },
+          { r: 5, c: 0, dir: 'W',  type: 'wheat' },
+          { r: 3, c: 1, dir: 'W',  type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosPueblo4: {
+        id: 'barbarosPueblo4', family: 'nav_barbaros_pueblo', baseSeafarersFamily: 'pueblo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true, targetVp: 13,
+        label: 'Ataque Bárbaro + 5. El Pueblo Perdido (3–4 jugadores)',
+        rulesNote: 'Castillo en el extremo oeste y Desierto en el extremo este de la isla principal; 12 hexágonos costeros con dos 2 y dos 12 (donde inician 4 bárbaros) + 4 interiores. Recompensas tribales intactas. Sin ladrón ni pirata. Meta: 13 PV.',
+        gridMap: [
+          'g! o! . D! o! h!',
+          '. . . . . . .',
+          'A A A A A A . s!',
+          'K N N N N D .',
+          'A A A A A A . w!',
+          '. . . . . . .',
+          'D! b! . b! D! g!'
+        ],
+        tribalRewards: [
+          { r: 0, c: 0, icon: '🃏', label: 'Dev' },
+          { r: 0, c: 1, icon: '🏆', label: '1 PV' },
+          { r: 0, c: 3, icon: '🏆', label: '1 PV' },
+          { r: 0, c: 5, icon: '🃏', label: 'Dev' },
+          { r: 2, c: 7, icon: '🏆', label: '1 PV' },
+          { r: 4, c: 7, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 0, icon: '🃏', label: 'Dev' },
+          { r: 6, c: 1, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 3, icon: '🏆', label: '1 PV' },
+          { r: 6, c: 5, icon: '🃏', label: 'Dev' }
+        ],
+        regionGroups2: [
+          { region: 'coastal', resourceCounts: { wood: 3, brick: 2, sheep: 2, wheat: 2, ore: 3 }, numberCounts: { 2: 2, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 2 } },
+          { region: 'inner', priority: 1, resourceCounts: { wood: 1, brick: 1, sheep: 1, wheat: 1 }, numberCounts: { 4: 1, 5: 1, 6: 1, 8: 1 } }
+        ],
+        portRegions: ['islote'],
+        portPattern: { style: 'per_island', minPerIsland: 1, preferOuterFrame: true, minGap: 1 },
+        officialPorts: [
+          { r: 0, c: 0, dir: 'NW' },
+          { r: 0, c: 3, dir: 'NW' },
+          { r: 2, c: 7, dir: 'NE' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 6, c: 3, dir: 'SE' },
+          { r: 6, c: 0, dir: 'SW' }
+        ],
+        ports: { generic: 1, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosPiratas4: {
+        id: 'barbarosPiratas4', family: 'nav_barbaros_piratas', baseSeafarersFamily: 'piratas', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true, targetVp: 12,
+        label: 'Ataque Bárbaro + 7. Las Islas Piratas (3–4 jugadores)',
+        rulesNote: 'Se usan las cartas de desarrollo de Ataque Bárbaro sin bárbaros ni Castillo inicial; ambos poblados iniciales son poblados normales. 16 hexágonos en isla este con ficha doble 2/12. Sin ladrón ni pirata (regla general Ataque Bárbaro + Navegantes). Meta: 12 PV + fortaleza.',
+        gridMap: [
+          'I I . . M M',
+          'b . . D . M M',
+          'I . I D . M M M',
+          '. . . . . M M',
+          'I . . D . M M M',
+          'b . . s . M M',
+          'I I . . M M'
+        ],
+        pirateFortresses: [{ r: 0, c: 0 }, { r: 2, c: 0 }, { r: 4, c: 0 }, { r: 6, c: 0 }],
+        piratePath: [[6, 3], [5, 4], [4, 4], [3, 3], [2, 4], [1, 4], [0, 3], [0, 2], [1, 2], [2, 1], [3, 2], [4, 2], [5, 2], [6, 2]],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3 }, numberCounts: { '2/12': 1, 3: 1, 4: 2, 5: 3, 6: 1, 8: 2, 9: 3, 10: 2, 11: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, ore: 2, wheat: 2, sheep: 1 }, numberCounts: { 3: 1, 4: 1, 6: 2, 8: 1, 10: 1, 11: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'outer_frame', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 4, dir: 'NW' },
+          { r: 0, c: 5, dir: 'NW' },
+          { r: 0, c: 5, dir: 'E' },
+          { r: 1, c: 6, dir: 'E' },
+          { r: 3, c: 6, dir: 'E' },
+          { r: 4, c: 7, dir: 'SE' },
+          { r: 5, c: 6, dir: 'SE' },
+          { r: 6, c: 4, dir: 'SE' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      barbarosMaravillas4: {
+        id: 'barbarosMaravillas4', family: 'nav_barbaros_maravillas', baseSeafarersFamily: 'maravillas', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'ataquebarbaros', noRobber: true, noPirate: true,
+        noRedAdjacentToDesert: true, targetVp: 12,
+        label: 'Ataque Bárbaro + 8. Las Maravillas de Catán (3–4 jugadores)',
+        rulesNote: 'Castillo fijo en el centro de la isla principal; 20 hexágonos en isla principal con ficha doble 2/12. Los 3 desiertos inician conquistados con 12 bárbaros cada uno (se toman de allí en lugar de la reserva). Sin ladrón ni pirata. Meta: 12 PV o Maravilla.',
+        gridMap: [
+          'I I . I . .',
+          '. . . M . D .',
+          'M M M M M M D .',
+          'M M K M M D .',
+          'M M . . M . . I',
+          '. M . M M . I',
+          'M . M M . I'
+        ],
+        wonderMarkers: [
+          { r: 2, c: 5, icon: '🧱', label: 'Muralla' },
+          { r: 3, c: 4, icon: '🧱', label: 'Muralla' },
+          { r: 5, c: 2, icon: '🌉', label: 'Puente' }
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 }, numberCounts: { '2/12': 1, 3: 3, 4: 2, 5: 2, 6: 2, 8: 2, 9: 3, 10: 2, 11: 3 } },
+          { region: 'islote', allowRedOnGold: true, resourceCounts: { gold: 2, brick: 1, ore: 1, wood: 1, wheat: 1 }, numberCounts: { 2: 1, 4: 1, 5: 1, 6: 1, 8: 1, 10: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3, 4] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'NW' },
+          { r: 2, c: 3, dir: 'NW' },
+          { r: 2, c: 4, dir: 'NE' },
+          { r: 5, c: 4, dir: 'NE' },
+          { r: 5, c: 4, dir: 'SE' },
+          { r: 6, c: 2, dir: 'SE' },
+          { r: 3, c: 1, dir: 'SE' },
+          { r: 5, c: 1, dir: 'W' },
+          { r: 3, c: 0, dir: 'W' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      // ---------- 4. MERCADERES Y BÁRBAROS + NAVEGANTES (+3 PV) ----------
+      mbRumbo3: {
+        id: 'mbRumbo3', family: 'nav_mb_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'mercaderes', noRobber: true, noPirate: true,
+        noLongestRoad: true, targetVp: 17,
+        label: 'Mercaderes y Bárbaros + 1. Rumbo a Nuevas Orillas (3 jugadores)',
+        rulesNote: 'Cuadrícula completa de 42 hexágonos: Cantera (NE), Castillo (O), Fábrica de Vidrio (SE) y 4 desiertos en la isla principal (el Oasis/Abrevadero en SO actúa como 4.º desierto; 12 hexágonos numerados) + 8 islotes con 2/12. Carromatos cruzan aristas de mar (2 PM sin barco, 1 PM con barco propio). Sin ladrón, pirata ni Gran Ruta. Meta (+3 PV): 17 PV.',
+        gridMap: [
+          'I I I I I',
+          '. . . . I I',
+          '. M M Q . I I',
+          'M M D M . I',
+          'K M D M M . I',
+          'M D M M . I',
+          'O M V . I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 2, ore: 2 }, numberCounts: { 3: 1, 4: 2, 5: 2, 6: 1, 8: 2, 9: 2, 10: 1, 11: 1 } },
+          { region: 'islote', resourceCounts: { gold: 1, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 5 }, numberCounts: { '2/12': 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'generic' },
+          { r: 2, c: 3, dir: 'NW', type: 'ore' },
+          { r: 3, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+          { r: 6, c: 2, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' },
+          { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      mbRumbo4: {
+        id: 'mbRumbo4', family: 'nav_mb_rumbo', baseSeafarersFamily: 'rumbo', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'mercaderes', noRobber: true, noPirate: true,
+        noLongestRoad: true, targetVp: 17,
+        label: 'Mercaderes y Bárbaros + 1. Rumbo a Nuevas Orillas (4 jugadores)',
+        rulesNote: 'Cantera (NE), Castillo (O) y Fábrica de Vidrio (SE) en la isla principal (16 hexágonos numerados sin 2/12) + 9 islotes con ficha doble 2/12. Sin ladrón, pirata ni Gran Ruta. Meta (+3 PV): 17 PV.',
+        gridMap: [
+          'I I I I I',
+          '. . . . I I',
+          '. M M Q . I I',
+          'M M M M . I',
+          'K M M M M . I',
+          'M M M M . I',
+          'M M V . I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 3 }, numberCounts: { 3: 2, 4: 2, 5: 2, 6: 2, 8: 2, 9: 2, 10: 2, 11: 2 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, brick: 2, ore: 2, sheep: 1, wood: 1, water: 4 }, numberCounts: { '2/12': 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [2, 3] },
+        officialPorts: [
+          { r: 2, c: 1, dir: 'W',  type: 'generic' },
+          { r: 2, c: 3, dir: 'NW', type: 'ore' },
+          { r: 3, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 4, dir: 'SE', type: 'wheat' },
+          { r: 6, c: 2, dir: 'E',  type: 'generic' },
+          { r: 6, c: 1, dir: 'SW', type: 'wood' },
+          { r: 6, c: 0, dir: 'W',  type: 'generic' },
+          { r: 4, c: 0, dir: 'SW', type: 'brick' },
+          { r: 4, c: 0, dir: 'NW', type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      mbDesierto3: {
+        id: 'mbDesierto3', family: 'nav_mb_desierto', baseSeafarersFamily: 'desierto', playerCount: '3',
+        seafarers: true, seafarersTb: true, tbScenario: 'mercaderes', noRobber: true, noPirate: true,
+        noLongestRoad: true, targetVp: 17,
+        label: 'Mercaderes y Bárbaros + 4. A Través del Desierto (3 jugadores)',
+        rulesNote: 'Cantera en la franja NO (al oeste del desierto), Castillo en costa este y Fábrica de Vidrio en SO (12 hexágonos numerados en isla principal) + 3 desiertos + 7 islotes. Sin ladrón, pirata ni Gran Ruta. Meta (+3 PV): 17 PV.',
+        gridMap: [
+          'I D . I',
+          'Q D M . I',
+          'I D M M . I',
+          '. M M . I',
+          'M M M K . I',
+          'V M M . I',
+          'M M . I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 3, brick: 2, sheep: 3, wheat: 2, ore: 2 }, numberCounts: { 2: 1, 3: 1, 4: 2, 5: 1, 6: 2, 8: 2, 9: 1, 10: 1, 11: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 1, ore: 2, wood: 1, sheep: 1, water: 2 }, numberCounts: { 4: 1, 5: 2, 6: 1, 8: 1, 9: 1, 12: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 1, c: 2, dir: 'NE', type: 'wood' },
+          { r: 4, c: 3, dir: 'NE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'generic' },
+          { r: 6, c: 0, dir: 'SE', type: 'brick' },
+          { r: 6, c: 0, dir: 'W',  type: 'ore' },
+          { r: 4, c: 0, dir: 'SW', type: 'sheep' },
+          { r: 4, c: 1, dir: 'NW', type: 'wheat' }
+        ],
+        ports: { generic: 3, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      },
+
+      mbDesierto4: {
+        id: 'mbDesierto4', family: 'nav_mb_desierto', baseSeafarersFamily: 'desierto', playerCount: '4',
+        seafarers: true, seafarersTb: true, tbScenario: 'mercaderes', noRobber: true, noPirate: true,
+        noLongestRoad: true, targetVp: 17,
+        label: 'Mercaderes y Bárbaros + 4. A Través del Desierto (4 jugadores)',
+        rulesNote: 'Cantera en la franja NO (al oeste del desierto), Castillo en costa este y Fábrica de Vidrio en SO (15 hexágonos numerados en isla principal) + 3 desiertos + 9 islotes. Sin ladrón, pirata ni Gran Ruta. Meta (+3 PV): 17 PV.',
+        gridMap: [
+          'I D M . I',
+          'Q D M M . I',
+          'I D M M M . I',
+          '. M M K . I',
+          'M M M M . I I',
+          'V M M . . I',
+          '. M . I I'
+        ],
+        regionGroups2: [
+          { region: 'main', resourceCounts: { wood: 4, brick: 3, sheep: 3, wheat: 3, ore: 2 }, numberCounts: { 3: 1, 4: 2, 5: 2, 6: 2, 8: 2, 9: 1, 10: 2, 11: 2, 12: 1 } },
+          { region: 'islote', resourceCounts: { gold: 2, wheat: 3, brick: 1, ore: 2, sheep: 1, water: 2 }, numberCounts: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 12: 1 } }
+        ],
+        portRegions: ['main'],
+        portPattern: { style: 'perimeter', minGap: 1, preferredGaps: [1, 2, 3] },
+        officialPorts: [
+          { r: 0, c: 2, dir: 'E',  type: 'brick' },
+          { r: 2, c: 4, dir: 'NE', type: 'generic' },
+          { r: 2, c: 4, dir: 'SE', type: 'generic' },
+          { r: 4, c: 3, dir: 'SE', type: 'generic' },
+          { r: 6, c: 1, dir: 'E',  type: 'wood' },
+          { r: 6, c: 1, dir: 'SW', type: 'generic' },
+          { r: 5, c: 0, dir: 'SE', type: 'ore' },
+          { r: 5, c: 0, dir: 'W',  type: 'wheat' },
+          { r: 3, c: 1, dir: 'W',  type: 'sheep' }
+        ],
+        ports: { generic: 4, wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 }
+      }
+    };
+
     // >>> MODULE: src/templates/normalize.js
     // ============================================================
     // NORMALIZACIÓN AUTOMÁTICA DE PLANTILLAS (regionGroups2)
@@ -3703,7 +5015,8 @@
       ...BASE_TEMPLATES,
       ...SEAFARERS_TEMPLATES,
       ...TB_TEMPLATES,
-      ...EP_TEMPLATES
+      ...EP_TEMPLATES,
+      ...SEAFARERS_TB_TEMPLATES
     };
 
     Object.keys(BOARD_TEMPLATES).forEach(id => {
@@ -4351,13 +5664,13 @@
         return !fisheries.some(f => Math.hypot(f.fx - spot.fx, f.fy - spot.fy) < minBadgeDist);
       }
 
-      function addFishery(spot) {
+      function addFishery(spot, explicitNum = null) {
         usedEdges.add(spot.ek1);
         usedEdges.add(spot.ek2);
         usedInnerVertices.add(spot.vKeys[1]);
         spot.vKeys.forEach(vk => usedVertices.add(vk));
         fisheries.push({
-          num: shuffledTokens[fisheries.length],
+          num: explicitNum !== null ? explicitNum : shuffledTokens[fisheries.length],
           x: spot.V.x, y: spot.V.y,
           outX: spot.outX, outY: spot.outY,
           fx: spot.fx, fy: spot.fy,
@@ -4436,6 +5749,32 @@
         }
       }
 
+      if (!is6p && Array.isArray(opts.islandTokenGroups) && opts.islandTokenGroups.length > 0) {
+        const byLoop = new Map();
+        primaryValleys.forEach(sp => {
+          if (!byLoop.has(sp.loopId)) byLoop.set(sp.loopId, []);
+          byLoop.get(sp.loopId).push(sp);
+        });
+        const sortedLoops = [...byLoop.values()].sort((a, b) => b.length - a.length);
+        const remTokens = [];
+        opts.islandTokenGroups.forEach((group, gIdx) => {
+          const loopSpots = sortedLoops[gIdx] ? shuffle(sortedLoops[gIdx], rng) : [];
+          shuffle(group, rng).forEach(tok => {
+            const spot = loopSpots.find(sp => canPlaceSpot(sp, 38, false)) || loopSpots.find(sp => canPlaceSpot(sp, 30, true));
+            if (spot) addFishery(spot, tok);
+            else remTokens.push(tok);
+          });
+        });
+        if (remTokens.length > 0) {
+          const restSpots = shuffle([...primaryValleys, ...fallbackValleys], rng);
+          remTokens.forEach(tok => {
+            const spot = restSpots.find(sp => canPlaceSpot(sp, 30, true));
+            if (spot) addFishery(spot, tok);
+          });
+        }
+        return fisheries;
+      }
+
       // En escenarios con áreas remotas (como A Través del Desierto), variar cuántas y cuáles
       // muescas remotas reciben caladeros en cada semilla en lugar de dejarlas siempre fijas.
       if (opts.varyRemoteFisheries && fallbackValleys.length > 0) {
@@ -4471,13 +5810,38 @@
     // ============================================================
 
     // ---------- Utilidades de Fichas y Pips ----------
-    function isRedNumber(n) { return n === 6 || n === 8; }
-    function pipCount(n) { const m = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 }; return m[n] || 0; }
+    const PIP_MAP = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+    function isDualToken(n, template = null) {
+      if (typeof n === 'string' && n.includes('/')) return true;
+      return !!(template && template.dualTwoTwelve && n === 12);
+    }
+    function parseTokenNumbers(n, template = null) {
+      if (typeof n === 'string' && n.includes('/')) return n.split('/').map(Number).filter(Number.isFinite);
+      if (template && template.dualTwoTwelve && n === 12) return [2, 12];
+      return typeof n === 'number' && Number.isFinite(n) ? [n] : [];
+    }
+    function tokenHasNum(n, target) {
+      if (typeof n === 'number') return n === target;
+      if (typeof n === 'string' && n.includes('/')) return n.split('/').some(p => Number(p) === target);
+      return false;
+    }
+    function isRedNumber(n) {
+      if (typeof n === 'number') return n === 6 || n === 8;
+      if (typeof n === 'string' && n.includes('/')) return n.split('/').some(p => p === '6' || p === '8');
+      return false;
+    }
+    function pipCount(n) {
+      if (typeof n === 'string' && n.includes('/')) {
+        return n.split('/').reduce((s, p) => s + (PIP_MAP[Number(p)] || 0), 0);
+      }
+      return PIP_MAP[n] || 0;
+    }
     function effectivePipCount(n, template) {
       if (template && template.dualTwoTwelve && n === 12) return 2;
       return pipCount(n);
     }
     function formatNumberToken(n, template) {
+      if (typeof n === 'string') return n;
       if (template && template.dualTwoTwelve && n === 12) return '2/12';
       return String(n);
     }
@@ -4485,9 +5849,10 @@
       if (!boardId) return 2;
       const tpl = BOARD_TEMPLATES[boardId];
       if (!tpl) return 2;
-      if (tpl.family === 'rumbo' || tpl.family === 'islas' || tpl.family === 'desierto') return 2;
-      if (tpl.family === 'maravillas' || tpl.family === 'nuevomundo') return 1;
-      if (tpl.family === 'oceania' || tpl.family === 'pueblo' || tpl.family === 'telas' || tpl.family === 'piratas') return 0;
+      const famKey = tpl.baseSeafarersFamily || tpl.family;
+      if (famKey === 'rumbo' || famKey === 'islas' || famKey === 'desierto') return 2;
+      if (famKey === 'maravillas' || famKey === 'nuevomundo') return 1;
+      if (famKey === 'oceania' || famKey === 'pueblo' || famKey === 'telas' || famKey === 'piratas') return 0;
       return 2;
     }
 
@@ -4603,7 +5968,7 @@
       const noSameNumberAdjacent = !!opts.noSameNumberAdjacent;
       const noSameResourceNumber = !!opts.noSameResourceNumber;
       const noTwoTwelveAdjacent = opts.noTwoTwelveAdjacent !== false;
-      const targetIds = hexIds.filter(id => !NO_NUMBER_TYPES.has(resourceAssignment[id]));
+      const targetIds = hexIds.filter(id => !isNoNumberHex(resourceAssignment[id], id, opts._template));
 
       targetIds.sort((a, b) => {
         const diff = adjacency[b].length - adjacency[a].length;
@@ -4625,18 +5990,18 @@
         const hexId = targetIds[pos];
         const hexRes = resourceAssignment[hexId];
         const neighborNums = adjacency[hexId].map(getNum).filter(v => v !== null);
-        const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(Number), rng);
+        const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(k => (k.includes('/') ? k : Number(k))), rng);
 
         for (const num of candidates) {
           if (hexRes === 'gold' && isRedNumber(num) && !opts._allowRedOnGold) continue;
-          if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && (num === 2 || num === 3 || num === 11 || num === 12)) continue;
-          if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && (num === 5 || num === 6 || num === 8 || num === 9)) continue;
+          if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && parseTokenNumbers(num).some(v => v === 2 || v === 3 || v === 11 || v === 12)) continue;
+          if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && parseTokenNumbers(num).some(v => v === 5 || v === 6 || v === 8 || v === 9)) continue;
           if (opts._noRedAdjacentToDesert && isRedNumber(num) && adjacency[hexId].some(n => resourceAssignment[n] === 'desert')) continue;
           let blocked = false;
           for (const nn of neighborNums) {
             if (noRedAdjacent && isRedNumber(num) && isRedNumber(nn)) blocked = true;
             if (noSameNumberAdjacent && nn === num) blocked = true;
-            if (noTwoTwelveAdjacent && ((num === 2 && nn === 12) || (num === 12 && nn === 2))) blocked = true;
+            if (noTwoTwelveAdjacent && ((tokenHasNum(num, 2) && tokenHasNum(nn, 12)) || (tokenHasNum(num, 12) && tokenHasNum(nn, 2)))) blocked = true;
           }
           if (blocked) continue;
 
@@ -4700,7 +6065,7 @@
       const sums = {}, cnts = {};
       for (let i = 0; i < hexes.length; i++) {
         const r = resourceAssignment[i], n = numberAssignment[i];
-        if (r && n && !NO_NUMBER_TYPES.has(r)) {
+        if (r && n && !isNoNumberHex(r, i, template)) {
           sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
           cnts[r] = (cnts[r] || 0) + 1;
         }
@@ -4742,7 +6107,7 @@
       const sums = {}, cnts = {};
       for (let i = 0; i < hexes.length; i++) {
         const r = resourceAssignment[i], n = numberAssignment[i];
-        if (r && n && !NO_NUMBER_TYPES.has(r)) {
+        if (r && n && !isNoNumberHex(r, i, template)) {
           sums[r] = (sums[r] || 0) + effectivePipCount(n, template);
           cnts[r] = (cnts[r] || 0) + 1;
         }
@@ -4775,7 +6140,7 @@
         v.hexIds.forEach(id => {
           const n = numberAssignment[id];
           const r = resourceAssignment[id];
-          if (n && !NO_NUMBER_TYPES.has(r)) {
+          if (n && !isNoNumberHex(r, id, template)) {
             sumPips += effectivePipCount(n, template);
             numberedCount++;
             if (r) resSet.add(r);
@@ -4868,7 +6233,7 @@
             buckets.sameResource.hexSet.add(i);
             buckets.sameResource.hexSet.add(j);
           }
-          if (n1 && n2 && !NO_NUMBER_TYPES.has(r1) && !NO_NUMBER_TYPES.has(r2)) {
+          if (n1 && n2 && !isNoNumberHex(r1, i, template) && !isNoNumberHex(r2, j, template)) {
             if (checkRedAdj && isRedNumber(n1) && isRedNumber(n2)) {
               buckets.redAdjacent.count++;
               buckets.redAdjacent.hexSet.add(i);
@@ -4879,7 +6244,7 @@
               buckets.sameNumber.hexSet.add(i);
               buckets.sameNumber.hexSet.add(j);
             }
-            if (checkTwoTwelve && ((n1 === 2 && n2 === 12) || (n1 === 12 && n2 === 2))) {
+            if (checkTwoTwelve && ((tokenHasNum(n1, 2) && tokenHasNum(n2, 12)) || (tokenHasNum(n1, 12) && tokenHasNum(n2, 2)))) {
               buckets.twoTwelve.count++;
               buckets.twoTwelve.hexSet.add(i);
               buckets.twoTwelve.hexSet.add(j);
@@ -4892,7 +6257,7 @@
         const seen = new Map();
         for (let i = 0; i < hexes.length; i++) {
           const r = resourceAssignment[i], n = numberAssignment[i];
-          if (!r || !n || NO_NUMBER_TYPES.has(r)) continue;
+          if (!r || !n || isNoNumberHex(r, i, template)) continue;
           const key = `${r}:${n}`;
           if (!seen.has(key)) seen.set(key, []);
           seen.get(key).push(i);
@@ -4996,6 +6361,68 @@
       return components.every(comp => comp.length >= minSize);
     }
 
+    // Reglas oficiales 3–4j de Los Pescadores de Catán + Navegantes / M&B (6.ª ed.)
+    const NO_LAKE_SEAFARERS_34 = new Set([
+      'tresIslas', 'cuatroIslas', 'oceania3', 'oceania4', 'telasCatan4', 'maravillas4', 'unNuevoMundo4',
+      'ataqueBarbaros4', 'mercaderesBarbaros4'
+    ]);
+    const REPLACE_MAIN_LAKE_34 = new Set([
+      'rumboNuevasOrillas3', 'desierto3', 'desierto4', 'puebloPerdido4'
+    ]);
+
+    function placeDynamicRivers(dynCfg, hexes, regionHexIds, frameFixed, adjacency, rng) {
+      const baseIds = dynCfg.region === '__all' ? hexes.map(h => h.id) : (regionHexIds[dynCfg.region] || []);
+      const pool = baseIds.filter(id => frameFixed[id] === undefined);
+      const availSet = new Set(pool);
+      const isSeaAdjacent = id => adjacency[id].length < 6 || adjacency[id].some(nb => frameFixed[nb] === 'water');
+      const isValidEnd = dynCfg.allowInteriorSwamp ? (() => true) : isSeaAdjacent;
+
+      // Solo permite tiras estrictamente rectas en la cuadrícula hexagonal (como las losetas físicas de M&B)
+      const findStraightPaths = (length, allowedSet) => {
+        const results = [];
+        for (const endId of allowedSet) {
+          if (!isValidEnd(endId)) continue;
+          const hEnd = hexes[endId];
+          for (const n1 of (adjacency[endId] || [])) {
+            if (!allowedSet.has(n1)) continue;
+            const dx = hexes[n1].x - hEnd.x;
+            const dy = hexes[n1].y - hEnd.y;
+            const rev = [endId, n1];
+            let cur = n1;
+            while (rev.length < length) {
+              const hCur = hexes[cur];
+              const next = (adjacency[cur] || []).find(nb =>
+                allowedSet.has(nb) &&
+                Math.hypot((hexes[nb].x - hCur.x) - dx, (hexes[nb].y - hCur.y) - dy) < 2.0
+              );
+              if (next === undefined) break;
+              rev.push(next);
+              cur = next;
+            }
+            if (rev.length === length) results.push(rev.reverse());
+          }
+        }
+        return results;
+      };
+
+      const lengths = dynCfg.lengths || [4, 3];
+      const terrains4 = ['ore', 'brick', 'sheep', 'swamp'];
+      const terrains3 = ['ore', 'brick', 'swamp'];
+      const p4List = shuffle(findStraightPaths(lengths[0] || 4, availSet), rng);
+      for (const p4 of p4List) {
+        const blocked = new Set(p4);
+        p4.forEach(id => (adjacency[id] || []).forEach(nb => blocked.add(nb)));
+        const rem = new Set([...availSet].filter(id => !blocked.has(id)));
+        const p3List = findStraightPaths(lengths[1] || 3, rem);
+        if (!p3List.length) continue;
+        const p3 = p3List[Math.floor(rng() * p3List.length)];
+        p4.forEach((id, idx) => { frameFixed[id] = terrains4[idx] || 'ore'; });
+        p3.forEach((id, idx) => { frameFixed[id] = terrains3[idx] || 'ore'; });
+        return [p4, p3];
+      }
+      return null;
+    }
+
     // ---------- Generación Completa del Tablero ----------
     function generateBoard(templateId, opts = {}, seedStr = generateRandomSeed()) {
       const template = BOARD_TEMPLATES[templateId];
@@ -5020,15 +6447,22 @@
         const rng = createPRNG(currentSeed);
 
         const tRes = buildTemplateHexes(template, rng, BOARD_TEMPLATES);
-        const { hexes, regionHexIds, fixedHexes: frameFixed, fixedNumbers: rawFixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord } = tRes;
+        const { hexes, regionHexIds, fixedHexes: frameFixed, fixedNumbers: rawFixedNumbers, selectedVariant, forbidMidHexIds, pirateHexCoord, robberHexCoord, riverPaths } = tRes;
         const frameFixedNumbers = rawFixedNumbers || {};
         const hasFixedNumbers = Object.keys(frameFixedNumbers).length > 0;
         const adjacency = buildAdjacency(hexes);
         const forbidMidSet = (forbidMidHexIds && forbidMidHexIds.length) ? new Set(forbidMidHexIds) : null;
-        
-        const regions = template.regionGroups2
-          ? template.regionGroups2.map(rg => ({ hexIds: regionHexIds[rg.region], resourceCounts: rg.resourceCounts, numberCounts: rg.numberCounts, fixedHexes: {}, noNumbers: rg.noNumbers, priority: rg.priority || 0, allowRedOnGold: !!rg.allowRedOnGold }))
-          : [{ hexIds: hexes.map(h => h.id), resourceCounts: template.resourceCounts, numberCounts: template.numberCounts, fixedHexes: template.fixedHexes || {}, noNumbers: false, priority: 0, allowRedOnGold: !!template.allowRedOnGold }];
+        const resolvedRiverPaths = template.dynamicRivers
+          ? placeDynamicRivers(template.dynamicRivers, hexes, regionHexIds, frameFixed, adjacency, rng)
+          : null;
+
+        const effectiveResourceCounts = (opts && opts.citiesAndKnights && template.ckResourceCounts)
+          ? template.ckResourceCounts
+          : template.resourceCounts;
+        const rgSource = (selectedVariant && selectedVariant.regionGroups2) || template.regionGroups2;
+        const regions = rgSource
+          ? rgSource.map(rg => ({ hexIds: regionHexIds[rg.region], resourceCounts: rg.resourceCounts, numberCounts: rg.numberCounts, fixedHexes: {}, noNumbers: rg.noNumbers, priority: rg.priority || 0, allowRedOnGold: !!rg.allowRedOnGold }))
+          : [{ hexIds: hexes.map(h => h.id), resourceCounts: effectiveResourceCounts, numberCounts: template.numberCounts, fixedHexes: template.fixedHexes || {}, noNumbers: false, priority: 0, allowRedOnGold: !!template.allowRedOnGold }];
 
         for (const region of regions) {
            const rc = region.resourceCounts || {};
@@ -5046,9 +6480,9 @@
               }
            }
            if (!region.noNumbers) {
-              const fixedExtraNumerable = fixedIds.filter(i => rc[combinedFixed[i]] === undefined && !NO_NUMBER_TYPES.has(combinedFixed[i])).length;
+              const fixedExtraNumerable = fixedIds.filter(i => rc[combinedFixed[i]] === undefined && !isNoNumberHex(combinedFixed[i], Number(i), template)).length;
               const numerable = Object.entries(rc)
-                .filter(([k]) => !NO_NUMBER_TYPES.has(k))
+                .filter(([k]) => !isNoNumberHex(k, null, template))
                 .reduce((a, [, b]) => a + b, 0)
                 + fixedExtraNumerable;
               const nums = Object.values(region.numberCounts || {})
@@ -5092,6 +6526,14 @@
         const tStart = performance.now();
         const TIME_BUDGET_MS = typeof opts.timeBudgetMs === 'number' ? opts.timeBudgetMs : 0;
 
+        const rawFishermenMode = opts.fishermenMode || template.autoFishermen || 'none';
+        const effectiveFishermenMode = (template.family === 'piratas' || template.seafarersTb || template.tbCombo)
+          ? 'none'
+          : (NO_LAKE_SEAFARERS_34.has(template.id)
+            ? (rawFishermenMode === 'full' ? 'fisheries_only' : (rawFishermenMode === 'lakes_only' ? 'none' : rawFishermenMode))
+            : rawFishermenMode);
+        const fishermenUsesDesert = (effectiveFishermenMode === 'full' || effectiveFishermenMode === 'lakes_only') && !REPLACE_MAIN_LAKE_34.has(template.id);
+
         for (let a = 0; a < attempts; a++) {
           if (TIME_BUDGET_MS > 0 && (performance.now() - tStart > TIME_BUDGET_MS)) {
             console.warn(`Timeout: se detiene el balance de pips tras ${a} intentos (presupuesto ${TIME_BUDGET_MS} ms)`);
@@ -5105,9 +6547,7 @@
             Object.entries(frameFixedNumbers).forEach(([id, n]) => { numberAssignment[id] = n; });
           }
           let ok = true;
-          const fishermenActive =
-            opts.fishermenMode === 'full' || opts.fishermenMode === 'lakes_only' ||
-            template.autoFishermen === 'full' || template.autoFishermen === 'lakes_only';
+          const fishermenActive = fishermenUsesDesert;
           const boardHasWater = fishermenActive && (
             Object.values(frameFixed).some(v => v === 'water') ||
             regions.some(r => r.resourceCounts && (r.resourceCounts.water || 0) > 0)
@@ -5127,11 +6567,12 @@
             let subNum = {};
             if (region.noNumbers) {
               region.hexIds.forEach(id => { subNum[id] = frameFixedNumbers[id] !== undefined ? frameFixedNumbers[id] : null; });
-            } else if (hasFixedNumbers && region.hexIds.every(id => NO_NUMBER_TYPES.has(resourceAssignment[id]) || frameFixedNumbers[id] !== undefined)) {
-              region.hexIds.forEach(id => { subNum[id] = NO_NUMBER_TYPES.has(resourceAssignment[id]) ? null : frameFixedNumbers[id]; });
+            } else if (hasFixedNumbers && region.hexIds.every(id => isNoNumberHex(resourceAssignment[id], id, template) || frameFixedNumbers[id] !== undefined)) {
+              region.hexIds.forEach(id => { subNum[id] = isNoNumberHex(resourceAssignment[id], id, template) ? null : frameFixedNumbers[id]; });
             } else {
               const numOpts = {
                 ...opts,
+                _template: template,
                 _noLowOnWoodSheep: !!template.noLowOnWoodSheep,
                 _noRedAdjacentToDesert: !!template.noRedAdjacentToDesert,
                 _forbidMidHexIds: forbidMidSet,
@@ -5181,30 +6622,93 @@
           if (!valid) continue; // Si la validación falla (islas unidas o tamaño menor), reintenta
         }
 
-        // 1. Convertir desiertos en lagos PRIMERO
-        const fishermenMode = opts.fishermenMode || template.autoFishermen || 'none';
+        // 1. Convertir desiertos en lagos (o sustituir 1 hexágono en escenarios 3–4j de Navegantes sin desierto en isla principal)
+        const fishermenMode = effectiveFishermenMode;
         if (fishermenMode === 'full' || fishermenMode === 'lakes_only') {
-          let lakeCount = 0;
-          const desertHexes = hexes
-            .filter(h => best.resourceAssignment[h.id] === 'desert')
-            .sort((a, b) => {
-              const aC = (adjacency[a.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
-              const bC = (adjacency[b.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
-              return aC - bC;
-            });
-          desertHexes.forEach(h => {
-            if (best.resourceAssignment[h.id] === 'desert') {
-              if (lakeCount === 0) {
-                best.resourceAssignment[h.id] = 'lake';
-                best.numberAssignment[h.id] = null;
-                lakeCount++;
-              } else if (lakeCount === 1 && template.playerCount === '6') {
-                best.resourceAssignment[h.id] = 'lake2';
-                best.numberAssignment[h.id] = null;
-                lakeCount++;
+          if (REPLACE_MAIN_LAKE_34.has(template.id)) {
+            const mainIds = regionHexIds.main || hexes.map(h => h.id);
+            const candidates = mainIds
+              .filter(id => !NO_NUMBER_TYPES.has(best.resourceAssignment[id]) && best.numberAssignment[id] != null)
+              .sort((a, b) => {
+                const aW = (adjacency[a] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+                const bW = (adjacency[b] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+                if (aW !== bW) return aW - bW;
+                const aRed = isRedNumber(best.numberAssignment[a]) ? 1 : 0;
+                const bRed = isRedNumber(best.numberAssignment[b]) ? 1 : 0;
+                if (aRed !== bRed) return aRed - bRed;
+                const aExt = (best.numberAssignment[a] === 2 || best.numberAssignment[a] === 12) ? 1 : 0;
+                const bExt = (best.numberAssignment[b] === 2 || best.numberAssignment[b] === 12) ? 1 : 0;
+                return aExt - bExt;
+              });
+            if (candidates.length > 0) {
+              const lakeId = candidates[0];
+              const displaced = best.numberAssignment[lakeId];
+              best.resourceAssignment[lakeId] = 'lake';
+              best.numberAssignment[lakeId] = null;
+              const mainSet = new Set(mainIds);
+              const stackCandidates = hexes
+                .filter(h => h.id !== lakeId && (best.numberAssignment[h.id] === 2 || best.numberAssignment[h.id] === 12) && best.numberAssignment[h.id] !== displaced)
+                .sort((a, b) => (mainSet.has(b.id) ? 1 : 0) - (mainSet.has(a.id) ? 1 : 0));
+              if (stackCandidates.length > 0) {
+                const tgt = stackCandidates[0];
+                const base = best.numberAssignment[tgt.id];
+                const lo = Math.min(base, displaced), hi = Math.max(base, displaced);
+                best.numberAssignment[tgt.id] = `${lo}/${hi}`;
               }
             }
-          });
+          } else if (template.id === 'caravanas4') {
+            const oasisId = hexes.findIndex(h => best.resourceAssignment[h.id] === 'oasis');
+            if (oasisId !== -1) {
+              const nbs = adjacency[oasisId] || [];
+              let lakeId = nbs.find(nId => best.resourceAssignment[nId] === 'wood');
+              if (lakeId === undefined) {
+                const swapNb = nbs.find(nId => !isNoNumberHex(best.resourceAssignment[nId], nId, template));
+                const remoteWood = hexes.findIndex(h => h.id !== oasisId && !nbs.includes(h.id) && best.resourceAssignment[h.id] === 'wood');
+                if (swapNb !== undefined && remoteWood !== -1) {
+                  best.resourceAssignment[remoteWood] = best.resourceAssignment[swapNb];
+                  best.resourceAssignment[swapNb] = 'wood';
+                  lakeId = swapNb;
+                }
+              }
+              if (lakeId !== undefined) {
+                const displaced = best.numberAssignment[lakeId];
+                best.resourceAssignment[lakeId] = 'lake';
+                best.numberAssignment[lakeId] = null;
+                const id2 = best.numberAssignment.findIndex(n => n === 2);
+                const id12 = best.numberAssignment.findIndex(n => n === 12);
+                if (displaced === 12 && id2 !== -1) {
+                  best.numberAssignment[id2] = '2/12';
+                } else if (displaced === 2 && id12 !== -1) {
+                  best.numberAssignment[id12] = '2/12';
+                } else if (id2 !== -1 && id12 !== -1) {
+                  best.numberAssignment[id12] = displaced;
+                  best.numberAssignment[id2] = '2/12';
+                }
+              }
+            }
+          } else {
+            let lakeCount = 0;
+            const desertHexes = hexes
+              .filter(h => best.resourceAssignment[h.id] === 'desert')
+              .sort((a, b) => {
+                const aC = (adjacency[a.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+                const bC = (adjacency[b.id] || []).some(nId => best.resourceAssignment[nId] === 'water') ? 1 : 0;
+                return aC - bC;
+              });
+            desertHexes.forEach(h => {
+              if (best.resourceAssignment[h.id] === 'desert') {
+                if (lakeCount === 0) {
+                  best.resourceAssignment[h.id] = 'lake';
+                  best.numberAssignment[h.id] = null;
+                  lakeCount++;
+                } else if (lakeCount === 1 && template.playerCount === '6') {
+                  best.resourceAssignment[h.id] = 'lake2';
+                  best.numberAssignment[h.id] = null;
+                  lakeCount++;
+                }
+              }
+            });
+          }
         }
 
         // 2. Coordinación de Puertos (Oficiales vs Aleatorios con Patrones) + Caladeros de pesca ("V" de 2 hexágonos)
@@ -5227,6 +6731,13 @@
         const fisheryOpts = {
           varyRemoteFisheries: template.family === 'desierto' || !!(template.seafarers && template.portRegions && template.portRegions.includes('main'))
         };
+        if (wantFisheries) {
+          if (template.id === 'tresIslas' || template.id === 'cuatroIslas') {
+            fisheryOpts.islandTokenGroups = [[4, 8], [6, 10], [5], [9]];
+          } else if (template.id === 'telasCatan4') {
+            fisheryOpts.islandTokenGroups = [[4, 6, 9], [5, 8, 10]];
+          }
+        }
 
         let ports = [];
         let fisheries = [];
@@ -5336,7 +6847,7 @@
           boardWarnings.push(template.dataWarning || 'Lagos costeros por diseño del template (islotes)');
         }
 
-        finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings, forbidMidHexIds: forbidMidHexIds || [], pirateHexCoord: pirateHexCoord || null, robberHexCoord: robberHexCoord || null };
+        finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings, forbidMidHexIds: forbidMidHexIds || [], pirateHexCoord: pirateHexCoord || null, robberHexCoord: robberHexCoord || null, rivers: resolvedRiverPaths || riverPaths || template.rivers || null };
         break;
       }
 
@@ -5368,7 +6879,8 @@
         const dups = detectDuplicateCells(tr.hexes);
         if (dups.length > 0) problems.push({ id: label, region: 'N/A', error: `Duplicados: ${dups.join(' | ')}` });
 
-        const groups = templateDef.regionGroups2 || [{ region: '__all', resourceCounts: templateDef.resourceCounts, numberCounts: templateDef.numberCounts }];
+        const rgSource = (tr.selectedVariant && tr.selectedVariant.regionGroups2) || templateDef.regionGroups2;
+        const groups = rgSource || [{ region: '__all', resourceCounts: templateDef.resourceCounts, numberCounts: templateDef.numberCounts }];
         for (const g of groups) {
           const ids = g.region === '__all' ? tr.hexes.map(h => h.id) : (tr.regionHexIds[g.region] || []);
           const FX  = g.region === '__all' ? (templateDef.fixedHexes || {}) : tr.fixedHexes;
@@ -5377,8 +6889,8 @@
           const free = ids.length - fixedIds.length;
           const consumed = fixedIds.filter(i => rc[FX[i]] !== undefined);
           const eff = Object.values(rc).reduce((a, b) => a + b, 0) - consumed.length;
-          const fixedExtraNumerable = fixedIds.filter(i => rc[FX[i]] === undefined && !NO_NUMBER_TYPES.has(FX[i])).length;
-          const numerable = Object.entries(rc).filter(([k]) => !NO_NUMBER_TYPES.has(k))
+          const fixedExtraNumerable = fixedIds.filter(i => rc[FX[i]] === undefined && !isNoNumberHex(FX[i], Number(i), templateDef)).length;
+          const numerable = Object.entries(rc).filter(([k]) => !isNoNumberHex(k, null, templateDef))
                               .reduce((a, [, b]) => a + b, 0)
                             + fixedExtraNumerable;
           const nums = Object.values(g.numberCounts || {}).reduce((a, b) => a + b, 0);
@@ -5388,6 +6900,21 @@
           }
           if (!g.noNumbers && numerable !== nums) {
             problems.push({ id: label, region: g.region, error: `${numerable} numerables ≠ ${nums} fichas` });
+          }
+          if (!templateDef.regionGroups2 && templateDef.ckResourceCounts) {
+            const rcCk = templateDef.ckResourceCounts;
+            const consumedCk = fixedIds.filter(i => rcCk[FX[i]] !== undefined);
+            const effCk = Object.values(rcCk).reduce((a, b) => a + b, 0) - consumedCk.length;
+            const fixedExtraNumCk = fixedIds.filter(i => rcCk[FX[i]] === undefined && !isNoNumberHex(FX[i], Number(i), templateDef)).length;
+            const numCk = Object.entries(rcCk).filter(([k]) => !isNoNumberHex(k, null, templateDef))
+                                .reduce((a, [, b]) => a + b, 0)
+                              + fixedExtraNumCk;
+            if (free !== effCk) {
+              problems.push({ id: label, region: g.region, error: `${free} hex libres ≠ ${effCk} recursos (C&K)` });
+            }
+            if (!g.noNumbers && numCk !== nums) {
+              problems.push({ id: label, region: g.region, error: `${numCk} numerables ≠ ${nums} fichas (C&K)` });
+            }
           }
         }
       };
@@ -5406,14 +6933,20 @@
       return problems;
     }
 
-    function getEffectiveTargetVp(boardId, expansion, useEntreAmigos = false, usePortCaptain = false) {
+    function getEffectiveTargetVp(boardId, expansion, useEntreAmigos = false, usePortCaptain = false, useFishermen = false) {
       const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
       let rules = getExpRules(expansion);
       let baseVp = tpl?.targetVp || rules.baseTargetVp;
-      
+
+      if (boardId === 'mercaderesBarbaros4' && useFishermen && (!expansion || !expansion.includes('Ciudades y Caballeros'))) {
+        baseVp = 12;
+      }
+
       // Ajuste específico si es escenario clásico jugado con CyC
-      if (expansion.includes('Ciudades y Caballeros')) {
-        if (!tpl || tpl.family === 'clasico') {
+      if (expansion && expansion.includes('Ciudades y Caballeros')) {
+        if (tpl && typeof tpl.ckTargetVp === 'number') {
+          baseVp = tpl.ckTargetVp;
+        } else if (!tpl || tpl.family === 'clasico') {
           baseVp = 13;
         } else {
           baseVp = Math.max(13, baseVp + 2); // escenarios de Navegantes jugados con CyC suman +2
@@ -5625,8 +7158,11 @@
       // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
       const riverSegmentsByHex = new Map();
       let bridgesSvg = '';
-      if (board.template && Array.isArray(board.template.rivers)) {
-        board.template.rivers.forEach(path => {
+      const riverPaths = (board && Array.isArray(board.rivers))
+        ? board.rivers
+        : (board.template && Array.isArray(board.template.rivers) ? board.template.rivers : null);
+      if (riverPaths) {
+        riverPaths.forEach(path => {
           for (let i = 0; i < path.length; i++) {
             const cur = hexes[path[i]];
             if (!cur) continue;
@@ -5643,7 +7179,10 @@
             } else if (prev && !next) {
               const pMx = (prev.x + cur.x) / 2, pMy = (prev.y + cur.y) / 2;
               if (resourceAssignment[cur.id] === 'swamp') {
-                d = `M ${pMx.toFixed(1)},${pMy.toFixed(1)} L ${cur.x.toFixed(1)},${(cur.y + 4).toFixed(1)}`;
+                // Desembocadura del río hacia el estanque del pantano (sin tapar al ladrón ni el texto)
+                const ex = cur.x + (pMx - cur.x) * 0.22;
+                const ey = cur.y + (pMy - cur.y) * 0.22;
+                d = `M ${pMx.toFixed(1)},${pMy.toFixed(1)} L ${ex.toFixed(1)},${ey.toFixed(1)}`;
               } else {
                 const dx = cur.x - prev.x, dy = cur.y - prev.y;
                 const ex = cur.x + dx * 0.5, ey = cur.y + dy * 0.5;
@@ -5677,7 +7216,7 @@
 
       function buildHexAriaLabel(hex, res, num) {
         const parts = [tTerrain(res) || 'Hex'];
-        if (num && !NO_NUMBER_TYPES.has(res)) parts.push(t('ariaNumber', { n: formatNumberToken(num, board.template) }));
+        if (num && !isNoNumberHex(res, hex.id, board.template)) parts.push(t('ariaNumber', { n: formatNumberToken(num, board.template) }));
         if (board.robberHexId === hex.id) parts.push(t('ariaRobber'));
         parts.push(t('ariaAxial', { q: hex.q, r: hex.r }));
         return parts.join(', ');
@@ -5727,7 +7266,7 @@
           });
         }
 
-        if (num && !NO_NUMBER_TYPES.has(res)) {
+        if (num && !isNoNumberHex(res, hex.id, board.template)) {
           const p = effectivePipCount(num, board.template);
           if (hc) {
             // Paleta Okabe-Ito segura para daltonismo + trazos diferenciados
@@ -5759,7 +7298,7 @@
 
         const showTokens = guideStep !== 2;
         if (showTokens) {
-          if (NO_NUMBER_TYPES.has(res) || num === null || num === undefined) {
+          if (isNoNumberHex(res, hex.id, board.template) || num === null || num === undefined) {
             if (res === 'lake') {
               const lakeNums = [
                 { num: 2, ox: -16, oy: 15 },
@@ -5790,15 +7329,16 @@
         </g>`;
             }
           } else {
-            const isDual = !!(board.template && board.template.dualTwoTwelve && num === 12);
-            const isRed = (num === 6 || num === 8);
+            const isDual = isDualToken(num, board.template);
+            const isRed = isRedNumber(num);
             const cyTok = hex.y + 22;
             const labelTxt = formatNumberToken(num, board.template);
+            const fontSize = isDual ? (labelTxt.length >= 5 ? '10.5' : '12') : '17';
             const redColor = hc ? '#B91C1C' : '#9E2B1F';
             const tokFill = hc ? '#FFFFFF' : 'url(#grad-token)';
             const tokStroke = isRed ? redColor : (hc ? '#111827' : '#8a7539');
             hexesSvg += `<circle cx="${hex.x}" cy="${cyTok}" r="16" fill="${tokFill}" stroke="${tokStroke}" stroke-width="${isRed ? (hc ? '2.6' : '2') : (hc ? '1.8' : '1.3')}" pointer-events="none"/>`;
-            hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isDual ? '12' : '17'}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
+            hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${fontSize}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
             const pips = effectivePipCount(num, board.template);
             const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
             for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cyTok + 11.5}" r="${hc ? '1.35' : '1.15'}" fill="${isRed ? redColor : '#111827'}" pointer-events="none"/>`;
@@ -7029,7 +8569,7 @@
 
       const curRes = board.resourceAssignment[hexId];
       const curNum = board.numberAssignment[hexId];
-      const isNoNumTerrain = NO_NUMBER_TYPES.has(curRes);
+      const isNoNumTerrain = isNoNumberHex(curRes, hexId, board.template);
 
       if (titleEl) {
         titleEl.textContent = t('editHexTitle', { q: hex.q, r: hex.r });
@@ -7059,12 +8599,16 @@
         }
       }
 
-      const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, null];
+      const dualTokensOnBoard = [...new Set(board.numberAssignment.filter(v => typeof v === 'string' && v.includes('/')))];
+      const hasDualMode = !!(board.template && board.template.dualTwoTwelve) || dualTokensOnBoard.length > 0;
+      const dualExtras = hasDualMode ? [...new Set([...dualTokensOnBoard, '2/12', '2/3', '2/11', '3/12', '11/12'])] : [];
+      const numbers = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, ...dualExtras, null];
       numberGrid.innerHTML = numbers.map(n => {
         const key = n === null ? 'none' : String(n);
         const isActive = (n === null && (curNum === null || curNum === undefined)) || (n !== null && curNum === n);
         const disabledAttr = (isNoNumTerrain && n !== null) ? ` disabled title="${t('editNoNumTitle')}"` : '';
-        const classes = [isActive ? 'active' : '', (n === 6 || n === 8) ? 'num-red' : ''].filter(Boolean).join(' ');
+        const isRedTok = (n === 6 || n === 8 || (typeof n === 'string' && n.split('/').some(x => x === '6' || x === '8')));
+        const classes = [isActive ? 'active' : '', isRedTok ? 'num-red' : ''].filter(Boolean).join(' ');
         const classAttr = classes ? ` class="${classes}"` : '';
         const label = n === null ? t('editNoNum') : formatNumberToken(n, board.template);
         return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
@@ -7077,7 +8621,7 @@
           const nextRes = btn.dataset.editRes;
           applyBoardMutation(b => {
             b.resourceAssignment[hexId] = nextRes;
-            if (NO_NUMBER_TYPES.has(nextRes)) b.numberAssignment[hexId] = null;
+            if (isNoNumberHex(nextRes, hexId, b.template)) b.numberAssignment[hexId] = null;
           });
           openEditModal(hexId, { focus: false });
         });
@@ -7087,7 +8631,7 @@
         btn.addEventListener('click', () => {
           const val = btn.dataset.editNum;
           applyBoardMutation(b => {
-            b.numberAssignment[hexId] = val === 'none' ? null : parseInt(val, 10);
+            b.numberAssignment[hexId] = val === 'none' ? null : (val.includes('/') ? val : parseInt(val, 10));
           });
           openEditModal(hexId, { focus: false });
         });
@@ -7476,12 +9020,17 @@
     async function loadGeneratorPrefs() {
       const prefs = await loadKey(GEN_PREFS_KEY, null);
       if (!prefs || typeof prefs !== 'object') return false;
-      if (prefs.expansion && EXPANSIONS.some(e => e.id === prefs.expansion)) {
-        appState.currentExpansion = prefs.expansion;
+      const migratedExp = prefs.expansion === 'nav_barbaros' ? 'navegantes' : prefs.expansion;
+      if (migratedExp && EXPANSIONS.some(e => e.id === migratedExp)) {
+        appState.currentExpansion = migratedExp;
       }
       if (prefs.familyId) {
         const idx = FAMILIES.findIndex(f => f.id === prefs.familyId && f.expansion === appState.currentExpansion);
-        if (idx !== -1) appState.currentFamilyIdx = idx;
+        if (idx !== -1) {
+          appState.currentFamilyIdx = idx;
+          if (FAMILIES[idx].tbGroup) appState.currentNavTbGroup = FAMILIES[idx].tbGroup;
+          if (FAMILIES[idx].tbSubGroup) appState.currentTbSubGroup = FAMILIES[idx].tbSubGroup;
+        }
       }
       const fam = FAMILIES[appState.currentFamilyIdx];
       if (prefs.playerCount && fam && fam.variants[prefs.playerCount]) {
@@ -7541,9 +9090,14 @@
         btn.addEventListener('click', () => {
           if (appState.currentExpansion === btn.dataset.exp) return;
           appState.currentExpansion = btn.dataset.exp;
-          const firstIdx = FAMILIES.findIndex(f => f.expansion === appState.currentExpansion);
-          if (firstIdx !== -1) {
-            appState.currentFamilyIdx = firstIdx;
+          const firstIdx = appState.currentExpansion === 'navegantes'
+            ? FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === (appState.currentNavTbGroup || 'base'))
+            : (appState.currentExpansion === 'barbaros'
+              ? FAMILIES.findIndex(f => f.expansion === 'barbaros' && f.tbSubGroup === (appState.currentTbSubGroup || 'base'))
+              : FAMILIES.findIndex(f => f.expansion === appState.currentExpansion));
+          const fallbackIdx = firstIdx !== -1 ? firstIdx : FAMILIES.findIndex(f => f.expansion === appState.currentExpansion);
+          if (fallbackIdx !== -1) {
+            appState.currentFamilyIdx = fallbackIdx;
           }
           renderExpansionSeg();
           renderFamilySeg();
@@ -7562,8 +9116,122 @@
       const el = document.getElementById('familySeg');
       const titleEl = document.getElementById('scenarioTitle');
       if (!el) return;
-      const filtered = FAMILIES.map((f, idx) => ({ ...f, globalIdx: idx })).filter(f => f.expansion === appState.currentExpansion);
-      const singleFamily = filtered.length <= 1;
+      const isNavegantes = appState.currentExpansion === 'navegantes';
+      const isBarbaros = appState.currentExpansion === 'barbaros';
+      let subGroupEl = typeof document.createElement === 'function' ? document.getElementById('subGroupSeg') : null;
+      if (!subGroupEl && el.parentNode && typeof document.createElement === 'function' && typeof el.parentNode.insertBefore === 'function') {
+        subGroupEl = document.createElement('div');
+        subGroupEl.id = 'subGroupSeg';
+        subGroupEl.className = 'subgroup-seg';
+        el.parentNode.insertBefore(subGroupEl, el);
+      }
+      if (subGroupEl) {
+        if (isNavegantes) {
+          const curFam = FAMILIES[appState.currentFamilyIdx];
+          if (curFam && curFam.expansion === 'navegantes' && curFam.tbGroup) {
+            appState.currentNavTbGroup = curFam.tbGroup;
+          }
+          const groups = [
+            { id: 'base', label: t('navTbGroupBase') },
+            { id: 'rios', label: t('navTbGroupRios') },
+            { id: 'caravanas', label: t('navTbGroupCaravanas') },
+            { id: 'ataquebarbaros', label: t('navTbGroupBarbaros') },
+            { id: 'mercaderes', label: t('navTbGroupMercaderes') }
+          ];
+          subGroupEl.style.display = '';
+          subGroupEl.innerHTML = groups.map(g => `
+            <button data-tbgroup="${g.id}" class="${appState.currentNavTbGroup === g.id ? 'active' : ''}">${g.label}</button>
+          `).join('');
+          subGroupEl.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (appState.currentNavTbGroup === btn.dataset.tbgroup) return;
+              const prevFam = FAMILIES[appState.currentFamilyIdx];
+              const prevBase = prevFam && (prevFam.baseFamily || prevFam.id);
+              appState.currentNavTbGroup = btn.dataset.tbgroup;
+              // Conserva el mismo escenario de Navegantes si existe en el nuevo módulo M&B
+              let idx = prevBase
+                ? FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === appState.currentNavTbGroup && (f.baseFamily === prevBase || f.id === prevBase))
+                : -1;
+              if (idx === -1) {
+                idx = FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === appState.currentNavTbGroup);
+              }
+              if (idx !== -1) appState.currentFamilyIdx = idx;
+              renderFamilySeg();
+              renderPlayerCountSeg();
+              renderFishermenSeg();
+              renderPortPlacementSeg();
+              renderCkModule();
+              renderVariantsModule();
+              saveGeneratorPrefs();
+              doGenerate();
+            });
+          });
+        } else if (isBarbaros) {
+          const curFam = FAMILIES[appState.currentFamilyIdx];
+          if (curFam && curFam.expansion === 'barbaros' && curFam.tbSubGroup) {
+            appState.currentTbSubGroup = curFam.tbSubGroup;
+          }
+          const groups = [
+            { id: 'base', label: t('tbSubGroupBase') },
+            { id: 'combos', label: t('tbSubGroupCombos') },
+            { id: 'to_nav', label: t('tbSubGroupToNav') }
+          ];
+          subGroupEl.style.display = '';
+          subGroupEl.innerHTML = groups.map(g => `
+            <button data-tbsubgroup="${g.id}" class="${appState.currentTbSubGroup === g.id ? 'active' : ''}">${g.label}</button>
+          `).join('');
+          subGroupEl.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (btn.dataset.tbsubgroup === 'to_nav') {
+                // Puente directo desde M&B hacia el combo correspondiente bajo Navegantes
+                const cur = FAMILIES[appState.currentFamilyIdx];
+                const mapToNav = { rios: 'rios', caravanas: 'caravanas', ataquebarbaros: 'ataquebarbaros', mercaderes: 'mercaderes' };
+                appState.currentExpansion = 'navegantes';
+                if (cur && cur.id === 'pescadores') {
+                  appState.currentNavTbGroup = 'base';
+                  appState.currentFishermenMode = 'full';
+                } else {
+                  appState.currentNavTbGroup = (cur && mapToNav[cur.id]) || 'rios';
+                }
+                const idx = FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === appState.currentNavTbGroup);
+                if (idx !== -1) appState.currentFamilyIdx = idx;
+                renderExpansionSeg();
+                renderFamilySeg();
+                renderPlayerCountSeg();
+                renderFishermenSeg();
+                renderPortPlacementSeg();
+                renderCkModule();
+                renderVariantsModule();
+                saveGeneratorPrefs();
+                doGenerate();
+                return;
+              }
+              if (appState.currentTbSubGroup === btn.dataset.tbsubgroup) return;
+              appState.currentTbSubGroup = btn.dataset.tbsubgroup;
+              const idx = FAMILIES.findIndex(f => f.expansion === 'barbaros' && f.tbSubGroup === appState.currentTbSubGroup);
+              if (idx !== -1) appState.currentFamilyIdx = idx;
+              renderFamilySeg();
+              renderPlayerCountSeg();
+              renderFishermenSeg();
+              renderPortPlacementSeg();
+              renderCkModule();
+              renderVariantsModule();
+              saveGeneratorPrefs();
+              doGenerate();
+            });
+          });
+        } else {
+          subGroupEl.style.display = 'none';
+          subGroupEl.innerHTML = '';
+        }
+      }
+
+      const filtered = FAMILIES
+        .map((f, idx) => ({ ...f, globalIdx: idx }))
+        .filter(f => f.expansion === appState.currentExpansion
+          && (!isNavegantes || f.tbGroup === appState.currentNavTbGroup)
+          && (!isBarbaros || f.tbSubGroup === appState.currentTbSubGroup));
+      const singleFamily = filtered.length <= 1 && !isNavegantes && !isBarbaros;
       if (titleEl) titleEl.style.display = singleFamily ? 'none' : '';
       el.style.display = singleFamily ? 'none' : '';
 
@@ -7598,26 +9266,54 @@
       
       const fishContainer = document.getElementById('fishermenModuleContainer');
       const fam = FAMILIES[appState.currentFamilyIdx];
+      const tplId = fam && (fam.variants[appState.currentPlayerCount] || Object.values(fam.variants)[0]);
       const isClasico = appState.currentExpansion === 'clasico';
       const isExploradores = appState.currentExpansion === 'exploradores';
+      const isNavBarbaros = !!(fam && fam.tbGroup && fam.tbGroup !== 'base');
       const isPescadores = fam && fam.id === 'pescadores';
+      const isPiratas = fam && fam.id === 'piratas';
+      const isTbCombo = fam && fam.id.startsWith('tb_');
+      const noLakeSeafarers34 = [
+        'tresIslas', 'cuatroIslas', 'oceania3', 'oceania4', 'telasCatan4', 'maravillas4', 'unNuevoMundo4',
+        'ataqueBarbaros4', 'mercaderesBarbaros4'
+      ].includes(tplId);
 
       if (fishContainer) {
-        fishContainer.style.display = (isClasico || isExploradores || isPescadores) ? 'none' : 'block';
+        fishContainer.style.display = (isClasico || isExploradores || isNavBarbaros || isPescadores || isPiratas || isTbCombo) ? 'none' : 'block';
       }
 
-      if (isClasico || isExploradores) {
+      if (isClasico || isExploradores || isNavBarbaros || isPiratas || isTbCombo) {
         appState.currentFishermenMode = 'none';
       } else if (isPescadores) {
         appState.currentFishermenMode = 'full';
+      } else if (noLakeSeafarers34) {
+        if (appState.currentFishermenMode === 'full') appState.currentFishermenMode = 'fisheries_only';
+        else if (appState.currentFishermenMode === 'lakes_only') appState.currentFishermenMode = 'none';
       }
 
-      const modes = [
-        { id: 'none', label: t('fishNone') },
-        { id: 'full', label: t('fishFull') },
-        { id: 'fisheries_only', label: t('fishOnly') },
-        { id: 'lakes_only', label: t('fishLakes') }
-      ];
+      const modes = noLakeSeafarers34
+        ? [
+            { id: 'none', label: t('fishNone') },
+            { id: 'fisheries_only', label: t('fishOnly') }
+          ]
+        : [
+            { id: 'none', label: t('fishNone') },
+            { id: 'full', label: t('fishFull') },
+            { id: 'fisheries_only', label: t('fishOnly') },
+            { id: 'lakes_only', label: t('fishLakes') }
+          ];
+      let fishHint = document.getElementById('fishNoLakeHint');
+      if (!fishHint && fishContainer && typeof document.createElement === 'function' && typeof fishContainer.appendChild === 'function') {
+        fishHint = document.createElement('div');
+        fishHint.id = 'fishNoLakeHint';
+        fishHint.className = 'hint';
+        fishHint.style.marginTop = '4px';
+        fishContainer.appendChild(fishHint);
+      }
+      if (fishHint) {
+        fishHint.style.display = noLakeSeafarers34 ? 'block' : 'none';
+        fishHint.textContent = noLakeSeafarers34 ? t('fishNoLakeHint') : '';
+      }
       el.innerHTML = modes.map(m => `
         <button data-mode="${m.id}" class="${appState.currentFishermenMode === m.id ? 'active' : ''}">
           ${m.label}
@@ -7648,7 +9344,7 @@
       const officialPortsDef = (tpl && (tpl.officialPorts || (tpl.gridVariants && tpl.gridVariants.find(v => v.officialPorts)?.officialPorts))) || null;
       const hasAllFixedTypes = Array.isArray(officialPortsDef) && officialPortsDef.length > 0 && officialPortsDef.every(p => !!p.type);
       const hasOfficial = hasPrintedFrame || !!officialPortsDef;
-      const isFreeNewWorld = !!(tpl && tpl.family === 'nuevomundo');
+      const isFreeNewWorld = !!(tpl && (tpl.family === 'nuevomundo' || tpl.baseSeafarersFamily === 'nuevomundo'));
       const mode = (isFreeNewWorld) ? 'random' : (appState.currentPortPlacementMode || 'official');
       if (rowRandomPorts) {
         // Solo tiene sentido alternar mezcla de tipos cuando el escenario usa posiciones oficiales con tipos fijos del reglamento
@@ -7716,7 +9412,7 @@
       }
       el.innerHTML = buttons.join('');
       el.querySelectorAll('button:not([disabled])').forEach(btn => {
-        btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
+        btn.addEventListener('click', () => { appState.currentPlayerCount = btn.dataset.pc; renderPlayerCountSeg(); renderFishermenSeg(); renderPortPlacementSeg(); renderVariantsModule(); saveGeneratorPrefs(); doGenerate(); });
       });
 
       const noteBox = document.getElementById('scenarioNote');
@@ -7731,7 +9427,8 @@
     }
 
     function isCkCompatibleFamily(famId) {
-      return famId !== 'ataquebarbaros' && famId !== 'mercaderes' && !String(famId || '').startsWith('ep_');
+      const id = String(famId || '');
+      return !id.startsWith('ep_') && !id.startsWith('nav_') && !id.startsWith('tb_');
     }
 
     function renderCkModule() {
@@ -7747,6 +9444,14 @@
           hint.textContent = t('ckHintRec');
         } else if (fam.id === 'oceania' || fam.id === 'islas') {
           hint.textContent = t('ckHintNotRec');
+        } else if (fam.id === 'ataquebarbaros') {
+          hint.textContent = t('ckHintBarbarianAttack');
+        } else if (fam.id === 'mercaderes') {
+          hint.textContent = t('ckHintTradersBarbarians');
+        } else if (fam.id === 'caravanas') {
+          hint.textContent = t('ckHintCaravans');
+        } else if (fam.id === 'pescadores' || fam.id === 'rios') {
+          hint.textContent = t('ckHintTbDefault');
         } else {
           hint.textContent = t('ckHintDefault');
         }
@@ -7843,8 +9548,9 @@
       const waterCount = board.hexes.filter(h => board.resourceAssignment[h.id] === 'water').length;
       const landHexes = board.hexes.length - waterCount - fogs - fogsParrot - fogsGoose - councilCount;
       const isEn = getLang() === 'en';
-      const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + (board.template.dualTwoTwelve ? 1 : 0);
-      const numbersLabel = board.template.dualTwoTwelve
+      const dualCount = board.numberAssignment.filter(n => isDualToken(n, board.template)).length;
+      const totalNumbers = board.numberAssignment.filter(n => n !== null && n !== undefined).length + dualCount;
+      const numbersLabel = dualCount > 0
         ? t('numbersDualLabel', { n: totalNumbers })
         : t('statsNumbersLabel', { n: totalNumbers });
       const fairness = board.fairness || computeBoardFairness(board);
@@ -7941,12 +9647,18 @@
       const fogLine = (fogs > 0 ? t('statsFogHexes', { n: fogs }) : '') + epFogLine + councilLine;
       const waterLine = waterCount > 0 ? t('statsWaterHexes', { n: waterCount }) : '';
       const fishLine = (board.fisheries && board.fisheries.length > 0) ? `${t('statsFisheries', { n: board.fisheries.length })} 🐟` : '';
+      const isTbTpl = !!board.template.tbCombo || ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(board.template.family);
       const activeExpForVp = board.template.explorersPirates
         ? 'Exploradores y Piratas'
-        : (opts.citiesAndKnights
-          ? (board.template.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros')
-          : (board.template.seafarers ? 'Navegantes' : 'Catán Estándar'));
-      const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster);
+        : (board.template.seafarersTb
+          ? 'Navegantes + Mercaderes y Bárbaros'
+          : (opts.citiesAndKnights
+            ? (board.template.seafarers
+              ? 'Ciudades y Caballeros + Navegantes'
+              : (isTbTpl ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros'))
+            : (board.template.seafarers ? 'Navegantes' : (isTbTpl ? 'Mercaderes y Bárbaros' : 'Catán Estándar'))));
+      const useFishForVp = !!(opts.fishermenMode && opts.fishermenMode !== 'none');
+      const effectiveVp = getEffectiveTargetVp(tplId, activeExpForVp, !!opts.entreAmigos, !!opts.harbormaster, useFishForVp);
       const targetVpBadge = `<span class="badge badge-vp">${t('statsGoalBadge', { vp: effectiveVp })}</span>`;
 
       const expectedPorts = Object.values(board.template.ports).reduce((a, b) => a + b, 0);
@@ -7963,8 +9675,14 @@
         warningsHtml += ` <span class="badge low">⚠️ ${escapeHtml(vLbl)}${cnt}</span>`;
       });
       if (opts.citiesAndKnights) {
-        const pieceNote = (board.template.seafarers && !board.template.noPirate) ? t('statsRobberPirate') : t('statsRobberOnly');
-        warningsHtml += ` <span class="badge badge-ck">${t('statsCkBadge', { pieces: pieceNote })}</span>`;
+        if (board.template.ckNoBarbarianTrack) {
+          warningsHtml += ` <span class="badge badge-ck">${t('statsCkNoTrackBadge')}</span>`;
+        } else if (board.template.noRobber) {
+          warningsHtml += ` <span class="badge badge-ck">${t('statsCkTrackOnlyBadge')}</span>`;
+        } else {
+          const pieceNote = (board.template.seafarers && !board.template.noPirate) ? t('statsRobberPirate') : t('statsRobberOnly');
+          warningsHtml += ` <span class="badge badge-ck">${t('statsCkBadge', { pieces: pieceNote })}</span>`;
+        }
         if (board.template.family === 'rumbo' || board.template.family === 'desierto') {
           warningsHtml += ` <span class="badge good">${t('statsCkRec')}</span>`;
         } else if (board.template.family === 'oceania' || board.template.family === 'islas') {
@@ -8001,6 +9719,19 @@
       }
 
       const extraNotes = [];
+      if (opts.citiesAndKnights) {
+        if (board.template.family === 'pescadores') extraNotes.push(t('noteCkPescadores'));
+        else if (board.template.family === 'rios') extraNotes.push(t('noteCkRios'));
+        else if (board.template.family === 'caravanas') extraNotes.push(t('noteCkCaravanas'));
+        else if (board.template.family === 'ataquebarbaros') extraNotes.push(t('noteCkAtaqueBarbaros'));
+        else if (board.template.family === 'mercaderes') {
+          extraNotes.push(board.template.playerCount === '6' ? t('noteCkMercaderes6') : t('noteCkMercaderes4'));
+        }
+      } else if (useFishForVp) {
+        if (board.template.id === 'caravanas4') extraNotes.push(t('noteFishCaravanas'));
+        else if (board.template.id === 'ataqueBarbaros4') extraNotes.push(t('noteFishAtaqueBarbaros'));
+        else if (board.template.id === 'mercaderesBarbaros4') extraNotes.push(t('noteFishMercaderes'));
+      }
       if (opts.entreAmigos) {
         extraNotes.push(t('noteEntreAmigos'));
       }
@@ -8008,7 +9739,7 @@
         extraNotes.push(opts.citiesAndKnights ? t('noteEventCardsCk') : t('noteEventCards'));
       }
       if (opts.catanForTwo) {
-        extraNotes.push(t('noteCatanForTwo'));
+        extraNotes.push(opts.citiesAndKnights ? t('noteCatanForTwoCk') : t('noteCatanForTwo'));
       }
       let helpersBox = '';
       if (opts.helpersOfCatan) {
@@ -8364,6 +10095,8 @@
       if (famIdx === -1) return false;
       const fam = FAMILIES[famIdx];
       appState.currentExpansion = fam.expansion;
+      if (fam.tbGroup) appState.currentNavTbGroup = fam.tbGroup;
+      if (fam.tbSubGroup) appState.currentTbSubGroup = fam.tbSubGroup;
       appState.currentFamilyIdx = famIdx;
       appState.currentPlayerCount = Object.keys(fam.variants).find(k => fam.variants[k] === templateId) || appState.currentPlayerCount;
       if (opts) {
@@ -8699,15 +10432,30 @@
           boardEl.dispatchEvent(new Event('change'));
         }
 
+        const boardOpts = appState.currentBoard?.opts || {};
         const expEl = document.getElementById('ngExpansion');
-        if (expEl && appState.currentBoard?.opts?.citiesAndKnights) {
-          const preferredCk = tpl?.seafarers ? 'Ciudades y Caballeros + Navegantes' : 'Ciudades y Caballeros';
+        if (expEl && tpl?.seafarersTb) {
+          if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
+            expEl.value = 'Navegantes + Mercaderes y Bárbaros';
+            expEl.dispatchEvent(new Event('change'));
+          }
+        } else if (expEl && tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
+          if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
+            expEl.value = 'Navegantes + Mercaderes y Bárbaros';
+            expEl.dispatchEvent(new Event('change'));
+          }
+        } else if (expEl && boardOpts.citiesAndKnights) {
+          const isTbScenario = ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family);
+          const hasTbVariantOnClassic = !tpl?.seafarers && !tpl?.explorersPirates
+            && (boardOpts.catanForTwo || (boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none'));
+          const preferredCk = tpl?.seafarers
+            ? 'Ciudades y Caballeros + Navegantes'
+            : ((isTbScenario || hasTbVariantOnClassic) ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros');
           if ([...expEl.options].some(o => o.value === preferredCk)) {
             expEl.value = preferredCk;
             expEl.dispatchEvent(new Event('change'));
           }
         }
-        const boardOpts = appState.currentBoard?.opts || {};
         const syncCb = (id, val) => {
           const el = document.getElementById(id);
           if (el && val !== undefined) {
@@ -8717,6 +10465,7 @@
         };
         syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
         syncCb('ngOptPortCaptain', boardOpts.harbormaster);
+        syncCb('ngOptBotaVieja', boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none');
         syncCb('ngOptEventCards', boardOpts.eventCards);
         syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
         syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
@@ -8724,7 +10473,13 @@
         const vpInput = document.getElementById('ngTargetVp');
         if (vpInput) {
           vpInput._userCustomized = false;
-          vpInput.value = getEffectiveTargetVp(tplId, expEl ? expEl.value : 'Catán Estándar', !!boardOpts.entreAmigos, !!boardOpts.harbormaster);
+          vpInput.value = getEffectiveTargetVp(
+            tplId,
+            expEl ? expEl.value : 'Catán Estándar',
+            !!boardOpts.entreAmigos,
+            !!boardOpts.harbormaster,
+            !!(boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none')
+          );
           const badge = document.getElementById('targetVpBadge');
           if (badge) badge.textContent = t('officialVpBadge', { vp: vpInput.value });
         }
@@ -9008,6 +10763,8 @@
             'Navegantes',
             'Ciudades y Caballeros + Navegantes',
             'Mercaderes y Bárbaros',
+            'Ciudades y Caballeros + Mercaderes y Bárbaros',
+            'Navegantes + Mercaderes y Bárbaros',
             'Exploradores y Piratas',
             'Personalizado'
           ];
@@ -9015,6 +10772,7 @@
         const tpl = BOARD_TEMPLATES[boardId];
         const fam = FAMILIES.find(f => f.id === tpl?.family);
         const isEP = tpl?.explorersPirates || fam?.expansion === 'exploradores';
+        const isSeafarersTb = tpl?.seafarersTb || (fam?.expansion === 'navegantes' && fam?.tbGroup && fam.tbGroup !== 'base');
         const isSeafarers = tpl?.seafarers || fam?.expansion === 'navegantes';
         const isBarbaros = fam?.expansion === 'barbaros';
         const isClasico = fam?.expansion === 'clasico' || boardId === 'base' || boardId === 'extension56';
@@ -9024,22 +10782,28 @@
             'Exploradores y Piratas',
             'Personalizado'
           ];
+        } else if (isSeafarersTb) {
+          return [
+            'Navegantes + Mercaderes y Bárbaros',
+            'Personalizado'
+          ];
         } else if (isSeafarers) {
           return [
             'Navegantes',
             'Ciudades y Caballeros + Navegantes',
+            'Navegantes + Mercaderes y Bárbaros',
             'Personalizado'
           ];
+        } else if (tpl?.tbCombo) {
+          return ['Mercaderes y Bárbaros', 'Personalizado'];
         } else if (isBarbaros) {
-          const ckCompat = !tpl || (tpl.family !== 'ataquebarbaros' && tpl.family !== 'mercaderes');
-          return ckCompat
-            ? ['Mercaderes y Bárbaros', 'Catán Estándar', 'Ciudades y Caballeros', 'Personalizado']
-            : ['Mercaderes y Bárbaros', 'Catán Estándar', 'Personalizado'];
+          return ['Mercaderes y Bárbaros', 'Ciudades y Caballeros + Mercaderes y Bárbaros', 'Catán Estándar', 'Personalizado'];
         } else if (isClasico) {
           return [
             'Catán Estándar',
             'Ciudades y Caballeros',
             'Mercaderes y Bárbaros',
+            'Ciudades y Caballeros + Mercaderes y Bárbaros',
             'Personalizado'
           ];
         }
@@ -9049,6 +10813,8 @@
           'Navegantes',
           'Ciudades y Caballeros + Navegantes',
           'Mercaderes y Bárbaros',
+          'Ciudades y Caballeros + Mercaderes y Bárbaros',
+          'Navegantes + Mercaderes y Bárbaros',
           'Exploradores y Piratas',
           'Personalizado'
         ];
@@ -9057,8 +10823,11 @@
       function syncExpansionOptions(boardId, preferredValue) {
         const expSelect = document.getElementById('ngExpansion');
         if (!expSelect) return;
-        const available = getAvailableExpansions(boardId);
+        const available = getAvailableExpansions(boardId).slice();
         const currentVal = preferredValue !== undefined ? preferredValue : expSelect.value;
+        if (currentVal && !available.includes(currentVal) && EXPANSION_RULES[currentVal]) {
+          available.push(currentVal);
+        }
         expSelect.innerHTML = available.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
         if (available.includes(currentVal)) {
           expSelect.value = currentVal;
@@ -9176,7 +10945,7 @@
         const vpInput = document.getElementById('ngTargetVp');
         const badge = document.getElementById('targetVpBadge');
         if (!vpInput) return;
-        const defVp = getEffectiveTargetVp(boardId, exp, useEA, usePC);
+        const defVp = getEffectiveTargetVp(boardId, exp, useEA, usePC, useBV);
         if (force || !vpInput._userCustomized) {
           vpInput.value = defVp;
         }
@@ -9184,7 +10953,13 @@
           const isCyC = exp && exp.includes('Ciudades');
           const isEn = getLang() === 'en';
           const extras = [];
-          if (isCyC) extras.push(isEn ? 'C&K +2' : 'CyC +2');
+          if (isCyC) {
+            const tplForVp = boardId ? BOARD_TEMPLATES[boardId] : null;
+            const baseWithoutCk = tplForVp?.targetVp || 10;
+            const ckBaseVp = getEffectiveTargetVp(boardId, exp, false, false);
+            const ckDelta = ckBaseVp - baseWithoutCk;
+            extras.push(ckDelta > 0 ? (isEn ? `C&K +${ckDelta}` : `CyC +${ckDelta}`) : (isEn ? 'C&K' : 'CyC'));
+          }
           if (useEA) extras.push(isEn ? 'Frenemies +1' : 'Entre amigos +1');
           if (usePC) extras.push(isEn ? 'Harbormaster +1' : 'Capitán +1');
           if (useBV) extras.push(t('summaryFishermen'));
@@ -9418,8 +11193,8 @@
         if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
         const exp = document.getElementById('ngExpansion').value;
-        const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes');
-        const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes');
+        const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+        const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Navegantes + Mercaderes y Bárbaros');
         const isEP = (exp === 'Exploradores y Piratas');
         const quickMode = !!appState.newGameQuickMode;
 
@@ -9427,9 +11202,12 @@
 
         const boardId = document.getElementById('ngBoard')?.value;
         const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
-        const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania');
+        const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania' || tpl?.baseSeafarersFamily === 'oceania');
         const foreignIslandVp = getForeignIslandVp(boardId);
-        const specialVpFamily = tpl && ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family);
+        const noCampeador = Boolean(isCyC && (tpl?.ckNoBarbarianTrack || tpl?.family === 'ataquebarbaros'));
+        const noLongestRoad = Boolean(isEP || tpl?.noLongestRoad || tpl?.family === 'mercaderes');
+        const noLargestArmy = Boolean(isCyC || isEP || tpl?.noLargestArmy || tpl?.family === 'ataquebarbaros');
+        const specialVpFamily = tpl && (tpl.seafarersTb || tpl.tbCombo || ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family));
         const anyHasExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) !== 0);
         const showExtraVp = !quickMode || exp === 'Personalizado' || Boolean(specialVpFamily) || anyHasExtraVp;
 
@@ -9482,7 +11260,7 @@
           { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: 9, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
           { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: 3, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
           { key: 'metropolis', label: t('colMetropolis'), type: 'number', def: 0, min: 0, max: 3, when: () => isCyC },
-          { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC,
+          { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC && !(typeof noCampeador !== 'undefined' && noCampeador),
             valueGetter: (eData) => {
               if (!eData || eData.campeador === undefined || eData.campeador === null) return 0;
               return typeof eData.campeador === 'number' ? eData.campeador : (eData.campeador ? 1 : 0);
@@ -9506,8 +11284,8 @@
               return `<td class="cell-center"><span class="ng-devcards-val">${tot}</span><input type="hidden" class="ng-devcards" value="${tot}"></td>`;
             }
           },
-          { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
-          { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
+          { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP) && !(typeof noLongestRoad !== 'undefined' && noLongestRoad), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
+          { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && !(typeof noLargestArmy !== 'undefined' && noLargestArmy), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
           { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
           { key: 'extraVp', label: t('colExtraVp'), type: 'number', def: 0, min: -2, max: 15, title: t('colExtraVpTitle'), when: () => typeof showExtraVp === 'undefined' || showExtraVp, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
           { key: 'points', label: t('colPoints'), type: 'readonly',
@@ -9687,11 +11465,11 @@
 
         recalcPoints = () => {
           const currentExp = document.getElementById('ngExpansion').value;
-          const currentCyC = (currentExp === 'Ciudades y Caballeros' || currentExp === 'Ciudades y Caballeros + Navegantes');
-          const currentNav = (currentExp === 'Navegantes' || currentExp === 'Ciudades y Caballeros + Navegantes');
+          const currentCyC = (currentExp === 'Ciudades y Caballeros' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+          const currentNav = (currentExp === 'Navegantes' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Navegantes + Mercaderes y Bárbaros');
           const currentEP = (currentExp === 'Exploradores y Piratas');
           const currentBoardId = document.getElementById('ngBoard')?.value;
-          const currentIsOceania = (currentBoardId === 'oceania3' || currentBoardId === 'oceania4' || currentBoardId === 'oceania6' || BOARD_TEMPLATES[currentBoardId]?.family === 'oceania');
+          const currentIsOceania = (currentBoardId === 'oceania3' || currentBoardId === 'oceania4' || currentBoardId === 'oceania6' || BOARD_TEMPLATES[currentBoardId]?.family === 'oceania' || BOARD_TEMPLATES[currentBoardId]?.baseSeafarersFamily === 'oceania');
           const currentForeignVp = getForeignIslandVp(currentBoardId);
           const useEA = document.getElementById('ngOptEntreAmigos')?.checked;
           const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || 10;
@@ -10059,7 +11837,7 @@
       </div>
       <div class="game-card-body">
         ${g.entries.map(e => {
-        const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes');
+        const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
         const isEP = (g.expansion === 'Exploradores y Piratas');
         const personalTarget = (g.targetVp || 10) + (e.botaVieja ? 1 : 0);
         const pts = e.points || 0;
@@ -10201,7 +11979,7 @@
       let sumGoalPct = 0;
       const colorMap = new Map();
       games.forEach(g => {
-        const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes');
+        const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
         const baseTargetVp = g.targetVp || 10;
         g.entries.forEach(e => {
           if (e.playerId === playerId) {
@@ -10674,12 +12452,12 @@
     function getVisibleStatsColumns(filteredGames = [], filters = {}) {
       const exp = (filters && filters.expansion) || '';
       const exps = new Set((filteredGames || []).map(g => g.expansion || 'Catán Estándar'));
-      const isCycExp = e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Personalizado';
-      const isNavExp = e => e === 'Navegantes' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Personalizado';
+      const isCycExp = e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Ciudades y Caballeros + Mercaderes y Bárbaros' || e === 'Personalizado';
+      const isNavExp = e => e === 'Navegantes' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Navegantes + Mercaderes y Bárbaros' || e === 'Personalizado';
 
       const isEpOnly = exp === 'Exploradores y Piratas' || (filteredGames.length > 0 && [...exps].every(e => e === 'Exploradores y Piratas'));
-      const isCycOnly = exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes'
-        || (filteredGames.length > 0 && [...exps].every(e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes'));
+      const isCycOnly = exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Ciudades y Caballeros + Mercaderes y Bárbaros'
+        || (filteredGames.length > 0 && [...exps].every(e => e === 'Ciudades y Caballeros' || e === 'Ciudades y Caballeros + Navegantes' || e === 'Ciudades y Caballeros + Mercaderes y Bárbaros'));
 
       const showCyC = exp ? isCycExp(exp) : (filteredGames.length === 0 || [...exps].some(isCycExp));
       const showNav = exp ? isNavExp(exp) : (filteredGames.length === 0 || [...exps].some(isNavExp));

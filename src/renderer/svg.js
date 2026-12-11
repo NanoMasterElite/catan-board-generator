@@ -1,11 +1,11 @@
 // ============================================================
 // RENDERIZADO SVG POR CAPAS E INTERACTIVIDAD DE VISTA PREVIA
 // ============================================================
-import { SIZE, NO_NUMBER_TYPES, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOOM_MIN, ZOOM_MAX } from '../config/constants.js';
+import { SIZE, NO_NUMBER_TYPES, isNoNumberHex, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOOM_MIN, ZOOM_MAX } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { t, tTerrain, tRuleViolation } from '../i18n/i18n.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
-import { pipCount, effectivePipCount, formatNumberToken, computeBoardFairness } from '../engine/solver.js';
+import { pipCount, effectivePipCount, formatNumberToken, computeBoardFairness, isDualToken, isRedNumber } from '../engine/solver.js';
 
 export function getBoardRows(board) {
   if (!board || !Array.isArray(board.hexes)) return [];
@@ -202,8 +202,11 @@ export function renderBoardSVG(board) {
   // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
   const riverSegmentsByHex = new Map();
   let bridgesSvg = '';
-  if (board.template && Array.isArray(board.template.rivers)) {
-    board.template.rivers.forEach(path => {
+  const riverPaths = (board && Array.isArray(board.rivers))
+    ? board.rivers
+    : (board.template && Array.isArray(board.template.rivers) ? board.template.rivers : null);
+  if (riverPaths) {
+    riverPaths.forEach(path => {
       for (let i = 0; i < path.length; i++) {
         const cur = hexes[path[i]];
         if (!cur) continue;
@@ -220,7 +223,10 @@ export function renderBoardSVG(board) {
         } else if (prev && !next) {
           const pMx = (prev.x + cur.x) / 2, pMy = (prev.y + cur.y) / 2;
           if (resourceAssignment[cur.id] === 'swamp') {
-            d = `M ${pMx.toFixed(1)},${pMy.toFixed(1)} L ${cur.x.toFixed(1)},${(cur.y + 4).toFixed(1)}`;
+            // Desembocadura del río hacia el estanque del pantano (sin tapar al ladrón ni el texto)
+            const ex = cur.x + (pMx - cur.x) * 0.22;
+            const ey = cur.y + (pMy - cur.y) * 0.22;
+            d = `M ${pMx.toFixed(1)},${pMy.toFixed(1)} L ${ex.toFixed(1)},${ey.toFixed(1)}`;
           } else {
             const dx = cur.x - prev.x, dy = cur.y - prev.y;
             const ex = cur.x + dx * 0.5, ey = cur.y + dy * 0.5;
@@ -254,7 +260,7 @@ export function renderBoardSVG(board) {
 
   function buildHexAriaLabel(hex, res, num) {
     const parts = [tTerrain(res) || 'Hex'];
-    if (num && !NO_NUMBER_TYPES.has(res)) parts.push(t('ariaNumber', { n: formatNumberToken(num, board.template) }));
+    if (num && !isNoNumberHex(res, hex.id, board.template)) parts.push(t('ariaNumber', { n: formatNumberToken(num, board.template) }));
     if (board.robberHexId === hex.id) parts.push(t('ariaRobber'));
     parts.push(t('ariaAxial', { q: hex.q, r: hex.r }));
     return parts.join(', ');
@@ -304,7 +310,7 @@ export function renderBoardSVG(board) {
       });
     }
 
-    if (num && !NO_NUMBER_TYPES.has(res)) {
+    if (num && !isNoNumberHex(res, hex.id, board.template)) {
       const p = effectivePipCount(num, board.template);
       if (hc) {
         // Paleta Okabe-Ito segura para daltonismo + trazos diferenciados
@@ -336,7 +342,7 @@ export function renderBoardSVG(board) {
 
     const showTokens = guideStep !== 2;
     if (showTokens) {
-      if (NO_NUMBER_TYPES.has(res) || num === null || num === undefined) {
+      if (isNoNumberHex(res, hex.id, board.template) || num === null || num === undefined) {
         if (res === 'lake') {
           const lakeNums = [
             { num: 2, ox: -16, oy: 15 },
@@ -367,15 +373,16 @@ export function renderBoardSVG(board) {
     </g>`;
         }
       } else {
-        const isDual = !!(board.template && board.template.dualTwoTwelve && num === 12);
-        const isRed = (num === 6 || num === 8);
+        const isDual = isDualToken(num, board.template);
+        const isRed = isRedNumber(num);
         const cyTok = hex.y + 22;
         const labelTxt = formatNumberToken(num, board.template);
+        const fontSize = isDual ? (labelTxt.length >= 5 ? '10.5' : '12') : '17';
         const redColor = hc ? '#B91C1C' : '#9E2B1F';
         const tokFill = hc ? '#FFFFFF' : 'url(#grad-token)';
         const tokStroke = isRed ? redColor : (hc ? '#111827' : '#8a7539');
         hexesSvg += `<circle cx="${hex.x}" cy="${cyTok}" r="16" fill="${tokFill}" stroke="${tokStroke}" stroke-width="${isRed ? (hc ? '2.6' : '2') : (hc ? '1.8' : '1.3')}" pointer-events="none"/>`;
-        hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isDual ? '12' : '17'}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
+        hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${fontSize}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
         const pips = effectivePipCount(num, board.template);
         const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
         for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cyTok + 11.5}" r="${hc ? '1.35' : '1.15'}" fill="${isRed ? redColor : '#111827'}" pointer-events="none"/>`;

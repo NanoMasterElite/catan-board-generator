@@ -5,6 +5,8 @@ export const appState = {
   lang: 'es',
   // Generador de mapas y vista previa SVG
   currentExpansion: 'clasico',
+  currentNavTbGroup: 'base',
+  currentTbSubGroup: 'base',
   currentFamilyIdx: 0,
   currentPlayerCount: '4',
   currentFishermenMode: 'none',
