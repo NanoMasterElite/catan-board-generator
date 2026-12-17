@@ -21,17 +21,45 @@ export function hexCorners(h) { return [0, 1, 2, 3, 4, 5].map(i => hexCorner(h.x
 export function roundPt(p) { return Math.round(p.x * 10) / 10 + ',' + Math.round(p.y * 10) / 10; }
 
 export function buildAdjacency(hexes) {
-      const adj = hexes.map(() => []);
-      for (let i = 0; i < hexes.length; i++) {
-        for (let j = i + 1; j < hexes.length; j++) {
-          if (Math.hypot(hexes[i].x - hexes[j].x, hexes[i].y - hexes[j].y) < HEX_WIDTH * 1.05) {
+  const n = hexes.length;
+  const adj = hexes.map(() => []);
+  if (n === 0) return adj;
+  const cellSize = HEX_WIDTH * 1.1;
+  const threshold = HEX_WIDTH * 1.05;
+  const thresholdSq = threshold * threshold;
+  const buckets = new Map();
+  for (let i = 0; i < n; i++) {
+    const gx = Math.floor(hexes[i].x / cellSize);
+    const gy = Math.floor(hexes[i].y / cellSize);
+    const key = gx + ',' + gy;
+    let list = buckets.get(key);
+    if (!list) { list = []; buckets.set(key, list); }
+    list.push(i);
+  }
+  for (let i = 0; i < n; i++) {
+    const hx = hexes[i].x, hy = hexes[i].y;
+    const gx = Math.floor(hx / cellSize);
+    const gy = Math.floor(hy / cellSize);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = buckets.get((gx + dx) + ',' + (gy + dy));
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const j = list[k];
+          if (j <= i) continue;
+          const ddx = hx - hexes[j].x;
+          const ddy = hy - hexes[j].y;
+          if (ddx * ddx + ddy * ddy < thresholdSq) {
             adj[i].push(j);
             adj[j].push(i);
           }
         }
       }
-      return adj;
     }
+  }
+  for (let i = 0; i < n; i++) adj[i].sort((a, b) => a - b);
+  return adj;
+}
 
 export function buildBoundaryLoops(hexes) {
   const edgeMap = new Map();

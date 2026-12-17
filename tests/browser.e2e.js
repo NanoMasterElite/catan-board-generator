@@ -193,13 +193,18 @@ async function waitFor(cdp, expr, timeoutMs = 6000) {
 }
 
 async function main() {
+  const strict = Boolean(process.env.CI) || process.argv.includes('--strict');
   if (typeof WebSocket !== 'function' || typeof fetch !== 'function') {
-    console.log('⚠️ E2E navegador omitido: se requiere Node.js 22+ con WebSocket/fetch nativos.');
+    const msg = '⚠️ E2E navegador omitido: se requiere Node.js 22+ con WebSocket/fetch nativos.';
+    if (strict) throw new Error(msg);
+    console.log(msg);
     return;
   }
   const browserBin = findBrowserBinary();
   if (!browserBin) {
-    console.log('⚠️ E2E navegador omitido: no se encontró Chrome/Edge local.');
+    const msg = '⚠️ E2E navegador omitido: no se encontró Chrome/Edge local.';
+    if (strict) throw new Error(msg);
+    console.log(msg);
     return;
   }
 
@@ -287,7 +292,7 @@ async function main() {
     assert.strictEqual(desktopCheck.tabZeroCount, 1, 'Debe haber exactamente 1 hexágono con tabindex="0"');
     assert.ok(desktopCheck.portCount > 0, 'Debe renderizar puertos en #layer-ports');
     assert.ok(desktopCheck.overflow <= 2, `Desbordamiento horizontal en escritorio: ${desktopCheck.overflow}px`);
-    assert.ok(desktopCheck.seed.startsWith('CATAN-60-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
+    assert.ok(desktopCheck.seed.startsWith('CATAN-61-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
 
     // Forzar idioma inicial 'es' para que las aserciones E2E sean independientes del locale del SO
     await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);
@@ -409,15 +414,19 @@ async function main() {
     const idbCheck = await cdp.eval(`(async () => {
       const db = await openPersistenceDb();
       if (!db) return { ok: false };
-      const storedPlayers = await new Promise((res) => {
+      const storedRaw = await new Promise((res) => {
         const tx = db.transaction('kv', 'readonly');
         const req = tx.objectStore('kv').get('catan_players');
-        req.onsuccess = () => res(req.result || []);
-        req.onerror = () => res([]);
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => res(null);
       });
-      return { ok: true, count: storedPlayers.length, names: storedPlayers.map(p => p.name) };
+      const storedPlayers = (storedRaw && storedRaw._catanEnv === 1 && Array.isArray(storedRaw.data))
+        ? storedRaw.data
+        : (Array.isArray(storedRaw) ? storedRaw : []);
+      return { ok: true, enveloped: Boolean(storedRaw && storedRaw._catanEnv === 1 && storedRaw.rev > 0), count: storedPlayers.length, names: storedPlayers.map(p => p.name) };
     })()`);
     assert.strictEqual(idbCheck.ok, true, 'IndexedDB debe inicializarse correctamente en navegador real');
+    assert.strictEqual(idbCheck.enveloped, true, 'IndexedDB debe guardar sobres versionados con revisión');
     assert.ok(idbCheck.names.includes('Ana E2E') && idbCheck.names.includes('Luis E2E'), 'Los jugadores guardados deben persistirse en IndexedDB');
     await cdp.eval(`document.querySelector('#statsSubnav button[data-sub="newgame"]').click()`);
     await waitFor(cdp, `document.getElementById('sub-newgame')?.textContent.includes('Ana E2E')`);
@@ -735,8 +744,68 @@ async function main() {
     assert.strictEqual(uxCheck.noFriendlyRobber, true, 'Ladrón Amigable no debe aparecer en el panel de variantes');
     assert.ok(uxCheck.overflow <= 2, `Desbordamiento horizontal tras pruebas UX V6.1.1 (390px): ${uxCheck.overflow}px`);
 
+    // === 9. VERIFICACIÓN VISUAL DE LEYENDA, TIRADAS, CAPAS PEREZOSAS, 320px E i18n EN ===
+    const visualAndA11y = await cdp.eval(`(() => {
+      const legendBtn = document.querySelector('#legend button.legend-item');
+      const legendBg = legendBtn ? getComputedStyle(legendBtn).backgroundColor : '';
+      const svgBefore = document.getElementById('catanSvg');
+      legendBtn?.click();
+      const svgAfterLegend = document.getElementById('catanSvg');
+      const legendNoRebuild = Boolean(svgBefore && svgBefore === svgAfterLegend);
+      legendBtn?.click(); // desactivar
+
+      // Probar resaltador de tirada sin reconstruir el SVG
+      const diceBtn = document.querySelector('#diceStrip button[data-dice-num="6"]') || document.querySelector('#diceStrip button[data-dice-num]');
+      diceBtn?.click();
+      const svgAfterDice = document.getElementById('catanSvg');
+      const diceNoRebuild = Boolean(svgBefore && svgBefore === svgAfterDice);
+      const dimmedHexes = document.querySelectorAll('#catanSvg .hex-group[opacity="0.22"]').length;
+      document.querySelector('#diceStrip button[data-dice-clear]')?.click();
+
+      // Probar capas perezosas (heatmap / pips)
+      const heatLayer = document.getElementById('layer-heatmap');
+      const heatLazyBefore = heatLayer ? heatLayer.dataset.built : null;
+      document.getElementById('btnToggleHeatmap')?.click();
+      const heatLazyAfter = heatLayer ? heatLayer.dataset.built : null;
+      const heatHasPolys = heatLayer ? heatLayer.querySelectorAll('polygon').length > 0 : false;
+      document.getElementById('btnToggleHeatmap')?.click();
+
+      // Probar fuga de español en modo EN en toolbar + leyendas + tooltips
+      document.querySelector('#langSwitcher button[data-lang="en"]')?.click();
+      const enToolbarText = document.querySelector('.board-toolbar')?.textContent || '';
+      const enTitles = [...document.querySelectorAll('.board-toolbar button[title]')].map(b => b.getAttribute('title')).join(' | ');
+      const enDiceText = document.getElementById('diceStrip')?.textContent || '';
+      const spanishLeakInEn = /(Acercar|Alejar|Restablecer|Mapa de Calor|Modo Edición|Resaltar tirada)/.test(enToolbarText + ' ' + enTitles + ' ' + enDiceText);
+      document.querySelector('#langSwitcher button[data-lang="es"]')?.click();
+
+      return { legendBg, legendNoRebuild, diceNoRebuild, dimmedHexes, heatLazyBefore, heatLazyAfter, heatHasPolys, spanishLeakInEn };
+    })()`);
+    assert.ok(visualAndA11y.legendBg === 'rgba(0, 0, 0, 0)' || visualAndA11y.legendBg === 'transparent', `Fondo inesperado en botón de leyenda: ${visualAndA11y.legendBg}`);
+    assert.strictEqual(visualAndA11y.legendNoRebuild, true, 'Resaltar leyenda no debe reconstruir #catanSvg');
+    assert.strictEqual(visualAndA11y.diceNoRebuild, true, 'Resaltar tirada de dados no debe reconstruir #catanSvg');
+    assert.ok(visualAndA11y.dimmedHexes > 0, 'Resaltar tirada debe atenuar hexágonos no coincidentes');
+    assert.strictEqual(visualAndA11y.heatLazyBefore, '0', 'Heatmap debe iniciar perezoso (sin construir hasta activarlo)');
+    assert.strictEqual(visualAndA11y.heatLazyAfter, '1', 'Heatmap debe marcarse construido al activarse');
+    assert.strictEqual(visualAndA11y.heatHasPolys, true, 'Heatmap debe poblar polígonos al activarse');
+    assert.strictEqual(visualAndA11y.spanishLeakInEn, false, 'No deben quedar textos en español en toolbar/titles/tirada en modo EN');
+
+    // Verificar 0 desbordamiento horizontal a 320×568 (incluyendo vista de Estadísticas)
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 320,
+      height: 568,
+      deviceScaleFactor: 2,
+      mobile: true
+    });
+    await cdp.eval(`(() => {
+      document.querySelector('#topTabs button[data-tab="stats"]')?.click();
+      document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
+    })()`);
+    await new Promise(r => setTimeout(r, 150));
+    const overflow320 = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
+    assert.ok(overflow320 <= 2, `Desbordamiento horizontal en 320px (Estadísticas): ${overflow320}px`);
+
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
-    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844, V6.1, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, edición y registro verificados (0 errores).`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844 + 320×568, V6.2, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, leyenda/tiradas y capas perezosas verificados (0 errores).`);
   } finally {
     try { await cdp?.send('Browser.close'); } catch (_) {}
     cdp?.close();

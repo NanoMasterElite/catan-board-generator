@@ -135,7 +135,7 @@ export function poolFromSequence(sequence) { return sequence.slice(); }
 
 // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
 // haga que una misma semilla produzca un tablero distinto.
-export const GENERATOR_VERSION = '60';
+export const GENERATOR_VERSION = '61';
 
 export function generateRandomSeed() {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';

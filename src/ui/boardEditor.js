@@ -222,7 +222,7 @@ export function handleBoardHexClick(hexId) {
   }
 }
 
-export function openEditModal(hexId, { focus = true } = {}) {
+export function openEditModal(hexId, { focus = true, focusSelector = null } = {}) {
   if (typeof document === 'undefined' || !appState.currentBoard) return;
   const board = appState.currentBoard;
   const hex = board.hexes[hexId];
@@ -261,7 +261,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
         : t('editShowAll', { n: ALL_EDIT_TERRAINS.length });
       toggleAllBtn.onclick = () => {
         appState.editShowAllTerrains = !appState.editShowAllTerrains;
-        openEditModal(hexId, { focus: false });
+        openEditModal(hexId, { focus: false, focusSelector: '#btnToggleAllTerrains' });
       };
     }
   }
@@ -290,7 +290,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
         b.resourceAssignment[hexId] = nextRes;
         if (isNoNumberHex(nextRes, hexId, b.template)) b.numberAssignment[hexId] = null;
       });
-      openEditModal(hexId, { focus: false });
+      openEditModal(hexId, { focus: false, focusSelector: `[data-edit-res="${nextRes}"]` });
     });
   });
 
@@ -300,7 +300,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
       applyBoardMutation(b => {
         b.numberAssignment[hexId] = val === 'none' ? null : (val.includes('/') ? val : parseInt(val, 10));
       });
-      openEditModal(hexId, { focus: false });
+      openEditModal(hexId, { focus: false, focusSelector: `[data-edit-num="${val}"]` });
     });
   });
 
@@ -310,7 +310,7 @@ export function openEditModal(hexId, { focus = true } = {}) {
     robberBtn.textContent = isHere ? t('btnRobberHere') : t('btnMoveRobber');
     robberBtn.onclick = () => {
       applyBoardMutation(b => { b.robberHexId = hexId; });
-      openEditModal(hexId, { focus: false });
+      openEditModal(hexId, { focus: false, focusSelector: '#btnMoveRobber' });
     };
   }
 
@@ -318,13 +318,19 @@ export function openEditModal(hexId, { focus = true } = {}) {
   if (swapBtn) {
     swapBtn.onclick = () => {
       appState.swapHexId = hexId;
-      closeEditModal();
+      closeEditModal({ restoreFocus: false });
       updateSwapBanner();
       renderCurrentBoard();
+      document.getElementById('btnCancelSwap')?.focus?.({ preventScroll: true });
     };
   }
 
-  if (focus) {
+  if (focusSelector) {
+    const target = modal.querySelector(focusSelector) || terrainGrid.querySelector('button.active') || modal;
+    if (target && typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
+  } else if (focus) {
     const focusTarget = terrainGrid.querySelector('button.active') || terrainGrid.querySelector('button') || modal;
     if (focusTarget && typeof focusTarget.focus === 'function') {
       focusTarget.focus({ preventScroll: true });
@@ -376,17 +382,36 @@ export function initBoardEditor({ onBoardEdited } = {}) {
   document.getElementById('btnToggleEdit')?.addEventListener('click', (e) => {
     appState.activeEditMode = !appState.activeEditMode;
     e.currentTarget.classList.toggle('active', appState.activeEditMode);
+    e.currentTarget.setAttribute('aria-pressed', appState.activeEditMode ? 'true' : 'false');
     if (!appState.activeEditMode) {
       appState.selectedHexId = null;
       cancelSwapMode();
-      closeEditModal();
+      closeEditModal({ restoreFocus: false });
     }
     updateEditToolbarUI();
     renderCurrentBoard();
   });
 
-  // Cerrar el modal al hacer clic fuera (excepto sobre otro hexágono o botones Deshacer/Rehacer)
-  document.getElementById('editModal')?.addEventListener('click', (e) => e.stopPropagation());
+  // Trampa de foco Tab/Shift+Tab dentro del diálogo modal de edición
+  const modalEl = document.getElementById('editModal');
+  modalEl?.addEventListener('click', (e) => e.stopPropagation());
+  modalEl?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || modalEl.style.display !== 'block') return;
+    const focusables = [...modalEl.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      .filter(el => el.style.display !== 'none' && el.offsetParent !== null);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !modalEl.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus({ preventScroll: true });
+      }
+    } else if (document.activeElement === last || !modalEl.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  });
   document.addEventListener('click', (e) => {
     const modal = document.getElementById('editModal');
     if (!modal || modal.style.display !== 'block') return;
@@ -394,9 +419,10 @@ export function initBoardEditor({ onBoardEdited } = {}) {
     if (e.target.closest && e.target.closest('#editModal')) return;
     if (e.target.closest && e.target.closest('[data-hex-id]')) return;
     if (e.target.closest && (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit'))) return;
-    closeEditModal();
+    const lastHexId = appState.selectedHexId;
     appState.selectedHexId = null;
     renderCurrentBoard();
+    closeEditModal({ restoreFocus: true, hexId: lastHexId });
   });
 
   // Atajos de teclado: Esc (cerrar modal / cancelar intercambio / salir de edición) y Ctrl+Z / Ctrl+Y
@@ -423,7 +449,9 @@ export function initBoardEditor({ onBoardEdited } = {}) {
         e.preventDefault();
         appState.activeEditMode = false;
         appState.selectedHexId = null;
-        document.getElementById('btnToggleEdit')?.classList.remove('active');
+        const toggleBtn = document.getElementById('btnToggleEdit');
+        toggleBtn?.classList.remove('active');
+        toggleBtn?.setAttribute('aria-pressed', 'false');
         updateEditToolbarUI();
         renderCurrentBoard();
       }

@@ -4,11 +4,11 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 
 ---
 
-## Estado Actual (Base V6.2 / Motor `v60` · Schema `v3`)
+## Estado Actual (Base V6.3 / Motor `v61` · Schema `v3`)
 
-- **Motor y plantillas:** 76 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9 + 27 combinaciones oficiales con M&B, Ciudades y Caballeros + combos M&B/Navegantes, Mercaderes y Bárbaros 1–5 + 6 combinaciones internas, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos, losetas de río estrictamente rectas, **Fairness Score `0–100`** + balance opcional de pips por recurso (bit 17 retrocompatible) y 79 huellas deterministas `v60`.
-- **Edición, mesa e interacción:** Render SVG por capas, pan/zoom centrado, **rotación `60°` con contra-rotación de números/etiquetas**, **Modo Armado por Pasos** (con resaltado fila por fila), **Wake Lock**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + siglas de color en Estadísticas), Top 4 vértices en capa `P`, edición manual inteligente con validación en vivo, Deshacer/Rehacer (40 pasos), navegación accesible por teclado en hexágonos (`Tab`, flechas, `Enter`/`Esc`), semillas compartibles `#seed=...`, historial reciente (12 mapas), guía de compatibilidad 5.ª/6.ª Ed., exportación PNG/SVG e impresión/PDF (`@media print`).
-- **Registro y estadísticas:** Jugadores con color habitual opcional, color de fichas exclusivo por partida, historial con instantáneas de mapa, **filtros combinables (Grupo, Expansión y rango de fechas)**, gráficas SVG nativas (KPIs, victorias, rendimiento, estadísticas globales por color con siglas y evolución), **Matriz Jugador × Color**, **Cara a cara (Head-to-Head)**, respaldos JSON y 6 suites de pruebas automatizadas (incluyendo E2E en navegador real).
+- **Motor y plantillas:** 76 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9 + 27 combinaciones oficiales con M&B, Ciudades y Caballeros + combos M&B/Navegantes, Mercaderes y Bárbaros 1–5 + 6 combinaciones internas, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos, losetas de río estrictamente rectas, solver bitmask MRV + forward checking + orden determinista independiente de motor JS, **Fairness Score `0–100`** + balance opcional de pips por recurso (bit 17 retrocompatible) y 79 huellas deterministas `v61`.
+- **Edición, mesa e interacción:** Render SVG por capas con marco cacheado y capas perezosas (`Heatmap`/`Pips`), pan/zoom `requestAnimationFrame` con indicador `%`, **rotación `60°` con contra-rotación**, **Modo Armado por Pasos** (fila por fila), **resaltador instantáneo por recurso y por tirada de dados (`2–12`)**, **Wake Lock**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + contraste WCAG AA), edición manual con modal accesible (`aria-modal`, trampa y preservación de foco), Deshacer/Rehacer (40 pasos), protección y toggle de atajos de una tecla, semillas `#seed=...` + Web Share en móvil, historial reciente (12 mapas), guía 5.ª/6.ª Ed., exportación PNG proporcional/SVG e impresión/PDF (`@media print`).
+- **Registro, persistencia y pruebas:** Jugadores con color habitual opcional (`radiogroup` accesible), persistencia blindada IndexedDB + `localStorage` con sobres de revisión, `tx.onabort`, importación atómica y sincronización entre pestañas (`BroadcastChannel`), historial con instantáneas, filtros combinables, gráficas SVG accesibles, Matriz Jugador × Color, Cara a cara, y **7 suites automatizadas** (incluyendo fallos inyectados y E2E real en 1440/390/320 px).
 
 ---
 
@@ -30,13 +30,18 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 - [x] **Geometría exacta de ríos y auditoría de diagramas:** tiras de río estrictamente rectas en plantillas estáticas y en `placeDynamicRivers()` (`v60`), ícono distintivo de pantano (`🌿`), y validación completa de castillos, desiertos y destinos contra los PDF oficiales.
 - [x] **Menú unificado de 4 expansiones:** combinaciones Navegantes + M&B integradas bajo `⛵ Navegantes` con puente inteligente `⛵ + Navegantes ↗` desde `🏰 Mercaderes & Bárbaros` y estilos nativos `.subgroup-seg`.
 
+### 1.1d V6.3: Endurecimiento, Solver MRV Bitmask (`v61`), Accesibilidad y Rendimiento UI ✅ *(Completado — 2026-12-16)*
+- [x] **Motor `v61` optimizado y determinista multi-motor:** MRV dinámico + forward checking con máscaras de bits sin asignaciones en heap, `buildAdjacency` $O(N)$, orden determinista sin `rng() - 0.5`, preferencia estricta sobre `relaxed` y respaldo de caladeros en `desierto3`.
+- [x] **Persistencia confiable:** sobres versionados `{ rev, data }`, transacciones IDB atómicas con `tx.onabort`, importación todo-o-nada, `BroadcastChannel` entre pestañas y pruebas de fallos inyectados (`tests/persistence.test.js`).
+- [x] **Accesibilidad, diseño y fluidez:** contraste WCAG AA en foco, títulos y terrenos oscuros, modal con trampa/preservación de foco, selector de color en `radiogroup`, protección + toggle de atajos, encuadre SVG ampliado, capas perezosas (`Heatmap`/`Pips`), resaltado instantáneo sin rebuild para leyenda y tiradas (`2–12`), pan `rAF`, Web Share en móvil y exportación PNG proporcional.
+
 ### 1.2 Asistente de Mesa durante la Partida
 - [ ] **Sorteo de orden de turno y colocación inicial (serpiente 1→N→1):** usando los jugadores y colores ya elegidos.
 - [ ] **Lanzador de dados / Mazo de Cartas de Evento (M&B) + registro de tiradas:** gráfica de distribución real de dados vs. probabilidad esperada (`2–12`).
 - [ ] **Temporizador opcional por turno** (ideal para partidas de 5–6 jugadores).
 
 ### 1.3 Compartir sin Fricción e Internacionalización
-- [x] **Soporte multiidioma (`es` / `en`)** ✅ *(Completado — 2026-12-09)*: selector `ES | EN` en cabecera con autodetección del navegador, diccionario `src/i18n/i18n.js` (0 dependencias) traduciendo UI, SVG, editor, las 43 plantillas de 6.ª ed., Los 10 Ayudantes, estadísticas y respaldos sin alterar semillas `v58` ni claves internas de partidas; más auto-versionado SHA-256 de caché en `sw.js`.
+- [x] **Soporte multiidioma (`es` / `en`)** ✅ *(Completado — 2026-12-09 · ampliado a 76 plantillas — 2026-12-16)*: selector `ES | EN` en cabecera con autodetección del navegador, diccionario `src/i18n/i18n.js` (0 dependencias) traduciendo UI, SVG, editor, las 76 plantillas de 6.ª ed., Los 10 Ayudantes, estadísticas y respaldos sin alterar claves internas de partidas; más auto-versionado SHA-256 de caché (incluyendo fuentes e iconos) en `sw.js`.
 - [ ] **Código QR** para el enlace `#seed=...` (escaneo instantáneo en la mesa).
 - [ ] **Tarjeta PNG de resultado de partida** (podio, colores, PV y miniatura del mapa lista para WhatsApp/Telegram).
 

@@ -1,7 +1,7 @@
 {
   "name": "Generador de Mapas de Catán (6.ª Ed.)",
   "short_name": "Catán Mapas",
-  "description": "Generador determinista 100 % offline de tableros de Catán (43 plantillas 6.ª ed.) con registro de partidas, colores por partida y estadísticas.",
+  "description": "Generador determinista 100 % offline de tableros de Catán (76 plantillas 6.ª ed.) con registro de partidas, colores por partida y estadísticas.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

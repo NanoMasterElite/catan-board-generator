@@ -2,6 +2,8 @@
 // UTILIDADES, PERSISTENCIA, MIGRACIONES Y RESPALDOS JSON
 // ============================================================
 import { GENERATOR_VERSION, SCHEMA_VERSION, ENTRY_NUM_FIELDS, ENTRY_BOOL_FIELDS, getPieceColorMeta } from '../config/constants.js';
+import { BOARD_TEMPLATES } from '../templates/index.js';
+import { getEffectiveTargetVp } from '../engine/solver.js';
 import { appState } from '../state/appState.js';
 import { t, getLang } from '../i18n/i18n.js';
 
@@ -25,13 +27,25 @@ export function wireConfirmDelete(btn, onConfirm, confirmLabel = null) {
   });
 }
 
-export function showInlineMessage(containerId, text) {
+export function showInlineMessage(containerId, text, { persist = true } = {}) {
   const el = document.getElementById(containerId);
   if (!el) return;
+  el.setAttribute('role', 'alert');
+  el.setAttribute('aria-live', 'assertive');
   el.textContent = text;
   el.style.display = 'block';
   clearTimeout(el._hideTimer);
-  el._hideTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+  if (!persist) {
+    el._hideTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+  }
+}
+
+export function clearInlineMessage(containerId) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  clearTimeout(el._hideTimer);
+  el.textContent = '';
+  el.style.display = 'none';
 }
 export function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // Sanea colores de jugador antes de interpolarlos en atributos style="background:...".
@@ -61,13 +75,64 @@ export function showToast(text, type = 'info', ms = 4500) {
 
 const IDB_NAME = 'catan_board_gen_db';
 const IDB_STORE = 'kv';
+const ENV_MARKER = 1;
+const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
+const _keyRevs = new Map();
+const _tabId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 let _idbPromise = null;
+let _syncChannel = null;
+
+function _getSyncChannel() {
+  if (_syncChannel !== null) return _syncChannel;
+  if (typeof BroadcastChannel === 'undefined') {
+    _syncChannel = false;
+    return null;
+  }
+  try {
+    _syncChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+    return _syncChannel;
+  } catch (_) {
+    _syncChannel = false;
+    return null;
+  }
+}
+
+function _notifyTabs(keys) {
+  const ch = _getSyncChannel();
+  if (!ch) return;
+  try {
+    ch.postMessage({ sender: _tabId, keys, ts: Date.now() });
+  } catch (_) {}
+}
+
+function _nextRev(key) {
+  const prev = _keyRevs.get(key) || 0;
+  const now = Date.now();
+  const next = now > prev ? now : prev + 1;
+  _keyRevs.set(key, next);
+  return next;
+}
+
+function _wrapEnvelope(key, val) {
+  const rev = _nextRev(key);
+  return { _catanEnv: ENV_MARKER, rev, updatedAt: new Date().toISOString(), data: val };
+}
+
+function _unwrapEnvelope(raw) {
+  if (raw && typeof raw === 'object' && raw._catanEnv === ENV_MARKER && Object.prototype.hasOwnProperty.call(raw, 'data')) {
+    return { rev: Number(raw.rev) || 0, data: raw.data, wrapped: true };
+  }
+  return { rev: 0, data: raw, wrapped: false };
+}
+
+export function resetPersistenceDbHandle() {
+  _idbPromise = null;
+}
 
 export function openPersistenceDb() {
   if (_idbPromise !== null) return _idbPromise;
   if (typeof indexedDB === 'undefined') {
-    _idbPromise = Promise.resolve(null);
-    return _idbPromise;
+    return Promise.resolve(null);
   }
   _idbPromise = new Promise((resolve) => {
     try {
@@ -76,9 +141,25 @@ export function openPersistenceDb() {
         const db = req.result;
         if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => { _idbPromise = null; };
+        db.onversionchange = () => {
+          try { db.close(); } catch (_) {}
+          _idbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        _idbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        _idbPromise = null;
+        resolve(null);
+      };
     } catch (_) {
+      _idbPromise = null;
       resolve(null);
     }
   });
@@ -89,85 +170,196 @@ async function idbGet(key) {
   const db = await openPersistenceDb();
   if (!db) return undefined;
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
     try {
       const tx = db.transaction(IDB_STORE, 'readonly');
       const req = tx.objectStore(IDB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(undefined);
+      req.onsuccess = () => finish(req.result);
+      req.onerror = () => finish(undefined);
+      tx.onabort = () => finish(undefined);
+      tx.onerror = () => finish(undefined);
     } catch (_) {
-      resolve(undefined);
+      _idbPromise = null;
+      finish(undefined);
+    }
+  });
+}
+
+async function idbSetMany(entries) {
+  const db = await openPersistenceDb();
+  if (!db) return { ok: false, error: null };
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res) => { if (!settled) { settled = true; resolve(res); } };
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      for (const [key, val] of entries) {
+        store.put(val, key);
+      }
+      tx.oncomplete = () => finish({ ok: true, error: null });
+      tx.onerror = () => finish({ ok: false, error: tx.error || new Error('IndexedDB write error') });
+      tx.onabort = () => finish({ ok: false, error: tx.error || new Error('IndexedDB transaction aborted') });
+    } catch (e) {
+      _idbPromise = null;
+      finish({ ok: false, error: e });
     }
   });
 }
 
 async function idbSet(key, val) {
-  const db = await openPersistenceDb();
-  if (!db) return false;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(val, key);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  return idbSetMany([[key, val]]);
 }
 
 export function getStorageBackendLabel() {
-  return typeof indexedDB !== 'undefined' ? 'IndexedDB + localStorage (persistente)' : 'localStorage';
+  const hasIdb = typeof indexedDB !== 'undefined';
+  const base = hasIdb ? 'IndexedDB + localStorage' : 'localStorage';
+  if (appState.storagePersisted === true) {
+    return getLang() === 'en' ? `${base} (persistent granted)` : `${base} (persistencia confirmada)`;
+  }
+  if (appState.storagePersisted === false) {
+    return getLang() === 'en' ? `${base} (best-effort, not guaranteed)` : `${base} (mejor esfuerzo, no garantizada)`;
+  }
+  return getLang() === 'en' ? `${base} (local)` : `${base} (local)`;
 }
 
 export async function loadKey(key, fallback) {
   try {
     if (window.storage && window.storage.get) {
       const r = await window.storage.get(key, false);
-      return r ? JSON.parse(r.value) : fallback;
+      return r ? _unwrapEnvelope(JSON.parse(r.value)).data : fallback;
     }
-    const idbVal = await idbGet(key);
-    if (idbVal !== undefined) return idbVal;
-    const val = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-    if (val !== null) {
-      const parsed = JSON.parse(val);
+    const rawIdb = await idbGet(key);
+    let rawLs = undefined;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const lsStr = localStorage.getItem(key);
+        if (lsStr !== null) rawLs = JSON.parse(lsStr);
+      }
+    } catch (_) {
+      rawLs = undefined;
+    }
+
+    const hasIdb = rawIdb !== undefined;
+    const hasLs = rawLs !== undefined;
+    if (!hasIdb && !hasLs) return fallback;
+
+    const envIdb = hasIdb ? _unwrapEnvelope(rawIdb) : null;
+    const envLs = hasLs ? _unwrapEnvelope(rawLs) : null;
+
+    let chosen = null;
+    if (envIdb && envLs) {
+      // Si localStorage tiene una revisión más reciente (p. ej. porque IDB falló en el último guardado), gana localStorage.
+      if (envLs.rev > envIdb.rev) {
+        chosen = envLs;
+        idbSet(key, rawLs).catch(() => {});
+      } else {
+        chosen = envIdb;
+        if (envIdb.rev > envLs.rev && typeof localStorage !== 'undefined') {
+          try { localStorage.setItem(key, JSON.stringify(rawIdb)); } catch (_) {}
+        }
+      }
+    } else if (envIdb) {
+      chosen = envIdb;
+    } else {
+      chosen = envLs;
       // Migración transparente desde localStorage hacia IndexedDB en la primera lectura
-      idbSet(key, parsed).catch(() => {});
-      return parsed;
+      idbSet(key, rawLs).catch(() => {});
     }
-    return fallback;
+
+    if (chosen.rev > (_keyRevs.get(key) || 0)) {
+      _keyRevs.set(key, chosen.rev);
+    }
+    return chosen.data;
   } catch (e) { return fallback; }
 }
 
-/** Guarda un valor en IndexedDB (primario) y espejo en localStorage. Devuelve true/false. */
-export async function saveKey(key, val, { silent = false } = {}) {
+/** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
+export async function saveKeysAtomic(entries, { silent = false } = {}) {
   try {
+    const wrapped = entries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
     if (window.storage && window.storage.set) {
-      await window.storage.set(key, JSON.stringify(val), false);
+      for (const [key, env] of wrapped) {
+        await window.storage.set(key, JSON.stringify(env), false);
+      }
       return true;
     }
-    const savedIdb = await idbSet(key, val);
+    const idbRes = await idbSetMany(wrapped);
     let savedLs = false;
     let lsErr = null;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(key, JSON.stringify(val));
+    if (typeof localStorage !== 'undefined') {
+      const prevLs = [];
+      try {
+        for (const [key, env] of wrapped) {
+          prevLs.push([key, localStorage.getItem(key)]);
+          localStorage.setItem(key, JSON.stringify(env));
+        }
         savedLs = true;
+      } catch (e) {
+        lsErr = e;
+        // Rollback parcial de localStorage para evitar claves divergentes entre sí
+        for (let i = prevLs.length - 1; i >= 0; i--) {
+          const [k, oldVal] = prevLs[i];
+          try {
+            if (oldVal === null) localStorage.removeItem(k);
+            else localStorage.setItem(k, oldVal);
+          } catch (_) {}
+        }
       }
-    } catch (e) {
-      lsErr = e;
     }
-    if (savedIdb || savedLs) return true;
-    throw lsErr || new Error('Sin almacenamiento disponible');
+    if (idbRes.ok || savedLs) {
+      if (!idbRes.ok && idbRes.error) {
+        console.warn('IndexedDB fallback a localStorage en guardado:', idbRes.error);
+      }
+      _notifyTabs(entries.map(([k]) => k));
+      return true;
+    }
+    throw idbRes.error || lsErr || new Error('Sin almacenamiento disponible');
   } catch (e) {
-    console.error('Error guardando ' + key, e);
+    console.error('Error guardando claves ' + entries.map(([k]) => k).join(', '), e);
     if (!silent) {
       const quota = e && (e.name === 'QuotaExceededError' || e.code === 22);
       showToast(quota
-        ? '⚠️ El almacenamiento del navegador está lleno y no se pudo guardar. Exporta un respaldo desde 💾 Respaldo.'
-        : '⚠️ No se pudieron guardar los cambios. Exporta un respaldo desde 💾 Respaldo para no perder datos.', 'error', 10000);
+        ? (getLang() === 'en'
+          ? '⚠️ Browser storage is full and changes could not be saved. Export a backup from 💾 Backup.'
+          : '⚠️ El almacenamiento del navegador está lleno y no se pudo guardar. Exporta un respaldo desde 💾 Respaldo.')
+        : (getLang() === 'en'
+          ? '⚠️ Changes could not be saved. Export a backup from 💾 Backup to avoid losing data.'
+          : '⚠️ No se pudieron guardar los cambios. Exporta un respaldo desde 💾 Respaldo para no perder datos.'), 'error', 10000);
     }
     return false;
   }
+}
+
+/** Guarda un valor en IndexedDB (primario) y espejo en localStorage con sobre de revisión. Devuelve true/false. */
+export async function saveKey(key, val, { silent = false } = {}) {
+  return saveKeysAtomic([[key, val]], { silent });
+}
+
+/** Escucha cambios de otras pestañas vía BroadcastChannel o evento storage. */
+export function initCrossTabSync(onExternalUpdate) {
+  if (typeof window === 'undefined' || typeof onExternalUpdate !== 'function') return;
+  const DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games', 'catan_last_backup']);
+  let timer = null;
+  const scheduleReload = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      await loadAllData();
+      onExternalUpdate();
+    }, 120);
+  };
+  const ch = _getSyncChannel();
+  if (ch) {
+    ch.addEventListener('message', (ev) => {
+      const msg = ev && ev.data;
+      if (!msg || msg.sender === _tabId || !Array.isArray(msg.keys)) return;
+      if (msg.keys.some(k => DATA_KEYS.has(k))) scheduleReload();
+    });
+  }
+  window.addEventListener('storage', (ev) => {
+    if (ev && ev.key && DATA_KEYS.has(ev.key)) scheduleReload();
+  });
 }
 
 
@@ -201,16 +393,19 @@ export function migrateGame(g) {
   out.botaVieja = !!out.botaVieja;
   out.portCaptain = !!out.portCaptain;
   out.seed = out.seed || null;
-  out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain);
+  out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain, out.botaVieja);
   out.entries = Array.isArray(out.entries) ? out.entries.map(migrateEntry) : [];
-  out.boardSnapshot = out.boardSnapshot || null;
-  out.schemaVersion = SCHEMA_VERSION;
+  out.boardSnapshot = (out.boardSnapshot && typeof out.boardSnapshot === 'object' && !Array.isArray(out.boardSnapshot)) ? out.boardSnapshot : null;
+  const prevSchema = toInt(g.schemaVersion);
+  out.schemaVersion = prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION;
   return out;
 }
 
 export function migratePlayer(p) {
   if (!p || typeof p !== 'object') return null;
-  return { ...p, id: p.id || uid(), name: String(p.name || 'Jugador'), color: sanitizeColor(p.color) };
+  const rawColor = p.color;
+  const cleanColor = (rawColor === '' || rawColor === null || rawColor === undefined) ? '' : sanitizeColor(rawColor);
+  return { ...p, id: p.id || uid(), name: String(p.name || 'Jugador'), color: cleanColor };
 }
 
 export function migrateGroup(g) {
@@ -243,14 +438,28 @@ export async function loadAllData() {
   appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
 
   if (p.changed || gr.changed || ga.changed) {
-    // Copia de seguridad única de los datos tal como estaban antes de la primera migración.
-    const safety = await loadKey('catan_premigration_backup', null);
-    if (!safety) {
-      await saveKey('catan_premigration_backup', { date: new Date().toISOString(), players: rawPlayers, groups: rawGroups, games: rawGames }, { silent: true });
+    // Copia de seguridad versionada por migración; si no se persiste, no sobrescribir datos originales.
+    const backupKey = `catan_premigration_backup_v${SCHEMA_VERSION}`;
+    const existingSafety = await loadKey(backupKey, null);
+    let backupReady = !!existingSafety;
+    if (!backupReady) {
+      backupReady = await saveKey(backupKey, {
+        date: new Date().toISOString(),
+        targetSchema: SCHEMA_VERSION,
+        players: rawPlayers,
+        groups: rawGroups,
+        games: rawGames
+      }, { silent: true });
     }
-    if (p.changed) await saveKey('catan_players', appState.players);
-    if (gr.changed) await saveKey('catan_groups', appState.groups);
-    if (ga.changed) await saveKey('catan_games', appState.games);
+    if (backupReady) {
+      const toWrite = [];
+      if (p.changed) toWrite.push(['catan_players', appState.players]);
+      if (gr.changed) toWrite.push(['catan_groups', appState.groups]);
+      if (ga.changed) toWrite.push(['catan_games', appState.games]);
+      if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true });
+    } else {
+      console.warn('Migración diferida: no se pudo guardar la copia de seguridad premigración.');
+    }
   }
 }
 
@@ -299,26 +508,39 @@ export async function exportBackup() {
 }
 
 export async function importBackup(file, mode) {
+  if (file && typeof file.size === 'number' && file.size > 20 * 1024 * 1024) {
+    showToast(t('toastInvalidBackup'), 'error');
+    return false;
+  }
   let data;
   try { data = JSON.parse(await file.text()); }
-  catch (e) { showToast(t('toastInvalidJson'), 'error'); return; }
+  catch (e) { showToast(t('toastInvalidJson'), 'error'); return false; }
   if (!data || !Array.isArray(data.players) || !Array.isArray(data.games)) {
     showToast(t('toastInvalidBackup'), 'error');
-    return;
+    return false;
   }
   if (data.schemaVersion && data.schemaVersion > SCHEMA_VERSION) {
-    showToast(t('toastNewerBackup'), 'warn', 8000);
+    showToast(t('toastNewerBackup'), 'error', 9000);
+    return false;
   }
   const inPlayers = migrateCollection(data.players, migratePlayer).out;
   const inGroups = migrateCollection(data.groups || [], migrateGroup).out;
   const inGames = migrateCollection(data.games, migrateGame).out;
 
-  let summary;
+  let nextPlayers, nextGroups, nextGames, summary;
+  const extraEntries = [];
   if (mode === 'replace') {
-    if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return;
-    await saveKey('catan_autobackup_before_import', { date: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games }, { silent: true });
-    appState.players = inPlayers; appState.groups = inGroups; appState.games = inGames;
-    summary = t('toastBackupReplaced', { p: appState.players.length, g: appState.groups.length, m: appState.games.length });
+    if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return false;
+    extraEntries.push(['catan_autobackup_before_import', {
+      date: new Date().toISOString(),
+      players: appState.players,
+      groups: appState.groups,
+      games: appState.games
+    }]);
+    nextPlayers = inPlayers;
+    nextGroups = inGroups;
+    nextGames = inGames;
+    summary = t('toastBackupReplaced', { p: nextPlayers.length, g: nextGroups.length, m: nextGames.length });
   } else {
     // Combinar: los jugadores con el mismo id o el mismo nombre se unifican.
     const idMap = {};
@@ -335,17 +557,29 @@ export async function importBackup(file, mode) {
     const newGroups = inGroups.filter(g => !groupIds.has(g.id)).map(g => ({ ...g, playerIds: [...new Set(g.playerIds.map(remap))] }));
     const gameIds = new Set(appState.games.map(g => g.id));
     const newGames = inGames.filter(g => !gameIds.has(g.id)).map(g => ({ ...g, entries: g.entries.map(e => ({ ...e, playerId: remap(e.playerId) })) }));
-    appState.players = [...appState.players, ...newPlayers];
-    appState.groups = [...appState.groups, ...newGroups];
-    appState.games = [...appState.games, ...newGames];
+    nextPlayers = [...appState.players, ...newPlayers];
+    nextGroups = [...appState.groups, ...newGroups];
+    nextGames = [...appState.games, ...newGames];
     const skipped = inGames.length - newGames.length;
     summary = skipped
       ? t('toastBackupMergedSkipped', { p: newPlayers.length, g: newGroups.length, m: newGames.length, s: skipped })
       : t('toastBackupMerged', { p: newPlayers.length, g: newGroups.length, m: newGames.length });
   }
-  const ok = (await saveKey('catan_players', appState.players)) & (await saveKey('catan_groups', appState.groups)) & (await saveKey('catan_games', appState.games));
-  if (ok) showToast(summary, 'ok', 7000);
+
+  const ok = await saveKeysAtomic([
+    ...extraEntries,
+    ['catan_players', nextPlayers],
+    ['catan_groups', nextGroups],
+    ['catan_games', nextGames]
+  ]);
+  if (!ok) return false;
+
+  appState.players = nextPlayers;
+  appState.groups = nextGroups;
+  appState.games = nextGames;
+  showToast(summary, 'ok', 7000);
   renderBackupView();
+  return true;
 }
 
 export function renderBackupView() {

@@ -58,7 +58,7 @@
       --ink-soft: #5B5240;
       --brass: #C0912E;
       --brass-light: #E0B65A;
-      --brass-dark: #8F6A1E;
+      --brass-dark: #6E4F12;
       --red-ink: #9E2B1F;
       --wood: #2F5233;
       --wood-l: #4A7350;
@@ -627,19 +627,71 @@
       border: 1px solid rgba(217, 123, 41, .45);
     }
 
-    /* Accesibilidad: foco visible con teclado */
+    /* Accesibilidad: foco visible de alto contraste en fondos claros y oscuros */
     button:focus-visible,
     input:focus-visible,
     select:focus-visible,
     summary:focus-visible,
     [tabindex]:focus-visible {
-      outline: 2px solid var(--brass-light);
+      outline: 2px solid #14110D;
       outline-offset: 2px;
+      box-shadow: 0 0 0 4px #E0B65A;
     }
 
     .switch input:focus-visible + .slider {
-      outline: 2px solid var(--brass-dark);
+      outline: 2px solid #14110D;
       outline-offset: 2px;
+      box-shadow: 0 0 0 4px #E0B65A;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    button.legend-item {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #DCE7EA;
+      font-family: inherit;
+      font-weight: 500;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+
+    button.legend-item[aria-pressed="true"] {
+      background: rgba(224, 182, 90, .22);
+      border-color: rgba(224, 182, 90, .75);
+      color: #FFF8E6;
+    }
+
+    button.color-dot {
+      border: 2px solid transparent;
+      padding: 0;
+      width: 26px;
+      height: 26px;
+      cursor: pointer;
+    }
+
+    .sort-th-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      justify-content: inherit;
     }
 
     /* Resúmenes dinámicos de secciones desplegables */
@@ -761,7 +813,8 @@
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
-      padding: 2px 6px;
+      padding: 5px 8px;
+      min-height: 28px;
       border-radius: 4px;
     }
 
@@ -849,17 +902,86 @@
       background: rgba(255, 255, 255, .1);
       border: 1px solid rgba(255, 255, 255, .2);
       color: #E2EFF2;
-      padding: 6px 11px;
+      padding: 5px 9px;
       border-radius: 6px;
       font-family: var(--font-ui);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       transition: .15s;
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       white-space: nowrap;
+    }
+
+    .zoom-readout {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      color: #C7DCE1;
+      padding: 0 4px;
+      min-width: 38px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dice-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 8px;
+      padding: 7px 12px;
+      background: rgba(0, 0, 0, .2);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .07);
+    }
+
+    .dice-strip-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #B8CED4;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .dice-chip {
+      appearance: none;
+      -webkit-appearance: none;
+      background: rgba(255, 255, 255, .09);
+      border: 1px solid rgba(255, 255, 255, .18);
+      color: #E2EFF2;
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 800;
+      min-width: 28px;
+      min-height: 26px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .dice-chip:hover {
+      background: rgba(255, 255, 255, .2);
+      color: #fff;
+    }
+
+    .dice-chip.is-red {
+      color: #FCA5A5;
+      border-color: rgba(248, 113, 113, .42);
+    }
+
+    .dice-chip[aria-pressed="true"] {
+      background: var(--brass-light);
+      border-color: #FFF4D2;
+      color: #1A140B;
+      box-shadow: 0 0 0 2px rgba(224, 182, 90, .32);
+    }
+
+    .empty-state-cta {
+      margin-top: 10px;
     }
 
     .tb-btn:hover {
@@ -1106,19 +1228,23 @@
     }
 
     .legend-item {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 7px;
       font-size: 12px;
       color: #DCE7EA;
+      background: transparent;
+      border: 1px solid transparent;
       cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
       transition: .15s;
     }
 
     .legend-item:hover {
-      background: rgba(255, 255, 255, .1);
+      background: rgba(255, 255, 255, .12);
+      border-color: rgba(255, 255, 255, .18);
+      color: #FFFFFF;
     }
 
     .legend-item.dimmed {
@@ -1838,7 +1964,7 @@
     }
     .stats-depth-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 12px;
       margin-bottom: 14px;
     }
@@ -1973,7 +2099,8 @@
       font-size: 11px;
       font-weight: 700;
       letter-spacing: .04em;
-      padding: 4px 9px;
+      padding: 5px 10px;
+      min-height: 26px;
       border-radius: 999px;
       cursor: pointer;
       transition: .15s;
@@ -2253,8 +2380,29 @@
       color: var(--ink-soft);
     }
     @media (max-width:640px) {
+      body {
+        padding: 8px 8px 36px;
+      }
+      header {
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      header .compass {
+        width: 32px;
+        height: 32px;
+      }
+      header h1 {
+        font-size: 18px;
+      }
+      header p {
+        display: none;
+      }
+      .tabbar {
+        margin-bottom: 10px;
+      }
       .board-toolbar {
         gap: 5px;
+        padding: 6px 8px;
         margin-bottom: 7px;
       }
       .toolbar-group {
@@ -2529,6 +2677,7 @@
       </div>
       <div class="header-actions">
         <button type="button" class="btn-hc-toggle" id="btnToggleHighContrast" aria-pressed="false" data-i18n="tbHighContrast" data-i18n-title="tbHighContrastTitle" title="Modo alto contraste y paleta segura para daltonismo (Atajo: C)">◐ Contraste</button>
+        <button type="button" class="btn-hc-toggle active" id="btnToggleShortcuts" aria-pressed="true" title="Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)">⌨️ Atajos</button>
         <div class="lang-switcher" id="langSwitcher" role="group" aria-label="Idioma / Language">
           <button type="button" data-lang="es" class="active" aria-pressed="true">ES</button>
           <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -2709,7 +2858,7 @@
             <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" data-i18n="editedTag" data-i18n-title="editedTagTitle" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-59-XXXX:base:3r" aria-label="Semilla de mapa">
+            <input type="text" id="seedInput" placeholder="CATAN-61-XXXX:base:3r" aria-label="Semilla de mapa">
             <button type="button" id="btnCopySeed" data-i18n-title="btnCopySeedTitle" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
             <button type="button" id="btnCopyLink" data-i18n-title="btnCopyLinkTitle" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
             <button type="button" id="btnApplySeed" data-i18n="btnApplySeed" data-i18n-title="btnApplySeedTitle" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
@@ -2752,19 +2901,20 @@
             <div class="board-toolbar">
               <div class="toolbar-group">
                 <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" data-i18n="tbNew" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
-                <button type="button" class="tb-btn" id="btnZoomIn" title="Acercar (+)">🔍+</button>
-                <button type="button" class="tb-btn" id="btnZoomOut" title="Alejar (-)">🔍-</button>
+                <button type="button" class="tb-btn" id="btnZoomIn" data-i18n-title="tbZoomInTitle" title="Acercar (+)">🔍+</button>
+                <button type="button" class="tb-btn" id="btnZoomOut" data-i18n-title="tbZoomOutTitle" title="Alejar (-)">🔍-</button>
+                <span class="zoom-readout" id="zoomReadout" aria-live="off">100%</span>
                 <button type="button" class="tb-btn" id="btnRotateBoard" data-i18n="tbRotate" data-i18n-title="tbRotateTitle" title="Rotar tablero 60° manteniendo números derechos (Atajo: R)">↻ Rotar</button>
-                <button type="button" class="tb-btn" id="btnResetView" data-i18n="tbReset" title="Restablecer vista (0)">⟲ Ajustar</button>
+                <button type="button" class="tb-btn" id="btnResetView" data-i18n="tbReset" data-i18n-title="tbResetTitle" title="Restablecer vista (0)">⟲ Ajustar</button>
               </div>
               <div class="toolbar-group">
-                <button type="button" class="tb-btn" id="btnToggleHeatmap" data-i18n="tbHeatmap" title="Mapa de calor (H)">🔥 Mapa de Calor</button>
-                <button type="button" class="tb-btn" id="btnTogglePips" data-i18n="tbPips" title="Pips en intersecciones (P)">🎯 Pips Intersecciones</button>
-                <button type="button" class="tb-btn" id="btnBuildGuide" data-i18n="tbBuildGuide" data-i18n-title="tbBuildGuideTitle" title="Modo armado físico paso a paso en mesa">🧩 Armar</button>
-                <button type="button" class="tb-btn" id="btnWakeLock" data-i18n="tbWakeLock" data-i18n-title="tbWakeLockTitle" title="Mantener la pantalla encendida mientras armas el tablero">☀️ Pantalla</button>
-                <button type="button" class="tb-btn" id="btnToggleEdit" data-i18n="tbEdit" title="Modo edición (E · Esc)">✏️ Modo Edición</button>
-                <button type="button" class="tb-btn" id="btnUndoEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
-                <button type="button" class="tb-btn" id="btnRedoEdit" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
+                <button type="button" class="tb-btn" id="btnToggleHeatmap" aria-pressed="false" data-i18n="tbHeatmap" data-i18n-title="tbHeatmapTitle" title="Mapa de calor (H)">🔥 Calor</button>
+                <button type="button" class="tb-btn" id="btnTogglePips" aria-pressed="false" data-i18n="tbPips" data-i18n-title="tbPipsTitle" title="Pips en intersecciones (P)">🎯 Pips</button>
+                <button type="button" class="tb-btn" id="btnBuildGuide" aria-pressed="false" data-i18n="tbBuildGuide" data-i18n-title="tbBuildGuideTitle" title="Modo armado físico paso a paso en mesa">🧩 Armar</button>
+                <button type="button" class="tb-btn" id="btnWakeLock" aria-pressed="false" data-i18n="tbWakeLock" data-i18n-title="tbWakeLockTitle" title="Mantener la pantalla encendida mientras armas el tablero">☀️ Pantalla</button>
+                <button type="button" class="tb-btn" id="btnToggleEdit" aria-pressed="false" data-i18n="tbEdit" data-i18n-title="tbEditTitle" title="Modo edición (E · Esc)">✏️ Editar</button>
+                <button type="button" class="tb-btn" id="btnUndoEdit" data-i18n-title="undoEmptyTitle" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
+                <button type="button" class="tb-btn" id="btnRedoEdit" data-i18n-title="redoEmptyTitle" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
               </div>
             </div>
 
@@ -2781,8 +2931,8 @@
             <div class="hex-tooltip" id="hexTooltip"></div>
 
             <!-- Modal contextual para editar hexágonos -->
-            <div class="edit-modal" id="editModal" role="dialog" aria-labelledby="editModalTitle" tabindex="-1">
-              <h3><span id="editModalTitle" data-i18n="editModalDefaultTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" title="Cerrar (Esc)">✕</button></h3>
+            <div class="edit-modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle" tabindex="-1">
+              <h3><span id="editModalTitle" data-i18n="editModalDefaultTitle">Editar Hexágono</span><button type="button" class="btn-icon" id="btnCloseEditModal" data-i18n-title="editCloseTitle" title="Cerrar (Esc)">✕</button></h3>
               <div class="modal-sublabel" data-i18n="editModalTerrain">CAMBIAR TERRENO</div>
               <div class="edit-grid" id="terrainEditGrid"></div>
               <button type="button" class="edit-toggle-all" id="btnToggleAllTerrains"></button>
@@ -2796,6 +2946,7 @@
           </div>
 
           <div class="legend" id="legend"></div>
+          <div class="dice-strip" id="diceStrip" role="group" aria-label="Resaltar tirada de dados"></div>
           <div class="print-sheet-footer" id="printSheetFooter"></div>
         </div>
       </div>

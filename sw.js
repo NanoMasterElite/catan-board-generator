@@ -1,5 +1,5 @@
 // Service Worker — Generador de Mapas de Catán (V6 PWA Offline)
-const CACHE_NAME = 'catan-pwa-v6-60-eeab045f';
+const CACHE_NAME = 'catan-pwa-v6-61-d3157522';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -43,39 +43,45 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Activos estáticos versionados/inmutables (fuentes e iconos): Cache-First
+  // Activos estáticos versionados por CACHE_NAME (fuentes e iconos): Cache-First acotado a caché activa
   if (url.pathname.includes('/fonts/') || url.pathname.includes('/icons/')) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-          }
-          return res;
-        });
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) {
+              const clone = res.clone();
+              event.waitUntil(cache.put(req, clone).catch(() => {}));
+            }
+            return res;
+          });
+        })
+      )
     );
     return;
   }
 
-  // HTML, JS y manifest: Network-First con respaldo inmediato offline desde caché
+  // HTML, JS y manifest: Network-First con respaldo inmediato offline desde caché activa
   event.respondWith(
     fetch(req)
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {})
+          );
         }
         return res;
       })
       .catch(() =>
-        caches.match(req).then((cached) => {
-          if (cached) return cached;
-          if (req.mode === 'navigate') return caches.match('./index.html');
-          return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
-        })
+        caches.open(CACHE_NAME).then((cache) =>
+          cache.match(req).then((cached) => {
+            if (cached) return cached;
+            if (req.mode === 'navigate') return cache.match('./index.html');
+            return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
+          })
+        )
       )
   );
 });

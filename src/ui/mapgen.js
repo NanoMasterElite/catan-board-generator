@@ -4,8 +4,8 @@
 import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness, isDualToken } from '../engine/solver.js';
-import { templateHasResource, renderCurrentBoard, getBoardRows, rotateBoard } from '../renderer/svg.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness, isDualToken, parseTokenNumbers } from '../engine/solver.js';
+import { templateHasResource, renderCurrentBoard, applyBoardHighlights, getBoardRows, rotateBoard } from '../renderer/svg.js';
 import { clearEditHistory, cancelSwapMode, closeEditModal } from './boardEditor.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
 import { t, getLang, tTerrain, tExpansionTab, tFamily, tTemplateLabel, tTemplateNote, tTemplateFog, tHelper, tRuleViolation } from '../i18n/i18n.js';
@@ -199,11 +199,25 @@ export function setActiveTopTab(tab) {
     const isActive = b.dataset.tab === tab;
     b.classList.toggle('active', isActive);
     b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    b.setAttribute('tabindex', isActive ? '0' : '-1');
   });
   const mapgenEl = document.getElementById('view-mapgen');
   const statsEl = document.getElementById('view-stats');
   if (mapgenEl) mapgenEl.style.display = tab === 'mapgen' ? '' : 'none';
   if (statsEl) statsEl.style.display = tab === 'stats' ? '' : 'none';
+}
+
+export function syncShortcutsToggleUI() {
+  if (typeof document === 'undefined') return;
+  const btn = document.getElementById('btnToggleShortcuts');
+  if (!btn) return;
+  const on = appState.shortcutsEnabled !== false;
+  btn.classList.toggle('active', on);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.textContent = appState.lang === 'en' ? (on ? '⌨️ Keys' : '⌨️ Keys Off') : (on ? '⌨️ Atajos' : '⌨️ Sin atajos');
+  btn.title = appState.lang === 'en'
+    ? 'Enable or disable single-key shortcuts (G, H, P, R, C, E)'
+    : 'Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)';
 }
 
 async function copyTextToClipboard(text) {
@@ -1077,6 +1091,7 @@ export function onBoardEdited(board) {
   if (board) board.fairness = computeBoardFairness(board);
   renderBoardStats(board);
   renderLegend(board);
+  renderDiceStrip(board);
 }
 
 export function applyHighContrast(enabled, { persist = false, silent = true } = {}) {
@@ -1130,11 +1145,13 @@ export function renderBuildGuideBar() {
     const curRow = appState.buildGuideRow;
     const isAll = curRow === null;
     const rowLabel = isAll ? t('buildGuideAllRows') : t('buildGuideRowLabel', { cur: curRow + 1, total: rows.length });
+    const prevRowLabel = appState.lang === 'en' ? 'Previous row' : 'Fila anterior';
+    const nextRowLabel = appState.lang === 'en' ? 'Next row' : 'Fila siguiente';
     rowControls = `<div class="build-guide-rows">
       <button type="button" class="bg-btn${isAll ? ' active' : ''}" data-bg-row="all">${escapeHtml(t('buildGuideAllRows'))}</button>
-      <button type="button" class="bg-btn" data-bg-row="prev" aria-label="Fila anterior">▲</button>
+      <button type="button" class="bg-btn" data-bg-row="prev" aria-label="${escapeHtml(prevRowLabel)}">▲</button>
       <span>${escapeHtml(rowLabel)}</span>
-      <button type="button" class="bg-btn" data-bg-row="next" aria-label="Fila siguiente">▼</button>
+      <button type="button" class="bg-btn" data-bg-row="next" aria-label="${escapeHtml(nextRowLabel)}">▼</button>
     </div>`;
   }
   bar.innerHTML = `
@@ -1200,7 +1217,10 @@ export async function toggleWakeLock() {
     return;
   }
   appState.wakeLockActive = true;
-  if (btn) btn.classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+  }
   showToast(t('toastWakeLockOn'), 'ok', 2800);
 }
 
@@ -1217,7 +1237,7 @@ export function doGenerate(customSeed, { skipHistory = false } = {}) {
   let board;
   try { board = generateBoard(tplId, opts, baseSeed); }
   catch (e) {
-    const errMsg = e.message || 'No se pudo generar un tablero válido.';
+    const errMsg = e.message || (appState.lang === 'en' ? 'Could not generate a valid board.' : 'No se pudo generar un tablero válido.');
     document.getElementById('statsBox').innerHTML = '⚠️ ' + escapeHtml(errMsg);
     showBoardError(errMsg);
     showToast('⚠️ ' + errMsg, 'error', 6500);
@@ -1235,12 +1255,14 @@ export function doGenerate(customSeed, { skipHistory = false } = {}) {
   board.fairness = computeBoardFairness(board);
   appState.currentBoard = board;
   appState.buildGuideRow = null;
+  appState.highlightedNumber = null;
   const seedInputEl = document.getElementById('seedInput');
   if (seedInputEl) seedInputEl.value = shareSeed;
 
   renderCurrentBoard();
   renderBoardStats(board);
   renderLegend(board);
+  renderDiceStrip(board);
   renderBuildGuideBar();
   if (!skipHistory) recordRecentMap(board);
   return true;
@@ -1269,14 +1291,20 @@ export function renderLegend(board) {
   if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'council')) items.push(['council', `🏛️ ${tTerrain('council')}`]);
   if (template.proceduralIslands || template.islands || template.waterInPool || template.proceduralFixedSizeIslands || template.officialArcLayout || template.gridMap || template.gridVariants) items.push(['water', tTerrain('water')]);
 
-  let html = items.map(([k, label]) => `<div class="legend-item" data-terrain="${k}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${escapeHtml(label)}</div>`).join('');
+  let html = items.map(([k, label]) => {
+    const pressed = appState.highlightedTerrain === k;
+    return `<button type="button" class="legend-item${appState.highlightedTerrain && !pressed ? ' dimmed' : ''}" data-terrain="${k}" aria-pressed="${pressed ? 'true' : 'false'}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${escapeHtml(label)}</button>`;
+  }).join('');
   if (template && template.explorersPirates) {
     html += `<div class="legend-item">${t('legendEpCoast')}</div>`;
   } else {
-    html += `<div class="legend-item" data-terrain="port-generic">⚓ ${t('legendPort31')}</div><div class="legend-item" data-terrain="port-specific">🎯 ${t('legendPort21')}</div>`;
+    const p31 = appState.highlightedTerrain === 'port-generic';
+    const p21 = appState.highlightedTerrain === 'port-specific';
+    html += `<button type="button" class="legend-item${appState.highlightedTerrain && !p31 ? ' dimmed' : ''}" data-terrain="port-generic" aria-pressed="${p31 ? 'true' : 'false'}">⚓ ${t('legendPort31')}</button><button type="button" class="legend-item${appState.highlightedTerrain && !p21 ? ' dimmed' : ''}" data-terrain="port-specific" aria-pressed="${p21 ? 'true' : 'false'}">🎯 ${t('legendPort21')}</button>`;
   }
   if (board && board.fisheries && board.fisheries.length > 0) {
-    html += `<div class="legend-item" data-terrain="fishery">🐟 ${t('legendFishery')}</div>`;
+    const pf = appState.highlightedTerrain === 'fishery';
+    html += `<button type="button" class="legend-item${appState.highlightedTerrain && !pf ? ' dimmed' : ''}" data-terrain="fishery" aria-pressed="${pf ? 'true' : 'false'}">🐟 ${t('legendFishery')}</button>`;
   }
   if (template && Array.isArray(template.rivers) && template.rivers.length > 0) {
     html += `<div class="legend-item">${t('legendRiverBridge')}</div>`;
@@ -1302,13 +1330,62 @@ export function renderLegend(board) {
       const terrain = item.dataset.terrain;
       if (appState.highlightedTerrain === terrain) {
         appState.highlightedTerrain = null;
-        legendEl.querySelectorAll('[data-terrain]').forEach(i => i.classList.remove('dimmed'));
+        legendEl.querySelectorAll('[data-terrain]').forEach(i => {
+          i.classList.remove('dimmed');
+          i.setAttribute('aria-pressed', 'false');
+        });
       } else {
         appState.highlightedTerrain = terrain;
-        legendEl.querySelectorAll('[data-terrain]').forEach(i => i.classList.toggle('dimmed', i.dataset.terrain !== terrain));
+        legendEl.querySelectorAll('[data-terrain]').forEach(i => {
+          const isMatch = i.dataset.terrain === terrain;
+          i.classList.toggle('dimmed', !isMatch);
+          i.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        });
       }
-      renderCurrentBoard();
+      if (!applyBoardHighlights()) renderCurrentBoard();
     });
+  });
+}
+
+export function renderDiceStrip(board) {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('diceStrip');
+  if (!el) return;
+  if (!board) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const present = new Set();
+  (board.numberAssignment || []).forEach(n => {
+    if (n !== null && n !== undefined) {
+      parseTokenNumbers(n).forEach(v => { if (v >= 2 && v <= 12 && v !== 7) present.add(v); });
+    }
+  });
+  (board.fisheries || []).forEach(f => {
+    if (typeof f.num === 'number' && f.num >= 2 && f.num <= 12) present.add(f.num);
+  });
+  if (present.size === 0) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'flex';
+  const nums = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].filter(v => present.has(v));
+  const active = appState.highlightedNumber;
+  el.setAttribute('aria-label', t('diceStripLabel').replace(/[:🎲\s]+$/g, '').trim());
+  el.innerHTML = `<span class="dice-strip-label">${escapeHtml(t('diceStripLabel'))}</span>`
+    + nums.map(v => {
+      const isRed = v === 6 || v === 8;
+      const pressed = active === v;
+      return `<button type="button" class="dice-chip${isRed ? ' is-red' : ''}" data-dice-num="${v}" aria-pressed="${pressed ? 'true' : 'false'}">${v}</button>`;
+    }).join('')
+    + (active !== null ? `<button type="button" class="dice-chip" data-dice-clear="1">${escapeHtml(t('diceStripClear'))}</button>` : '');
+
+  el.querySelectorAll('[data-dice-num]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = parseInt(btn.dataset.diceNum, 10);
+      appState.highlightedNumber = appState.highlightedNumber === val ? null : val;
+      renderDiceStrip(board);
+      if (!applyBoardHighlights()) renderCurrentBoard();
+    });
+  });
+  el.querySelector('[data-dice-clear]')?.addEventListener('click', () => {
+    appState.highlightedNumber = null;
+    renderDiceStrip(board);
+    if (!applyBoardHighlights()) renderCurrentBoard();
   });
 }
 
@@ -1465,7 +1542,10 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         showToast(t('toastSeedCopied'), 'ok', 2800);
       }
     } catch (err) {
-      showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
+      const msg = appState.lang === 'en'
+        ? `Could not copy automatically. Seed: ${seed}`
+        : `No se pudo copiar automáticamente. Semilla: ${seed}`;
+      showToast(msg, 'warn', 4000);
     }
   });
 
@@ -1474,6 +1554,19 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     if (!seed) return;
     const baseHref = (window.location && window.location.href ? window.location.href.split('#')[0] : '');
     const shareUrl = `${baseHref}#seed=${encodeURIComponent(seed)}`;
+    const isTouchDevice = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouchDevice && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: t('appTitle'),
+          text: `${tTemplateLabel(appState.currentBoard?.template)} · ${seed}`,
+          url: shareUrl
+        });
+        return;
+      } catch (shareErr) {
+        if (shareErr && shareErr.name === 'AbortError') return;
+      }
+    }
     try {
       await copyTextToClipboard(shareUrl);
       if (appState.currentBoard && appState.currentBoard.isEdited) {
@@ -1482,7 +1575,10 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         showToast(t('toastLinkCopied'), 'ok', 2800);
       }
     } catch (err) {
-      showToast(`No se pudo copiar el enlace. Usa #seed=${seed}`, 'warn', 4000);
+      const msg = appState.lang === 'en'
+        ? `Could not copy link. Use #seed=${seed}`
+        : `No se pudo copiar el enlace. Usa #seed=${seed}`;
+      showToast(msg, 'warn', 4000);
     }
   });
 
@@ -1496,8 +1592,37 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     showToast(t('toastRotated', { deg }), 'info', 1800);
   });
 
-  document.getElementById('btnBuildGuide')?.addEventListener('click', () => {
-    setBuildGuideStep(appState.buildGuideStep > 0 ? 0 : 1);
+  document.getElementById('btnBuildGuide')?.addEventListener('click', (e) => {
+    const nextStep = appState.buildGuideStep > 0 ? 0 : 1;
+    setBuildGuideStep(nextStep);
+    e.currentTarget.setAttribute('aria-pressed', nextStep > 0 ? 'true' : 'false');
+  });
+
+  syncShortcutsToggleUI();
+  document.getElementById('btnToggleShortcuts')?.addEventListener('click', () => {
+    appState.shortcutsEnabled = appState.shortcutsEnabled === false;
+    syncShortcutsToggleUI();
+    saveKey('catan_shortcuts_enabled', appState.shortcutsEnabled, { silent: true });
+    const msg = appState.lang === 'en'
+      ? (appState.shortcutsEnabled ? '⌨️ Keyboard shortcuts enabled' : '⌨️ Single-key shortcuts disabled')
+      : (appState.shortcutsEnabled ? '⌨️ Atajos de teclado activados' : '⌨️ Atajos de una tecla desactivados');
+    showToast(msg, 'info', 2200);
+  });
+
+  // Navegación por flechas/Home/End en barra de pestañas principales (patrón WAI-ARIA Tabs)
+  document.getElementById('topTabs')?.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...document.querySelectorAll('#topTabs button[role="tab"]')];
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
   });
 
   document.getElementById('btnWakeLock')?.addEventListener('click', () => {
@@ -1521,9 +1646,14 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
 
   // Atajos de teclado del generador y capas (G, H, P, R, C, E, +, -, 0)
   window.addEventListener('keydown', (e) => {
+    if (appState.shortcutsEnabled === false) return;
+    if (e.repeat) return;
     const mapgenView = document.getElementById('view-mapgen');
     if (mapgenView && mapgenView.style.display === 'none') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const editModal = document.getElementById('editModal');
+    if (editModal && editModal.style.display === 'block') return;
 
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)) return;
@@ -1531,6 +1661,12 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     const k = e.key ? e.key.toLowerCase() : '';
     if (k === 'g') {
       e.preventDefault();
+      if ((appState.currentBoard && appState.currentBoard.isEdited) || appState.editUndoStack.length > 0) {
+        const promptMsg = appState.lang === 'en'
+          ? 'You have manual edits on this board. Generate a new map and discard them?'
+          : 'Tienes ediciones manuales en este tablero. ¿Generar un mapa nuevo y descartarlas?';
+        if (typeof confirm === 'function' && !confirm(promptMsg)) return;
+      }
       triggerRandomGenerate();
     } else if (k === 'h') {
       e.preventDefault();
@@ -1589,23 +1725,47 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
   document.getElementById('btnDownload').addEventListener('click', () => {
     const svgEl = document.getElementById('catanSvg');
     if (!svgEl) return;
-    const svgData = new XMLSerializer().serializeToString(svgEl);
-    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const standaloneSvg = buildStandaloneBoardSvg(svgEl) || new XMLSerializer().serializeToString(svgEl);
+    const vbMatch = standaloneSvg.match(/viewBox="([^"]+)"/);
+    let cw = 1600, ch = 1200;
+    if (vbMatch) {
+      const parts = vbMatch[1].trim().split(/\s+/).map(Number);
+      if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+        const maxSide = 1800;
+        const scale = maxSide / Math.max(parts[2], parts[3]);
+        cw = Math.max(320, Math.round(parts[2] * scale));
+        ch = Math.max(320, Math.round(parts[3] * scale));
+      }
+    }
+    const svgBlob = new Blob([standaloneSvg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(svgBlob);
     const img = new Image();
-    img.onload = function () {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1600; canvas.height = 1200;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(function (blob) {
-        const link = document.createElement('a');
-        link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
-        link.href = URL.createObjectURL(blob);
-        link.click();
-      });
+    img.onerror = function () {
       URL.revokeObjectURL(url);
+      showToast(appState.lang === 'en' ? '⚠️ Could not export PNG image.' : '⚠️ No se pudo exportar la imagen PNG.', 'error', 4000);
+    };
+    img.onload = function () {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = cw; canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(function (blob) {
+          if (!blob) {
+            showToast(appState.lang === 'en' ? '⚠️ Could not generate PNG blob.' : '⚠️ No se pudo generar el archivo PNG.', 'error', 4000);
+            return;
+          }
+          const pngUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
+          link.href = pngUrl;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+        });
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     };
     img.src = url;
   });

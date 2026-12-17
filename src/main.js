@@ -6,7 +6,7 @@ import { appState } from './state/appState.js';
 import { detectInitialLang, setLang, applyStaticTranslations, t } from './i18n/i18n.js';
 import { generateBoard, validateTemplates } from './engine/solver.js';
 import { setupInteractiveControls, renderCurrentBoard } from './renderer/svg.js';
-import { loadAllData, showToast, loadKey, saveKey } from './storage/persistence.js';
+import { loadAllData, showToast, loadKey, saveKey, initCrossTabSync } from './storage/persistence.js';
 import { handleBoardHexClick, initBoardEditor, updateEditToolbarUI } from './ui/boardEditor.js';
 import {
   renderExpansionSeg,
@@ -18,6 +18,7 @@ import {
   renderVariantsModule,
   renderBoardStats,
   renderLegend,
+  renderDiceStrip,
   renderRecentMaps,
   renderBuildGuideBar,
   applyHighContrast,
@@ -28,6 +29,7 @@ import {
   applySeedInput,
   doGenerate,
   onBoardEdited,
+  syncShortcutsToggleUI,
   initMapgenListeners
 } from './ui/mapgen.js';
 import { switchStatsSub, initStatsListeners, updateBackupBadge } from './ui/stats.js';
@@ -67,16 +69,36 @@ export function initPwaSupport() {
   const host = window.location.hostname;
   const isPwaOrigin = proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
 
-  if (isPwaOrigin && typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
-    navigator.storage.persist().catch(() => {});
+  if (isPwaOrigin && typeof navigator !== 'undefined' && navigator.storage) {
+    if (typeof navigator.storage.persisted === 'function') {
+      navigator.storage.persisted()
+        .then((already) => {
+          appState.storagePersisted = !!already;
+          if (!already && typeof navigator.storage.persist === 'function') {
+            return navigator.storage.persist().then((granted) => {
+              appState.storagePersisted = !!granted;
+            });
+          }
+        })
+        .catch(() => { appState.storagePersisted = false; });
+    } else if (typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist()
+        .then((granted) => { appState.storagePersisted = !!granted; })
+        .catch(() => { appState.storagePersisted = false; });
+    }
   }
 
   if (isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     let hadController = Boolean(navigator.serviceWorker.controller);
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+      console.warn('No se pudo registrar el Service Worker:', err);
+    });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (hadController) {
-        showToast(t('toastSwUpdated'), 'ok', 5000);
+        const msg = appState.lang === 'en'
+          ? `${t('toastSwUpdated')} Reload to apply.`
+          : `${t('toastSwUpdated')} Recarga la página para aplicar.`;
+        showToast(msg, 'ok', 8000);
       }
       hadController = true;
     });
@@ -120,10 +142,12 @@ export function refreshAllLanguageUI() {
   renderRecentMaps();
   renderBuildGuideBar();
   updateEditToolbarUI();
+  syncShortcutsToggleUI();
   if (appState.currentBoard) {
     renderCurrentBoard();
     renderBoardStats(appState.currentBoard);
     renderLegend(appState.currentBoard);
+    renderDiceStrip(appState.currentBoard);
   } else {
     updateSidebarSummaries();
   }
@@ -161,6 +185,8 @@ export function initLanguageSwitcher() {
     initPwaSupport();
     const savedHc = await loadKey('catan_high_contrast', false);
     applyHighContrast(!!savedHc, { persist: false, silent: true });
+    const savedShortcuts = await loadKey('catan_shortcuts_enabled', true);
+    appState.shortcutsEnabled = savedShortcuts !== false;
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
     if (window.location.search.includes('selftest')) { await runSelftest(); }
     await loadGeneratorPrefs();
@@ -187,11 +213,40 @@ export function initLanguageSwitcher() {
       if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
     });
     await loadAllData();
+    initCrossTabSync(() => {
+      const activeSubBtn = typeof document !== 'undefined'
+        ? document.querySelector('#statsSubnav button.active')
+        : null;
+      if (activeSubBtn && activeSubBtn.dataset.sub) {
+        switchStatsSub(activeSubBtn.dataset.sub);
+      }
+      updateBackupBadge();
+    });
     const initialSub = appState.games.length > 0
       ? 'stats'
       : (appState.players.length > 0 ? 'newgame' : 'players');
     switchStatsSub(initialSub);
   } catch (err) {
     console.error('INIT ERROR:', err);
+    if (typeof document !== 'undefined') {
+      const msg = appState.lang === 'en'
+        ? 'An error occurred while initializing the app. Try reloading the page.'
+        : 'Ocurrió un error al inicializar la aplicación. Intenta recargar la página.';
+      const statsBox = document.getElementById('statsBox');
+      if (statsBox) {
+        statsBox.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = `⚠️ ${msg} (${err?.message || 'Error'}) `;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary';
+        btn.style.marginLeft = '8px';
+        btn.textContent = appState.lang === 'en' ? 'Reload' : 'Recargar';
+        btn.addEventListener('click', () => window.location.reload());
+        statsBox.appendChild(span);
+        statsBox.appendChild(btn);
+      }
+      showToast(`⚠️ ${msg}`, 'error', 12000);
+    }
   }
 })();

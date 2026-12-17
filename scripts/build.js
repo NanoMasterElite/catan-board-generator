@@ -106,8 +106,31 @@ verifyAnchors(bundle);
 
 const htmlSource = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
 const genVerMatch = bundle.match(/const GENERATOR_VERSION = '(\d+)';/);
-const genVer = genVerMatch ? genVerMatch[1] : '59';
-const buildHash = crypto.createHash('sha256').update(bundle).update('\n').update(htmlSource).digest('hex').slice(0, 8);
+if (!genVerMatch) {
+  throw new Error('No se encontró `const GENERATOR_VERSION = ...;` en el bundle.');
+}
+const genVer = genVerMatch[1];
+
+const PRECACHE_ASSET_PATHS = [
+  'manifest.json',
+  'icons/icon.svg',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
+  'fonts/fraunces-latin.woff2',
+  'fonts/fraunces-latin-ext.woff2',
+  'fonts/inter-latin.woff2',
+  'fonts/inter-latin-ext.woff2'
+];
+const hasher = crypto.createHash('sha256').update(bundle).update('\n').update(htmlSource);
+for (const relAsset of PRECACHE_ASSET_PATHS) {
+  const absAsset = path.join(ROOT, relAsset);
+  if (fs.existsSync(absAsset)) {
+    hasher.update('\n' + relAsset + '\n').update(fs.readFileSync(absAsset));
+  }
+}
+const buildHash = hasher.digest('hex').slice(0, 8);
 const expectedCacheName = `catan-pwa-v6-${genVer}-${buildHash}`;
 
 function computeUpdatedSw(swRaw) {

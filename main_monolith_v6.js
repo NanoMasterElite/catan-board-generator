@@ -141,7 +141,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '60';
+    const GENERATOR_VERSION = '61';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -429,6 +429,8 @@
       activePipsOverlay: false,
       activeEditMode: false,
       highContrast: false,
+      shortcutsEnabled: true,
+      storagePersisted: null,      // true = concedido por el navegador, false = mejor esfuerzo, null = no comprobado
       wakeLockActive: false,
       buildGuideStep: 0,           // 0 = desactivado, 1 = marco/mar, 2 = terrenos, 3 = fichas/ladrón, 4 = puertos/caladeros
       buildGuideRow: null,         // null = todas las filas, 0..N-1 = fila resaltada en pasos 2–3
@@ -436,6 +438,7 @@
       focusedHexId: null,
       swapHexId: null,
       highlightedTerrain: null,
+      highlightedNumber: null,
       editUndoStack: [],
       editRedoStack: [],
       editShowAllTerrains: false,
@@ -839,18 +842,29 @@
         btnRegisterFromSeedTitle: 'Registrar partida usando este escenario y semilla',
         generating: 'Generando…',
         tbNew: '🎲 Nuevo',
+        tbZoomInTitle: 'Acercar (+)',
+        tbZoomOutTitle: 'Alejar (-)',
         tbReset: '⟲ Ajustar',
+        tbResetTitle: 'Restablecer vista (0)',
         tbRotate: '↻ Rotar',
         tbRotateTitle: 'Rotar tablero 60° manteniendo números derechos (Atajo: R)',
-        tbHeatmap: '🔥 Mapa de Calor',
-        tbPips: '🎯 Pips Intersecciones',
+        tbHeatmap: '🔥 Calor',
+        tbHeatmapTitle: 'Mapa de calor de probabilidad (Atajo: H)',
+        tbPips: '🎯 Pips',
+        tbPipsTitle: 'Pips en intersecciones y Top 4 (Atajo: P)',
         tbBuildGuide: '🧩 Armar',
         tbBuildGuideTitle: 'Modo armado físico paso a paso en mesa',
         tbWakeLock: '☀️ Pantalla',
         tbWakeLockTitle: 'Mantener la pantalla encendida mientras armas el tablero',
         tbHighContrast: '◐ Contraste',
         tbHighContrastTitle: 'Modo alto contraste y paleta segura para daltonismo (Atajo: C)',
-        tbEdit: '✏️ Modo Edición',
+        tbEdit: '✏️ Editar',
+        tbEditTitle: 'Modo edición manual (Atajo: E · Esc)',
+        editCloseTitle: 'Cerrar (Esc)',
+        diceStripLabel: '🎲 Resaltar tirada:',
+        diceStripClear: 'Limpiar',
+        ctaGoPlayers: '➕ Añadir jugador',
+        ctaGoNewGame: '📝 Registrar partida',
         buildGuideStep1: 'Paso 1/4 · Marco y mar',
         buildGuideStep2: 'Paso 2/4 · Terrenos',
         buildGuideStep3: 'Paso 3/4 · Fichas y ladrón',
@@ -1304,18 +1318,29 @@
         btnRegisterFromSeedTitle: 'Log a match using this scenario and seed',
         generating: 'Generating…',
         tbNew: '🎲 New',
+        tbZoomInTitle: 'Zoom in (+)',
+        tbZoomOutTitle: 'Zoom out (-)',
         tbReset: '⟲ Fit',
+        tbResetTitle: 'Reset view (0)',
         tbRotate: '↻ Rotate',
         tbRotateTitle: 'Rotate board 60° keeping numbers upright (Shortcut: R)',
-        tbHeatmap: '🔥 Heatmap',
-        tbPips: '🎯 Vertex Pips',
+        tbHeatmap: '🔥 Heat',
+        tbHeatmapTitle: 'Probability heatmap (Shortcut: H)',
+        tbPips: '🎯 Pips',
+        tbPipsTitle: 'Vertex pips & Top 4 spots (Shortcut: P)',
         tbBuildGuide: '🧩 Setup',
         tbBuildGuideTitle: 'Step-by-step tabletop physical setup mode',
         tbWakeLock: '☀️ Awake',
         tbWakeLockTitle: 'Keep screen awake while setting up the physical board',
         tbHighContrast: '◐ Contrast',
         tbHighContrastTitle: 'High-contrast & colorblind-safe mode (Shortcut: C)',
-        tbEdit: '✏️ Edit Mode',
+        tbEdit: '✏️ Edit',
+        tbEditTitle: 'Manual edit mode (Shortcut: E · Esc)',
+        editCloseTitle: 'Close (Esc)',
+        diceStripLabel: '🎲 Highlight roll:',
+        diceStripClear: 'Clear',
+        ctaGoPlayers: '➕ Add player',
+        ctaGoNewGame: '📝 Log match',
         buildGuideStep1: 'Step 1/4 · Frame & Sea',
         buildGuideStep2: 'Step 2/4 · Terrains',
         buildGuideStep3: 'Step 3/4 · Tokens & Robber',
@@ -1841,17 +1866,45 @@
     function roundPt(p) { return Math.round(p.x * 10) / 10 + ',' + Math.round(p.y * 10) / 10; }
 
     function buildAdjacency(hexes) {
-          const adj = hexes.map(() => []);
-          for (let i = 0; i < hexes.length; i++) {
-            for (let j = i + 1; j < hexes.length; j++) {
-              if (Math.hypot(hexes[i].x - hexes[j].x, hexes[i].y - hexes[j].y) < HEX_WIDTH * 1.05) {
+      const n = hexes.length;
+      const adj = hexes.map(() => []);
+      if (n === 0) return adj;
+      const cellSize = HEX_WIDTH * 1.1;
+      const threshold = HEX_WIDTH * 1.05;
+      const thresholdSq = threshold * threshold;
+      const buckets = new Map();
+      for (let i = 0; i < n; i++) {
+        const gx = Math.floor(hexes[i].x / cellSize);
+        const gy = Math.floor(hexes[i].y / cellSize);
+        const key = gx + ',' + gy;
+        let list = buckets.get(key);
+        if (!list) { list = []; buckets.set(key, list); }
+        list.push(i);
+      }
+      for (let i = 0; i < n; i++) {
+        const hx = hexes[i].x, hy = hexes[i].y;
+        const gx = Math.floor(hx / cellSize);
+        const gy = Math.floor(hy / cellSize);
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const list = buckets.get((gx + dx) + ',' + (gy + dy));
+            if (!list) continue;
+            for (let k = 0; k < list.length; k++) {
+              const j = list[k];
+              if (j <= i) continue;
+              const ddx = hx - hexes[j].x;
+              const ddy = hy - hexes[j].y;
+              if (ddx * ddx + ddy * ddy < thresholdSq) {
                 adj[i].push(j);
                 adj[j].push(i);
               }
             }
           }
-          return adj;
         }
+      }
+      for (let i = 0; i < n; i++) adj[i].sort((a, b) => a - b);
+      return adj;
+    }
 
     function buildBoundaryLoops(hexes) {
       const edgeMap = new Map();
@@ -5793,6 +5846,8 @@
         if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 38, targetCount - fisheries.length, true);
         if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false);
         if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
+        if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
+        if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
         return fisheries;
       }
 
@@ -5856,15 +5911,24 @@
       return 2;
     }
 
+    function sortIdsByDegreeDeterministic(ids, adjacency, rng) {
+      const randKey = new Map();
+      for (let i = 0; i < ids.length; i++) randKey.set(ids[i], rng());
+      ids.sort((a, b) => {
+        const diff = adjacency[b].length - adjacency[a].length;
+        if (diff !== 0) return diff;
+        const rd = randKey.get(a) - randKey.get(b);
+        return rd !== 0 ? rd : (a - b);
+      });
+    }
+
     // ---------- MRV Backtracking ----------
     function assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments) {
       const noSameAdjacent = opts.noSameAdjacent !== false;
+      const deadlineMs = opts._deadlineMs || 0;
       const order = hexIds.filter(id => fixedHexes[id] === undefined);
 
-      order.sort((a, b) => {
-        const diff = adjacency[b].length - adjacency[a].length;
-        return diff !== 0 ? diff : (rng() - 0.5);
-      });
+      sortIdsByDegreeDeterministic(order, adjacency, rng);
 
       const assignment = {};
       hexIds.forEach(id => { assignment[id] = fixedHexes[id] !== undefined ? fixedHexes[id] : null; });
@@ -5912,13 +5976,15 @@
       function backtrack(idx, curCounts) {
         steps++;
         if (steps > stepBudget) return 'BUDGET';
+        if (deadlineMs > 0 && (steps & 255) === 0 && performance.now() > deadlineMs) return 'DEADLINE';
         if (idx === order.length) return true;
         const hexId = order[idx];
-        const neighborResources = new Set(
-          adjacency[hexId]
-            .map(n => getRes(n))
-            .filter(v => v !== null)
-        );
+        const neighborResources = new Set();
+        const nbs = adjacency[hexId];
+        for (let i = 0; i < nbs.length; i++) {
+          const v = getRes(nbs[i]);
+          if (v !== null) neighborResources.add(v);
+        }
         const candidates = shuffle(Object.keys(curCounts).filter(k => curCounts[k] > 0), rng);
 
         let curInterior = 0, curCoastal = 0, maxCoastal = 0;
@@ -5941,11 +6007,12 @@
           if (result === true) return true;
           if (guideDeserts && resource === 'desert') placedDeserts.pop();
           assignment[hexId] = null; curCounts[resource]++;
-          if (result === 'BUDGET') return 'BUDGET';
+          if (result === 'BUDGET' || result === 'DEADLINE') return result;
         }
         return false;
       }
       const result = backtrack(0, counts);
+      if (result === 'DEADLINE') return { _deadline: true };
       return result === true ? assignment : null;
     }
 
@@ -5953,14 +6020,55 @@
       const guideRegion = !!(opts._fishermenNeededLakes && ((resourceCounts && resourceCounts.desert) || 0) > 0 && opts._boardHasWater);
       const stepBudget = opts.stepBudget || 5000;
       const maxRestarts = guideRegion ? 50 : (opts.maxRestarts || 100);
+      const deadlineMs = opts._deadlineMs || 0;
       for (let r = 0; r < maxRestarts; r++) {
-        const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments);
+        if (r > 0 && deadlineMs > 0 && performance.now() > deadlineMs) break;
+        const iterBudget = opts.stepBudget
+          ? stepBudget
+          : (r < 12 ? 400 : (r < 30 ? 1200 : stepBudget));
+        const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, iterBudget, priorAssignments);
+        if (result && result._deadline) break;
         if (result) return result;
       }
       if (guideRegion) return null;
-      const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false }, rng, stepBudget * 2, priorAssignments);
+      const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false, _deadlineMs: 0 }, rng, stepBudget * 2, priorAssignments);
       if (fallback) fallback._relaxed = true;
       return fallback;
+    }
+
+    function isSameResourceNumberFeasible(targetIds, resourceAssignment, numberCounts, priorUsed) {
+      const needByRes = new Map();
+      for (let i = 0; i < targetIds.length; i++) {
+        const res = resourceAssignment[targetIds[i]];
+        needByRes.set(res, (needByRes.get(res) || 0) + 1);
+      }
+      const tokens = Object.keys(numberCounts)
+        .filter(k => numberCounts[k] > 0)
+        .map(k => (k.includes('/') ? k : Number(k)));
+
+      for (const [res, need] of needByRes.entries()) {
+        let avail = 0;
+        for (let i = 0; i < tokens.length; i++) {
+          if (!priorUsed.has(`${res}:${tokens[i]}`)) avail++;
+        }
+        if (avail < need) return false;
+      }
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        const copies = numberCounts[tok];
+        let availRes = 0;
+        for (const res of needByRes.keys()) {
+          if (!priorUsed.has(`${res}:${tok}`)) availRes++;
+        }
+        if (copies > availRes) return false;
+      }
+      return true;
+    }
+
+    function popcount32(x) {
+      x = x - ((x >>> 1) & 0x55555555);
+      x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+      return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
     }
 
     function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers = null) {
@@ -5968,82 +6076,305 @@
       const noSameNumberAdjacent = !!opts.noSameNumberAdjacent;
       const noSameResourceNumber = !!opts.noSameResourceNumber;
       const noTwoTwelveAdjacent = opts.noTwoTwelveAdjacent !== false;
+      const deadlineMs = opts._deadlineMs || 0;
       const targetIds = hexIds.filter(id => !isNoNumberHex(resourceAssignment[id], id, opts._template));
 
-      targetIds.sort((a, b) => {
-        const diff = adjacency[b].length - adjacency[a].length;
-        return diff !== 0 ? diff : (rng() - 0.5);
-      });
+      sortIdsByDegreeDeterministic(targetIds, adjacency, rng);
 
+      const n = targetIds.length;
       const assignment = {};
-      const getNum = (n) => {
-        if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
-        if (priorNumbers && priorNumbers[n] !== undefined && priorNumbers[n] !== null) return priorNumbers[n];
-        return null;
-      };
-      let steps = 0;
+      if (n === 0) return assignment;
 
-      function backtrack(pos, counts) {
-        steps++;
-        if (steps > stepBudget) return 'BUDGET';
-        if (pos === targetIds.length) return true;
-        const hexId = targetIds[pos];
+      const allTokens = Object.keys(numberCounts)
+        .filter(k => numberCounts[k] > 0)
+        .map(k => (k.includes('/') ? k : Number(k)));
+      const K = allTokens.length;
+      const tokToIdx = new Map();
+      const counts = new Int32Array(K);
+      let availCountMask = 0;
+      let redMask = 0, has2Mask = 0, has12Mask = 0;
+      for (let t = 0; t < K; t++) {
+        const num = allTokens[t];
+        tokToIdx.set(num, t);
+        counts[t] = numberCounts[num] || 0;
+        if (counts[t] > 0) availCountMask |= (1 << t);
+        if (isRedNumber(num)) redMask |= (1 << t);
+        if (tokenHasNum(num, 2)) has2Mask |= (1 << t);
+        if (tokenHasNum(num, 12)) has12Mask |= (1 << t);
+      }
+
+      // Mapear recursos presentes a índices enteros 0..R-1
+      const resToIdx = new Map();
+      const hexResIdx = new Int32Array(n);
+      const idToLocal = new Map();
+      for (let i = 0; i < n; i++) {
+        const hexId = targetIds[i];
+        idToLocal.set(hexId, i);
+        const res = resourceAssignment[hexId];
+        let rIdx = resToIdx.get(res);
+        if (rIdx === undefined) { rIdx = resToIdx.size; resToIdx.set(res, rIdx); }
+        hexResIdx[i] = rIdx;
+      }
+      const R = resToIdx.size;
+      const remByRes = new Int32Array(R);
+      const resStaticMask = new Int32Array(R);
+      for (let i = 0; i < n; i++) remByRes[hexResIdx[i]]++;
+
+      // Máscara de pares (recurso, token) ya usados por regiones previas
+      const usedResMask = new Int32Array(R);
+      if (noSameResourceNumber && priorNumbers) {
+        for (let pid = 0; pid < priorNumbers.length; pid++) {
+          const pn = priorNumbers[pid];
+          if (pn !== undefined && pn !== null) {
+            const rIdx = resToIdx.get(resourceAssignment[pid]);
+            const tIdx = tokToIdx.get(pn);
+            if (rIdx !== undefined && tIdx !== undefined) {
+              usedResMask[rIdx] |= (1 << tIdx);
+            }
+          }
+        }
+      }
+
+      // Precomputar vecinos locales y restricciones de vecinos ya colocados en regiones previas
+      const localAdj = new Array(n);
+      const staticMask = new Int32Array(n);
+      for (let i = 0; i < n; i++) {
+        const hexId = targetIds[i];
         const hexRes = resourceAssignment[hexId];
-        const neighborNums = adjacency[hexId].map(getNum).filter(v => v !== null);
-        const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(k => (k.includes('/') ? k : Number(k))), rng);
+        const hasAdjDesert = opts._noRedAdjacentToDesert && adjacency[hexId].some(nb => resourceAssignment[nb] === 'desert');
+        const forbidMid = !!(opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId));
+        const nbs = adjacency[hexId];
+        const lNbs = [];
+        let priorBlocked = 0;
+        for (let j = 0; j < nbs.length; j++) {
+          const nbId = nbs[j];
+          const li = idToLocal.get(nbId);
+          if (li !== undefined) {
+            lNbs.push(li);
+          } else if (priorNumbers && priorNumbers[nbId] !== undefined && priorNumbers[nbId] !== null) {
+            const pn = priorNumbers[nbId];
+            if (noRedAdjacent && isRedNumber(pn)) priorBlocked |= redMask;
+            if (noSameNumberAdjacent) {
+              const pti = tokToIdx.get(pn);
+              if (pti !== undefined) priorBlocked |= (1 << pti);
+            }
+            if (noTwoTwelveAdjacent) {
+              if (tokenHasNum(pn, 2)) priorBlocked |= has12Mask;
+              if (tokenHasNum(pn, 12)) priorBlocked |= has2Mask;
+            }
+          }
+        }
+        localAdj[i] = lNbs;
 
-        for (const num of candidates) {
+        let mask = 0;
+        for (let t = 0; t < K; t++) {
+          const num = allTokens[t];
           if (hexRes === 'gold' && isRedNumber(num) && !opts._allowRedOnGold) continue;
           if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && parseTokenNumbers(num).some(v => v === 2 || v === 3 || v === 11 || v === 12)) continue;
-          if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && parseTokenNumbers(num).some(v => v === 5 || v === 6 || v === 8 || v === 9)) continue;
-          if (opts._noRedAdjacentToDesert && isRedNumber(num) && adjacency[hexId].some(n => resourceAssignment[n] === 'desert')) continue;
-          let blocked = false;
-          for (const nn of neighborNums) {
-            if (noRedAdjacent && isRedNumber(num) && isRedNumber(nn)) blocked = true;
-            if (noSameNumberAdjacent && nn === num) blocked = true;
-            if (noTwoTwelveAdjacent && ((tokenHasNum(num, 2) && tokenHasNum(nn, 12)) || (tokenHasNum(num, 12) && tokenHasNum(nn, 2)))) blocked = true;
-          }
-          if (blocked) continue;
-
-          if (noSameResourceNumber) {
-            for (let i = 0; i < pos; i++) {
-              const prevId = targetIds[i];
-              if (resourceAssignment[prevId] === hexRes && assignment[prevId] === num) {
-                blocked = true;
-                break;
-              }
-            }
-            if (!blocked && priorNumbers) {
-              for (let pid = 0; pid < priorNumbers.length; pid++) {
-                if (priorNumbers[pid] === num && resourceAssignment[pid] === hexRes) {
-                  blocked = true;
-                  break;
-                }
-              }
-            }
-          }
-          if (blocked) continue;
-
-          counts[num]--; assignment[hexId] = num;
-          const result = backtrack(pos + 1, counts);
-          if (result === true) return true;
-          assignment[hexId] = null; counts[num]++;
-          if (result === 'BUDGET') return 'BUDGET';
+          if (forbidMid && parseTokenNumbers(num).some(v => v === 5 || v === 6 || v === 8 || v === 9)) continue;
+          if (hasAdjDesert && isRedNumber(num)) continue;
+          mask |= (1 << t);
         }
+        mask &= ~priorBlocked;
+        if (noSameResourceNumber) mask &= ~usedResMask[hexResIdx[i]];
+        if (mask === 0) return null;
+        staticMask[i] = mask;
+        resStaticMask[hexResIdx[i]] |= mask;
+      }
+
+      let remRed = 0;
+      for (let t = 0; t < K; t++) {
+        if ((redMask & (1 << t)) !== 0) remRed += counts[t];
+      }
+
+      // Estado incremental de vecinos colocados dentro de esta región
+      const placed = new Uint8Array(n);
+      const placedTokIdx = new Int32Array(n).fill(-1);
+      const nbRedCount = new Int32Array(n);
+      const nb2Count = new Int32Array(n);
+      const nb12Count = new Int32Array(n);
+      let steps = 0;
+
+      // Buffer reutilizable para candidatos del nodo seleccionado (evita allocs en el bucle MRV)
+      const candBuf = new Int32Array(K);
+
+      function getDomainMask(i) {
+        let mask = staticMask[i] & availCountMask;
+        if (noSameResourceNumber) mask &= ~usedResMask[hexResIdx[i]];
+        if (noRedAdjacent && nbRedCount[i] > 0) mask &= ~redMask;
+        if (noTwoTwelveAdjacent) {
+          if (nb2Count[i] > 0) mask &= ~has12Mask;
+          if (nb12Count[i] > 0) mask &= ~has2Mask;
+        }
+        if (noSameNumberAdjacent && mask !== 0) {
+          const lNbs = localAdj[i];
+          for (let j = 0; j < lNbs.length; j++) {
+            const pt = placedTokIdx[lNbs[j]];
+            if (pt !== -1) mask &= ~(1 << pt);
+          }
+        }
+        return mask;
+      }
+
+      function backtrack(placedCount) {
+        steps++;
+        if (steps > stepBudget) return 'BUDGET';
+        if (deadlineMs > 0 && (steps & 255) === 0 && performance.now() > deadlineMs) return 'DEADLINE';
+        if (placedCount === n) return true;
+
+        // MRV dinámico + forward checking + propagación unitaria rápida
+        let bestIdx = -1;
+        let bestMask = 0;
+        let bestLen = 999;
+        let unionMask = 0;
+        let redCap = 0;
+        let fullScan = true;
+        for (let i = 0; i < n; i++) {
+          if (placed[i]) continue;
+          const mask = getDomainMask(i);
+          if (mask === 0) return false;
+          unionMask |= mask;
+          if ((mask & redMask) !== 0) redCap++;
+          const len = popcount32(mask);
+          if (len < bestLen) {
+            bestLen = len;
+            bestIdx = i;
+            bestMask = mask;
+            if (len === 1) { fullScan = false; break; }
+          }
+        }
+        if (fullScan) {
+          if ((availCountMask & ~unionMask) !== 0) return false;
+          if (remRed > 0 && redCap < remRed) return false;
+        }
+
+        // Extraer índices de candidatos y barajar in-place si hay >1
+        let cLen = 0;
+        let m = bestMask;
+        while (m !== 0) {
+          const lsb = m & -m;
+          const tIdx = 31 - Math.clz32(lsb);
+          candBuf[cLen++] = tIdx;
+          m ^= lsb;
+        }
+        const candidates = new Int32Array(cLen);
+        for (let c = 0; c < cLen; c++) candidates[c] = candBuf[c];
+        if (cLen > 1) {
+          for (let c = cLen - 1; c > 0; c--) {
+            const j = Math.floor(rng() * (c + 1));
+            const tmp = candidates[c]; candidates[c] = candidates[j]; candidates[j] = tmp;
+          }
+        }
+
+        const rIdx = hexResIdx[bestIdx];
+        const lNbs = localAdj[bestIdx];
+        placed[bestIdx] = 1;
+        remByRes[rIdx]--;
+
+        for (let c = 0; c < cLen; c++) {
+          const tIdx = candidates[c];
+          const bit = 1 << tIdx;
+          const isR = (redMask & bit) !== 0;
+          const is2 = (has2Mask & bit) !== 0;
+          const is12 = (has12Mask & bit) !== 0;
+
+          counts[tIdx]--;
+          if (counts[tIdx] === 0) availCountMask &= ~bit;
+          if (isR) remRed--;
+          placedTokIdx[bestIdx] = tIdx;
+          if (noSameResourceNumber) usedResMask[rIdx] |= bit;
+          if (isR || is2 || is12) {
+            for (let j = 0; j < lNbs.length; j++) {
+              const nb = lNbs[j];
+              if (isR) nbRedCount[nb]++;
+              if (is2) nb2Count[nb]++;
+              if (is12) nb12Count[nb]++;
+            }
+          }
+
+          let prune = false;
+          if (noSameResourceNumber) {
+            if (remByRes[rIdx] > 0 && popcount32(availCountMask & resStaticMask[rIdx] & ~usedResMask[rIdx]) < remByRes[rIdx]) {
+              prune = true;
+            }
+            if (!prune && counts[tIdx] > 0) {
+              let availRes = 0;
+              for (let rr = 0; rr < R; rr++) {
+                if (remByRes[rr] > 0 && (resStaticMask[rr] & bit) !== 0 && (usedResMask[rr] & bit) === 0) availRes++;
+              }
+              if (availRes < counts[tIdx]) prune = true;
+            }
+          }
+
+          let res = false;
+          if (!prune) {
+            res = backtrack(placedCount + 1);
+            if (res === true) {
+              assignment[targetIds[bestIdx]] = allTokens[tIdx];
+              return true;
+            }
+          }
+
+          if (isR || is2 || is12) {
+            for (let j = 0; j < lNbs.length; j++) {
+              const nb = lNbs[j];
+              if (isR) nbRedCount[nb]--;
+              if (is2) nb2Count[nb]--;
+              if (is12) nb12Count[nb]--;
+            }
+          }
+          if (noSameResourceNumber) usedResMask[rIdx] &= ~bit;
+          placedTokIdx[bestIdx] = -1;
+          if (isR) remRed++;
+          if (counts[tIdx] === 0) availCountMask |= bit;
+          counts[tIdx]++;
+
+          if (res === 'BUDGET' || res === 'DEADLINE') {
+            remByRes[rIdx]++;
+            placed[bestIdx] = 0;
+            return res;
+          }
+        }
+
+        remByRes[rIdx]++;
+        placed[bestIdx] = 0;
         return false;
       }
-      const counts = { ...numberCounts };
-      const result = backtrack(0, counts);
+
+      const result = backtrack(0);
+      if (result === 'DEADLINE') return { _deadline: true };
       return result === true ? assignment : null;
     }
 
     function assignNumbersRegion(hexIds, adjacency, resourceAssignment, numberCounts, opts = {}, rng = Math.random, priorNumbers = null) {
       const stepBudget = opts.stepBudget || 5000, maxRestarts = opts.maxRestarts || 100;
-      for (let r = 0; r < maxRestarts; r++) {
-        const result = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers);
-        if (result) return result;
+      const deadlineMs = opts._deadlineMs || 0;
+
+      let feasible = true;
+      if (opts.noSameResourceNumber) {
+        const targetIds = hexIds.filter(id => !isNoNumberHex(resourceAssignment[id], id, opts._template));
+        const priorUsed = new Set();
+        if (priorNumbers) {
+          for (let pid = 0; pid < priorNumbers.length; pid++) {
+            const pn = priorNumbers[pid];
+            if (pn !== undefined && pn !== null) priorUsed.add(`${resourceAssignment[pid]}:${pn}`);
+          }
+        }
+        feasible = isSameResourceNumberFeasible(targetIds, resourceAssignment, numberCounts, priorUsed);
       }
-      const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false }, rng, stepBudget * 2, priorNumbers);
+
+      if (feasible) {
+        for (let r = 0; r < maxRestarts; r++) {
+          if (r > 0 && deadlineMs > 0 && performance.now() > deadlineMs) break;
+          const iterBudget = opts.stepBudget
+            ? stepBudget
+            : (r < 12 ? 400 : (r < 30 ? 1200 : stepBudget));
+          const result = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, iterBudget, priorNumbers);
+          if (result && result._deadline) break;
+          if (result) return result;
+        }
+      }
+      const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false, _deadlineMs: 0 }, rng, stepBudget * 2, priorNumbers);
       if (fallback) fallback._relaxed = true;
       return fallback;
     }
@@ -6535,10 +6866,13 @@
         const fishermenUsesDesert = (effectiveFishermenMode === 'full' || effectiveFishermenMode === 'lakes_only') && !REPLACE_MAIN_LAKE_34.has(template.id);
 
         for (let a = 0; a < attempts; a++) {
-          if (TIME_BUDGET_MS > 0 && (performance.now() - tStart > TIME_BUDGET_MS)) {
+          if (TIME_BUDGET_MS > 0 && best && (performance.now() - tStart > TIME_BUDGET_MS)) {
             console.warn(`Timeout: se detiene el balance de pips tras ${a} intentos (presupuesto ${TIME_BUDGET_MS} ms)`);
             break;
           }
+          const attemptDeadline = TIME_BUDGET_MS > 0
+            ? (best ? (tStart + TIME_BUDGET_MS) : (tStart + TIME_BUDGET_MS * 2))
+            : 0;
           let localRelaxed = false;
           const resourceAssignment = new Array(hexes.length).fill(null);
           const numberAssignment = new Array(hexes.length).fill(null);
@@ -6553,8 +6887,8 @@
             regions.some(r => r.resourceCounts && (r.resourceCounts.water || 0) > 0)
           );
           const resOpts = (fishermenActive && boardHasWater && canPlaceInteriorDesert)
-            ? { ...opts, _fishermenNeededLakes: template.playerCount === '6' ? 2 : 1, _boardHasWater: true }
-            : opts;
+            ? { ...opts, _fishermenNeededLakes: template.playerCount === '6' ? 2 : 1, _boardHasWater: true, _deadlineMs: attemptDeadline }
+            : (attemptDeadline ? { ...opts, _deadlineMs: attemptDeadline } : opts);
           const sortedRegions = [...regions].sort((a, b) => ((b.priority || 0) - (a.priority || 0)) || (b.hexIds.length - a.hexIds.length));
           for (const region of sortedRegions) {
             const combinedFixed = { ...region.fixedHexes };
@@ -6576,7 +6910,8 @@
                 _noLowOnWoodSheep: !!template.noLowOnWoodSheep,
                 _noRedAdjacentToDesert: !!template.noRedAdjacentToDesert,
                 _forbidMidHexIds: forbidMidSet,
-                _allowRedOnGold: !!region.allowRedOnGold
+                _allowRedOnGold: !!region.allowRedOnGold,
+                _deadlineMs: attemptDeadline
               };
               subNum = assignNumbersRegion(region.hexIds, adjacency, resourceAssignment, region.numberCounts, numOpts, rng, numberAssignment);
               if (!subNum) { ok = false; break; }
@@ -6609,7 +6944,10 @@
           if ((pipBalance && hasFixedNumbers) || resourcePipBalance) {
             score += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
           }
-          if (score < bestScore) { bestScore = score; best = { resourceAssignment, numberAssignment, relaxed: localRelaxed }; }
+          const isBetter = !best
+            || (best.relaxed && !localRelaxed)
+            || (best.relaxed === localRelaxed && score < bestScore);
+          if (isBetter) { bestScore = score; best = { resourceAssignment, numberAssignment, relaxed: localRelaxed }; }
           if (!useScoring) break;
 
         }
@@ -7112,14 +7450,101 @@
       return svg;
     }
 
+    const DARK_LABEL_TERRAINS = new Set(['wood', 'brick', 'ore', 'gold', 'swamp', 'castle', 'fog', 'fogParrot', 'fogGoose', 'council']);
+
+    function getCachedBoardFrame(board) {
+      const key = `${board.template?.id || ''}:${board.hexes?.length || 0}:${board.variantName || ''}`;
+      if (board._cachedFrame && board._cachedFrameKey === key) return board._cachedFrame;
+      const frame = computeBoardFrame(board.hexes, board.template);
+      board._cachedFrame = frame;
+      board._cachedFrameKey = key;
+      return frame;
+    }
+
+    function buildHeatmapLayerSvg(board, hc) {
+      const { hexes, resourceAssignment, numberAssignment } = board;
+      let heatmapSvg = '';
+      hexes.forEach(hex => {
+        const res = resourceAssignment[hex.id];
+        if (res === 'water') return;
+        const num = numberAssignment[hex.id];
+        if (!num || isNoNumberHex(res, hex.id, board.template)) return;
+        const points = hexCorners(hex).map(c => c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ');
+        const p = effectivePipCount(num, board.template);
+        if (hc) {
+          const hcFill = p >= 5 ? 'rgba(213,94,0,0.48)' : p >= 3 ? 'rgba(240,228,66,0.40)' : 'rgba(0,114,178,0.42)';
+          const hcStroke = p >= 5 ? '#D55E00' : p >= 3 ? '#F0E442' : '#0072B2';
+          const hcDash = p >= 5 ? '' : p >= 3 ? ' stroke-dasharray="6,3"' : ' stroke-dasharray="2,3"';
+          heatmapSvg += `<polygon points="${points}" fill="${hcFill}" stroke="${hcStroke}" stroke-width="${p >= 5 ? '3' : '2.2'}"${hcDash} pointer-events="none"/>`;
+        } else {
+          const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
+          heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
+        }
+      });
+      return heatmapSvg;
+    }
+
+    function buildPipsLayerSvg(board, hc, rot) {
+      const { hexes, resourceAssignment, numberAssignment } = board;
+      const fairness = board.fairness || computeBoardFairness(board);
+      const topSet = new Set(fairness.topVertexKeys || []);
+      const vertexMap = new Map();
+      hexes.forEach(h => {
+        if (resourceAssignment[h.id] === 'water') return;
+        hexCorners(h).forEach(c => {
+          const k = roundPt(c);
+          if (!vertexMap.has(k)) vertexMap.set(k, { key: k, pt: c, hexIds: [] });
+          vertexMap.get(k).hexIds.push(h.id);
+        });
+      });
+      let pipsOverlaySvg = '';
+      vertexMap.forEach(v => {
+        let sumPips = 0;
+        v.hexIds.forEach(id => {
+          const num = numberAssignment[id];
+          if (num) sumPips += effectivePipCount(num, board.template);
+        });
+        if (sumPips > 0) {
+          const isTop = topSet.has(v.key);
+          const color = hc
+            ? (sumPips >= 11 ? '#D55E00' : sumPips >= 8 ? '#0072B2' : '#111827')
+            : (sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620');
+          const haloColor = hc ? '#0072B2' : '#E0B65A';
+          const gStart = rot ? `<g transform="rotate(${-rot} ${v.pt.x.toFixed(1)} ${v.pt.y.toFixed(1)})" pointer-events="none">` : '';
+          const gEnd = rot ? '</g>' : '';
+          pipsOverlaySvg += gStart;
+          if (isTop) {
+            pipsOverlaySvg += `<circle class="pip-top-halo" cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="13.5" fill="none" stroke="${haloColor}" stroke-width="2.6" pointer-events="none"/>`;
+          }
+          pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="${isTop ? '11' : '10'}" fill="${hc ? '#FFFFFF' : '#FBF3DC'}" stroke="${color}" stroke-width="${isTop ? '2.2' : (hc ? '1.9' : '1.5')}" pointer-events="none"/>`;
+          pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isTop ? '10.5' : '10'}" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
+          pipsOverlaySvg += gEnd;
+        }
+      });
+      return pipsOverlaySvg;
+    }
+
     function renderBoardSVG(board) {
       const { hexes, resourceAssignment, numberAssignment, ports } = board;
-      const frame = computeBoardFrame(hexes, board.template);
+      const frame = getCachedBoardFrame(board);
       const xs = hexes.map(h => h.x), ys = hexes.map(h => h.y);
       if (frame && frame.outerVertices.length) {
         frame.outerVertices.forEach(p => { xs.push(p.x); ys.push(p.y); });
       }
-      const margin = SIZE * 0.9;
+      ports.forEach(p => {
+        const dist = (typeof p.badgeDist === 'number' ? p.badgeDist : 34) + 18;
+        xs.push(p.x + p.outX * dist);
+        ys.push(p.y + p.outY * dist);
+      });
+      if (board.fisheries && board.fisheries.length) {
+        board.fisheries.forEach(f => {
+          const fx = typeof f.fx === 'number' ? f.fx : (f.x + f.outX * 44);
+          const fy = typeof f.fy === 'number' ? f.fy : (f.y + f.outY * 44);
+          xs.push(fx - 20, fx + 20);
+          ys.push(fy - 20, fy + 20);
+        });
+      }
+      const margin = SIZE * 0.28;
       const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
       const minY = Math.min(...ys) - margin, maxY = Math.max(...ys) + margin;
       const w = maxX - minX, h = maxY - minY;
@@ -7222,7 +7647,8 @@
         return parts.join(', ');
       }
 
-      let waterSvg = '', hexesSvg = '', heatmapSvg = '';
+      let waterSvg = '', hexesSvg = '';
+      const hlNum = appState.highlightedNumber;
       hexes.forEach(hex => {
         const res = resourceAssignment[hex.id];
         const corners = hexCorners(hex);
@@ -7232,26 +7658,30 @@
         const isViolated = violatedSet.has(hex.id);
         const isRowActive = activeRowSet ? activeRowSet.has(hex.id) : false;
         const isRowDimmed = activeRowSet ? !isRowActive : false;
-        const isDimmed = (appState.highlightedTerrain && appState.highlightedTerrain !== res) || isRowDimmed;
         const tabIdxAttr = hex.id === activeTabHexId ? '0' : '-1';
 
         if (res === 'water') {
           const wStroke = isSelected ? '#E0B65A' : (hc ? '#E2E8F0' : '#0A2A35');
           const wStrokeW = isSelected ? '3.2' : (hc ? '1.5' : '1');
           const wLabel = buildHexAriaLabel(hex, res, null);
-          waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${(appState.highlightedTerrain && appState.highlightedTerrain !== 'water') ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
+          const wDim = (appState.highlightedTerrain && appState.highlightedTerrain !== 'water') || hlNum !== null;
+          waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${wDim ? .25 : .9}" data-hex-id="${hex.id}" data-res="water" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
           return;
         }
 
         const num = numberAssignment[hex.id];
-        const filterAttr = (isSelected || isRowActive) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
+        const tokenNums = (num && !isNoNumberHex(res, hex.id, board.template)) ? parseTokenNumbers(num) : [];
+        const numMatch = hlNum === null || tokenNums.includes(hlNum);
+        const resMatch = !appState.highlightedTerrain || appState.highlightedTerrain === res;
+        const isDimmed = !resMatch || !numMatch || isRowDimmed;
+        const filterAttr = (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
         const opacityAttr = isDimmed ? 'opacity="0.22"' : (guideStep === 4 ? 'opacity="0.55"' : 'opacity="1"');
 
         const baseStroke = hc ? '#FFFFFF' : '#1c1712';
         const strokeColor = (isSelected || isRowActive) ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : baseStroke))));
         const strokeWidth = (isSelected || isRowActive) ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : (hc ? '2.8' : '2.2'))));
         const ariaLabel = buildHexAriaLabel(hex, res, num);
-        hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
+        hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" data-res="${res}" data-nums="${tokenNums.join(',')}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
         hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
 
         if (res === 'gold') {
@@ -7266,28 +7696,22 @@
           });
         }
 
-        if (num && !isNoNumberHex(res, hex.id, board.template)) {
-          const p = effectivePipCount(num, board.template);
-          if (hc) {
-            // Paleta Okabe-Ito segura para daltonismo + trazos diferenciados
-            const hcFill = p >= 5 ? 'rgba(213,94,0,0.48)' : p >= 3 ? 'rgba(240,228,66,0.40)' : 'rgba(0,114,178,0.42)';
-            const hcStroke = p >= 5 ? '#D55E00' : p >= 3 ? '#F0E442' : '#0072B2';
-            const hcDash = p >= 5 ? '' : p >= 3 ? ' stroke-dasharray="6,3"' : ' stroke-dasharray="2,3"';
-            heatmapSvg += `<polygon points="${points}" fill="${hcFill}" stroke="${hcStroke}" stroke-width="${p >= 5 ? '3' : '2.2'}"${hcDash} pointer-events="none"/>`;
-          } else {
-            const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
-            heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
-          }
-        }
-
         // Contra-rotación de contenido del hexágono para mantener legibles textos y números (evita 6↔9 al rotar 180°)
         if (rot) hexesSvg += `<g transform="rotate(${-rot} ${hex.x.toFixed(1)} ${hex.y.toFixed(1)})" pointer-events="none">`;
-        const labelFill = hc ? '#FFFFFF' : ((res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712');
+        const isDarkTerrain = DARK_LABEL_TERRAINS.has(res);
+        const labelFill = hc ? '#FFFFFF' : (isDarkTerrain ? '#FAF4E2' : '#1C1712');
+        const labelHalo = hc
+          ? ''
+          : (isDarkTerrain
+            ? ' paint-order="stroke" stroke="rgba(10,16,20,0.72)" stroke-width="2.2" stroke-linejoin="round"'
+            : ' paint-order="stroke" stroke="rgba(255,250,236,0.55)" stroke-width="1.6" stroke-linejoin="round"');
+        const hexLabel = res === 'fog' ? (appState.lang === 'en' ? 'Fog' : 'Niebla') : tTerrain(res);
         hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
         if (hc) {
-          hexesSvg += `<rect x="${(hex.x - 30).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="60" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
+          const badgeW = Math.min(78, Math.max(60, Math.round(hexLabel.length * 5.2 + 12)));
+          hexesSvg += `<rect x="${(hex.x - badgeW / 2).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="${badgeW}" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
         }
-        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="${hc ? '1' : '0.92'}" pointer-events="none">${tTerrain(res)}</text>`;
+        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.4" fill="${labelFill}"${labelHalo} pointer-events="none">${hexLabel}</text>`;
 
         if (res === 'council') {
           hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -7385,7 +7809,9 @@
           const fy = typeof f.fy === 'number' ? f.fy : (f.y + f.outY * dist);
           const isRed = (f.num === 6 || f.num === 8);
 
-          fisheriesSvg += `<g opacity="${fishOpacity}" class="fishery-group">`;
+          const isFishNumMatch = hlNum !== null && f.num === hlNum;
+          const fDim = (!!hl && !isFishMatch) || (hlNum !== null && !isFishNumMatch);
+          fisheriesSvg += `<g opacity="${fDim ? '0.22' : '1'}" class="fishery-group" data-fish-num="${f.num}">`;
           if (f.p1 && f.p2 && f.v) {
             fisheriesSvg += `<line x1="${f.p1.x.toFixed(1)}" y1="${f.p1.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
             fisheriesSvg += `<line x1="${f.v.x.toFixed(1)}" y1="${f.v.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
@@ -7427,7 +7853,8 @@
         portsSvg += `<g${rot ? ` transform="rotate(${-rot} ${bx.toFixed(1)} ${by.toFixed(1)})"` : ''}>`;
         portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}" filter="${badgeFilter}"/>`;
         portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
-        portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${hc ? '#FFFFFF' : '#1c1712'}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
+        const portTextFill = (hc || p.type === 'wood' || p.type === 'brick' || p.type === 'ore') ? '#FAF4E2' : '#1c1712';
+        portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${portTextFill}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
         portsSvg += `</g></g>`;
       });
 
@@ -7538,44 +7965,11 @@
     </g>`;
       }
 
-      // Pips Overlay en Vértices / Intersecciones (con resaltado de Top 4 mejores cruces)
-      let pipsOverlaySvg = '';
-      {
-        const fairness = board.fairness || computeBoardFairness(board);
-        const topSet = new Set(fairness.topVertexKeys || []);
-        const vertexMap = new Map();
-        hexes.forEach(h => {
-          if (resourceAssignment[h.id] === 'water') return;
-          hexCorners(h).forEach(c => {
-            const k = roundPt(c);
-            if (!vertexMap.has(k)) vertexMap.set(k, { key: k, pt: c, hexIds: [] });
-            vertexMap.get(k).hexIds.push(h.id);
-          });
-        });
-        vertexMap.forEach(v => {
-          let sumPips = 0;
-          v.hexIds.forEach(id => {
-            const num = numberAssignment[id];
-            if (num) sumPips += effectivePipCount(num, board.template);
-          });
-          if (sumPips > 0) {
-            const isTop = topSet.has(v.key);
-            const color = hc
-              ? (sumPips >= 11 ? '#D55E00' : sumPips >= 8 ? '#0072B2' : '#111827')
-              : (sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620');
-            const haloColor = hc ? '#0072B2' : '#E0B65A';
-            const gStart = rot ? `<g transform="rotate(${-rot} ${v.pt.x.toFixed(1)} ${v.pt.y.toFixed(1)})" pointer-events="none">` : '';
-            const gEnd = rot ? '</g>' : '';
-            pipsOverlaySvg += gStart;
-            if (isTop) {
-              pipsOverlaySvg += `<circle class="pip-top-halo" cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="13.5" fill="none" stroke="${haloColor}" stroke-width="2.6" pointer-events="none"/>`;
-            }
-            pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="${isTop ? '11' : '10'}" fill="${hc ? '#FFFFFF' : '#FBF3DC'}" stroke="${color}" stroke-width="${isTop ? '2.2' : (hc ? '1.9' : '1.5')}" pointer-events="none"/>`;
-            pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isTop ? '10.5' : '10'}" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
-            pipsOverlaySvg += gEnd;
-          }
-        });
-      }
+      // Capas Heatmap y Pips generadas perezosamente solo cuando están visibles
+      const showHeatmap = appState.activeHeatmap && guideStep !== 1 && guideStep !== 2;
+      const showPips = appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2;
+      const heatmapSvg = showHeatmap ? buildHeatmapLayerSvg(board, hc) : '';
+      const pipsOverlaySvg = showPips ? buildPipsLayerSvg(board, hc, rot) : '';
 
       const hexesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
       const portsLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
@@ -7593,10 +7987,10 @@
       <g id="layer-fisheries"${portsLayerStyle}>${fisheriesSvg}</g>
       <g id="layer-hexes"${hexesLayerStyle}>${hexesSvg}</g>
       <g id="layer-bridges"${bridgesLayerStyle}>${bridgesSvg}</g>
-      <g id="layer-heatmap" pointer-events="none" style="display:${appState.activeHeatmap && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${heatmapSvg}</g>
+      <g id="layer-heatmap" data-built="${showHeatmap ? '1' : '0'}" pointer-events="none" style="display:${showHeatmap ? '' : 'none'}">${heatmapSvg}</g>
       <g id="layer-scenario"${scenarioLayerStyle}>${scenarioOverlaySvg}</g>
       <g id="layer-pirate"${scenarioLayerStyle}>${pirateSvg}</g>
-      <g id="layer-pips" pointer-events="none" style="display:${appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${pipsOverlaySvg}</g>
+      <g id="layer-pips" data-built="${showPips ? '1' : '0'}" pointer-events="none" style="display:${showPips ? '' : 'none'}">${pipsOverlaySvg}</g>
     </g>
       </svg>`;
     }
@@ -7638,6 +8032,10 @@
         updateViewportTransform();
       }
 
+      let _lastTipHexId = null;
+      let _lastTipBoard = null;
+      let _lastTipSig = '';
+
       function showHexTooltip(hexId, clientX, clientY) {
         if (!appState.currentBoard) return;
         const hex = appState.currentBoard.hexes[hexId];
@@ -7645,17 +8043,23 @@
         const res = appState.currentBoard.resourceAssignment[hexId];
         const num = appState.currentBoard.numberAssignment[hexId];
         const isRobber = appState.currentBoard.robberHexId === hexId;
+        const sig = `${res}|${num}|${isRobber}|${appState.lang}`;
 
-        const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
-        const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
-          .filter(v => v.hexIds.includes(hexId));
-        let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
-        if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
-        if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
-        if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
-        html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
+        if (_lastTipHexId !== hexId || _lastTipBoard !== appState.currentBoard || _lastTipSig !== sig) {
+          const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
+          const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
+            .filter(v => v.hexIds.includes(hexId));
+          let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
+          if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
+          if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
+          if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
+          html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
+          tooltip.innerHTML = html;
+          _lastTipHexId = hexId;
+          _lastTipBoard = appState.currentBoard;
+          _lastTipSig = sig;
+        }
 
-        tooltip.innerHTML = html;
         tooltip.style.display = 'block';
         const rect = viewport.getBoundingClientRect();
         const tw = tooltip.offsetWidth || 160;
@@ -7687,6 +8091,7 @@
 
       function beginDrag(x, y) {
         appState.viewState.isDragging = true;
+        dragScale = getSvgPixelsPerUnit() || 1;
         dragStartClient = { x, y };
         dragStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
         dragMoved = false;
@@ -7731,6 +8136,20 @@
         }
       });
 
+      let dragScale = 1;
+      let _rafTransformId = 0;
+      function scheduleViewportTransform() {
+        if (typeof requestAnimationFrame !== 'function') {
+          updateViewportTransform();
+          return;
+        }
+        if (_rafTransformId) return;
+        _rafTransformId = requestAnimationFrame(() => {
+          _rafTransformId = 0;
+          updateViewportTransform();
+        });
+      }
+
       window.addEventListener('pointermove', (e) => {
         if (!activePointers.has(e.pointerId)) return;
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -7744,7 +8163,7 @@
             appState.viewState.panY = curMidSvg.y - (pinchStartMidSvg.y - pinchStartPan.y) * ratio;
           }
           appState.viewState.zoom = newZoom;
-          updateViewportTransform();
+          scheduleViewportTransform();
         } else if (appState.viewState.isDragging) {
           const dxPx = e.clientX - dragStartClient.x;
           const dyPx = e.clientY - dragStartClient.y;
@@ -7753,10 +8172,9 @@
             clearLongPress();
             tooltip.style.display = 'none';
           }
-          const scale = getSvgPixelsPerUnit();
-          appState.viewState.panX = dragStartPan.x + dxPx / scale;
-          appState.viewState.panY = dragStartPan.y + dyPx / scale;
-          updateViewportTransform();
+          appState.viewState.panX = dragStartPan.x + dxPx / dragScale;
+          appState.viewState.panY = dragStartPan.y + dyPx / dragScale;
+          scheduleViewportTransform();
         }
       });
 
@@ -7881,18 +8299,39 @@
 
       document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
         appState.activeHeatmap = !appState.activeHeatmap;
-        e.target.classList.toggle('active', appState.activeHeatmap);
+        e.currentTarget.classList.toggle('active', appState.activeHeatmap);
+        e.currentTarget.setAttribute('aria-pressed', appState.activeHeatmap ? 'true' : 'false');
         const layer = document.getElementById('layer-heatmap');
-        if (layer) layer.style.display = appState.activeHeatmap ? '' : 'none';
-        else renderCurrentBoard();
+        const guideStep = appState.buildGuideStep || 0;
+        const canShow = appState.activeHeatmap && guideStep !== 1 && guideStep !== 2;
+        if (layer && appState.currentBoard) {
+          if (canShow && layer.dataset.built !== '1') {
+            layer.innerHTML = buildHeatmapLayerSvg(appState.currentBoard, !!appState.highContrast);
+            layer.dataset.built = '1';
+          }
+          layer.style.display = canShow ? '' : 'none';
+        } else {
+          renderCurrentBoard();
+        }
       });
 
       document.getElementById('btnTogglePips').addEventListener('click', (e) => {
         appState.activePipsOverlay = !appState.activePipsOverlay;
-        e.target.classList.toggle('active', appState.activePipsOverlay);
+        e.currentTarget.classList.toggle('active', appState.activePipsOverlay);
+        e.currentTarget.setAttribute('aria-pressed', appState.activePipsOverlay ? 'true' : 'false');
         const layer = document.getElementById('layer-pips');
-        if (layer) layer.style.display = appState.activePipsOverlay ? '' : 'none';
-        else renderCurrentBoard();
+        const guideStep = appState.buildGuideStep || 0;
+        const canShow = appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2;
+        if (layer && appState.currentBoard) {
+          if (canShow && layer.dataset.built !== '1') {
+            const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+            layer.innerHTML = buildPipsLayerSvg(appState.currentBoard, !!appState.highContrast, rot);
+            layer.dataset.built = '1';
+          }
+          layer.style.display = canShow ? '' : 'none';
+        } else {
+          renderCurrentBoard();
+        }
       });
     }
 
@@ -7924,11 +8363,66 @@
 
     function updateViewportTransform() {
       const g = document.getElementById('viewportGroup');
-      if (!g) return;
-      const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
-      const cx = g.getAttribute('data-cx') || '0';
-      const cy = g.getAttribute('data-cy') || '0';
-      g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx} ${cy})` : ''}`);
+      if (g) {
+        const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+        const cx = g.getAttribute('data-cx') || '0';
+        const cy = g.getAttribute('data-cy') || '0';
+        g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx} ${cy})` : ''}`);
+      }
+      const readout = document.getElementById('zoomReadout');
+      if (readout) readout.textContent = `${Math.round((appState.viewState.zoom || 1) * 100)}%`;
+    }
+
+    /** Aplica resaltado de terreno y/o número de tirada directo sobre el SVG existente sin reconstruir DOM. */
+    function applyBoardHighlights() {
+      if (typeof document === 'undefined') return false;
+      const svg = document.getElementById('catanSvg');
+      if (!svg || !appState.currentBoard) return false;
+      const hlRes = appState.highlightedTerrain;
+      const hlNum = appState.highlightedNumber;
+      const guideStep = appState.buildGuideStep || 0;
+      const boardRows = (guideStep === 2 || guideStep === 3) ? getBoardRows(appState.currentBoard) : [];
+      const activeRowSet = (boardRows.length > 0 && appState.buildGuideRow !== null && boardRows[appState.buildGuideRow])
+        ? new Set(boardRows[appState.buildGuideRow])
+        : null;
+
+      svg.querySelectorAll('.hex-group[data-hex-id]').forEach(el => {
+        const hid = Number(el.dataset.hexId);
+        const res = el.dataset.res || '';
+        const nums = el.dataset.nums ? el.dataset.nums.split(',').map(Number) : [];
+        const resMatch = !hlRes || hlRes === res;
+        const numMatch = hlNum === null || nums.includes(hlNum);
+        const isRowActive = activeRowSet ? activeRowSet.has(hid) : false;
+        const isRowDimmed = activeRowSet ? !isRowActive : false;
+        const isDimmed = !resMatch || !numMatch || isRowDimmed;
+        const isSelected = appState.selectedHexId === hid || appState.swapHexId === hid;
+        el.setAttribute('opacity', isDimmed ? '0.22' : (guideStep === 4 ? '0.55' : '1'));
+        el.setAttribute('filter', (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'url(#glowSelect)' : 'url(#hexShadow)');
+      });
+
+      svg.querySelectorAll('.hex-water[data-hex-id]').forEach(el => {
+        const dim = (hlRes && hlRes !== 'water') || hlNum !== null;
+        el.setAttribute('opacity', dim ? '0.25' : '0.9');
+      });
+
+      svg.querySelectorAll('.port-group[data-port-type]').forEach(el => {
+        const pType = el.dataset.portType;
+        const isPortMatch = !hlRes
+          ? false
+          : (hlRes === 'port-generic' ? pType === 'generic'
+            : hlRes === 'port-specific' ? pType !== 'generic'
+            : pType === hlRes);
+        const dim = (!!hlRes && !isPortMatch) || hlNum !== null;
+        el.setAttribute('opacity', dim ? '0.22' : '1');
+      });
+
+      svg.querySelectorAll('.fishery-group[data-fish-num]').forEach(el => {
+        const fNum = Number(el.dataset.fishNum);
+        const resMatch = !hlRes || hlRes === 'fishery';
+        const numMatch = hlNum === null || fNum === hlNum;
+        el.setAttribute('opacity', (resMatch && numMatch) ? '1' : '0.22');
+      });
+      return true;
     }
 
     function renderCurrentBoard() {
@@ -7940,6 +8434,8 @@
         ? active.dataset.hexId
         : null;
       vp.innerHTML = renderBoardSVG(appState.currentBoard);
+      const readout = document.getElementById('zoomReadout');
+      if (readout) readout.textContent = `${Math.round((appState.viewState.zoom || 1) * 100)}%`;
       if (focusedHexId !== null && typeof vp.querySelector === 'function') {
         const nextEl = vp.querySelector(`[data-hex-id="${focusedHexId}"]`);
         if (nextEl && typeof nextEl.focus === 'function') nextEl.focus({ preventScroll: true });
@@ -7971,13 +8467,25 @@
       });
     }
 
-    function showInlineMessage(containerId, text) {
+    function showInlineMessage(containerId, text, { persist = true } = {}) {
       const el = document.getElementById(containerId);
       if (!el) return;
+      el.setAttribute('role', 'alert');
+      el.setAttribute('aria-live', 'assertive');
       el.textContent = text;
       el.style.display = 'block';
       clearTimeout(el._hideTimer);
-      el._hideTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+      if (!persist) {
+        el._hideTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+      }
+    }
+
+    function clearInlineMessage(containerId) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      clearTimeout(el._hideTimer);
+      el.textContent = '';
+      el.style.display = 'none';
     }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     // Sanea colores de jugador antes de interpolarlos en atributos style="background:...".
@@ -8007,13 +8515,64 @@
 
     const IDB_NAME = 'catan_board_gen_db';
     const IDB_STORE = 'kv';
+    const ENV_MARKER = 1;
+    const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
+    const _keyRevs = new Map();
+    const _tabId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     let _idbPromise = null;
+    let _syncChannel = null;
+
+    function _getSyncChannel() {
+      if (_syncChannel !== null) return _syncChannel;
+      if (typeof BroadcastChannel === 'undefined') {
+        _syncChannel = false;
+        return null;
+      }
+      try {
+        _syncChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+        return _syncChannel;
+      } catch (_) {
+        _syncChannel = false;
+        return null;
+      }
+    }
+
+    function _notifyTabs(keys) {
+      const ch = _getSyncChannel();
+      if (!ch) return;
+      try {
+        ch.postMessage({ sender: _tabId, keys, ts: Date.now() });
+      } catch (_) {}
+    }
+
+    function _nextRev(key) {
+      const prev = _keyRevs.get(key) || 0;
+      const now = Date.now();
+      const next = now > prev ? now : prev + 1;
+      _keyRevs.set(key, next);
+      return next;
+    }
+
+    function _wrapEnvelope(key, val) {
+      const rev = _nextRev(key);
+      return { _catanEnv: ENV_MARKER, rev, updatedAt: new Date().toISOString(), data: val };
+    }
+
+    function _unwrapEnvelope(raw) {
+      if (raw && typeof raw === 'object' && raw._catanEnv === ENV_MARKER && Object.prototype.hasOwnProperty.call(raw, 'data')) {
+        return { rev: Number(raw.rev) || 0, data: raw.data, wrapped: true };
+      }
+      return { rev: 0, data: raw, wrapped: false };
+    }
+
+    function resetPersistenceDbHandle() {
+      _idbPromise = null;
+    }
 
     function openPersistenceDb() {
       if (_idbPromise !== null) return _idbPromise;
       if (typeof indexedDB === 'undefined') {
-        _idbPromise = Promise.resolve(null);
-        return _idbPromise;
+        return Promise.resolve(null);
       }
       _idbPromise = new Promise((resolve) => {
         try {
@@ -8022,9 +8581,25 @@
             const db = req.result;
             if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
           };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => resolve(null);
+          req.onsuccess = () => {
+            const db = req.result;
+            db.onclose = () => { _idbPromise = null; };
+            db.onversionchange = () => {
+              try { db.close(); } catch (_) {}
+              _idbPromise = null;
+            };
+            resolve(db);
+          };
+          req.onerror = () => {
+            _idbPromise = null;
+            resolve(null);
+          };
+          req.onblocked = () => {
+            _idbPromise = null;
+            resolve(null);
+          };
         } catch (_) {
+          _idbPromise = null;
           resolve(null);
         }
       });
@@ -8035,85 +8610,196 @@
       const db = await openPersistenceDb();
       if (!db) return undefined;
       return new Promise((resolve) => {
+        let settled = false;
+        const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
         try {
           const tx = db.transaction(IDB_STORE, 'readonly');
           const req = tx.objectStore(IDB_STORE).get(key);
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => resolve(undefined);
+          req.onsuccess = () => finish(req.result);
+          req.onerror = () => finish(undefined);
+          tx.onabort = () => finish(undefined);
+          tx.onerror = () => finish(undefined);
         } catch (_) {
-          resolve(undefined);
+          _idbPromise = null;
+          finish(undefined);
+        }
+      });
+    }
+
+    async function idbSetMany(entries) {
+      const db = await openPersistenceDb();
+      if (!db) return { ok: false, error: null };
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (res) => { if (!settled) { settled = true; resolve(res); } };
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          for (const [key, val] of entries) {
+            store.put(val, key);
+          }
+          tx.oncomplete = () => finish({ ok: true, error: null });
+          tx.onerror = () => finish({ ok: false, error: tx.error || new Error('IndexedDB write error') });
+          tx.onabort = () => finish({ ok: false, error: tx.error || new Error('IndexedDB transaction aborted') });
+        } catch (e) {
+          _idbPromise = null;
+          finish({ ok: false, error: e });
         }
       });
     }
 
     async function idbSet(key, val) {
-      const db = await openPersistenceDb();
-      if (!db) return false;
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(IDB_STORE, 'readwrite');
-          tx.objectStore(IDB_STORE).put(val, key);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        } catch (_) {
-          resolve(false);
-        }
-      });
+      return idbSetMany([[key, val]]);
     }
 
     function getStorageBackendLabel() {
-      return typeof indexedDB !== 'undefined' ? 'IndexedDB + localStorage (persistente)' : 'localStorage';
+      const hasIdb = typeof indexedDB !== 'undefined';
+      const base = hasIdb ? 'IndexedDB + localStorage' : 'localStorage';
+      if (appState.storagePersisted === true) {
+        return getLang() === 'en' ? `${base} (persistent granted)` : `${base} (persistencia confirmada)`;
+      }
+      if (appState.storagePersisted === false) {
+        return getLang() === 'en' ? `${base} (best-effort, not guaranteed)` : `${base} (mejor esfuerzo, no garantizada)`;
+      }
+      return getLang() === 'en' ? `${base} (local)` : `${base} (local)`;
     }
 
     async function loadKey(key, fallback) {
       try {
         if (window.storage && window.storage.get) {
           const r = await window.storage.get(key, false);
-          return r ? JSON.parse(r.value) : fallback;
+          return r ? _unwrapEnvelope(JSON.parse(r.value)).data : fallback;
         }
-        const idbVal = await idbGet(key);
-        if (idbVal !== undefined) return idbVal;
-        const val = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-        if (val !== null) {
-          const parsed = JSON.parse(val);
+        const rawIdb = await idbGet(key);
+        let rawLs = undefined;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            const lsStr = localStorage.getItem(key);
+            if (lsStr !== null) rawLs = JSON.parse(lsStr);
+          }
+        } catch (_) {
+          rawLs = undefined;
+        }
+
+        const hasIdb = rawIdb !== undefined;
+        const hasLs = rawLs !== undefined;
+        if (!hasIdb && !hasLs) return fallback;
+
+        const envIdb = hasIdb ? _unwrapEnvelope(rawIdb) : null;
+        const envLs = hasLs ? _unwrapEnvelope(rawLs) : null;
+
+        let chosen = null;
+        if (envIdb && envLs) {
+          // Si localStorage tiene una revisión más reciente (p. ej. porque IDB falló en el último guardado), gana localStorage.
+          if (envLs.rev > envIdb.rev) {
+            chosen = envLs;
+            idbSet(key, rawLs).catch(() => {});
+          } else {
+            chosen = envIdb;
+            if (envIdb.rev > envLs.rev && typeof localStorage !== 'undefined') {
+              try { localStorage.setItem(key, JSON.stringify(rawIdb)); } catch (_) {}
+            }
+          }
+        } else if (envIdb) {
+          chosen = envIdb;
+        } else {
+          chosen = envLs;
           // Migración transparente desde localStorage hacia IndexedDB en la primera lectura
-          idbSet(key, parsed).catch(() => {});
-          return parsed;
+          idbSet(key, rawLs).catch(() => {});
         }
-        return fallback;
+
+        if (chosen.rev > (_keyRevs.get(key) || 0)) {
+          _keyRevs.set(key, chosen.rev);
+        }
+        return chosen.data;
       } catch (e) { return fallback; }
     }
 
-    /** Guarda un valor en IndexedDB (primario) y espejo en localStorage. Devuelve true/false. */
-    async function saveKey(key, val, { silent = false } = {}) {
+    /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
+    async function saveKeysAtomic(entries, { silent = false } = {}) {
       try {
+        const wrapped = entries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
         if (window.storage && window.storage.set) {
-          await window.storage.set(key, JSON.stringify(val), false);
+          for (const [key, env] of wrapped) {
+            await window.storage.set(key, JSON.stringify(env), false);
+          }
           return true;
         }
-        const savedIdb = await idbSet(key, val);
+        const idbRes = await idbSetMany(wrapped);
         let savedLs = false;
         let lsErr = null;
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(key, JSON.stringify(val));
+        if (typeof localStorage !== 'undefined') {
+          const prevLs = [];
+          try {
+            for (const [key, env] of wrapped) {
+              prevLs.push([key, localStorage.getItem(key)]);
+              localStorage.setItem(key, JSON.stringify(env));
+            }
             savedLs = true;
+          } catch (e) {
+            lsErr = e;
+            // Rollback parcial de localStorage para evitar claves divergentes entre sí
+            for (let i = prevLs.length - 1; i >= 0; i--) {
+              const [k, oldVal] = prevLs[i];
+              try {
+                if (oldVal === null) localStorage.removeItem(k);
+                else localStorage.setItem(k, oldVal);
+              } catch (_) {}
+            }
           }
-        } catch (e) {
-          lsErr = e;
         }
-        if (savedIdb || savedLs) return true;
-        throw lsErr || new Error('Sin almacenamiento disponible');
+        if (idbRes.ok || savedLs) {
+          if (!idbRes.ok && idbRes.error) {
+            console.warn('IndexedDB fallback a localStorage en guardado:', idbRes.error);
+          }
+          _notifyTabs(entries.map(([k]) => k));
+          return true;
+        }
+        throw idbRes.error || lsErr || new Error('Sin almacenamiento disponible');
       } catch (e) {
-        console.error('Error guardando ' + key, e);
+        console.error('Error guardando claves ' + entries.map(([k]) => k).join(', '), e);
         if (!silent) {
           const quota = e && (e.name === 'QuotaExceededError' || e.code === 22);
           showToast(quota
-            ? '⚠️ El almacenamiento del navegador está lleno y no se pudo guardar. Exporta un respaldo desde 💾 Respaldo.'
-            : '⚠️ No se pudieron guardar los cambios. Exporta un respaldo desde 💾 Respaldo para no perder datos.', 'error', 10000);
+            ? (getLang() === 'en'
+              ? '⚠️ Browser storage is full and changes could not be saved. Export a backup from 💾 Backup.'
+              : '⚠️ El almacenamiento del navegador está lleno y no se pudo guardar. Exporta un respaldo desde 💾 Respaldo.')
+            : (getLang() === 'en'
+              ? '⚠️ Changes could not be saved. Export a backup from 💾 Backup to avoid losing data.'
+              : '⚠️ No se pudieron guardar los cambios. Exporta un respaldo desde 💾 Respaldo para no perder datos.'), 'error', 10000);
         }
         return false;
       }
+    }
+
+    /** Guarda un valor en IndexedDB (primario) y espejo en localStorage con sobre de revisión. Devuelve true/false. */
+    async function saveKey(key, val, { silent = false } = {}) {
+      return saveKeysAtomic([[key, val]], { silent });
+    }
+
+    /** Escucha cambios de otras pestañas vía BroadcastChannel o evento storage. */
+    function initCrossTabSync(onExternalUpdate) {
+      if (typeof window === 'undefined' || typeof onExternalUpdate !== 'function') return;
+      const DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games', 'catan_last_backup']);
+      let timer = null;
+      const scheduleReload = () => {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          await loadAllData();
+          onExternalUpdate();
+        }, 120);
+      };
+      const ch = _getSyncChannel();
+      if (ch) {
+        ch.addEventListener('message', (ev) => {
+          const msg = ev && ev.data;
+          if (!msg || msg.sender === _tabId || !Array.isArray(msg.keys)) return;
+          if (msg.keys.some(k => DATA_KEYS.has(k))) scheduleReload();
+        });
+      }
+      window.addEventListener('storage', (ev) => {
+        if (ev && ev.key && DATA_KEYS.has(ev.key)) scheduleReload();
+      });
     }
 
 
@@ -8147,16 +8833,19 @@
       out.botaVieja = !!out.botaVieja;
       out.portCaptain = !!out.portCaptain;
       out.seed = out.seed || null;
-      out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain);
+      out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain, out.botaVieja);
       out.entries = Array.isArray(out.entries) ? out.entries.map(migrateEntry) : [];
-      out.boardSnapshot = out.boardSnapshot || null;
-      out.schemaVersion = SCHEMA_VERSION;
+      out.boardSnapshot = (out.boardSnapshot && typeof out.boardSnapshot === 'object' && !Array.isArray(out.boardSnapshot)) ? out.boardSnapshot : null;
+      const prevSchema = toInt(g.schemaVersion);
+      out.schemaVersion = prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION;
       return out;
     }
 
     function migratePlayer(p) {
       if (!p || typeof p !== 'object') return null;
-      return { ...p, id: p.id || uid(), name: String(p.name || 'Jugador'), color: sanitizeColor(p.color) };
+      const rawColor = p.color;
+      const cleanColor = (rawColor === '' || rawColor === null || rawColor === undefined) ? '' : sanitizeColor(rawColor);
+      return { ...p, id: p.id || uid(), name: String(p.name || 'Jugador'), color: cleanColor };
     }
 
     function migrateGroup(g) {
@@ -8189,14 +8878,28 @@
       appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
 
       if (p.changed || gr.changed || ga.changed) {
-        // Copia de seguridad única de los datos tal como estaban antes de la primera migración.
-        const safety = await loadKey('catan_premigration_backup', null);
-        if (!safety) {
-          await saveKey('catan_premigration_backup', { date: new Date().toISOString(), players: rawPlayers, groups: rawGroups, games: rawGames }, { silent: true });
+        // Copia de seguridad versionada por migración; si no se persiste, no sobrescribir datos originales.
+        const backupKey = `catan_premigration_backup_v${SCHEMA_VERSION}`;
+        const existingSafety = await loadKey(backupKey, null);
+        let backupReady = !!existingSafety;
+        if (!backupReady) {
+          backupReady = await saveKey(backupKey, {
+            date: new Date().toISOString(),
+            targetSchema: SCHEMA_VERSION,
+            players: rawPlayers,
+            groups: rawGroups,
+            games: rawGames
+          }, { silent: true });
         }
-        if (p.changed) await saveKey('catan_players', appState.players);
-        if (gr.changed) await saveKey('catan_groups', appState.groups);
-        if (ga.changed) await saveKey('catan_games', appState.games);
+        if (backupReady) {
+          const toWrite = [];
+          if (p.changed) toWrite.push(['catan_players', appState.players]);
+          if (gr.changed) toWrite.push(['catan_groups', appState.groups]);
+          if (ga.changed) toWrite.push(['catan_games', appState.games]);
+          if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true });
+        } else {
+          console.warn('Migración diferida: no se pudo guardar la copia de seguridad premigración.');
+        }
       }
     }
 
@@ -8245,26 +8948,39 @@
     }
 
     async function importBackup(file, mode) {
+      if (file && typeof file.size === 'number' && file.size > 20 * 1024 * 1024) {
+        showToast(t('toastInvalidBackup'), 'error');
+        return false;
+      }
       let data;
       try { data = JSON.parse(await file.text()); }
-      catch (e) { showToast(t('toastInvalidJson'), 'error'); return; }
+      catch (e) { showToast(t('toastInvalidJson'), 'error'); return false; }
       if (!data || !Array.isArray(data.players) || !Array.isArray(data.games)) {
         showToast(t('toastInvalidBackup'), 'error');
-        return;
+        return false;
       }
       if (data.schemaVersion && data.schemaVersion > SCHEMA_VERSION) {
-        showToast(t('toastNewerBackup'), 'warn', 8000);
+        showToast(t('toastNewerBackup'), 'error', 9000);
+        return false;
       }
       const inPlayers = migrateCollection(data.players, migratePlayer).out;
       const inGroups = migrateCollection(data.groups || [], migrateGroup).out;
       const inGames = migrateCollection(data.games, migrateGame).out;
 
-      let summary;
+      let nextPlayers, nextGroups, nextGames, summary;
+      const extraEntries = [];
       if (mode === 'replace') {
-        if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return;
-        await saveKey('catan_autobackup_before_import', { date: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games }, { silent: true });
-        appState.players = inPlayers; appState.groups = inGroups; appState.games = inGames;
-        summary = t('toastBackupReplaced', { p: appState.players.length, g: appState.groups.length, m: appState.games.length });
+        if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return false;
+        extraEntries.push(['catan_autobackup_before_import', {
+          date: new Date().toISOString(),
+          players: appState.players,
+          groups: appState.groups,
+          games: appState.games
+        }]);
+        nextPlayers = inPlayers;
+        nextGroups = inGroups;
+        nextGames = inGames;
+        summary = t('toastBackupReplaced', { p: nextPlayers.length, g: nextGroups.length, m: nextGames.length });
       } else {
         // Combinar: los jugadores con el mismo id o el mismo nombre se unifican.
         const idMap = {};
@@ -8281,17 +8997,29 @@
         const newGroups = inGroups.filter(g => !groupIds.has(g.id)).map(g => ({ ...g, playerIds: [...new Set(g.playerIds.map(remap))] }));
         const gameIds = new Set(appState.games.map(g => g.id));
         const newGames = inGames.filter(g => !gameIds.has(g.id)).map(g => ({ ...g, entries: g.entries.map(e => ({ ...e, playerId: remap(e.playerId) })) }));
-        appState.players = [...appState.players, ...newPlayers];
-        appState.groups = [...appState.groups, ...newGroups];
-        appState.games = [...appState.games, ...newGames];
+        nextPlayers = [...appState.players, ...newPlayers];
+        nextGroups = [...appState.groups, ...newGroups];
+        nextGames = [...appState.games, ...newGames];
         const skipped = inGames.length - newGames.length;
         summary = skipped
           ? t('toastBackupMergedSkipped', { p: newPlayers.length, g: newGroups.length, m: newGames.length, s: skipped })
           : t('toastBackupMerged', { p: newPlayers.length, g: newGroups.length, m: newGames.length });
       }
-      const ok = (await saveKey('catan_players', appState.players)) & (await saveKey('catan_groups', appState.groups)) & (await saveKey('catan_games', appState.games));
-      if (ok) showToast(summary, 'ok', 7000);
+
+      const ok = await saveKeysAtomic([
+        ...extraEntries,
+        ['catan_players', nextPlayers],
+        ['catan_groups', nextGroups],
+        ['catan_games', nextGames]
+      ]);
+      if (!ok) return false;
+
+      appState.players = nextPlayers;
+      appState.groups = nextGroups;
+      appState.games = nextGames;
+      showToast(summary, 'ok', 7000);
       renderBackupView();
+      return true;
     }
 
     function renderBackupView() {
@@ -8555,7 +9283,7 @@
       }
     }
 
-    function openEditModal(hexId, { focus = true } = {}) {
+    function openEditModal(hexId, { focus = true, focusSelector = null } = {}) {
       if (typeof document === 'undefined' || !appState.currentBoard) return;
       const board = appState.currentBoard;
       const hex = board.hexes[hexId];
@@ -8594,7 +9322,7 @@
             : t('editShowAll', { n: ALL_EDIT_TERRAINS.length });
           toggleAllBtn.onclick = () => {
             appState.editShowAllTerrains = !appState.editShowAllTerrains;
-            openEditModal(hexId, { focus: false });
+            openEditModal(hexId, { focus: false, focusSelector: '#btnToggleAllTerrains' });
           };
         }
       }
@@ -8623,7 +9351,7 @@
             b.resourceAssignment[hexId] = nextRes;
             if (isNoNumberHex(nextRes, hexId, b.template)) b.numberAssignment[hexId] = null;
           });
-          openEditModal(hexId, { focus: false });
+          openEditModal(hexId, { focus: false, focusSelector: `[data-edit-res="${nextRes}"]` });
         });
       });
 
@@ -8633,7 +9361,7 @@
           applyBoardMutation(b => {
             b.numberAssignment[hexId] = val === 'none' ? null : (val.includes('/') ? val : parseInt(val, 10));
           });
-          openEditModal(hexId, { focus: false });
+          openEditModal(hexId, { focus: false, focusSelector: `[data-edit-num="${val}"]` });
         });
       });
 
@@ -8643,7 +9371,7 @@
         robberBtn.textContent = isHere ? t('btnRobberHere') : t('btnMoveRobber');
         robberBtn.onclick = () => {
           applyBoardMutation(b => { b.robberHexId = hexId; });
-          openEditModal(hexId, { focus: false });
+          openEditModal(hexId, { focus: false, focusSelector: '#btnMoveRobber' });
         };
       }
 
@@ -8651,13 +9379,19 @@
       if (swapBtn) {
         swapBtn.onclick = () => {
           appState.swapHexId = hexId;
-          closeEditModal();
+          closeEditModal({ restoreFocus: false });
           updateSwapBanner();
           renderCurrentBoard();
+          document.getElementById('btnCancelSwap')?.focus?.({ preventScroll: true });
         };
       }
 
-      if (focus) {
+      if (focusSelector) {
+        const target = modal.querySelector(focusSelector) || terrainGrid.querySelector('button.active') || modal;
+        if (target && typeof target.focus === 'function') {
+          target.focus({ preventScroll: true });
+        }
+      } else if (focus) {
         const focusTarget = terrainGrid.querySelector('button.active') || terrainGrid.querySelector('button') || modal;
         if (focusTarget && typeof focusTarget.focus === 'function') {
           focusTarget.focus({ preventScroll: true });
@@ -8709,17 +9443,36 @@
       document.getElementById('btnToggleEdit')?.addEventListener('click', (e) => {
         appState.activeEditMode = !appState.activeEditMode;
         e.currentTarget.classList.toggle('active', appState.activeEditMode);
+        e.currentTarget.setAttribute('aria-pressed', appState.activeEditMode ? 'true' : 'false');
         if (!appState.activeEditMode) {
           appState.selectedHexId = null;
           cancelSwapMode();
-          closeEditModal();
+          closeEditModal({ restoreFocus: false });
         }
         updateEditToolbarUI();
         renderCurrentBoard();
       });
 
-      // Cerrar el modal al hacer clic fuera (excepto sobre otro hexágono o botones Deshacer/Rehacer)
-      document.getElementById('editModal')?.addEventListener('click', (e) => e.stopPropagation());
+      // Trampa de foco Tab/Shift+Tab dentro del diálogo modal de edición
+      const modalEl = document.getElementById('editModal');
+      modalEl?.addEventListener('click', (e) => e.stopPropagation());
+      modalEl?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || modalEl.style.display !== 'block') return;
+        const focusables = [...modalEl.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+          .filter(el => el.style.display !== 'none' && el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !modalEl.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus({ preventScroll: true });
+          }
+        } else if (document.activeElement === last || !modalEl.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus({ preventScroll: true });
+        }
+      });
       document.addEventListener('click', (e) => {
         const modal = document.getElementById('editModal');
         if (!modal || modal.style.display !== 'block') return;
@@ -8727,9 +9480,10 @@
         if (e.target.closest && e.target.closest('#editModal')) return;
         if (e.target.closest && e.target.closest('[data-hex-id]')) return;
         if (e.target.closest && (e.target.closest('#btnUndoEdit') || e.target.closest('#btnRedoEdit') || e.target.closest('#btnToggleEdit'))) return;
-        closeEditModal();
+        const lastHexId = appState.selectedHexId;
         appState.selectedHexId = null;
         renderCurrentBoard();
+        closeEditModal({ restoreFocus: true, hexId: lastHexId });
       });
 
       // Atajos de teclado: Esc (cerrar modal / cancelar intercambio / salir de edición) y Ctrl+Z / Ctrl+Y
@@ -8756,7 +9510,9 @@
             e.preventDefault();
             appState.activeEditMode = false;
             appState.selectedHexId = null;
-            document.getElementById('btnToggleEdit')?.classList.remove('active');
+            const toggleBtn = document.getElementById('btnToggleEdit');
+            toggleBtn?.classList.remove('active');
+            toggleBtn?.setAttribute('aria-pressed', 'false');
             updateEditToolbarUI();
             renderCurrentBoard();
           }
@@ -8977,11 +9733,25 @@
         const isActive = b.dataset.tab === tab;
         b.classList.toggle('active', isActive);
         b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        b.setAttribute('tabindex', isActive ? '0' : '-1');
       });
       const mapgenEl = document.getElementById('view-mapgen');
       const statsEl = document.getElementById('view-stats');
       if (mapgenEl) mapgenEl.style.display = tab === 'mapgen' ? '' : 'none';
       if (statsEl) statsEl.style.display = tab === 'stats' ? '' : 'none';
+    }
+
+    function syncShortcutsToggleUI() {
+      if (typeof document === 'undefined') return;
+      const btn = document.getElementById('btnToggleShortcuts');
+      if (!btn) return;
+      const on = appState.shortcutsEnabled !== false;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = appState.lang === 'en' ? (on ? '⌨️ Keys' : '⌨️ Keys Off') : (on ? '⌨️ Atajos' : '⌨️ Sin atajos');
+      btn.title = appState.lang === 'en'
+        ? 'Enable or disable single-key shortcuts (G, H, P, R, C, E)'
+        : 'Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)';
     }
 
     async function copyTextToClipboard(text) {
@@ -9855,6 +10625,7 @@
       if (board) board.fairness = computeBoardFairness(board);
       renderBoardStats(board);
       renderLegend(board);
+      renderDiceStrip(board);
     }
 
     function applyHighContrast(enabled, { persist = false, silent = true } = {}) {
@@ -9908,11 +10679,13 @@
         const curRow = appState.buildGuideRow;
         const isAll = curRow === null;
         const rowLabel = isAll ? t('buildGuideAllRows') : t('buildGuideRowLabel', { cur: curRow + 1, total: rows.length });
+        const prevRowLabel = appState.lang === 'en' ? 'Previous row' : 'Fila anterior';
+        const nextRowLabel = appState.lang === 'en' ? 'Next row' : 'Fila siguiente';
         rowControls = `<div class="build-guide-rows">
           <button type="button" class="bg-btn${isAll ? ' active' : ''}" data-bg-row="all">${escapeHtml(t('buildGuideAllRows'))}</button>
-          <button type="button" class="bg-btn" data-bg-row="prev" aria-label="Fila anterior">▲</button>
+          <button type="button" class="bg-btn" data-bg-row="prev" aria-label="${escapeHtml(prevRowLabel)}">▲</button>
           <span>${escapeHtml(rowLabel)}</span>
-          <button type="button" class="bg-btn" data-bg-row="next" aria-label="Fila siguiente">▼</button>
+          <button type="button" class="bg-btn" data-bg-row="next" aria-label="${escapeHtml(nextRowLabel)}">▼</button>
         </div>`;
       }
       bar.innerHTML = `
@@ -9978,7 +10751,10 @@
         return;
       }
       appState.wakeLockActive = true;
-      if (btn) btn.classList.add('active');
+      if (btn) {
+        btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
+      }
       showToast(t('toastWakeLockOn'), 'ok', 2800);
     }
 
@@ -9995,7 +10771,7 @@
       let board;
       try { board = generateBoard(tplId, opts, baseSeed); }
       catch (e) {
-        const errMsg = e.message || 'No se pudo generar un tablero válido.';
+        const errMsg = e.message || (appState.lang === 'en' ? 'Could not generate a valid board.' : 'No se pudo generar un tablero válido.');
         document.getElementById('statsBox').innerHTML = '⚠️ ' + escapeHtml(errMsg);
         showBoardError(errMsg);
         showToast('⚠️ ' + errMsg, 'error', 6500);
@@ -10013,12 +10789,14 @@
       board.fairness = computeBoardFairness(board);
       appState.currentBoard = board;
       appState.buildGuideRow = null;
+      appState.highlightedNumber = null;
       const seedInputEl = document.getElementById('seedInput');
       if (seedInputEl) seedInputEl.value = shareSeed;
 
       renderCurrentBoard();
       renderBoardStats(board);
       renderLegend(board);
+      renderDiceStrip(board);
       renderBuildGuideBar();
       if (!skipHistory) recordRecentMap(board);
       return true;
@@ -10047,14 +10825,20 @@
       if (board && board.hexes.some(h => board.resourceAssignment[h.id] === 'council')) items.push(['council', `🏛️ ${tTerrain('council')}`]);
       if (template.proceduralIslands || template.islands || template.waterInPool || template.proceduralFixedSizeIslands || template.officialArcLayout || template.gridMap || template.gridVariants) items.push(['water', tTerrain('water')]);
 
-      let html = items.map(([k, label]) => `<div class="legend-item" data-terrain="${k}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${escapeHtml(label)}</div>`).join('');
+      let html = items.map(([k, label]) => {
+        const pressed = appState.highlightedTerrain === k;
+        return `<button type="button" class="legend-item${appState.highlightedTerrain && !pressed ? ' dimmed' : ''}" data-terrain="${k}" aria-pressed="${pressed ? 'true' : 'false'}"><span class="legend-swatch" style="background:${HEX_FILL_HEX[k]}"></span>${escapeHtml(label)}</button>`;
+      }).join('');
       if (template && template.explorersPirates) {
         html += `<div class="legend-item">${t('legendEpCoast')}</div>`;
       } else {
-        html += `<div class="legend-item" data-terrain="port-generic">⚓ ${t('legendPort31')}</div><div class="legend-item" data-terrain="port-specific">🎯 ${t('legendPort21')}</div>`;
+        const p31 = appState.highlightedTerrain === 'port-generic';
+        const p21 = appState.highlightedTerrain === 'port-specific';
+        html += `<button type="button" class="legend-item${appState.highlightedTerrain && !p31 ? ' dimmed' : ''}" data-terrain="port-generic" aria-pressed="${p31 ? 'true' : 'false'}">⚓ ${t('legendPort31')}</button><button type="button" class="legend-item${appState.highlightedTerrain && !p21 ? ' dimmed' : ''}" data-terrain="port-specific" aria-pressed="${p21 ? 'true' : 'false'}">🎯 ${t('legendPort21')}</button>`;
       }
       if (board && board.fisheries && board.fisheries.length > 0) {
-        html += `<div class="legend-item" data-terrain="fishery">🐟 ${t('legendFishery')}</div>`;
+        const pf = appState.highlightedTerrain === 'fishery';
+        html += `<button type="button" class="legend-item${appState.highlightedTerrain && !pf ? ' dimmed' : ''}" data-terrain="fishery" aria-pressed="${pf ? 'true' : 'false'}">🐟 ${t('legendFishery')}</button>`;
       }
       if (template && Array.isArray(template.rivers) && template.rivers.length > 0) {
         html += `<div class="legend-item">${t('legendRiverBridge')}</div>`;
@@ -10080,13 +10864,62 @@
           const terrain = item.dataset.terrain;
           if (appState.highlightedTerrain === terrain) {
             appState.highlightedTerrain = null;
-            legendEl.querySelectorAll('[data-terrain]').forEach(i => i.classList.remove('dimmed'));
+            legendEl.querySelectorAll('[data-terrain]').forEach(i => {
+              i.classList.remove('dimmed');
+              i.setAttribute('aria-pressed', 'false');
+            });
           } else {
             appState.highlightedTerrain = terrain;
-            legendEl.querySelectorAll('[data-terrain]').forEach(i => i.classList.toggle('dimmed', i.dataset.terrain !== terrain));
+            legendEl.querySelectorAll('[data-terrain]').forEach(i => {
+              const isMatch = i.dataset.terrain === terrain;
+              i.classList.toggle('dimmed', !isMatch);
+              i.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+            });
           }
-          renderCurrentBoard();
+          if (!applyBoardHighlights()) renderCurrentBoard();
         });
+      });
+    }
+
+    function renderDiceStrip(board) {
+      if (typeof document === 'undefined') return;
+      const el = document.getElementById('diceStrip');
+      if (!el) return;
+      if (!board) { el.style.display = 'none'; el.innerHTML = ''; return; }
+      const present = new Set();
+      (board.numberAssignment || []).forEach(n => {
+        if (n !== null && n !== undefined) {
+          parseTokenNumbers(n).forEach(v => { if (v >= 2 && v <= 12 && v !== 7) present.add(v); });
+        }
+      });
+      (board.fisheries || []).forEach(f => {
+        if (typeof f.num === 'number' && f.num >= 2 && f.num <= 12) present.add(f.num);
+      });
+      if (present.size === 0) { el.style.display = 'none'; el.innerHTML = ''; return; }
+      el.style.display = 'flex';
+      const nums = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].filter(v => present.has(v));
+      const active = appState.highlightedNumber;
+      el.setAttribute('aria-label', t('diceStripLabel').replace(/[:🎲\s]+$/g, '').trim());
+      el.innerHTML = `<span class="dice-strip-label">${escapeHtml(t('diceStripLabel'))}</span>`
+        + nums.map(v => {
+          const isRed = v === 6 || v === 8;
+          const pressed = active === v;
+          return `<button type="button" class="dice-chip${isRed ? ' is-red' : ''}" data-dice-num="${v}" aria-pressed="${pressed ? 'true' : 'false'}">${v}</button>`;
+        }).join('')
+        + (active !== null ? `<button type="button" class="dice-chip" data-dice-clear="1">${escapeHtml(t('diceStripClear'))}</button>` : '');
+
+      el.querySelectorAll('[data-dice-num]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.diceNum, 10);
+          appState.highlightedNumber = appState.highlightedNumber === val ? null : val;
+          renderDiceStrip(board);
+          if (!applyBoardHighlights()) renderCurrentBoard();
+        });
+      });
+      el.querySelector('[data-dice-clear]')?.addEventListener('click', () => {
+        appState.highlightedNumber = null;
+        renderDiceStrip(board);
+        if (!applyBoardHighlights()) renderCurrentBoard();
       });
     }
 
@@ -10243,7 +11076,10 @@
             showToast(t('toastSeedCopied'), 'ok', 2800);
           }
         } catch (err) {
-          showToast(`No se pudo copiar automáticamente. Semilla: ${seed}`, 'warn', 4000);
+          const msg = appState.lang === 'en'
+            ? `Could not copy automatically. Seed: ${seed}`
+            : `No se pudo copiar automáticamente. Semilla: ${seed}`;
+          showToast(msg, 'warn', 4000);
         }
       });
 
@@ -10252,6 +11088,19 @@
         if (!seed) return;
         const baseHref = (window.location && window.location.href ? window.location.href.split('#')[0] : '');
         const shareUrl = `${baseHref}#seed=${encodeURIComponent(seed)}`;
+        const isTouchDevice = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+        if (isTouchDevice && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({
+              title: t('appTitle'),
+              text: `${tTemplateLabel(appState.currentBoard?.template)} · ${seed}`,
+              url: shareUrl
+            });
+            return;
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') return;
+          }
+        }
         try {
           await copyTextToClipboard(shareUrl);
           if (appState.currentBoard && appState.currentBoard.isEdited) {
@@ -10260,7 +11109,10 @@
             showToast(t('toastLinkCopied'), 'ok', 2800);
           }
         } catch (err) {
-          showToast(`No se pudo copiar el enlace. Usa #seed=${seed}`, 'warn', 4000);
+          const msg = appState.lang === 'en'
+            ? `Could not copy link. Use #seed=${seed}`
+            : `No se pudo copiar el enlace. Usa #seed=${seed}`;
+          showToast(msg, 'warn', 4000);
         }
       });
 
@@ -10274,8 +11126,37 @@
         showToast(t('toastRotated', { deg }), 'info', 1800);
       });
 
-      document.getElementById('btnBuildGuide')?.addEventListener('click', () => {
-        setBuildGuideStep(appState.buildGuideStep > 0 ? 0 : 1);
+      document.getElementById('btnBuildGuide')?.addEventListener('click', (e) => {
+        const nextStep = appState.buildGuideStep > 0 ? 0 : 1;
+        setBuildGuideStep(nextStep);
+        e.currentTarget.setAttribute('aria-pressed', nextStep > 0 ? 'true' : 'false');
+      });
+
+      syncShortcutsToggleUI();
+      document.getElementById('btnToggleShortcuts')?.addEventListener('click', () => {
+        appState.shortcutsEnabled = appState.shortcutsEnabled === false;
+        syncShortcutsToggleUI();
+        saveKey('catan_shortcuts_enabled', appState.shortcutsEnabled, { silent: true });
+        const msg = appState.lang === 'en'
+          ? (appState.shortcutsEnabled ? '⌨️ Keyboard shortcuts enabled' : '⌨️ Single-key shortcuts disabled')
+          : (appState.shortcutsEnabled ? '⌨️ Atajos de teclado activados' : '⌨️ Atajos de una tecla desactivados');
+        showToast(msg, 'info', 2200);
+      });
+
+      // Navegación por flechas/Home/End en barra de pestañas principales (patrón WAI-ARIA Tabs)
+      document.getElementById('topTabs')?.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        const tabs = [...document.querySelectorAll('#topTabs button[role="tab"]')];
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx === -1) return;
+        e.preventDefault();
+        let nextIdx = idx;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        tabs[nextIdx].focus();
+        tabs[nextIdx].click();
       });
 
       document.getElementById('btnWakeLock')?.addEventListener('click', () => {
@@ -10299,9 +11180,14 @@
 
       // Atajos de teclado del generador y capas (G, H, P, R, C, E, +, -, 0)
       window.addEventListener('keydown', (e) => {
+        if (appState.shortcutsEnabled === false) return;
+        if (e.repeat) return;
         const mapgenView = document.getElementById('view-mapgen');
         if (mapgenView && mapgenView.style.display === 'none') return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        const editModal = document.getElementById('editModal');
+        if (editModal && editModal.style.display === 'block') return;
 
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)) return;
@@ -10309,6 +11195,12 @@
         const k = e.key ? e.key.toLowerCase() : '';
         if (k === 'g') {
           e.preventDefault();
+          if ((appState.currentBoard && appState.currentBoard.isEdited) || appState.editUndoStack.length > 0) {
+            const promptMsg = appState.lang === 'en'
+              ? 'You have manual edits on this board. Generate a new map and discard them?'
+              : 'Tienes ediciones manuales en este tablero. ¿Generar un mapa nuevo y descartarlas?';
+            if (typeof confirm === 'function' && !confirm(promptMsg)) return;
+          }
           triggerRandomGenerate();
         } else if (k === 'h') {
           e.preventDefault();
@@ -10367,23 +11259,47 @@
       document.getElementById('btnDownload').addEventListener('click', () => {
         const svgEl = document.getElementById('catanSvg');
         if (!svgEl) return;
-        const svgData = new XMLSerializer().serializeToString(svgEl);
-        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const standaloneSvg = buildStandaloneBoardSvg(svgEl) || new XMLSerializer().serializeToString(svgEl);
+        const vbMatch = standaloneSvg.match(/viewBox="([^"]+)"/);
+        let cw = 1600, ch = 1200;
+        if (vbMatch) {
+          const parts = vbMatch[1].trim().split(/\s+/).map(Number);
+          if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+            const maxSide = 1800;
+            const scale = maxSide / Math.max(parts[2], parts[3]);
+            cw = Math.max(320, Math.round(parts[2] * scale));
+            ch = Math.max(320, Math.round(parts[3] * scale));
+          }
+        }
+        const svgBlob = new Blob([standaloneSvg], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(svgBlob);
         const img = new Image();
-        img.onload = function () {
-          const canvas = document.createElement('canvas');
-          canvas.width = 1600; canvas.height = 1200;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(function (blob) {
-            const link = document.createElement('a');
-            link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
-            link.href = URL.createObjectURL(blob);
-            link.click();
-          });
+        img.onerror = function () {
           URL.revokeObjectURL(url);
+          showToast(appState.lang === 'en' ? '⚠️ Could not export PNG image.' : '⚠️ No se pudo exportar la imagen PNG.', 'error', 4000);
+        };
+        img.onload = function () {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = cw; canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(function (blob) {
+              if (!blob) {
+                showToast(appState.lang === 'en' ? '⚠️ Could not generate PNG blob.' : '⚠️ No se pudo generar el archivo PNG.', 'error', 4000);
+                return;
+              }
+              const pngUrl = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
+              link.href = pngUrl;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+            });
+          } finally {
+            URL.revokeObjectURL(url);
+          }
         };
         img.src = url;
       });
@@ -10525,11 +11441,11 @@
     <div class="panel panel-narrow">
       ${editBanner}
       <div class="section-title">${escapeHtml(editPlayer ? t('editPlayerTitle') : t('addPlayerTitle'))}</div>
-      <div class="form-row"><input type="text" id="newPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
-      <div class="section-title section-title-compact">${escapeHtml(t('habitualColorLabel'))}</div>
-      <div class="color-picker mb-14" id="colorPicker"></div>
+      <div class="form-row"><input type="text" id="newPlayerName" aria-label="${escapeHtml(t('playerNamePlaceholder'))}" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
+      <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
+      <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
       <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
-      <div class="inline-message" id="playerFormMsg"></div>
+      <div class="inline-message" id="playerFormMsg" role="alert" aria-live="assertive"></div>
     </div>
     <div class="list-cards" id="playersList"></div>`;
 
@@ -10538,18 +11454,34 @@
 
       let selectedColor = editPlayer ? (editPlayer.color ? sanitizeColor(editPlayer.color) : '') : PLAYER_COLORS[0];
       const colorPicker = document.getElementById('colorPicker');
-      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c =>
-        `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`
-      ).join('') + `<button type="button" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
+      colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => {
+        const isSel = c.hex === selectedColor;
+        return `<button type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" tabindex="${isSel ? '0' : '-1'}" class="color-dot ${isSel ? 'selected' : ''}" data-color="${c.hex}" aria-label="${escapeHtml(tColor(c))}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></button>`;
+      }).join('') + `<button type="button" role="radio" aria-checked="${!selectedColor ? 'true' : 'false'}" tabindex="${!selectedColor ? '0' : '-1'}" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
 
-      const updatePickerSelection = (colVal) => {
+      const colorOpts = [...colorPicker.querySelectorAll('[data-color]')];
+      const updatePickerSelection = (colVal, { focusEl = false } = {}) => {
         selectedColor = colVal;
-        colorPicker.querySelectorAll('[data-color]').forEach(elOpt => {
-          elOpt.classList.toggle('selected', elOpt.dataset.color === selectedColor);
+        colorOpts.forEach(elOpt => {
+          const isSel = elOpt.dataset.color === selectedColor;
+          elOpt.classList.toggle('selected', isSel);
+          elOpt.setAttribute('aria-checked', isSel ? 'true' : 'false');
+          elOpt.setAttribute('tabindex', isSel ? '0' : '-1');
+          if (isSel && focusEl) elOpt.focus();
         });
       };
-      colorPicker.querySelectorAll('[data-color]').forEach(optEl => {
+      colorOpts.forEach((optEl, idx) => {
         optEl.addEventListener('click', () => updatePickerSelection(optEl.dataset.color || ''));
+        optEl.addEventListener('keydown', (e) => {
+          if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+          e.preventDefault();
+          let nextIdx = idx;
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % colorOpts.length;
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + colorOpts.length) % colorOpts.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = colorOpts.length - 1;
+          updatePickerSelection(colorOpts[nextIdx].dataset.color || '', { focusEl: true });
+        });
       });
 
       if (editPlayer) {
@@ -10559,28 +11491,35 @@
         });
       }
 
+      const savePlayerBtn = document.getElementById('btnAddPlayer');
       const handleSavePlayer = async () => {
         const name = input.value.trim();
         if (!name) return;
+        clearInlineMessage('playerFormMsg');
         const dup = appState.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.id !== appState.editingPlayerId);
         if (dup) {
           showInlineMessage('playerFormMsg', t('dupPlayerNameMsg', { name }));
           return;
         }
+        const nextPlayers = appState.players.map(p => ({ ...p }));
         if (appState.editingPlayerId) {
-          const idx = appState.players.findIndex(p => p.id === appState.editingPlayerId);
+          const idx = nextPlayers.findIndex(p => p.id === appState.editingPlayerId);
           if (idx !== -1) {
-            appState.players[idx].name = name;
-            appState.players[idx].color = selectedColor;
+            nextPlayers[idx].name = name;
+            nextPlayers[idx].color = selectedColor;
           }
-          appState.editingPlayerId = null;
         } else {
-          appState.players.push({ id: uid(), name, color: selectedColor });
+          nextPlayers.push({ id: uid(), name, color: selectedColor });
         }
-        await saveKey('catan_players', appState.players);
+        if (savePlayerBtn) savePlayerBtn.disabled = true;
+        const ok = await saveKey('catan_players', nextPlayers);
+        if (savePlayerBtn) savePlayerBtn.disabled = false;
+        if (!ok) return;
+        appState.players = nextPlayers;
+        appState.editingPlayerId = null;
         renderPlayersView();
       };
-      document.getElementById('btnAddPlayer').addEventListener('click', handleSavePlayer);
+      savePlayerBtn.addEventListener('click', handleSavePlayer);
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); handleSavePlayer(); }
       });
@@ -10625,9 +11564,21 @@
         const s = playerSummaryMap.get(btn.dataset.delPlayer);
         const confirmTxt = (s && s.gamesPlayed > 0) ? t('confirmDeletePlayerWithGames', { n: s.gamesPlayed }) : null;
         wireConfirmDelete(btn, async () => {
-          if (appState.editingPlayerId === btn.dataset.delPlayer) appState.editingPlayerId = null;
-          appState.players = appState.players.filter(p => p.id !== btn.dataset.delPlayer);
-          await saveKey('catan_players', appState.players);
+          const delId = btn.dataset.delPlayer;
+          const nextPlayers = appState.players.filter(p => p.id !== delId);
+          let groupsChanged = false;
+          const nextGroups = appState.groups.map(g => {
+            if (!Array.isArray(g.playerIds) || !g.playerIds.includes(delId)) return g;
+            groupsChanged = true;
+            return { ...g, playerIds: g.playerIds.filter(id => id !== delId) };
+          });
+          const ok = groupsChanged
+            ? await saveKeysAtomic([['catan_players', nextPlayers], ['catan_groups', nextGroups]])
+            : await saveKey('catan_players', nextPlayers);
+          if (!ok) return;
+          if (appState.editingPlayerId === delId) appState.editingPlayerId = null;
+          appState.players = nextPlayers;
+          if (groupsChanged) appState.groups = nextGroups;
           renderPlayersView();
         }, confirmTxt);
       });
@@ -10655,7 +11606,7 @@
     <div class="panel panel-narrow">
       ${editBanner}
       <div class="section-title">${escapeHtml(editGroup ? t('editGroupTitle') : t('createGroupTitle'))}</div>
-      <input type="text" id="newGroupName" class="mb-12" placeholder="${escapeHtml(t('groupNamePlaceholder'))}" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
+      <input type="text" id="newGroupName" class="mb-12" aria-label="${escapeHtml(t('groupNamePlaceholder'))}" placeholder="${escapeHtml(t('groupNamePlaceholder'))}" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
       <div class="section-title section-title-compact">${escapeHtml(t('membersLabel'))}</div>
       <div id="groupMembersPicker" class="checkbox-list">${memberOptions}</div>
       <button class="btn btn-primary mt-10" id="btnAddGroup">${escapeHtml(editGroup ? t('btnSaveChanges') : t('btnCreateGroup'))}</button>
@@ -10674,17 +11625,24 @@
         const name = document.getElementById('newGroupName').value.trim();
         const checked = [...document.querySelectorAll('#groupMembersPicker input:checked')].map(cb => cb.value);
         if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', t('groupValidationMsg')); return; }
+        clearInlineMessage('groupFormMsg');
+        const saveGroupBtn = document.getElementById('btnAddGroup');
+        const nextGroups = appState.groups.map(g => ({ ...g }));
         if (appState.editingGroupId) {
-          const idx = appState.groups.findIndex(g => g.id === appState.editingGroupId);
+          const idx = nextGroups.findIndex(g => g.id === appState.editingGroupId);
           if (idx !== -1) {
-            appState.groups[idx].name = name;
-            appState.groups[idx].playerIds = checked;
+            nextGroups[idx].name = name;
+            nextGroups[idx].playerIds = checked;
           }
-          appState.editingGroupId = null;
         } else {
-          appState.groups.push({ id: uid(), name, playerIds: checked });
+          nextGroups.push({ id: uid(), name, playerIds: checked });
         }
-        await saveKey('catan_groups', appState.groups);
+        if (saveGroupBtn) saveGroupBtn.disabled = true;
+        const ok = await saveKey('catan_groups', nextGroups);
+        if (saveGroupBtn) saveGroupBtn.disabled = false;
+        if (!ok) return;
+        appState.groups = nextGroups;
+        appState.editingGroupId = null;
         renderGroupsView();
       };
       document.getElementById('btnAddGroup').addEventListener('click', handleSaveGroup);
@@ -10714,9 +11672,12 @@
 
       listEl.querySelectorAll('[data-del-group]').forEach(btn => {
         wireConfirmDelete(btn, async () => {
-          if (appState.editingGroupId === btn.dataset.delGroup) appState.editingGroupId = null;
-          appState.groups = appState.groups.filter(g => g.id !== btn.dataset.delGroup);
-          await saveKey('catan_groups', appState.groups);
+          const delId = btn.dataset.delGroup;
+          const nextGroups = appState.groups.filter(g => g.id !== delId);
+          const ok = await saveKey('catan_groups', nextGroups);
+          if (!ok) return;
+          if (appState.editingGroupId === delId) appState.editingGroupId = null;
+          appState.groups = nextGroups;
           renderGroupsView();
         });
       });
@@ -10734,7 +11695,11 @@
       let noWinnerConfirmed = false;
       const draftByPlayerId = {};
       const el = document.getElementById('sub-newgame');
-      if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}</div>`; return; }
+      if (appState.players.length === 0) {
+        el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
+        el.querySelector('[data-jump-sub="players"]')?.addEventListener('click', () => switchStatsSub('players'));
+        return;
+      }
 
       const editGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
       if (appState.editingGameId && !editGame) appState.editingGameId = null;
@@ -10858,17 +11823,17 @@
       ${editBanner}
       <div class="section-title">${escapeHtml(t('gameDataTitle'))}</div>
       <div class="form-grid-2">
-        <div><label>${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
-        <div><label>${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
+        <div><label for="ngDate">${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
+        <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
       </div>
       <div class="form-grid-2 mt-12">
-        <div><label>${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
-        <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-59-XXXX"></div>
+        <div><label for="ngExpansion">${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
+        <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-61-XXXX"></div>
       </div>
       <div class="form-grid-2 mt-12">
-        <div><label>${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
+        <div><label for="ngGroup">${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
         <div>
-          <label class="label-row">
+          <label class="label-row" for="ngTargetVp">
             <span>${escapeHtml(t('targetVpLabel'))}</span>
             <span id="targetVpBadge" class="vp-inline-badge"></span>
           </label>
@@ -10881,7 +11846,7 @@
         <button type="button" class="quick-add-toggle" id="btnToggleQuickPlayer">${escapeHtml(t('btnQuickAddPlayer'))}</button>
       </div>
       <div class="quick-player-bar" id="quickPlayerBar" style="display:none">
-        <input type="text" id="quickPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40">
+        <input type="text" id="quickPlayerName" aria-label="${escapeHtml(t('playerNamePlaceholder'))}" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40">
         <select id="quickPlayerColor" aria-label="${escapeHtml(t('habitualColorLabel'))}">${quickColorOpts}</select>
         <button type="button" class="btn-small-primary" id="btnSaveQuickPlayer">${escapeHtml(t('btnAddShort'))}</button>
         <button type="button" class="btn-icon" id="btnCancelQuickPlayer" title="${escapeHtml(t('btnCancel'))}">✕</button>
@@ -11048,8 +12013,13 @@
         }
         const color = quickColorEl?.value || '';
         const newP = { id: uid(), name, color };
-        appState.players.push(newP);
-        await saveKey('catan_players', appState.players);
+        const nextPlayers = [...appState.players, newP];
+        const quickSaveBtn = document.getElementById('btnSaveQuickPlayer');
+        if (quickSaveBtn) quickSaveBtn.disabled = true;
+        const ok = await saveKey('catan_players', nextPlayers);
+        if (quickSaveBtn) quickSaveBtn.disabled = false;
+        if (!ok) return;
+        appState.players = nextPlayers;
         const nextSelected = [...getSelectedIds(), newP.id];
         renderPicker(nextSelected);
         if (quickNameEl) quickNameEl.value = '';
@@ -11540,8 +12510,12 @@
             const reached = (pts >= personalTarget);
             row.classList.toggle('target-reached', reached);
 
-            const bootNote = hasBoot ? ' · Bota Vieja +1 PV' : '';
-            const ptsTip = reached ? `🎯 Meta alcanzada (${pts}/${personalTarget} PV${bootNote})` : `${pts}/${personalTarget} PV (Meta: ${personalTarget} PV${bootNote})`;
+            const isEn = getLang() === 'en';
+            const vpLbl = isEn ? 'VP' : 'PV';
+            const bootNote = hasBoot ? (isEn ? ' · Old Boot +1 VP' : ' · Bota Vieja +1 PV') : '';
+            const ptsTip = reached
+              ? (isEn ? `🎯 Goal reached (${pts}/${personalTarget} ${vpLbl}${bootNote})` : `🎯 Meta alcanzada (${pts}/${personalTarget} ${vpLbl}${bootNote})`)
+              : (isEn ? `${pts}/${personalTarget} ${vpLbl} (Goal: ${personalTarget} ${vpLbl}${bootNote})` : `${pts}/${personalTarget} ${vpLbl} (Meta: ${personalTarget} ${vpLbl}${bootNote})`);
             if (ptsBadge) ptsBadge.title = ptsTip;
             if (ptsInput) ptsInput.title = ptsTip;
 
@@ -11550,7 +12524,9 @@
             if (pctEl) {
               pctEl.textContent = `${pct}%`;
               pctEl.style.color = reached ? '#2e7d32' : (pct >= 80 ? 'var(--brass-dark)' : 'var(--ink)');
-              pctEl.title = `${pts} de ${personalTarget} PV necesarios (${pct}%)`;
+              pctEl.title = isEn
+                ? `${pts} of ${personalTarget} ${vpLbl} needed (${pct}%)`
+                : `${pts} de ${personalTarget} ${vpLbl} necesarios (${pct}%)`;
             }
 
             if (reached && pts > maxPts) maxPts = pts;
@@ -11684,70 +12660,62 @@
         const useEV = document.getElementById('ngOptEventCards')?.checked || false;
         const useC2 = document.getElementById('ngOptCatanForTwo')?.checked || false;
         const useHC = document.getElementById('ngOptHelpers')?.checked || false;
-        const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || getEffectiveTargetVp(boardId, expansion, useEA, usePC);
+        const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || getEffectiveTargetVp(boardId, expansion, useEA, usePC, useBV);
 
         // Instantánea del mapa: se conserva al editar (si no cambió la semilla) o se toma del mapa
         // con el que se pulsó "Registrar partida con este mapa".
         let boardSnapshot = null;
         const isNewGame = !appState.editingGameId;
-        if (appState.editingGameId) {
-          const prev = appState.games.find(g => g.id === appState.editingGameId);
-          if (prev?.boardSnapshot && prev.seed === seed) boardSnapshot = prev.boardSnapshot;
-        }
+        const prevGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
+        if (prevGame?.boardSnapshot && prevGame.seed === seed) boardSnapshot = prevGame.boardSnapshot;
         if (!boardSnapshot && appState.pendingBoardSnapshot && seed &&
           (appState.pendingBoardSnapshot.inputSeed === seed || appState.pendingBoardSnapshot.seed === seed)) {
           boardSnapshot = appState.pendingBoardSnapshot;
         }
 
+        const record = {
+          schemaVersion: SCHEMA_VERSION,
+          id: appState.editingGameId || uid(),
+          date: document.getElementById('ngDate').value,
+          groupId: document.getElementById('ngGroup').value || null,
+          boardId: boardId || null,
+          boardLabel: boardId ? BOARD_TEMPLATES[boardId]?.label : null,
+          expansion: expansion || 'Catán Estándar',
+          entreAmigos: useEA,
+          botaVieja: useBV,
+          portCaptain: usePC,
+          ...(prevGame?.friendlyRobber ? { friendlyRobber: true } : {}),
+          eventCards: useEV,
+          catanForTwo: useC2,
+          helpersOfCatan: useHC,
+          seed,
+          targetVp,
+          boardSnapshot,
+          entries
+        };
+
+        const nextGames = appState.games.slice();
         if (appState.editingGameId) {
-          const idx = appState.games.findIndex(g => g.id === appState.editingGameId);
-          if (idx !== -1) {
-            appState.games[idx] = {
-              schemaVersion: SCHEMA_VERSION,
-              id: appState.editingGameId,
-              date: document.getElementById('ngDate').value,
-              groupId: document.getElementById('ngGroup').value || null,
-              boardId: boardId || null,
-              boardLabel: boardId ? BOARD_TEMPLATES[boardId]?.label : null,
-              expansion: expansion || 'Catán Estándar',
-              entreAmigos: useEA,
-              botaVieja: useBV,
-              portCaptain: usePC,
-              friendlyRobber: !!appState.games[idx].friendlyRobber,
-              eventCards: useEV,
-              catanForTwo: useC2,
-              helpersOfCatan: useHC,
-              seed,
-              targetVp,
-              boardSnapshot,
-              entries
-            };
-          }
-          appState.editingGameId = null;
+          const idx = nextGames.findIndex(g => g.id === appState.editingGameId);
+          if (idx !== -1) nextGames[idx] = record;
         } else {
-          appState.games.push({
-            schemaVersion: SCHEMA_VERSION,
-            id: uid(),
-            date: document.getElementById('ngDate').value,
-            groupId: document.getElementById('ngGroup').value || null,
-            boardId: boardId || null,
-            boardLabel: boardId ? BOARD_TEMPLATES[boardId]?.label : null,
-            expansion: expansion || 'Catán Estándar',
-            entreAmigos: useEA,
-            botaVieja: useBV,
-            portCaptain: usePC,
-            eventCards: useEV,
-            catanForTwo: useC2,
-            helpersOfCatan: useHC,
-            seed,
-            targetVp,
-            boardSnapshot,
-            entries
-          });
+          nextGames.push(record);
         }
 
+        const saveGameBtn = document.getElementById('btnSaveGame');
+        if (saveGameBtn) saveGameBtn.disabled = true;
+        const ok = await saveKey('catan_games', nextGames);
+        if (saveGameBtn) saveGameBtn.disabled = false;
+        if (!ok) {
+          showInlineMessage('newGameMsg', getLang() === 'en'
+            ? 'Could not save the game. Your draft is preserved — retry or export a backup.'
+            : 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.');
+          return;
+        }
+
+        appState.games = nextGames;
+        appState.editingGameId = null;
         appState.pendingBoardSnapshot = null;
-        await saveKey('catan_games', appState.games);
         updateBackupBadge();
         switchStatsSub('history');
 
@@ -11761,7 +12729,13 @@
 
     function renderHistoryView() {
       const el = document.getElementById('sub-history');
-      if (appState.games.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}</div>`; return; }
+      if (appState.games.length === 0) {
+        const nextSub = appState.players.length > 0 ? 'newgame' : 'players';
+        const ctaKey = appState.players.length > 0 ? 'ctaGoNewGame' : 'ctaGoPlayers';
+        el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="${nextSub}">${escapeHtml(t(ctaKey))}</button></div></div>`;
+        el.querySelector('[data-jump-sub]')?.addEventListener('click', () => switchStatsSub(nextSub));
+        return;
+      }
       const isEn = getLang() === 'en';
       const vpUnit = isEn ? 'VP' : 'PV';
       const hFilters = appState.historyFilters || (appState.historyFilters = { groupId: '', expansion: '', query: '' });
@@ -11852,7 +12826,7 @@
         if (e.extraVp) details += ` · ${e.extraVp > 0 ? '+' : ''}${e.extraVp} ${vpUnit}`;
         if (e.missionVp) details += ` · 🧭 ${e.missionVp} ${vpUnit}`;
         if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses}`;
-        if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
+        if (e.metropolis) details += ` · 🏛️ ${e.metropolis} ${isEn ? 'metr.' : 'met.'}`;
         if (e.campeador) details += ` · 🛡️ ${typeof e.campeador === 'number' ? e.campeador : 1}`;
         if (e.botaVieja) details += ` · ${t('colBoot')}`;
         if (e.entreAmigos) details += ` · 🤝 ${e.entreAmigos}`;
@@ -11946,9 +12920,12 @@
 
       el.querySelectorAll('[data-del-game]').forEach(btn => {
         wireConfirmDelete(btn, async () => {
-          if (appState.editingGameId === btn.dataset.delGame) appState.editingGameId = null;
-          appState.games = appState.games.filter(g => g.id !== btn.dataset.delGame);
-          await saveKey('catan_games', appState.games);
+          const delId = btn.dataset.delGame;
+          const nextGames = appState.games.filter(g => g.id !== delId);
+          const ok = await saveKey('catan_games', nextGames);
+          if (!ok) return;
+          if (appState.editingGameId === delId) appState.editingGameId = null;
+          appState.games = nextGames;
           updateBackupBadge();
           renderHistoryView();
         });
@@ -12122,28 +13099,33 @@
       const trackW = 180;
       const valW = 108;
       const barW = labelW + trackW + valW;
-      const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null) => {
+      const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null, ariaTitle = '') => {
         const h = barPadTop + rows.length * barRowH + 8;
         let body = '';
         if (refLinePct !== null && maxPct > 0) {
           const rx = labelW + (refLinePct / maxPct) * trackW;
           body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
         }
+        const summaryParts = [];
         rows.forEach((item, idx) => {
           const y = barPadTop + idx * barRowH;
           const pct = Math.max(0, Math.min(maxPct, getPct(item)));
           const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
           const color = sanitizeColor(item.player.color);
           const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
+          const valText = getValText(item);
+          summaryParts.push(`${item.player.name}: ${valText}`);
           body += `<text x="${labelW - 8}" y="${y + 15}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
           body += `<rect x="${labelW}" y="${y + 4}" width="${trackW}" height="15" rx="4" fill="rgba(42,38,32,0.09)"/>`;
           if (fillW > 0) {
             const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
             body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
           }
-          body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(getValText(item))}</text>`;
+          body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
         });
-        return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="Gráfica de barras">${body}</svg>`;
+        const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
+        const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
+        return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
       };
 
       const winChartSvg = buildBarSvg(
@@ -12151,7 +13133,8 @@
         x => x.stats.winPct,
         x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
         100,
-        null
+        null,
+        t('chartWinPct')
       );
 
       const maxGoal = Math.max(110, ...byGoal.map(x => Math.ceil(x.stats.goalPct / 10) * 10));
@@ -12160,7 +13143,8 @@
         x => x.stats.goalPct,
         x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} ${vpUnit}`,
         maxGoal,
-        100
+        100,
+        t('chartGoalPct')
       );
 
       // 2. Gráfica de tendencia: evolución de % Meta PV por partida (últimas 15 partidas)
@@ -12549,7 +13533,11 @@
 
     function renderStatsAggView() {
       const el = document.getElementById('sub-stats');
-      if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}</div>`; return; }
+      if (appState.players.length === 0) {
+        el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
+        el.querySelector('[data-jump-sub="players"]')?.addEventListener('click', () => switchStatsSub('players'));
+        return;
+      }
 
       const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
       const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
@@ -12626,7 +13614,8 @@
         const isActive = appState.statsSortKey === key;
         const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
         const activeClass = isActive ? ' class="sort-th-active"' : '';
-        return `<th data-sort-key="${key}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}>${label}${arrow}</th>`;
+        const ariaSort = isActive ? (appState.statsSortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+        return `<th data-sort-key="${key}" aria-sort="${ariaSort}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}><button type="button" class="sort-th-btn" data-sort-btn="${key}">${label}${arrow}</button></th>`;
       };
 
       if (allGames.length > 0 && filteredGames.length === 0) {
@@ -12685,9 +13674,9 @@
         renderStatsAggView();
       });
 
-      el.querySelectorAll('th[data-sort-key]').forEach(th => {
-        th.addEventListener('click', () => {
-          const key = th.dataset.sortKey;
+      el.querySelectorAll('button[data-sort-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.sortBtn;
           if (appState.statsSortKey === key) {
             appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
           } else {
@@ -12695,6 +13684,7 @@
             appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
           }
           renderStatsAggView();
+          el.querySelector(`button[data-sort-btn="${key}"]`)?.focus?.({ preventScroll: true });
         });
       });
     }
@@ -12713,6 +13703,7 @@
         const active = b.dataset.sub === sub;
         b.classList.toggle('active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.setAttribute('tabindex', active ? '0' : '-1');
       });
       ['players', 'groups', 'newgame', 'history', 'stats', 'backup'].forEach(s => {
         document.getElementById('sub-' + s).style.display = s === sub ? '' : 'none';
@@ -12731,6 +13722,20 @@
         if (btn.dataset.sub === 'newgame') appState.editingGameId = null;
         switchStatsSub(btn.dataset.sub);
       }));
+      document.getElementById('statsSubnav')?.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        const tabs = [...document.querySelectorAll('#statsSubnav button[role="tab"]')];
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx === -1) return;
+        e.preventDefault();
+        let nextIdx = idx;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        tabs[nextIdx].focus();
+        tabs[nextIdx].click();
+      });
     }
 
     // >>> MODULE: src/main.js
@@ -12773,16 +13778,36 @@
       const host = window.location.hostname;
       const isPwaOrigin = proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
 
-      if (isPwaOrigin && typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
-        navigator.storage.persist().catch(() => {});
+      if (isPwaOrigin && typeof navigator !== 'undefined' && navigator.storage) {
+        if (typeof navigator.storage.persisted === 'function') {
+          navigator.storage.persisted()
+            .then((already) => {
+              appState.storagePersisted = !!already;
+              if (!already && typeof navigator.storage.persist === 'function') {
+                return navigator.storage.persist().then((granted) => {
+                  appState.storagePersisted = !!granted;
+                });
+              }
+            })
+            .catch(() => { appState.storagePersisted = false; });
+        } else if (typeof navigator.storage.persist === 'function') {
+          navigator.storage.persist()
+            .then((granted) => { appState.storagePersisted = !!granted; })
+            .catch(() => { appState.storagePersisted = false; });
+        }
       }
 
       if (isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         let hadController = Boolean(navigator.serviceWorker.controller);
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.warn('No se pudo registrar el Service Worker:', err);
+        });
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (hadController) {
-            showToast(t('toastSwUpdated'), 'ok', 5000);
+            const msg = appState.lang === 'en'
+              ? `${t('toastSwUpdated')} Reload to apply.`
+              : `${t('toastSwUpdated')} Recarga la página para aplicar.`;
+            showToast(msg, 'ok', 8000);
           }
           hadController = true;
         });
@@ -12826,10 +13851,12 @@
       renderRecentMaps();
       renderBuildGuideBar();
       updateEditToolbarUI();
+      syncShortcutsToggleUI();
       if (appState.currentBoard) {
         renderCurrentBoard();
         renderBoardStats(appState.currentBoard);
         renderLegend(appState.currentBoard);
+        renderDiceStrip(appState.currentBoard);
       } else {
         updateSidebarSummaries();
       }
@@ -12867,6 +13894,8 @@
         initPwaSupport();
         const savedHc = await loadKey('catan_high_contrast', false);
         applyHighContrast(!!savedHc, { persist: false, silent: true });
+        const savedShortcuts = await loadKey('catan_shortcuts_enabled', true);
+        appState.shortcutsEnabled = savedShortcuts !== false;
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }
         await loadGeneratorPrefs();
@@ -12893,11 +13922,40 @@
           if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
         });
         await loadAllData();
+        initCrossTabSync(() => {
+          const activeSubBtn = typeof document !== 'undefined'
+            ? document.querySelector('#statsSubnav button.active')
+            : null;
+          if (activeSubBtn && activeSubBtn.dataset.sub) {
+            switchStatsSub(activeSubBtn.dataset.sub);
+          }
+          updateBackupBadge();
+        });
         const initialSub = appState.games.length > 0
           ? 'stats'
           : (appState.players.length > 0 ? 'newgame' : 'players');
         switchStatsSub(initialSub);
       } catch (err) {
         console.error('INIT ERROR:', err);
+        if (typeof document !== 'undefined') {
+          const msg = appState.lang === 'en'
+            ? 'An error occurred while initializing the app. Try reloading the page.'
+            : 'Ocurrió un error al inicializar la aplicación. Intenta recargar la página.';
+          const statsBox = document.getElementById('statsBox');
+          if (statsBox) {
+            statsBox.innerHTML = '';
+            const span = document.createElement('span');
+            span.textContent = `⚠️ ${msg} (${err?.message || 'Error'}) `;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-secondary';
+            btn.style.marginLeft = '8px';
+            btn.textContent = appState.lang === 'en' ? 'Reload' : 'Recargar';
+            btn.addEventListener('click', () => window.location.reload());
+            statsBox.appendChild(span);
+            statsBox.appendChild(btn);
+          }
+          showToast(`⚠️ ${msg}`, 'error', 12000);
+        }
       }
     })();

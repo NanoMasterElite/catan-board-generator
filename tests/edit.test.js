@@ -623,9 +623,18 @@ const BALANCED = {
   appState.buildGuideStep = 0;
 
   appState.highContrast = true;
+  appState.activeHeatmap = false;
+  appState.activePipsOverlay = false;
+  const lazySvg = renderBoardSVG(bFair);
+  assert.ok(lazySvg.includes('id="layer-heatmap" data-built="0"'), 'layer-heatmap debe construirse perezosamente cuando está inactivo');
+  assert.ok(lazySvg.includes('id="layer-pips" data-built="0"'), 'layer-pips debe construirse perezosamente cuando está inactivo');
+  appState.activeHeatmap = true;
+  appState.activePipsOverlay = true;
   const hcSvg = renderBoardSVG(bFair);
   assert.ok(hcSvg.includes('#D55E00') || hcSvg.includes('#0072B2'), 'En modo alto contraste el SVG debe usar paleta Okabe-Ito');
   assert.ok(hcSvg.includes('class="pip-top-halo"'), 'layer-pips debe resaltar los Top 4 vértices con halo');
+  appState.activeHeatmap = false;
+  appState.activePipsOverlay = false;
   appState.highContrast = false;
 
   assert.strictEqual(sandbox.tColorAbbr('red'), 'Ro');

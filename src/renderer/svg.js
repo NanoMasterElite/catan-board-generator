@@ -5,7 +5,7 @@ import { SIZE, NO_NUMBER_TYPES, isNoNumberHex, RESOURCE_META, HEX_FILL_HEX, HEX_
 import { appState } from '../state/appState.js';
 import { t, tTerrain, tRuleViolation } from '../i18n/i18n.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
-import { pipCount, effectivePipCount, formatNumberToken, computeBoardFairness, isDualToken, isRedNumber } from '../engine/solver.js';
+import { pipCount, effectivePipCount, formatNumberToken, parseTokenNumbers, computeBoardFairness, isDualToken, isRedNumber } from '../engine/solver.js';
 
 export function getBoardRows(board) {
   if (!board || !Array.isArray(board.hexes)) return [];
@@ -156,14 +156,101 @@ function renderBoardFrameSVG(board, frame) {
   return svg;
 }
 
+const DARK_LABEL_TERRAINS = new Set(['wood', 'brick', 'ore', 'gold', 'swamp', 'castle', 'fog', 'fogParrot', 'fogGoose', 'council']);
+
+function getCachedBoardFrame(board) {
+  const key = `${board.template?.id || ''}:${board.hexes?.length || 0}:${board.variantName || ''}`;
+  if (board._cachedFrame && board._cachedFrameKey === key) return board._cachedFrame;
+  const frame = computeBoardFrame(board.hexes, board.template);
+  board._cachedFrame = frame;
+  board._cachedFrameKey = key;
+  return frame;
+}
+
+function buildHeatmapLayerSvg(board, hc) {
+  const { hexes, resourceAssignment, numberAssignment } = board;
+  let heatmapSvg = '';
+  hexes.forEach(hex => {
+    const res = resourceAssignment[hex.id];
+    if (res === 'water') return;
+    const num = numberAssignment[hex.id];
+    if (!num || isNoNumberHex(res, hex.id, board.template)) return;
+    const points = hexCorners(hex).map(c => c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ');
+    const p = effectivePipCount(num, board.template);
+    if (hc) {
+      const hcFill = p >= 5 ? 'rgba(213,94,0,0.48)' : p >= 3 ? 'rgba(240,228,66,0.40)' : 'rgba(0,114,178,0.42)';
+      const hcStroke = p >= 5 ? '#D55E00' : p >= 3 ? '#F0E442' : '#0072B2';
+      const hcDash = p >= 5 ? '' : p >= 3 ? ' stroke-dasharray="6,3"' : ' stroke-dasharray="2,3"';
+      heatmapSvg += `<polygon points="${points}" fill="${hcFill}" stroke="${hcStroke}" stroke-width="${p >= 5 ? '3' : '2.2'}"${hcDash} pointer-events="none"/>`;
+    } else {
+      const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
+      heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
+    }
+  });
+  return heatmapSvg;
+}
+
+function buildPipsLayerSvg(board, hc, rot) {
+  const { hexes, resourceAssignment, numberAssignment } = board;
+  const fairness = board.fairness || computeBoardFairness(board);
+  const topSet = new Set(fairness.topVertexKeys || []);
+  const vertexMap = new Map();
+  hexes.forEach(h => {
+    if (resourceAssignment[h.id] === 'water') return;
+    hexCorners(h).forEach(c => {
+      const k = roundPt(c);
+      if (!vertexMap.has(k)) vertexMap.set(k, { key: k, pt: c, hexIds: [] });
+      vertexMap.get(k).hexIds.push(h.id);
+    });
+  });
+  let pipsOverlaySvg = '';
+  vertexMap.forEach(v => {
+    let sumPips = 0;
+    v.hexIds.forEach(id => {
+      const num = numberAssignment[id];
+      if (num) sumPips += effectivePipCount(num, board.template);
+    });
+    if (sumPips > 0) {
+      const isTop = topSet.has(v.key);
+      const color = hc
+        ? (sumPips >= 11 ? '#D55E00' : sumPips >= 8 ? '#0072B2' : '#111827')
+        : (sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620');
+      const haloColor = hc ? '#0072B2' : '#E0B65A';
+      const gStart = rot ? `<g transform="rotate(${-rot} ${v.pt.x.toFixed(1)} ${v.pt.y.toFixed(1)})" pointer-events="none">` : '';
+      const gEnd = rot ? '</g>' : '';
+      pipsOverlaySvg += gStart;
+      if (isTop) {
+        pipsOverlaySvg += `<circle class="pip-top-halo" cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="13.5" fill="none" stroke="${haloColor}" stroke-width="2.6" pointer-events="none"/>`;
+      }
+      pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="${isTop ? '11' : '10'}" fill="${hc ? '#FFFFFF' : '#FBF3DC'}" stroke="${color}" stroke-width="${isTop ? '2.2' : (hc ? '1.9' : '1.5')}" pointer-events="none"/>`;
+      pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isTop ? '10.5' : '10'}" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
+      pipsOverlaySvg += gEnd;
+    }
+  });
+  return pipsOverlaySvg;
+}
+
 export function renderBoardSVG(board) {
   const { hexes, resourceAssignment, numberAssignment, ports } = board;
-  const frame = computeBoardFrame(hexes, board.template);
+  const frame = getCachedBoardFrame(board);
   const xs = hexes.map(h => h.x), ys = hexes.map(h => h.y);
   if (frame && frame.outerVertices.length) {
     frame.outerVertices.forEach(p => { xs.push(p.x); ys.push(p.y); });
   }
-  const margin = SIZE * 0.9;
+  ports.forEach(p => {
+    const dist = (typeof p.badgeDist === 'number' ? p.badgeDist : 34) + 18;
+    xs.push(p.x + p.outX * dist);
+    ys.push(p.y + p.outY * dist);
+  });
+  if (board.fisheries && board.fisheries.length) {
+    board.fisheries.forEach(f => {
+      const fx = typeof f.fx === 'number' ? f.fx : (f.x + f.outX * 44);
+      const fy = typeof f.fy === 'number' ? f.fy : (f.y + f.outY * 44);
+      xs.push(fx - 20, fx + 20);
+      ys.push(fy - 20, fy + 20);
+    });
+  }
+  const margin = SIZE * 0.28;
   const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
   const minY = Math.min(...ys) - margin, maxY = Math.max(...ys) + margin;
   const w = maxX - minX, h = maxY - minY;
@@ -266,7 +353,8 @@ export function renderBoardSVG(board) {
     return parts.join(', ');
   }
 
-  let waterSvg = '', hexesSvg = '', heatmapSvg = '';
+  let waterSvg = '', hexesSvg = '';
+  const hlNum = appState.highlightedNumber;
   hexes.forEach(hex => {
     const res = resourceAssignment[hex.id];
     const corners = hexCorners(hex);
@@ -276,26 +364,30 @@ export function renderBoardSVG(board) {
     const isViolated = violatedSet.has(hex.id);
     const isRowActive = activeRowSet ? activeRowSet.has(hex.id) : false;
     const isRowDimmed = activeRowSet ? !isRowActive : false;
-    const isDimmed = (appState.highlightedTerrain && appState.highlightedTerrain !== res) || isRowDimmed;
     const tabIdxAttr = hex.id === activeTabHexId ? '0' : '-1';
 
     if (res === 'water') {
       const wStroke = isSelected ? '#E0B65A' : (hc ? '#E2E8F0' : '#0A2A35');
       const wStrokeW = isSelected ? '3.2' : (hc ? '1.5' : '1');
       const wLabel = buildHexAriaLabel(hex, res, null);
-      waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${(appState.highlightedTerrain && appState.highlightedTerrain !== 'water') ? .25 : .9}" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
+      const wDim = (appState.highlightedTerrain && appState.highlightedTerrain !== 'water') || hlNum !== null;
+      waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${wDim ? .25 : .9}" data-hex-id="${hex.id}" data-res="water" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
       return;
     }
 
     const num = numberAssignment[hex.id];
-    const filterAttr = (isSelected || isRowActive) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
+    const tokenNums = (num && !isNoNumberHex(res, hex.id, board.template)) ? parseTokenNumbers(num) : [];
+    const numMatch = hlNum === null || tokenNums.includes(hlNum);
+    const resMatch = !appState.highlightedTerrain || appState.highlightedTerrain === res;
+    const isDimmed = !resMatch || !numMatch || isRowDimmed;
+    const filterAttr = (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
     const opacityAttr = isDimmed ? 'opacity="0.22"' : (guideStep === 4 ? 'opacity="0.55"' : 'opacity="1"');
 
     const baseStroke = hc ? '#FFFFFF' : '#1c1712';
     const strokeColor = (isSelected || isRowActive) ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : baseStroke))));
     const strokeWidth = (isSelected || isRowActive) ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : (hc ? '2.8' : '2.2'))));
     const ariaLabel = buildHexAriaLabel(hex, res, num);
-    hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
+    hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" data-res="${res}" data-nums="${tokenNums.join(',')}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
     hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
 
     if (res === 'gold') {
@@ -310,28 +402,22 @@ export function renderBoardSVG(board) {
       });
     }
 
-    if (num && !isNoNumberHex(res, hex.id, board.template)) {
-      const p = effectivePipCount(num, board.template);
-      if (hc) {
-        // Paleta Okabe-Ito segura para daltonismo + trazos diferenciados
-        const hcFill = p >= 5 ? 'rgba(213,94,0,0.48)' : p >= 3 ? 'rgba(240,228,66,0.40)' : 'rgba(0,114,178,0.42)';
-        const hcStroke = p >= 5 ? '#D55E00' : p >= 3 ? '#F0E442' : '#0072B2';
-        const hcDash = p >= 5 ? '' : p >= 3 ? ' stroke-dasharray="6,3"' : ' stroke-dasharray="2,3"';
-        heatmapSvg += `<polygon points="${points}" fill="${hcFill}" stroke="${hcStroke}" stroke-width="${p >= 5 ? '3' : '2.2'}"${hcDash} pointer-events="none"/>`;
-      } else {
-        const heatmapColor = p >= 5 ? 'rgba(230,50,40,0.36)' : p >= 3 ? 'rgba(230,160,30,0.28)' : 'rgba(80,180,220,0.22)';
-        heatmapSvg += `<polygon points="${points}" fill="${heatmapColor}" pointer-events="none"/>`;
-      }
-    }
-
     // Contra-rotación de contenido del hexágono para mantener legibles textos y números (evita 6↔9 al rotar 180°)
     if (rot) hexesSvg += `<g transform="rotate(${-rot} ${hex.x.toFixed(1)} ${hex.y.toFixed(1)})" pointer-events="none">`;
-    const labelFill = hc ? '#FFFFFF' : ((res === 'gold' || res === 'fogParrot' || res === 'fogGoose' || res === 'council' || res === 'fog') ? '#F6EFDA' : '#1c1712');
+    const isDarkTerrain = DARK_LABEL_TERRAINS.has(res);
+    const labelFill = hc ? '#FFFFFF' : (isDarkTerrain ? '#FAF4E2' : '#1C1712');
+    const labelHalo = hc
+      ? ''
+      : (isDarkTerrain
+        ? ' paint-order="stroke" stroke="rgba(10,16,20,0.72)" stroke-width="2.2" stroke-linejoin="round"'
+        : ' paint-order="stroke" stroke="rgba(255,250,236,0.55)" stroke-width="1.6" stroke-linejoin="round"');
+    const hexLabel = res === 'fog' ? (appState.lang === 'en' ? 'Fog' : 'Niebla') : tTerrain(res);
     hexesSvg += `<text x="${hex.x}" y="${hex.y - 16}" text-anchor="middle" font-size="24" pointer-events="none">${RESOURCE_META[res].icon}</text>`;
     if (hc) {
-      hexesSvg += `<rect x="${(hex.x - 30).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="60" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
+      const badgeW = Math.min(78, Math.max(60, Math.round(hexLabel.length * 5.2 + 12)));
+      hexesSvg += `<rect x="${(hex.x - badgeW / 2).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="${badgeW}" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
     }
-    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="${labelFill}" opacity="${hc ? '1' : '0.92'}" pointer-events="none">${tTerrain(res)}</text>`;
+    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.4" fill="${labelFill}"${labelHalo} pointer-events="none">${hexLabel}</text>`;
 
     if (res === 'council') {
       hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -429,7 +515,9 @@ export function renderBoardSVG(board) {
       const fy = typeof f.fy === 'number' ? f.fy : (f.y + f.outY * dist);
       const isRed = (f.num === 6 || f.num === 8);
 
-      fisheriesSvg += `<g opacity="${fishOpacity}" class="fishery-group">`;
+      const isFishNumMatch = hlNum !== null && f.num === hlNum;
+      const fDim = (!!hl && !isFishMatch) || (hlNum !== null && !isFishNumMatch);
+      fisheriesSvg += `<g opacity="${fDim ? '0.22' : '1'}" class="fishery-group" data-fish-num="${f.num}">`;
       if (f.p1 && f.p2 && f.v) {
         fisheriesSvg += `<line x1="${f.p1.x.toFixed(1)}" y1="${f.p1.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
         fisheriesSvg += `<line x1="${f.v.x.toFixed(1)}" y1="${f.v.y.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#3A889F" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,2" opacity="0.85"/>`;
@@ -471,7 +559,8 @@ export function renderBoardSVG(board) {
     portsSvg += `<g${rot ? ` transform="rotate(${-rot} ${bx.toFixed(1)} ${by.toFixed(1)})"` : ''}>`;
     portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}" filter="${badgeFilter}"/>`;
     portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
-    portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${hc ? '#FFFFFF' : '#1c1712'}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
+    const portTextFill = (hc || p.type === 'wood' || p.type === 'brick' || p.type === 'ore') ? '#FAF4E2' : '#1c1712';
+    portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${portTextFill}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
     portsSvg += `</g></g>`;
   });
 
@@ -582,44 +671,11 @@ export function renderBoardSVG(board) {
 </g>`;
   }
 
-  // Pips Overlay en Vértices / Intersecciones (con resaltado de Top 4 mejores cruces)
-  let pipsOverlaySvg = '';
-  {
-    const fairness = board.fairness || computeBoardFairness(board);
-    const topSet = new Set(fairness.topVertexKeys || []);
-    const vertexMap = new Map();
-    hexes.forEach(h => {
-      if (resourceAssignment[h.id] === 'water') return;
-      hexCorners(h).forEach(c => {
-        const k = roundPt(c);
-        if (!vertexMap.has(k)) vertexMap.set(k, { key: k, pt: c, hexIds: [] });
-        vertexMap.get(k).hexIds.push(h.id);
-      });
-    });
-    vertexMap.forEach(v => {
-      let sumPips = 0;
-      v.hexIds.forEach(id => {
-        const num = numberAssignment[id];
-        if (num) sumPips += effectivePipCount(num, board.template);
-      });
-      if (sumPips > 0) {
-        const isTop = topSet.has(v.key);
-        const color = hc
-          ? (sumPips >= 11 ? '#D55E00' : sumPips >= 8 ? '#0072B2' : '#111827')
-          : (sumPips >= 11 ? '#9E2B1F' : sumPips >= 8 ? '#C0912E' : '#2A2620');
-        const haloColor = hc ? '#0072B2' : '#E0B65A';
-        const gStart = rot ? `<g transform="rotate(${-rot} ${v.pt.x.toFixed(1)} ${v.pt.y.toFixed(1)})" pointer-events="none">` : '';
-        const gEnd = rot ? '</g>' : '';
-        pipsOverlaySvg += gStart;
-        if (isTop) {
-          pipsOverlaySvg += `<circle class="pip-top-halo" cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="13.5" fill="none" stroke="${haloColor}" stroke-width="2.6" pointer-events="none"/>`;
-        }
-        pipsOverlaySvg += `<circle cx="${v.pt.x.toFixed(1)}" cy="${v.pt.y.toFixed(1)}" r="${isTop ? '11' : '10'}" fill="${hc ? '#FFFFFF' : '#FBF3DC'}" stroke="${color}" stroke-width="${isTop ? '2.2' : (hc ? '1.9' : '1.5')}" pointer-events="none"/>`;
-        pipsOverlaySvg += `<text x="${v.pt.x.toFixed(1)}" y="${(v.pt.y + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${isTop ? '10.5' : '10'}" font-weight="800" fill="${color}" pointer-events="none">${sumPips}</text>`;
-        pipsOverlaySvg += gEnd;
-      }
-    });
-  }
+  // Capas Heatmap y Pips generadas perezosamente solo cuando están visibles
+  const showHeatmap = appState.activeHeatmap && guideStep !== 1 && guideStep !== 2;
+  const showPips = appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2;
+  const heatmapSvg = showHeatmap ? buildHeatmapLayerSvg(board, hc) : '';
+  const pipsOverlaySvg = showPips ? buildPipsLayerSvg(board, hc, rot) : '';
 
   const hexesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
   const portsLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
@@ -637,10 +693,10 @@ ${defs}
   <g id="layer-fisheries"${portsLayerStyle}>${fisheriesSvg}</g>
   <g id="layer-hexes"${hexesLayerStyle}>${hexesSvg}</g>
   <g id="layer-bridges"${bridgesLayerStyle}>${bridgesSvg}</g>
-  <g id="layer-heatmap" pointer-events="none" style="display:${appState.activeHeatmap && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${heatmapSvg}</g>
+  <g id="layer-heatmap" data-built="${showHeatmap ? '1' : '0'}" pointer-events="none" style="display:${showHeatmap ? '' : 'none'}">${heatmapSvg}</g>
   <g id="layer-scenario"${scenarioLayerStyle}>${scenarioOverlaySvg}</g>
   <g id="layer-pirate"${scenarioLayerStyle}>${pirateSvg}</g>
-  <g id="layer-pips" pointer-events="none" style="display:${appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2 ? '' : 'none'}">${pipsOverlaySvg}</g>
+  <g id="layer-pips" data-built="${showPips ? '1' : '0'}" pointer-events="none" style="display:${showPips ? '' : 'none'}">${pipsOverlaySvg}</g>
 </g>
   </svg>`;
 }
@@ -682,6 +738,10 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     updateViewportTransform();
   }
 
+  let _lastTipHexId = null;
+  let _lastTipBoard = null;
+  let _lastTipSig = '';
+
   function showHexTooltip(hexId, clientX, clientY) {
     if (!appState.currentBoard) return;
     const hex = appState.currentBoard.hexes[hexId];
@@ -689,17 +749,23 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     const res = appState.currentBoard.resourceAssignment[hexId];
     const num = appState.currentBoard.numberAssignment[hexId];
     const isRobber = appState.currentBoard.robberHexId === hexId;
+    const sig = `${res}|${num}|${isRobber}|${appState.lang}`;
 
-    const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
-    const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
-      .filter(v => v.hexIds.includes(hexId));
-    let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
-    if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
-    if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
-    if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
-    html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
+    if (_lastTipHexId !== hexId || _lastTipBoard !== appState.currentBoard || _lastTipSig !== sig) {
+      const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
+      const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
+        .filter(v => v.hexIds.includes(hexId));
+      let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
+      if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
+      if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
+      if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
+      html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
+      tooltip.innerHTML = html;
+      _lastTipHexId = hexId;
+      _lastTipBoard = appState.currentBoard;
+      _lastTipSig = sig;
+    }
 
-    tooltip.innerHTML = html;
     tooltip.style.display = 'block';
     const rect = viewport.getBoundingClientRect();
     const tw = tooltip.offsetWidth || 160;
@@ -731,6 +797,7 @@ export function setupInteractiveControls({ onHexClick } = {}) {
 
   function beginDrag(x, y) {
     appState.viewState.isDragging = true;
+    dragScale = getSvgPixelsPerUnit() || 1;
     dragStartClient = { x, y };
     dragStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
     dragMoved = false;
@@ -775,6 +842,20 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     }
   });
 
+  let dragScale = 1;
+  let _rafTransformId = 0;
+  function scheduleViewportTransform() {
+    if (typeof requestAnimationFrame !== 'function') {
+      updateViewportTransform();
+      return;
+    }
+    if (_rafTransformId) return;
+    _rafTransformId = requestAnimationFrame(() => {
+      _rafTransformId = 0;
+      updateViewportTransform();
+    });
+  }
+
   window.addEventListener('pointermove', (e) => {
     if (!activePointers.has(e.pointerId)) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -788,7 +869,7 @@ export function setupInteractiveControls({ onHexClick } = {}) {
         appState.viewState.panY = curMidSvg.y - (pinchStartMidSvg.y - pinchStartPan.y) * ratio;
       }
       appState.viewState.zoom = newZoom;
-      updateViewportTransform();
+      scheduleViewportTransform();
     } else if (appState.viewState.isDragging) {
       const dxPx = e.clientX - dragStartClient.x;
       const dyPx = e.clientY - dragStartClient.y;
@@ -797,10 +878,9 @@ export function setupInteractiveControls({ onHexClick } = {}) {
         clearLongPress();
         tooltip.style.display = 'none';
       }
-      const scale = getSvgPixelsPerUnit();
-      appState.viewState.panX = dragStartPan.x + dxPx / scale;
-      appState.viewState.panY = dragStartPan.y + dyPx / scale;
-      updateViewportTransform();
+      appState.viewState.panX = dragStartPan.x + dxPx / dragScale;
+      appState.viewState.panY = dragStartPan.y + dyPx / dragScale;
+      scheduleViewportTransform();
     }
   });
 
@@ -925,18 +1005,39 @@ export function setupInteractiveControls({ onHexClick } = {}) {
 
   document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
     appState.activeHeatmap = !appState.activeHeatmap;
-    e.target.classList.toggle('active', appState.activeHeatmap);
+    e.currentTarget.classList.toggle('active', appState.activeHeatmap);
+    e.currentTarget.setAttribute('aria-pressed', appState.activeHeatmap ? 'true' : 'false');
     const layer = document.getElementById('layer-heatmap');
-    if (layer) layer.style.display = appState.activeHeatmap ? '' : 'none';
-    else renderCurrentBoard();
+    const guideStep = appState.buildGuideStep || 0;
+    const canShow = appState.activeHeatmap && guideStep !== 1 && guideStep !== 2;
+    if (layer && appState.currentBoard) {
+      if (canShow && layer.dataset.built !== '1') {
+        layer.innerHTML = buildHeatmapLayerSvg(appState.currentBoard, !!appState.highContrast);
+        layer.dataset.built = '1';
+      }
+      layer.style.display = canShow ? '' : 'none';
+    } else {
+      renderCurrentBoard();
+    }
   });
 
   document.getElementById('btnTogglePips').addEventListener('click', (e) => {
     appState.activePipsOverlay = !appState.activePipsOverlay;
-    e.target.classList.toggle('active', appState.activePipsOverlay);
+    e.currentTarget.classList.toggle('active', appState.activePipsOverlay);
+    e.currentTarget.setAttribute('aria-pressed', appState.activePipsOverlay ? 'true' : 'false');
     const layer = document.getElementById('layer-pips');
-    if (layer) layer.style.display = appState.activePipsOverlay ? '' : 'none';
-    else renderCurrentBoard();
+    const guideStep = appState.buildGuideStep || 0;
+    const canShow = appState.activePipsOverlay && guideStep !== 1 && guideStep !== 2;
+    if (layer && appState.currentBoard) {
+      if (canShow && layer.dataset.built !== '1') {
+        const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+        layer.innerHTML = buildPipsLayerSvg(appState.currentBoard, !!appState.highContrast, rot);
+        layer.dataset.built = '1';
+      }
+      layer.style.display = canShow ? '' : 'none';
+    } else {
+      renderCurrentBoard();
+    }
   });
 }
 
@@ -968,11 +1069,66 @@ export function findDirectionalHex(hexes, currentHex, directionKey) {
 
 export function updateViewportTransform() {
   const g = document.getElementById('viewportGroup');
-  if (!g) return;
-  const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
-  const cx = g.getAttribute('data-cx') || '0';
-  const cy = g.getAttribute('data-cy') || '0';
-  g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx} ${cy})` : ''}`);
+  if (g) {
+    const rot = ((appState.viewState.rotation || 0) % 360 + 360) % 360;
+    const cx = g.getAttribute('data-cx') || '0';
+    const cy = g.getAttribute('data-cy') || '0';
+    g.setAttribute('transform', `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx} ${cy})` : ''}`);
+  }
+  const readout = document.getElementById('zoomReadout');
+  if (readout) readout.textContent = `${Math.round((appState.viewState.zoom || 1) * 100)}%`;
+}
+
+/** Aplica resaltado de terreno y/o número de tirada directo sobre el SVG existente sin reconstruir DOM. */
+export function applyBoardHighlights() {
+  if (typeof document === 'undefined') return false;
+  const svg = document.getElementById('catanSvg');
+  if (!svg || !appState.currentBoard) return false;
+  const hlRes = appState.highlightedTerrain;
+  const hlNum = appState.highlightedNumber;
+  const guideStep = appState.buildGuideStep || 0;
+  const boardRows = (guideStep === 2 || guideStep === 3) ? getBoardRows(appState.currentBoard) : [];
+  const activeRowSet = (boardRows.length > 0 && appState.buildGuideRow !== null && boardRows[appState.buildGuideRow])
+    ? new Set(boardRows[appState.buildGuideRow])
+    : null;
+
+  svg.querySelectorAll('.hex-group[data-hex-id]').forEach(el => {
+    const hid = Number(el.dataset.hexId);
+    const res = el.dataset.res || '';
+    const nums = el.dataset.nums ? el.dataset.nums.split(',').map(Number) : [];
+    const resMatch = !hlRes || hlRes === res;
+    const numMatch = hlNum === null || nums.includes(hlNum);
+    const isRowActive = activeRowSet ? activeRowSet.has(hid) : false;
+    const isRowDimmed = activeRowSet ? !isRowActive : false;
+    const isDimmed = !resMatch || !numMatch || isRowDimmed;
+    const isSelected = appState.selectedHexId === hid || appState.swapHexId === hid;
+    el.setAttribute('opacity', isDimmed ? '0.22' : (guideStep === 4 ? '0.55' : '1'));
+    el.setAttribute('filter', (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'url(#glowSelect)' : 'url(#hexShadow)');
+  });
+
+  svg.querySelectorAll('.hex-water[data-hex-id]').forEach(el => {
+    const dim = (hlRes && hlRes !== 'water') || hlNum !== null;
+    el.setAttribute('opacity', dim ? '0.25' : '0.9');
+  });
+
+  svg.querySelectorAll('.port-group[data-port-type]').forEach(el => {
+    const pType = el.dataset.portType;
+    const isPortMatch = !hlRes
+      ? false
+      : (hlRes === 'port-generic' ? pType === 'generic'
+        : hlRes === 'port-specific' ? pType !== 'generic'
+        : pType === hlRes);
+    const dim = (!!hlRes && !isPortMatch) || hlNum !== null;
+    el.setAttribute('opacity', dim ? '0.22' : '1');
+  });
+
+  svg.querySelectorAll('.fishery-group[data-fish-num]').forEach(el => {
+    const fNum = Number(el.dataset.fishNum);
+    const resMatch = !hlRes || hlRes === 'fishery';
+    const numMatch = hlNum === null || fNum === hlNum;
+    el.setAttribute('opacity', (resMatch && numMatch) ? '1' : '0.22');
+  });
+  return true;
 }
 
 export function renderCurrentBoard() {
@@ -984,6 +1140,8 @@ export function renderCurrentBoard() {
     ? active.dataset.hexId
     : null;
   vp.innerHTML = renderBoardSVG(appState.currentBoard);
+  const readout = document.getElementById('zoomReadout');
+  if (readout) readout.textContent = `${Math.round((appState.viewState.zoom || 1) * 100)}%`;
   if (focusedHexId !== null && typeof vp.querySelector === 'function') {
     const nextEl = vp.querySelector(`[data-hex-id="${focusedHexId}"]`);
     if (nextEl && typeof nextEl.focus === 'function') nextEl.focus({ preventScroll: true });

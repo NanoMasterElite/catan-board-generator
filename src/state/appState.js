@@ -17,6 +17,8 @@ export const appState = {
   activePipsOverlay: false,
   activeEditMode: false,
   highContrast: false,
+  shortcutsEnabled: true,
+  storagePersisted: null,      // true = concedido por el navegador, false = mejor esfuerzo, null = no comprobado
   wakeLockActive: false,
   buildGuideStep: 0,           // 0 = desactivado, 1 = marco/mar, 2 = terrenos, 3 = fichas/ladrón, 4 = puertos/caladeros
   buildGuideRow: null,         // null = todas las filas, 0..N-1 = fila resaltada en pasos 2–3
@@ -24,6 +26,7 @@ export const appState = {
   focusedHexId: null,
   swapHexId: null,
   highlightedTerrain: null,
+  highlightedNumber: null,
   editUndoStack: [],
   editRedoStack: [],
   editShowAllTerrains: false,

@@ -5,7 +5,7 @@ import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, SCHEMA_VERSION
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
-import { uid, wireConfirmDelete, showInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, gamesSinceBackup, renderBackupView } from '../storage/persistence.js';
+import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView } from '../storage/persistence.js';
 import { restoreBoardSnapshot } from './mapgen.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
 
@@ -24,11 +24,11 @@ export function renderPlayersView() {
 <div class="panel panel-narrow">
   ${editBanner}
   <div class="section-title">${escapeHtml(editPlayer ? t('editPlayerTitle') : t('addPlayerTitle'))}</div>
-  <div class="form-row"><input type="text" id="newPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
-  <div class="section-title section-title-compact">${escapeHtml(t('habitualColorLabel'))}</div>
-  <div class="color-picker mb-14" id="colorPicker"></div>
+  <div class="form-row"><input type="text" id="newPlayerName" aria-label="${escapeHtml(t('playerNamePlaceholder'))}" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
+  <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
+  <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
   <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
-  <div class="inline-message" id="playerFormMsg"></div>
+  <div class="inline-message" id="playerFormMsg" role="alert" aria-live="assertive"></div>
 </div>
 <div class="list-cards" id="playersList"></div>`;
 
@@ -37,18 +37,34 @@ export function renderPlayersView() {
 
   let selectedColor = editPlayer ? (editPlayer.color ? sanitizeColor(editPlayer.color) : '') : PLAYER_COLORS[0];
   const colorPicker = document.getElementById('colorPicker');
-  colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c =>
-    `<span class="color-dot ${c.hex === selectedColor ? 'selected' : ''}" data-color="${c.hex}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></span>`
-  ).join('') + `<button type="button" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
+  colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => {
+    const isSel = c.hex === selectedColor;
+    return `<button type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" tabindex="${isSel ? '0' : '-1'}" class="color-dot ${isSel ? 'selected' : ''}" data-color="${c.hex}" aria-label="${escapeHtml(tColor(c))}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></button>`;
+  }).join('') + `<button type="button" role="radio" aria-checked="${!selectedColor ? 'true' : 'false'}" tabindex="${!selectedColor ? '0' : '-1'}" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
 
-  const updatePickerSelection = (colVal) => {
+  const colorOpts = [...colorPicker.querySelectorAll('[data-color]')];
+  const updatePickerSelection = (colVal, { focusEl = false } = {}) => {
     selectedColor = colVal;
-    colorPicker.querySelectorAll('[data-color]').forEach(elOpt => {
-      elOpt.classList.toggle('selected', elOpt.dataset.color === selectedColor);
+    colorOpts.forEach(elOpt => {
+      const isSel = elOpt.dataset.color === selectedColor;
+      elOpt.classList.toggle('selected', isSel);
+      elOpt.setAttribute('aria-checked', isSel ? 'true' : 'false');
+      elOpt.setAttribute('tabindex', isSel ? '0' : '-1');
+      if (isSel && focusEl) elOpt.focus();
     });
   };
-  colorPicker.querySelectorAll('[data-color]').forEach(optEl => {
+  colorOpts.forEach((optEl, idx) => {
     optEl.addEventListener('click', () => updatePickerSelection(optEl.dataset.color || ''));
+    optEl.addEventListener('keydown', (e) => {
+      if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      let nextIdx = idx;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % colorOpts.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + colorOpts.length) % colorOpts.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = colorOpts.length - 1;
+      updatePickerSelection(colorOpts[nextIdx].dataset.color || '', { focusEl: true });
+    });
   });
 
   if (editPlayer) {
@@ -58,28 +74,35 @@ export function renderPlayersView() {
     });
   }
 
+  const savePlayerBtn = document.getElementById('btnAddPlayer');
   const handleSavePlayer = async () => {
     const name = input.value.trim();
     if (!name) return;
+    clearInlineMessage('playerFormMsg');
     const dup = appState.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.id !== appState.editingPlayerId);
     if (dup) {
       showInlineMessage('playerFormMsg', t('dupPlayerNameMsg', { name }));
       return;
     }
+    const nextPlayers = appState.players.map(p => ({ ...p }));
     if (appState.editingPlayerId) {
-      const idx = appState.players.findIndex(p => p.id === appState.editingPlayerId);
+      const idx = nextPlayers.findIndex(p => p.id === appState.editingPlayerId);
       if (idx !== -1) {
-        appState.players[idx].name = name;
-        appState.players[idx].color = selectedColor;
+        nextPlayers[idx].name = name;
+        nextPlayers[idx].color = selectedColor;
       }
-      appState.editingPlayerId = null;
     } else {
-      appState.players.push({ id: uid(), name, color: selectedColor });
+      nextPlayers.push({ id: uid(), name, color: selectedColor });
     }
-    await saveKey('catan_players', appState.players);
+    if (savePlayerBtn) savePlayerBtn.disabled = true;
+    const ok = await saveKey('catan_players', nextPlayers);
+    if (savePlayerBtn) savePlayerBtn.disabled = false;
+    if (!ok) return;
+    appState.players = nextPlayers;
+    appState.editingPlayerId = null;
     renderPlayersView();
   };
-  document.getElementById('btnAddPlayer').addEventListener('click', handleSavePlayer);
+  savePlayerBtn.addEventListener('click', handleSavePlayer);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); handleSavePlayer(); }
   });
@@ -124,9 +147,21 @@ export function renderPlayersView() {
     const s = playerSummaryMap.get(btn.dataset.delPlayer);
     const confirmTxt = (s && s.gamesPlayed > 0) ? t('confirmDeletePlayerWithGames', { n: s.gamesPlayed }) : null;
     wireConfirmDelete(btn, async () => {
-      if (appState.editingPlayerId === btn.dataset.delPlayer) appState.editingPlayerId = null;
-      appState.players = appState.players.filter(p => p.id !== btn.dataset.delPlayer);
-      await saveKey('catan_players', appState.players);
+      const delId = btn.dataset.delPlayer;
+      const nextPlayers = appState.players.filter(p => p.id !== delId);
+      let groupsChanged = false;
+      const nextGroups = appState.groups.map(g => {
+        if (!Array.isArray(g.playerIds) || !g.playerIds.includes(delId)) return g;
+        groupsChanged = true;
+        return { ...g, playerIds: g.playerIds.filter(id => id !== delId) };
+      });
+      const ok = groupsChanged
+        ? await saveKeysAtomic([['catan_players', nextPlayers], ['catan_groups', nextGroups]])
+        : await saveKey('catan_players', nextPlayers);
+      if (!ok) return;
+      if (appState.editingPlayerId === delId) appState.editingPlayerId = null;
+      appState.players = nextPlayers;
+      if (groupsChanged) appState.groups = nextGroups;
       renderPlayersView();
     }, confirmTxt);
   });
@@ -154,7 +189,7 @@ export function renderGroupsView() {
 <div class="panel panel-narrow">
   ${editBanner}
   <div class="section-title">${escapeHtml(editGroup ? t('editGroupTitle') : t('createGroupTitle'))}</div>
-  <input type="text" id="newGroupName" class="mb-12" placeholder="${escapeHtml(t('groupNamePlaceholder'))}" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
+  <input type="text" id="newGroupName" class="mb-12" aria-label="${escapeHtml(t('groupNamePlaceholder'))}" placeholder="${escapeHtml(t('groupNamePlaceholder'))}" maxlength="60" value="${editGroup ? escapeHtml(editGroup.name) : ''}">
   <div class="section-title section-title-compact">${escapeHtml(t('membersLabel'))}</div>
   <div id="groupMembersPicker" class="checkbox-list">${memberOptions}</div>
   <button class="btn btn-primary mt-10" id="btnAddGroup">${escapeHtml(editGroup ? t('btnSaveChanges') : t('btnCreateGroup'))}</button>
@@ -173,17 +208,24 @@ export function renderGroupsView() {
     const name = document.getElementById('newGroupName').value.trim();
     const checked = [...document.querySelectorAll('#groupMembersPicker input:checked')].map(cb => cb.value);
     if (!name || checked.length === 0) { showInlineMessage('groupFormMsg', t('groupValidationMsg')); return; }
+    clearInlineMessage('groupFormMsg');
+    const saveGroupBtn = document.getElementById('btnAddGroup');
+    const nextGroups = appState.groups.map(g => ({ ...g }));
     if (appState.editingGroupId) {
-      const idx = appState.groups.findIndex(g => g.id === appState.editingGroupId);
+      const idx = nextGroups.findIndex(g => g.id === appState.editingGroupId);
       if (idx !== -1) {
-        appState.groups[idx].name = name;
-        appState.groups[idx].playerIds = checked;
+        nextGroups[idx].name = name;
+        nextGroups[idx].playerIds = checked;
       }
-      appState.editingGroupId = null;
     } else {
-      appState.groups.push({ id: uid(), name, playerIds: checked });
+      nextGroups.push({ id: uid(), name, playerIds: checked });
     }
-    await saveKey('catan_groups', appState.groups);
+    if (saveGroupBtn) saveGroupBtn.disabled = true;
+    const ok = await saveKey('catan_groups', nextGroups);
+    if (saveGroupBtn) saveGroupBtn.disabled = false;
+    if (!ok) return;
+    appState.groups = nextGroups;
+    appState.editingGroupId = null;
     renderGroupsView();
   };
   document.getElementById('btnAddGroup').addEventListener('click', handleSaveGroup);
@@ -213,9 +255,12 @@ export function renderGroupsView() {
 
   listEl.querySelectorAll('[data-del-group]').forEach(btn => {
     wireConfirmDelete(btn, async () => {
-      if (appState.editingGroupId === btn.dataset.delGroup) appState.editingGroupId = null;
-      appState.groups = appState.groups.filter(g => g.id !== btn.dataset.delGroup);
-      await saveKey('catan_groups', appState.groups);
+      const delId = btn.dataset.delGroup;
+      const nextGroups = appState.groups.filter(g => g.id !== delId);
+      const ok = await saveKey('catan_groups', nextGroups);
+      if (!ok) return;
+      if (appState.editingGroupId === delId) appState.editingGroupId = null;
+      appState.groups = nextGroups;
       renderGroupsView();
     });
   });
@@ -233,7 +278,11 @@ export function renderNewGameView() {
   let noWinnerConfirmed = false;
   const draftByPlayerId = {};
   const el = document.getElementById('sub-newgame');
-  if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}</div>`; return; }
+  if (appState.players.length === 0) {
+    el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
+    el.querySelector('[data-jump-sub="players"]')?.addEventListener('click', () => switchStatsSub('players'));
+    return;
+  }
 
   const editGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
   if (appState.editingGameId && !editGame) appState.editingGameId = null;
@@ -357,17 +406,17 @@ export function renderNewGameView() {
   ${editBanner}
   <div class="section-title">${escapeHtml(t('gameDataTitle'))}</div>
   <div class="form-grid-2">
-    <div><label>${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
-    <div><label>${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
+    <div><label for="ngDate">${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
+    <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
   </div>
   <div class="form-grid-2 mt-12">
-    <div><label>${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
-    <div><label>${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-59-XXXX"></div>
+    <div><label for="ngExpansion">${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
+    <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-61-XXXX"></div>
   </div>
   <div class="form-grid-2 mt-12">
-    <div><label>${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
+    <div><label for="ngGroup">${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
     <div>
-      <label class="label-row">
+      <label class="label-row" for="ngTargetVp">
         <span>${escapeHtml(t('targetVpLabel'))}</span>
         <span id="targetVpBadge" class="vp-inline-badge"></span>
       </label>
@@ -380,7 +429,7 @@ export function renderNewGameView() {
     <button type="button" class="quick-add-toggle" id="btnToggleQuickPlayer">${escapeHtml(t('btnQuickAddPlayer'))}</button>
   </div>
   <div class="quick-player-bar" id="quickPlayerBar" style="display:none">
-    <input type="text" id="quickPlayerName" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40">
+    <input type="text" id="quickPlayerName" aria-label="${escapeHtml(t('playerNamePlaceholder'))}" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40">
     <select id="quickPlayerColor" aria-label="${escapeHtml(t('habitualColorLabel'))}">${quickColorOpts}</select>
     <button type="button" class="btn-small-primary" id="btnSaveQuickPlayer">${escapeHtml(t('btnAddShort'))}</button>
     <button type="button" class="btn-icon" id="btnCancelQuickPlayer" title="${escapeHtml(t('btnCancel'))}">✕</button>
@@ -547,8 +596,13 @@ export function renderNewGameView() {
     }
     const color = quickColorEl?.value || '';
     const newP = { id: uid(), name, color };
-    appState.players.push(newP);
-    await saveKey('catan_players', appState.players);
+    const nextPlayers = [...appState.players, newP];
+    const quickSaveBtn = document.getElementById('btnSaveQuickPlayer');
+    if (quickSaveBtn) quickSaveBtn.disabled = true;
+    const ok = await saveKey('catan_players', nextPlayers);
+    if (quickSaveBtn) quickSaveBtn.disabled = false;
+    if (!ok) return;
+    appState.players = nextPlayers;
     const nextSelected = [...getSelectedIds(), newP.id];
     renderPicker(nextSelected);
     if (quickNameEl) quickNameEl.value = '';
@@ -1039,8 +1093,12 @@ export function renderNewGameView() {
         const reached = (pts >= personalTarget);
         row.classList.toggle('target-reached', reached);
 
-        const bootNote = hasBoot ? ' · Bota Vieja +1 PV' : '';
-        const ptsTip = reached ? `🎯 Meta alcanzada (${pts}/${personalTarget} PV${bootNote})` : `${pts}/${personalTarget} PV (Meta: ${personalTarget} PV${bootNote})`;
+        const isEn = getLang() === 'en';
+        const vpLbl = isEn ? 'VP' : 'PV';
+        const bootNote = hasBoot ? (isEn ? ' · Old Boot +1 VP' : ' · Bota Vieja +1 PV') : '';
+        const ptsTip = reached
+          ? (isEn ? `🎯 Goal reached (${pts}/${personalTarget} ${vpLbl}${bootNote})` : `🎯 Meta alcanzada (${pts}/${personalTarget} ${vpLbl}${bootNote})`)
+          : (isEn ? `${pts}/${personalTarget} ${vpLbl} (Goal: ${personalTarget} ${vpLbl}${bootNote})` : `${pts}/${personalTarget} ${vpLbl} (Meta: ${personalTarget} ${vpLbl}${bootNote})`);
         if (ptsBadge) ptsBadge.title = ptsTip;
         if (ptsInput) ptsInput.title = ptsTip;
 
@@ -1049,7 +1107,9 @@ export function renderNewGameView() {
         if (pctEl) {
           pctEl.textContent = `${pct}%`;
           pctEl.style.color = reached ? '#2e7d32' : (pct >= 80 ? 'var(--brass-dark)' : 'var(--ink)');
-          pctEl.title = `${pts} de ${personalTarget} PV necesarios (${pct}%)`;
+          pctEl.title = isEn
+            ? `${pts} of ${personalTarget} ${vpLbl} needed (${pct}%)`
+            : `${pts} de ${personalTarget} ${vpLbl} necesarios (${pct}%)`;
         }
 
         if (reached && pts > maxPts) maxPts = pts;
@@ -1183,70 +1243,62 @@ export function renderNewGameView() {
     const useEV = document.getElementById('ngOptEventCards')?.checked || false;
     const useC2 = document.getElementById('ngOptCatanForTwo')?.checked || false;
     const useHC = document.getElementById('ngOptHelpers')?.checked || false;
-    const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || getEffectiveTargetVp(boardId, expansion, useEA, usePC);
+    const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || getEffectiveTargetVp(boardId, expansion, useEA, usePC, useBV);
 
     // Instantánea del mapa: se conserva al editar (si no cambió la semilla) o se toma del mapa
     // con el que se pulsó "Registrar partida con este mapa".
     let boardSnapshot = null;
     const isNewGame = !appState.editingGameId;
-    if (appState.editingGameId) {
-      const prev = appState.games.find(g => g.id === appState.editingGameId);
-      if (prev?.boardSnapshot && prev.seed === seed) boardSnapshot = prev.boardSnapshot;
-    }
+    const prevGame = appState.editingGameId ? appState.games.find(g => g.id === appState.editingGameId) : null;
+    if (prevGame?.boardSnapshot && prevGame.seed === seed) boardSnapshot = prevGame.boardSnapshot;
     if (!boardSnapshot && appState.pendingBoardSnapshot && seed &&
       (appState.pendingBoardSnapshot.inputSeed === seed || appState.pendingBoardSnapshot.seed === seed)) {
       boardSnapshot = appState.pendingBoardSnapshot;
     }
 
+    const record = {
+      schemaVersion: SCHEMA_VERSION,
+      id: appState.editingGameId || uid(),
+      date: document.getElementById('ngDate').value,
+      groupId: document.getElementById('ngGroup').value || null,
+      boardId: boardId || null,
+      boardLabel: boardId ? BOARD_TEMPLATES[boardId]?.label : null,
+      expansion: expansion || 'Catán Estándar',
+      entreAmigos: useEA,
+      botaVieja: useBV,
+      portCaptain: usePC,
+      ...(prevGame?.friendlyRobber ? { friendlyRobber: true } : {}),
+      eventCards: useEV,
+      catanForTwo: useC2,
+      helpersOfCatan: useHC,
+      seed,
+      targetVp,
+      boardSnapshot,
+      entries
+    };
+
+    const nextGames = appState.games.slice();
     if (appState.editingGameId) {
-      const idx = appState.games.findIndex(g => g.id === appState.editingGameId);
-      if (idx !== -1) {
-        appState.games[idx] = {
-          schemaVersion: SCHEMA_VERSION,
-          id: appState.editingGameId,
-          date: document.getElementById('ngDate').value,
-          groupId: document.getElementById('ngGroup').value || null,
-          boardId: boardId || null,
-          boardLabel: boardId ? BOARD_TEMPLATES[boardId]?.label : null,
-          expansion: expansion || 'Catán Estándar',
-          entreAmigos: useEA,
-          botaVieja: useBV,
-          portCaptain: usePC,
-          friendlyRobber: !!appState.games[idx].friendlyRobber,
-          eventCards: useEV,
-          catanForTwo: useC2,
-          helpersOfCatan: useHC,
-          seed,
-          targetVp,
-          boardSnapshot,
-          entries
-        };
-      }
-      appState.editingGameId = null;
+      const idx = nextGames.findIndex(g => g.id === appState.editingGameId);
+      if (idx !== -1) nextGames[idx] = record;
     } else {
-      appState.games.push({
-        schemaVersion: SCHEMA_VERSION,
-        id: uid(),
-        date: document.getElementById('ngDate').value,
-        groupId: document.getElementById('ngGroup').value || null,
-        boardId: boardId || null,
-        boardLabel: boardId ? BOARD_TEMPLATES[boardId]?.label : null,
-        expansion: expansion || 'Catán Estándar',
-        entreAmigos: useEA,
-        botaVieja: useBV,
-        portCaptain: usePC,
-        eventCards: useEV,
-        catanForTwo: useC2,
-        helpersOfCatan: useHC,
-        seed,
-        targetVp,
-        boardSnapshot,
-        entries
-      });
+      nextGames.push(record);
     }
 
+    const saveGameBtn = document.getElementById('btnSaveGame');
+    if (saveGameBtn) saveGameBtn.disabled = true;
+    const ok = await saveKey('catan_games', nextGames);
+    if (saveGameBtn) saveGameBtn.disabled = false;
+    if (!ok) {
+      showInlineMessage('newGameMsg', getLang() === 'en'
+        ? 'Could not save the game. Your draft is preserved — retry or export a backup.'
+        : 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.');
+      return;
+    }
+
+    appState.games = nextGames;
+    appState.editingGameId = null;
     appState.pendingBoardSnapshot = null;
-    await saveKey('catan_games', appState.games);
     updateBackupBadge();
     switchStatsSub('history');
 
@@ -1260,7 +1312,13 @@ export function renderNewGameView() {
 
 export function renderHistoryView() {
   const el = document.getElementById('sub-history');
-  if (appState.games.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}</div>`; return; }
+  if (appState.games.length === 0) {
+    const nextSub = appState.players.length > 0 ? 'newgame' : 'players';
+    const ctaKey = appState.players.length > 0 ? 'ctaGoNewGame' : 'ctaGoPlayers';
+    el.innerHTML = `<div class="empty-state">${escapeHtml(t('noGamesYet'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="${nextSub}">${escapeHtml(t(ctaKey))}</button></div></div>`;
+    el.querySelector('[data-jump-sub]')?.addEventListener('click', () => switchStatsSub(nextSub));
+    return;
+  }
   const isEn = getLang() === 'en';
   const vpUnit = isEn ? 'VP' : 'PV';
   const hFilters = appState.historyFilters || (appState.historyFilters = { groupId: '', expansion: '', query: '' });
@@ -1351,7 +1409,7 @@ export function renderHistoryView() {
     if (e.extraVp) details += ` · ${e.extraVp > 0 ? '+' : ''}${e.extraVp} ${vpUnit}`;
     if (e.missionVp) details += ` · 🧭 ${e.missionVp} ${vpUnit}`;
     if (e.missionBonuses) details += ` · 🏅 ${e.missionBonuses}`;
-    if (e.metropolis) details += ` · 🏛️ ${e.metropolis} met.`;
+    if (e.metropolis) details += ` · 🏛️ ${e.metropolis} ${isEn ? 'metr.' : 'met.'}`;
     if (e.campeador) details += ` · 🛡️ ${typeof e.campeador === 'number' ? e.campeador : 1}`;
     if (e.botaVieja) details += ` · ${t('colBoot')}`;
     if (e.entreAmigos) details += ` · 🤝 ${e.entreAmigos}`;
@@ -1445,9 +1503,12 @@ export function renderHistoryView() {
 
   el.querySelectorAll('[data-del-game]').forEach(btn => {
     wireConfirmDelete(btn, async () => {
-      if (appState.editingGameId === btn.dataset.delGame) appState.editingGameId = null;
-      appState.games = appState.games.filter(g => g.id !== btn.dataset.delGame);
-      await saveKey('catan_games', appState.games);
+      const delId = btn.dataset.delGame;
+      const nextGames = appState.games.filter(g => g.id !== delId);
+      const ok = await saveKey('catan_games', nextGames);
+      if (!ok) return;
+      if (appState.editingGameId === delId) appState.editingGameId = null;
+      appState.games = nextGames;
       updateBackupBadge();
       renderHistoryView();
     });
@@ -1621,28 +1682,33 @@ export function buildStatsChartsHtml(playerStats, games = []) {
   const trackW = 180;
   const valW = 108;
   const barW = labelW + trackW + valW;
-  const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null) => {
+  const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null, ariaTitle = '') => {
     const h = barPadTop + rows.length * barRowH + 8;
     let body = '';
     if (refLinePct !== null && maxPct > 0) {
       const rx = labelW + (refLinePct / maxPct) * trackW;
       body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
     }
+    const summaryParts = [];
     rows.forEach((item, idx) => {
       const y = barPadTop + idx * barRowH;
       const pct = Math.max(0, Math.min(maxPct, getPct(item)));
       const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
       const color = sanitizeColor(item.player.color);
       const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
+      const valText = getValText(item);
+      summaryParts.push(`${item.player.name}: ${valText}`);
       body += `<text x="${labelW - 8}" y="${y + 15}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
       body += `<rect x="${labelW}" y="${y + 4}" width="${trackW}" height="15" rx="4" fill="rgba(42,38,32,0.09)"/>`;
       if (fillW > 0) {
         const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
         body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
       }
-      body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(getValText(item))}</text>`;
+      body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
     });
-    return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="Gráfica de barras">${body}</svg>`;
+    const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
+    const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
+    return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
   };
 
   const winChartSvg = buildBarSvg(
@@ -1650,7 +1716,8 @@ export function buildStatsChartsHtml(playerStats, games = []) {
     x => x.stats.winPct,
     x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
     100,
-    null
+    null,
+    t('chartWinPct')
   );
 
   const maxGoal = Math.max(110, ...byGoal.map(x => Math.ceil(x.stats.goalPct / 10) * 10));
@@ -1659,7 +1726,8 @@ export function buildStatsChartsHtml(playerStats, games = []) {
     x => x.stats.goalPct,
     x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} ${vpUnit}`,
     maxGoal,
-    100
+    100,
+    t('chartGoalPct')
   );
 
   // 2. Gráfica de tendencia: evolución de % Meta PV por partida (últimas 15 partidas)
@@ -2048,7 +2116,11 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
 
 export function renderStatsAggView() {
   const el = document.getElementById('sub-stats');
-  if (appState.players.length === 0) { el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}</div>`; return; }
+  if (appState.players.length === 0) {
+    el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
+    el.querySelector('[data-jump-sub="players"]')?.addEventListener('click', () => switchStatsSub('players'));
+    return;
+  }
 
   const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
   const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
@@ -2125,7 +2197,8 @@ export function renderStatsAggView() {
     const isActive = appState.statsSortKey === key;
     const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
     const activeClass = isActive ? ' class="sort-th-active"' : '';
-    return `<th data-sort-key="${key}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}>${label}${arrow}</th>`;
+    const ariaSort = isActive ? (appState.statsSortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+    return `<th data-sort-key="${key}" aria-sort="${ariaSort}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}><button type="button" class="sort-th-btn" data-sort-btn="${key}">${label}${arrow}</button></th>`;
   };
 
   if (allGames.length > 0 && filteredGames.length === 0) {
@@ -2184,9 +2257,9 @@ export function renderStatsAggView() {
     renderStatsAggView();
   });
 
-  el.querySelectorAll('th[data-sort-key]').forEach(th => {
-    th.addEventListener('click', () => {
-      const key = th.dataset.sortKey;
+  el.querySelectorAll('button[data-sort-btn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.sortBtn;
       if (appState.statsSortKey === key) {
         appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
       } else {
@@ -2194,6 +2267,7 @@ export function renderStatsAggView() {
         appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
       }
       renderStatsAggView();
+      el.querySelector(`button[data-sort-btn="${key}"]`)?.focus?.({ preventScroll: true });
     });
   });
 }
@@ -2212,6 +2286,7 @@ export function switchStatsSub(sub) {
     const active = b.dataset.sub === sub;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', active ? 'true' : 'false');
+    b.setAttribute('tabindex', active ? '0' : '-1');
   });
   ['players', 'groups', 'newgame', 'history', 'stats', 'backup'].forEach(s => {
     document.getElementById('sub-' + s).style.display = s === sub ? '' : 'none';
@@ -2230,4 +2305,18 @@ export function initStatsListeners() {
     if (btn.dataset.sub === 'newgame') appState.editingGameId = null;
     switchStatsSub(btn.dataset.sub);
   }));
+  document.getElementById('statsSubnav')?.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...document.querySelectorAll('#statsSubnav button[role="tab"]')];
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
+  });
 }

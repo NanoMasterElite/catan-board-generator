@@ -54,15 +54,24 @@ export function getForeignIslandVp(boardId) {
   return 2;
 }
 
+function sortIdsByDegreeDeterministic(ids, adjacency, rng) {
+  const randKey = new Map();
+  for (let i = 0; i < ids.length; i++) randKey.set(ids[i], rng());
+  ids.sort((a, b) => {
+    const diff = adjacency[b].length - adjacency[a].length;
+    if (diff !== 0) return diff;
+    const rd = randKey.get(a) - randKey.get(b);
+    return rd !== 0 ? rd : (a - b);
+  });
+}
+
 // ---------- MRV Backtracking ----------
 export function assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments) {
   const noSameAdjacent = opts.noSameAdjacent !== false;
+  const deadlineMs = opts._deadlineMs || 0;
   const order = hexIds.filter(id => fixedHexes[id] === undefined);
 
-  order.sort((a, b) => {
-    const diff = adjacency[b].length - adjacency[a].length;
-    return diff !== 0 ? diff : (rng() - 0.5);
-  });
+  sortIdsByDegreeDeterministic(order, adjacency, rng);
 
   const assignment = {};
   hexIds.forEach(id => { assignment[id] = fixedHexes[id] !== undefined ? fixedHexes[id] : null; });
@@ -110,13 +119,15 @@ export function assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fix
   function backtrack(idx, curCounts) {
     steps++;
     if (steps > stepBudget) return 'BUDGET';
+    if (deadlineMs > 0 && (steps & 255) === 0 && performance.now() > deadlineMs) return 'DEADLINE';
     if (idx === order.length) return true;
     const hexId = order[idx];
-    const neighborResources = new Set(
-      adjacency[hexId]
-        .map(n => getRes(n))
-        .filter(v => v !== null)
-    );
+    const neighborResources = new Set();
+    const nbs = adjacency[hexId];
+    for (let i = 0; i < nbs.length; i++) {
+      const v = getRes(nbs[i]);
+      if (v !== null) neighborResources.add(v);
+    }
     const candidates = shuffle(Object.keys(curCounts).filter(k => curCounts[k] > 0), rng);
 
     let curInterior = 0, curCoastal = 0, maxCoastal = 0;
@@ -139,11 +150,12 @@ export function assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fix
       if (result === true) return true;
       if (guideDeserts && resource === 'desert') placedDeserts.pop();
       assignment[hexId] = null; curCounts[resource]++;
-      if (result === 'BUDGET') return 'BUDGET';
+      if (result === 'BUDGET' || result === 'DEADLINE') return result;
     }
     return false;
   }
   const result = backtrack(0, counts);
+  if (result === 'DEADLINE') return { _deadline: true };
   return result === true ? assignment : null;
 }
 
@@ -151,14 +163,55 @@ export function assignResourcesRegion(hexIds, adjacency, resourceCounts, fixedHe
   const guideRegion = !!(opts._fishermenNeededLakes && ((resourceCounts && resourceCounts.desert) || 0) > 0 && opts._boardHasWater);
   const stepBudget = opts.stepBudget || 5000;
   const maxRestarts = guideRegion ? 50 : (opts.maxRestarts || 100);
+  const deadlineMs = opts._deadlineMs || 0;
   for (let r = 0; r < maxRestarts; r++) {
-    const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, stepBudget, priorAssignments);
+    if (r > 0 && deadlineMs > 0 && performance.now() > deadlineMs) break;
+    const iterBudget = opts.stepBudget
+      ? stepBudget
+      : (r < 12 ? 400 : (r < 30 ? 1200 : stepBudget));
+    const result = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, opts, rng, iterBudget, priorAssignments);
+    if (result && result._deadline) break;
     if (result) return result;
   }
   if (guideRegion) return null;
-  const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false }, rng, stepBudget * 2, priorAssignments);
+  const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false, _deadlineMs: 0 }, rng, stepBudget * 2, priorAssignments);
   if (fallback) fallback._relaxed = true;
   return fallback;
+}
+
+function isSameResourceNumberFeasible(targetIds, resourceAssignment, numberCounts, priorUsed) {
+  const needByRes = new Map();
+  for (let i = 0; i < targetIds.length; i++) {
+    const res = resourceAssignment[targetIds[i]];
+    needByRes.set(res, (needByRes.get(res) || 0) + 1);
+  }
+  const tokens = Object.keys(numberCounts)
+    .filter(k => numberCounts[k] > 0)
+    .map(k => (k.includes('/') ? k : Number(k)));
+
+  for (const [res, need] of needByRes.entries()) {
+    let avail = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      if (!priorUsed.has(`${res}:${tokens[i]}`)) avail++;
+    }
+    if (avail < need) return false;
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    const copies = numberCounts[tok];
+    let availRes = 0;
+    for (const res of needByRes.keys()) {
+      if (!priorUsed.has(`${res}:${tok}`)) availRes++;
+    }
+    if (copies > availRes) return false;
+  }
+  return true;
+}
+
+function popcount32(x) {
+  x = x - ((x >>> 1) & 0x55555555);
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
 }
 
 export function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers = null) {
@@ -166,82 +219,305 @@ export function assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, n
   const noSameNumberAdjacent = !!opts.noSameNumberAdjacent;
   const noSameResourceNumber = !!opts.noSameResourceNumber;
   const noTwoTwelveAdjacent = opts.noTwoTwelveAdjacent !== false;
+  const deadlineMs = opts._deadlineMs || 0;
   const targetIds = hexIds.filter(id => !isNoNumberHex(resourceAssignment[id], id, opts._template));
 
-  targetIds.sort((a, b) => {
-    const diff = adjacency[b].length - adjacency[a].length;
-    return diff !== 0 ? diff : (rng() - 0.5);
-  });
+  sortIdsByDegreeDeterministic(targetIds, adjacency, rng);
 
+  const n = targetIds.length;
   const assignment = {};
-  const getNum = (n) => {
-    if (assignment[n] !== undefined && assignment[n] !== null) return assignment[n];
-    if (priorNumbers && priorNumbers[n] !== undefined && priorNumbers[n] !== null) return priorNumbers[n];
-    return null;
-  };
-  let steps = 0;
+  if (n === 0) return assignment;
 
-  function backtrack(pos, counts) {
-    steps++;
-    if (steps > stepBudget) return 'BUDGET';
-    if (pos === targetIds.length) return true;
-    const hexId = targetIds[pos];
+  const allTokens = Object.keys(numberCounts)
+    .filter(k => numberCounts[k] > 0)
+    .map(k => (k.includes('/') ? k : Number(k)));
+  const K = allTokens.length;
+  const tokToIdx = new Map();
+  const counts = new Int32Array(K);
+  let availCountMask = 0;
+  let redMask = 0, has2Mask = 0, has12Mask = 0;
+  for (let t = 0; t < K; t++) {
+    const num = allTokens[t];
+    tokToIdx.set(num, t);
+    counts[t] = numberCounts[num] || 0;
+    if (counts[t] > 0) availCountMask |= (1 << t);
+    if (isRedNumber(num)) redMask |= (1 << t);
+    if (tokenHasNum(num, 2)) has2Mask |= (1 << t);
+    if (tokenHasNum(num, 12)) has12Mask |= (1 << t);
+  }
+
+  // Mapear recursos presentes a índices enteros 0..R-1
+  const resToIdx = new Map();
+  const hexResIdx = new Int32Array(n);
+  const idToLocal = new Map();
+  for (let i = 0; i < n; i++) {
+    const hexId = targetIds[i];
+    idToLocal.set(hexId, i);
+    const res = resourceAssignment[hexId];
+    let rIdx = resToIdx.get(res);
+    if (rIdx === undefined) { rIdx = resToIdx.size; resToIdx.set(res, rIdx); }
+    hexResIdx[i] = rIdx;
+  }
+  const R = resToIdx.size;
+  const remByRes = new Int32Array(R);
+  const resStaticMask = new Int32Array(R);
+  for (let i = 0; i < n; i++) remByRes[hexResIdx[i]]++;
+
+  // Máscara de pares (recurso, token) ya usados por regiones previas
+  const usedResMask = new Int32Array(R);
+  if (noSameResourceNumber && priorNumbers) {
+    for (let pid = 0; pid < priorNumbers.length; pid++) {
+      const pn = priorNumbers[pid];
+      if (pn !== undefined && pn !== null) {
+        const rIdx = resToIdx.get(resourceAssignment[pid]);
+        const tIdx = tokToIdx.get(pn);
+        if (rIdx !== undefined && tIdx !== undefined) {
+          usedResMask[rIdx] |= (1 << tIdx);
+        }
+      }
+    }
+  }
+
+  // Precomputar vecinos locales y restricciones de vecinos ya colocados en regiones previas
+  const localAdj = new Array(n);
+  const staticMask = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const hexId = targetIds[i];
     const hexRes = resourceAssignment[hexId];
-    const neighborNums = adjacency[hexId].map(getNum).filter(v => v !== null);
-    const candidates = shuffle(Object.keys(counts).filter(k => counts[k] > 0).map(k => (k.includes('/') ? k : Number(k))), rng);
+    const hasAdjDesert = opts._noRedAdjacentToDesert && adjacency[hexId].some(nb => resourceAssignment[nb] === 'desert');
+    const forbidMid = !!(opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId));
+    const nbs = adjacency[hexId];
+    const lNbs = [];
+    let priorBlocked = 0;
+    for (let j = 0; j < nbs.length; j++) {
+      const nbId = nbs[j];
+      const li = idToLocal.get(nbId);
+      if (li !== undefined) {
+        lNbs.push(li);
+      } else if (priorNumbers && priorNumbers[nbId] !== undefined && priorNumbers[nbId] !== null) {
+        const pn = priorNumbers[nbId];
+        if (noRedAdjacent && isRedNumber(pn)) priorBlocked |= redMask;
+        if (noSameNumberAdjacent) {
+          const pti = tokToIdx.get(pn);
+          if (pti !== undefined) priorBlocked |= (1 << pti);
+        }
+        if (noTwoTwelveAdjacent) {
+          if (tokenHasNum(pn, 2)) priorBlocked |= has12Mask;
+          if (tokenHasNum(pn, 12)) priorBlocked |= has2Mask;
+        }
+      }
+    }
+    localAdj[i] = lNbs;
 
-    for (const num of candidates) {
+    let mask = 0;
+    for (let t = 0; t < K; t++) {
+      const num = allTokens[t];
       if (hexRes === 'gold' && isRedNumber(num) && !opts._allowRedOnGold) continue;
       if (opts._noLowOnWoodSheep && (hexRes === 'wood' || hexRes === 'sheep') && parseTokenNumbers(num).some(v => v === 2 || v === 3 || v === 11 || v === 12)) continue;
-      if (opts._forbidMidHexIds && opts._forbidMidHexIds.has(hexId) && parseTokenNumbers(num).some(v => v === 5 || v === 6 || v === 8 || v === 9)) continue;
-      if (opts._noRedAdjacentToDesert && isRedNumber(num) && adjacency[hexId].some(n => resourceAssignment[n] === 'desert')) continue;
-      let blocked = false;
-      for (const nn of neighborNums) {
-        if (noRedAdjacent && isRedNumber(num) && isRedNumber(nn)) blocked = true;
-        if (noSameNumberAdjacent && nn === num) blocked = true;
-        if (noTwoTwelveAdjacent && ((tokenHasNum(num, 2) && tokenHasNum(nn, 12)) || (tokenHasNum(num, 12) && tokenHasNum(nn, 2)))) blocked = true;
-      }
-      if (blocked) continue;
-
-      if (noSameResourceNumber) {
-        for (let i = 0; i < pos; i++) {
-          const prevId = targetIds[i];
-          if (resourceAssignment[prevId] === hexRes && assignment[prevId] === num) {
-            blocked = true;
-            break;
-          }
-        }
-        if (!blocked && priorNumbers) {
-          for (let pid = 0; pid < priorNumbers.length; pid++) {
-            if (priorNumbers[pid] === num && resourceAssignment[pid] === hexRes) {
-              blocked = true;
-              break;
-            }
-          }
-        }
-      }
-      if (blocked) continue;
-
-      counts[num]--; assignment[hexId] = num;
-      const result = backtrack(pos + 1, counts);
-      if (result === true) return true;
-      assignment[hexId] = null; counts[num]++;
-      if (result === 'BUDGET') return 'BUDGET';
+      if (forbidMid && parseTokenNumbers(num).some(v => v === 5 || v === 6 || v === 8 || v === 9)) continue;
+      if (hasAdjDesert && isRedNumber(num)) continue;
+      mask |= (1 << t);
     }
+    mask &= ~priorBlocked;
+    if (noSameResourceNumber) mask &= ~usedResMask[hexResIdx[i]];
+    if (mask === 0) return null;
+    staticMask[i] = mask;
+    resStaticMask[hexResIdx[i]] |= mask;
+  }
+
+  let remRed = 0;
+  for (let t = 0; t < K; t++) {
+    if ((redMask & (1 << t)) !== 0) remRed += counts[t];
+  }
+
+  // Estado incremental de vecinos colocados dentro de esta región
+  const placed = new Uint8Array(n);
+  const placedTokIdx = new Int32Array(n).fill(-1);
+  const nbRedCount = new Int32Array(n);
+  const nb2Count = new Int32Array(n);
+  const nb12Count = new Int32Array(n);
+  let steps = 0;
+
+  // Buffer reutilizable para candidatos del nodo seleccionado (evita allocs en el bucle MRV)
+  const candBuf = new Int32Array(K);
+
+  function getDomainMask(i) {
+    let mask = staticMask[i] & availCountMask;
+    if (noSameResourceNumber) mask &= ~usedResMask[hexResIdx[i]];
+    if (noRedAdjacent && nbRedCount[i] > 0) mask &= ~redMask;
+    if (noTwoTwelveAdjacent) {
+      if (nb2Count[i] > 0) mask &= ~has12Mask;
+      if (nb12Count[i] > 0) mask &= ~has2Mask;
+    }
+    if (noSameNumberAdjacent && mask !== 0) {
+      const lNbs = localAdj[i];
+      for (let j = 0; j < lNbs.length; j++) {
+        const pt = placedTokIdx[lNbs[j]];
+        if (pt !== -1) mask &= ~(1 << pt);
+      }
+    }
+    return mask;
+  }
+
+  function backtrack(placedCount) {
+    steps++;
+    if (steps > stepBudget) return 'BUDGET';
+    if (deadlineMs > 0 && (steps & 255) === 0 && performance.now() > deadlineMs) return 'DEADLINE';
+    if (placedCount === n) return true;
+
+    // MRV dinámico + forward checking + propagación unitaria rápida
+    let bestIdx = -1;
+    let bestMask = 0;
+    let bestLen = 999;
+    let unionMask = 0;
+    let redCap = 0;
+    let fullScan = true;
+    for (let i = 0; i < n; i++) {
+      if (placed[i]) continue;
+      const mask = getDomainMask(i);
+      if (mask === 0) return false;
+      unionMask |= mask;
+      if ((mask & redMask) !== 0) redCap++;
+      const len = popcount32(mask);
+      if (len < bestLen) {
+        bestLen = len;
+        bestIdx = i;
+        bestMask = mask;
+        if (len === 1) { fullScan = false; break; }
+      }
+    }
+    if (fullScan) {
+      if ((availCountMask & ~unionMask) !== 0) return false;
+      if (remRed > 0 && redCap < remRed) return false;
+    }
+
+    // Extraer índices de candidatos y barajar in-place si hay >1
+    let cLen = 0;
+    let m = bestMask;
+    while (m !== 0) {
+      const lsb = m & -m;
+      const tIdx = 31 - Math.clz32(lsb);
+      candBuf[cLen++] = tIdx;
+      m ^= lsb;
+    }
+    const candidates = new Int32Array(cLen);
+    for (let c = 0; c < cLen; c++) candidates[c] = candBuf[c];
+    if (cLen > 1) {
+      for (let c = cLen - 1; c > 0; c--) {
+        const j = Math.floor(rng() * (c + 1));
+        const tmp = candidates[c]; candidates[c] = candidates[j]; candidates[j] = tmp;
+      }
+    }
+
+    const rIdx = hexResIdx[bestIdx];
+    const lNbs = localAdj[bestIdx];
+    placed[bestIdx] = 1;
+    remByRes[rIdx]--;
+
+    for (let c = 0; c < cLen; c++) {
+      const tIdx = candidates[c];
+      const bit = 1 << tIdx;
+      const isR = (redMask & bit) !== 0;
+      const is2 = (has2Mask & bit) !== 0;
+      const is12 = (has12Mask & bit) !== 0;
+
+      counts[tIdx]--;
+      if (counts[tIdx] === 0) availCountMask &= ~bit;
+      if (isR) remRed--;
+      placedTokIdx[bestIdx] = tIdx;
+      if (noSameResourceNumber) usedResMask[rIdx] |= bit;
+      if (isR || is2 || is12) {
+        for (let j = 0; j < lNbs.length; j++) {
+          const nb = lNbs[j];
+          if (isR) nbRedCount[nb]++;
+          if (is2) nb2Count[nb]++;
+          if (is12) nb12Count[nb]++;
+        }
+      }
+
+      let prune = false;
+      if (noSameResourceNumber) {
+        if (remByRes[rIdx] > 0 && popcount32(availCountMask & resStaticMask[rIdx] & ~usedResMask[rIdx]) < remByRes[rIdx]) {
+          prune = true;
+        }
+        if (!prune && counts[tIdx] > 0) {
+          let availRes = 0;
+          for (let rr = 0; rr < R; rr++) {
+            if (remByRes[rr] > 0 && (resStaticMask[rr] & bit) !== 0 && (usedResMask[rr] & bit) === 0) availRes++;
+          }
+          if (availRes < counts[tIdx]) prune = true;
+        }
+      }
+
+      let res = false;
+      if (!prune) {
+        res = backtrack(placedCount + 1);
+        if (res === true) {
+          assignment[targetIds[bestIdx]] = allTokens[tIdx];
+          return true;
+        }
+      }
+
+      if (isR || is2 || is12) {
+        for (let j = 0; j < lNbs.length; j++) {
+          const nb = lNbs[j];
+          if (isR) nbRedCount[nb]--;
+          if (is2) nb2Count[nb]--;
+          if (is12) nb12Count[nb]--;
+        }
+      }
+      if (noSameResourceNumber) usedResMask[rIdx] &= ~bit;
+      placedTokIdx[bestIdx] = -1;
+      if (isR) remRed++;
+      if (counts[tIdx] === 0) availCountMask |= bit;
+      counts[tIdx]++;
+
+      if (res === 'BUDGET' || res === 'DEADLINE') {
+        remByRes[rIdx]++;
+        placed[bestIdx] = 0;
+        return res;
+      }
+    }
+
+    remByRes[rIdx]++;
+    placed[bestIdx] = 0;
     return false;
   }
-  const counts = { ...numberCounts };
-  const result = backtrack(0, counts);
+
+  const result = backtrack(0);
+  if (result === 'DEADLINE') return { _deadline: true };
   return result === true ? assignment : null;
 }
 
 export function assignNumbersRegion(hexIds, adjacency, resourceAssignment, numberCounts, opts = {}, rng = Math.random, priorNumbers = null) {
   const stepBudget = opts.stepBudget || 5000, maxRestarts = opts.maxRestarts || 100;
-  for (let r = 0; r < maxRestarts; r++) {
-    const result = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, stepBudget, priorNumbers);
-    if (result) return result;
+  const deadlineMs = opts._deadlineMs || 0;
+
+  let feasible = true;
+  if (opts.noSameResourceNumber) {
+    const targetIds = hexIds.filter(id => !isNoNumberHex(resourceAssignment[id], id, opts._template));
+    const priorUsed = new Set();
+    if (priorNumbers) {
+      for (let pid = 0; pid < priorNumbers.length; pid++) {
+        const pn = priorNumbers[pid];
+        if (pn !== undefined && pn !== null) priorUsed.add(`${resourceAssignment[pid]}:${pn}`);
+      }
+    }
+    feasible = isSameResourceNumberFeasible(targetIds, resourceAssignment, numberCounts, priorUsed);
   }
-  const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false }, rng, stepBudget * 2, priorNumbers);
+
+  if (feasible) {
+    for (let r = 0; r < maxRestarts; r++) {
+      if (r > 0 && deadlineMs > 0 && performance.now() > deadlineMs) break;
+      const iterBudget = opts.stepBudget
+        ? stepBudget
+        : (r < 12 ? 400 : (r < 30 ? 1200 : stepBudget));
+      const result = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, opts, rng, iterBudget, priorNumbers);
+      if (result && result._deadline) break;
+      if (result) return result;
+    }
+  }
+  const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false, _deadlineMs: 0 }, rng, stepBudget * 2, priorNumbers);
   if (fallback) fallback._relaxed = true;
   return fallback;
 }
@@ -733,10 +1009,13 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
     const fishermenUsesDesert = (effectiveFishermenMode === 'full' || effectiveFishermenMode === 'lakes_only') && !REPLACE_MAIN_LAKE_34.has(template.id);
 
     for (let a = 0; a < attempts; a++) {
-      if (TIME_BUDGET_MS > 0 && (performance.now() - tStart > TIME_BUDGET_MS)) {
+      if (TIME_BUDGET_MS > 0 && best && (performance.now() - tStart > TIME_BUDGET_MS)) {
         console.warn(`Timeout: se detiene el balance de pips tras ${a} intentos (presupuesto ${TIME_BUDGET_MS} ms)`);
         break;
       }
+      const attemptDeadline = TIME_BUDGET_MS > 0
+        ? (best ? (tStart + TIME_BUDGET_MS) : (tStart + TIME_BUDGET_MS * 2))
+        : 0;
       let localRelaxed = false;
       const resourceAssignment = new Array(hexes.length).fill(null);
       const numberAssignment = new Array(hexes.length).fill(null);
@@ -751,8 +1030,8 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
         regions.some(r => r.resourceCounts && (r.resourceCounts.water || 0) > 0)
       );
       const resOpts = (fishermenActive && boardHasWater && canPlaceInteriorDesert)
-        ? { ...opts, _fishermenNeededLakes: template.playerCount === '6' ? 2 : 1, _boardHasWater: true }
-        : opts;
+        ? { ...opts, _fishermenNeededLakes: template.playerCount === '6' ? 2 : 1, _boardHasWater: true, _deadlineMs: attemptDeadline }
+        : (attemptDeadline ? { ...opts, _deadlineMs: attemptDeadline } : opts);
       const sortedRegions = [...regions].sort((a, b) => ((b.priority || 0) - (a.priority || 0)) || (b.hexIds.length - a.hexIds.length));
       for (const region of sortedRegions) {
         const combinedFixed = { ...region.fixedHexes };
@@ -774,7 +1053,8 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
             _noLowOnWoodSheep: !!template.noLowOnWoodSheep,
             _noRedAdjacentToDesert: !!template.noRedAdjacentToDesert,
             _forbidMidHexIds: forbidMidSet,
-            _allowRedOnGold: !!region.allowRedOnGold
+            _allowRedOnGold: !!region.allowRedOnGold,
+            _deadlineMs: attemptDeadline
           };
           subNum = assignNumbersRegion(region.hexIds, adjacency, resourceAssignment, region.numberCounts, numOpts, rng, numberAssignment);
           if (!subNum) { ok = false; break; }
@@ -807,7 +1087,10 @@ export function generateBoard(templateId, opts = {}, seedStr = generateRandomSee
       if ((pipBalance && hasFixedNumbers) || resourcePipBalance) {
         score += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
       }
-      if (score < bestScore) { bestScore = score; best = { resourceAssignment, numberAssignment, relaxed: localRelaxed }; }
+      const isBetter = !best
+        || (best.relaxed && !localRelaxed)
+        || (best.relaxed === localRelaxed && score < bestScore);
+      if (isBetter) { bestScore = score; best = { resourceAssignment, numberAssignment, relaxed: localRelaxed }; }
       if (!useScoring) break;
 
     }
