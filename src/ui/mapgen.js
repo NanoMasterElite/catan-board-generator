@@ -1321,6 +1321,12 @@ export function renderLegend(board) {
   if (template && Array.isArray(template.wonderMarkers) && template.wonderMarkers.length > 0) {
     html += `<div class="legend-item">${t('legendWonderSite')}</div>`;
   }
+  if (board && board.opts && board.opts.citiesAndKnights) {
+    if (!(template && (template.ckNoBarbarianTrack || template.family === 'ataquebarbaros'))) {
+      html += `<div class="legend-item">${t('legendCkBarbarians')}</div>`;
+    }
+    html += `<div class="legend-item">${t('legendCkMerchant')}</div>`;
+  }
 
   const legendEl = document.getElementById('legend');
   legendEl.innerHTML = html;
@@ -1799,44 +1805,40 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     appState.editingGameId = null;
     if (onSwitchStatsSub) onSwitchStatsSub('newgame');
 
-    if (tplId) {
-      const boardEl = document.getElementById('ngBoard');
-      if (boardEl) boardEl.value = tplId;
-    }
     if (seed) {
       const seedEl = document.getElementById('ngSeed');
       if (seedEl) seedEl.value = seed;
     }
 
-    const boardEl = document.getElementById('ngBoard');
-    if (boardEl && tplId) {
-      boardEl.value = tplId;
-      boardEl.dispatchEvent(new Event('change'));
-    }
-
     const boardOpts = appState.currentBoard?.opts || {};
     const expEl = document.getElementById('ngExpansion');
-    if (expEl && tpl?.seafarersTb) {
-      if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
-        expEl.value = 'Navegantes + Mercaderes y Bárbaros';
-        expEl.dispatchEvent(new Event('change'));
-      }
-    } else if (expEl && tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
-      if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
-        expEl.value = 'Navegantes + Mercaderes y Bárbaros';
-        expEl.dispatchEvent(new Event('change'));
-      }
-    } else if (expEl && boardOpts.citiesAndKnights) {
+    const boardEl = document.getElementById('ngBoard');
+    let preferredExp = 'Catán Estándar';
+    if (tpl?.explorersPirates) {
+      preferredExp = 'Exploradores y Piratas';
+    } else if (tpl?.seafarersTb) {
+      preferredExp = 'Navegantes + Mercaderes y Bárbaros';
+    } else if (tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
+      preferredExp = 'Navegantes + Mercaderes y Bárbaros';
+    } else if (boardOpts.citiesAndKnights) {
       const isTbScenario = ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family);
       const hasTbVariantOnClassic = !tpl?.seafarers && !tpl?.explorersPirates
         && (boardOpts.catanForTwo || (boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none'));
-      const preferredCk = tpl?.seafarers
+      preferredExp = tpl?.seafarers
         ? 'Ciudades y Caballeros + Navegantes'
         : ((isTbScenario || hasTbVariantOnClassic) ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros');
-      if ([...expEl.options].some(o => o.value === preferredCk)) {
-        expEl.value = preferredCk;
-        expEl.dispatchEvent(new Event('change'));
-      }
+    } else if (tpl?.seafarers) {
+      preferredExp = 'Navegantes';
+    } else if (tpl?.tbCombo || ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family)) {
+      preferredExp = 'Mercaderes y Bárbaros';
+    }
+    if (expEl && [...expEl.options].some(o => o.value === preferredExp)) {
+      expEl.value = preferredExp;
+      expEl.dispatchEvent(new Event('change'));
+    }
+    if (boardEl && tplId && [...boardEl.options].some(o => o.value === tplId)) {
+      boardEl.value = tplId;
+      boardEl.dispatchEvent(new Event('change'));
     }
     const syncCb = (id, val) => {
       const el = document.getElementById(id);

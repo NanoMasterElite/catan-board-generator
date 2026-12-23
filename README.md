@@ -1,4 +1,4 @@
-# Generador de Mapas de Catán (V6.2 · 6.ª Edición 2025)
+# Generador de Mapas de Catán (V6.3 · 6.ª Edición 2025)
 
 ![Catan](https://img.shields.io/badge/BoardGame-Catan-orange?style=flat-square)
 ![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
@@ -8,14 +8,14 @@ Un generador avanzado, determinista y 100 % offline de mapas para el juego de me
 
 ## ✨ Características Principales
 
-* **Generación Procedimental Justa (CSP) y Fairness Score:** Evita concentraciones desbalanceadas de recursos o números rojos (6 y 8) adyacentes con ajustes rápidos (*Oficial / Equilibrado / Caótico*), restricciones avanzadas (incluyendo **Equilibrar pips por recurso**), **Fairness Score `0–100`** y desglose de **pips totales por recurso** con alertas de escasez.
-* **76 Plantillas Oficiales 6.ª Ed. (compatibles ~95 % con 5.ª Ed.):** Marcos hexagonales exactos, losetas de río estrictamente rectas (estáticas y dinámicas), metas de Puntos de Victoria dinámicas, fichas dobles genéricas (`2/12`, `2/11`, `3/12`, `11/12`), caladeros de pesca en muescas "V" de 2 hexágonos, ubicación oficial de puertos o aleatoria por patrones, combinaciones oficiales **M&B + CyC**, **Navegantes + M&B** y **M&B + M&B**, y guía rápida de compatibilidad **5.ª vs. 6.ª Edición** integrada en la interfaz.
-* **UX de Armado Físico en Mesa, Renderizado SVG y Exportación:** Marco físico tipo rompecabezas en las 76 plantillas, zoom centrado en cursor/pellizco (`0.65x`–`2.5x`), arrastre 1:1, **rotación del tablero (`60°` / `R`) manteniendo los números siempre derechos**, **Modo Armado por Pasos** (1. Marco y mar → 2. Terrenos fila por fila → 3. Fichas y ladrón → 4. Puertos y caladeros), **Wake Lock** (*Pantalla encendida*), **Modo Alto Contraste / Daltonismo** (paleta segura *Okabe-Ito* y siglas de color en Estadísticas), resaltado de **Top 4 vértices** en la capa `P`, exportación en **PNG**, **SVG vectorial** y **hoja de impresión / PDF**.
-* **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Cada mapa genera una semilla compartible (ej. `CATAN-60-XXXX:desierto4:3r`) que incluye escenario, jugadores y opciones, con botones para copiar semilla (`📋`) o enlace directo (`🔗 #seed=...`), historial persistente de los últimos 12 mapas generados (`🕘 Mapas recientes`) y compatibilidad con semillas antiguas.
-* **Edición Manual, Atajos y Accesibilidad:** Permite editar terrenos (filtrados por escenario con opción de ver los 18), fichas, ladrón o intercambiar hexágonos con barra de cancelación (`Esc`), historial de 40 pasos (`↶`/`↷` y `Ctrl+Z`/`Ctrl+Y`), recálculo automático de equilibrio, resaltado en rojo de reglas infringidas, atajos rápidos (`G`, `H`, `P`, `E`, `+`/`-`/`0`), navegación de hexágonos SVG con teclado (`Tab`, flechas y `Enter`/`Espacio`), foco accesible en modal, roles `tablist` y `:focus-visible`.
-* **PWA Instalable, Multiidioma (`ES` / `EN`) y 100 % Offline (incl. Fuentes Locales e IndexedDB):** Incluye `index.html`, `manifest.json`, Service Worker (`sw.js`) con caché auto-versionada por hash, selector de idioma `ES | EN` en vivo para las 76 plantillas/SVG/estadísticas, iconos propios para Android/iOS, fuentes `Fraunces` e `Inter` empaquetadas localmente (0 llamadas externas), botón `📲 Instalar App` y almacenamiento persistente en **IndexedDB** (con migración automática desde `localStorage`).
-* **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos y restricciones, e incluye botón `🎲 Nuevo` directo en la barra superior del tablero.
-* **Registro de Partidas y Estadísticas con Gráficas:** Persistencia local en IndexedDB con jugadores (color habitual opcional, resumen de partidas y `+ Jugador rápido` inline), color de ficha exclusivo por partida, grupos, registro de partidas con **preservación de borrador**, modo **⚡ Rápida / 📊 Detallada**, columna **`± Extra`** para PV especiales de escenario, ganador exclusivo automático, **Historial filtrable con botón `🔁 Revancha`**, filtros combinables por grupo/expansión/fechas, gráficas SVG nativas (KPIs, tasa de victoria, rendimiento promedio, estadísticas globales por color con siglas y evolución), **Matriz Jugador × Color**, comparador **Cara a cara (Head-to-Head)**, columnas dinámicas (incl. misiones de E&P), fotos de tablero (*snapshots*), migraciones automáticas, contador pasivo en `💾 Respaldo` y respaldos JSON.
+* **Generación Procedimental Justa (CSP `v61`) y Fairness Score:** Solver bitmask con MRV dinámico, forward checking, orden determinista independiente del motor JS, preferencia estricta sobre candidatos relajados y presupuesto configurable; evita concentraciones desbalanceadas con presets (*Oficial / Equilibrado / Caótico*), **Equilibrar pips por recurso**, **Fairness Score `0–100`** y desglose de **pips totales por recurso**.
+* **76 Plantillas Oficiales 6.ª Ed. (compatibles ~95 % con 5.ª Ed.):** Marcos hexagonales exactos, losetas de río estrictamente rectas (estáticas y dinámicas), **Pista de la Llegada de los Bárbaros (8 casillas con barco bárbaro)** y **pieza del Comerciante (`+1 PV`)** renderizadas al activar Ciudades y Caballeros, metas de PV dinámicas, fichas dobles genéricas (`2/12`, `2/11`, `3/12`, `11/12`), caladeros de pesca en muescas "V", puertos oficiales o aleatorios, combinaciones oficiales **M&B + CyC**, **Navegantes + M&B** y **M&B + M&B**, y guía **5.ª vs. 6.ª Edición**.
+* **UX de Armado Físico en Mesa, Renderizado SVG y Exportación:** Marco físico tipo rompecabezas con caché, **capas perezosas (`Heatmap`/`Pips`)**, resaltado instantáneo sin rebuild para **leyenda y tiradas de dados (`2–12`)**, zoom `rAF` con indicador `%` (`0.65x`–`2.5x`), **rotación `60°` (`R`)** con contra-rotación, **Modo Armado por Pasos**, **Wake Lock**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* + contraste WCAG AA en terrenos oscuros y foco), Top 4 vértices en capa `P`, exportación en **PNG proporcional**, **SVG vectorial** y **hoja de impresión / PDF**.
+* **Semillas Autocontenidas, Enlace Directo e Historial Reciente:** Semillas compartibles `v61` (ej. `CATAN-61-XXXX:desierto4:3r`), botones para copiar semilla (`📋`) o compartir enlace (`🔗 #seed=...`, con Web Share en móvil), historial de 12 mapas recientes y compatibilidad con semillas antiguas.
+* **Edición Manual, Atajos y Accesibilidad:** Edición de terrenos, fichas, ladrón o intercambio con historial de 40 pasos (`Ctrl+Z`/`Ctrl+Y`), validación en vivo, protección de atajos (confirmación con `G` si hay ediciones, ignorados en modales, y toggle `⌨️ Atajos` WCAG 2.1.4), modal con `aria-modal`/trampa/preservación de foco, selector de color en `radiogroup` y cabeceras ordenables por teclado (`aria-sort`).
+* **PWA Instalable, Multiidioma (`ES` / `EN`) y Persistencia Blindada:** `index.html`, `manifest.json`, `sw.js` con `event.waitUntil` y hash de todos los assets (incl. fuentes e iconos), IndexedDB + `localStorage` con sobres de revisión (`{ _catanEnv: 1, rev, data }`), transacciones atómicas (`tx.onabort`), importación todo-o-nada y sincronización entre pestañas (`BroadcastChannel`).
+* **Preferencias Guardadas y Acceso Móvil:** Recuerda tu última expansión, escenario, módulos, atajos y restricciones, con botón `🎲 Nuevo` y vista móvil compactada (sin desborde desde 320 px).
+* **Registro de Partidas y Estadísticas con Gráficas:** Selector simplificado **Expansión/Reglas → Tableros compatibles**, límites físicos reales en vivo y al guardar (**máx. 5 poblados, 4 piezas de ciudad incluyendo metrópolis, 3 metrópolis globales y 5 cartas PV de desarrollo**), auto-descuento `ciudades → poblados` en todos los escenarios y `metrópolis → ciudades` en CyC, columna `+ Esc.` / `± Esc.` estrictamente contextual, preservación de borrador, modo **⚡ Rápida / 📊 Detallada**, `+ Jugador rápido`, ganador exclusivo, **Historial filtrable con `🔁 Revancha`**, filtros combinables, tabla con ordenamiento instantáneo en sitio, `Tasa de Victoria` enfocada en ganadores, **Matriz Jugador × Color**, **Cara a cara** con historial de duelos recientes y respaldos JSON atómicos.
 
 ## 🧠 Arquitectura y Algoritmos
 
@@ -64,29 +64,30 @@ catan-board-generator/
 │   │   ├── explorers_pirates.js    # Exploradores y Piratas 6.ª ed. (Escenarios 1–5, 2–6j)
 │   │   ├── normalize.js            # Normalización de regiones
 │   │   └── index.js                # Registro unificado BOARD_TEMPLATES (76 plantillas)
-│   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), zoom/pan y tooltips
-│   ├── storage/persistence.js      # localStorage, migraciones y respaldos JSON
+│   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), CyC, zoom/pan rAF y tooltips
+│   ├── storage/persistence.js      # IndexedDB + localStorage con sobres de revisión, migraciones y respaldos
 │   ├── ui/
-│   │   ├── boardEditor.js          # Edición manual, historial Deshacer/Rehacer, modal e intercambio
-│   │   ├── mapgen.js               # Controles del generador de mapas y leyenda
-│   │   └── stats.js                # Jugadores, grupos, partidas y estadísticas
-│   └── main.js                     # Autodiagnóstico e inicialización
+│   │   ├── boardEditor.js          # Edición manual, historial Deshacer/Rehacer, modal accesible e intercambio
+│   │   ├── mapgen.js               # Controles del generador, leyenda y resaltador de tiradas (2–12)
+│   │   └── stats.js                # Jugadores, grupos, registro con topes físicos y estadísticas
+│   └── main.js                     # Autodiagnóstico, PWA, sincronización entre pestañas e inicialización
 ├── scripts/
 │   └── build.js                    # Compilador sin dependencias (--check y --standalone)
 └── tests/
-    ├── run_all.js                  # Ejecuta todas las verificaciones de una vez
-    ├── determinism.test.js         # Huellas deterministas (76 plantillas / 79 casos), semillas y snapshots
-    ├── edit.test.js                # Edición manual, validación en vivo y Deshacer/Rehacer
+    ├── run_all.js                  # Ejecuta las 7 verificaciones en orden
+    ├── determinism.test.js         # Huellas deterministas v61 (76 plantillas / 79 casos), semillas y snapshots
+    ├── edit.test.js                # Edición manual, capas perezosas, validación en vivo y Deshacer/Rehacer
+    ├── persistence.test.js         # Sobres de revisión, fallos inyectados IDB/LS, migraciones y presupuesto CSP
     ├── selftest.js                 # validateTemplates() + generación de las 76 plantillas
-    ├── columns.test.js             # Reglas de expansiones y columnas de estadísticas
-    └── browser.e2e.js              # Pruebas E2E en navegador real (escritorio + móvil vía CDP)
+    ├── columns.test.js             # Reglas de expansiones, contextos de escenario y columnas de estadísticas
+    └── browser.e2e.js              # Pruebas E2E en navegador real (1440 / 390 / 320 px vía CDP)
 ```
 
 Después de editar archivos en `src/`, recompila y verifica con:
 ```bash
-node scripts/build.js               # Recompila main_monolith_v6.js
+node scripts/build.js               # Recompila main_monolith_v6.js, index.html y sw.js
 node scripts/build.js --standalone  # Genera dist/Generador_CATAN_Movil_TodoEnUno.html (dist/ está en .gitignore)
-node tests/run_all.js               # Verifica bundle, huellas (79), edición, selftest (76×5) y columnas
+node tests/run_all.js               # Ejecuta las 7 suites (bundle, huellas, edición, persistencia, selftest, columnas y E2E)
 ```
 
 ## 🧭 Compatibilidad con 5.ª Edición (2015–2024)

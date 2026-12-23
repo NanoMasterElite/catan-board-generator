@@ -641,6 +641,25 @@ const BALANCED = {
   sandbox.setLang('en');
   assert.strictEqual(sandbox.tColorAbbr('red'), 'Rd');
   sandbox.setLang('es');
+
+  // Piezas de Ciudades y Caballeros (Pista de Bárbaros + Comerciante) respetando ckNoBarbarianTrack
+  const bNoCk = generateBoard('base', { noSameAdjacent: true, noRedAdjacent: true, citiesAndKnights: false }, 'CK-SVG-0');
+  bNoCk.opts = { citiesAndKnights: false };
+  const svgNoCk = renderBoardSVG(bNoCk);
+  assert.strictEqual(svgNoCk.includes('ck-barbarian-track'), false, 'Sin CyC no debe dibujarse pista bárbara');
+  assert.strictEqual(svgNoCk.includes('ck-merchant-piece'), false, 'Sin CyC no debe dibujarse pieza del Comerciante');
+
+  const bCkBase = generateBoard('base', { noSameAdjacent: true, noRedAdjacent: true, citiesAndKnights: true }, 'CK-SVG-1');
+  bCkBase.opts = { citiesAndKnights: true };
+  const svgCkBase = renderBoardSVG(bCkBase);
+  assert.ok(svgCkBase.includes('ck-barbarian-track'), 'Con CyC en Base debe dibujarse la Pista de la Llegada de los Bárbaros');
+  assert.ok(svgCkBase.includes('ck-merchant-piece'), 'Con CyC en Base debe dibujarse la pieza del Comerciante');
+
+  const bCkBarb = generateBoard('ataqueBarbaros4', { noSameAdjacent: true, noRedAdjacent: true, citiesAndKnights: true }, 'CK-SVG-2');
+  bCkBarb.opts = { citiesAndKnights: true };
+  const svgCkBarb = renderBoardSVG(bCkBarb);
+  assert.strictEqual(svgCkBarb.includes('ck-barbarian-track'), false, 'En Ataque de los Bárbaros + CyC NO debe dibujarse la pista bárbara de CyC');
+  assert.ok(svgCkBarb.includes('ck-merchant-piece'), 'En Ataque de los Bárbaros + CyC SÍ debe dibujarse el Comerciante');
 }
 
 console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA e i18n (ES/EN) superadas.');

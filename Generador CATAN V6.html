@@ -1817,7 +1817,14 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+      align-items: start;
       margin-bottom: 14px;
+    }
+    .stats-col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
     }
     .stats-chart-card {
       background: linear-gradient(180deg, var(--parchment), var(--parchment-2));
@@ -1966,6 +1973,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 12px;
+      align-items: start;
       margin-bottom: 14px;
     }
     .matrix-wrap {
@@ -1979,7 +1987,7 @@
     }
     .matrix-table th,
     .matrix-table td {
-      padding: 6px 8px;
+      padding: 4px 6px;
     }
     .matrix-table th .color-dot {
       margin-right: 4px;
@@ -1993,7 +2001,8 @@
     }
     .matrix-pct {
       display: block;
-      font-size: 10px;
+      font-size: 9.5px;
+      line-height: 1.05;
       color: var(--ink-soft);
     }
     .h2h-pickers {
@@ -2073,6 +2082,54 @@
       color: var(--ink-soft);
       padding: 12px 4px;
       text-align: center;
+    }
+    .h2h-recent {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(42, 38, 32, .16);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .h2h-recent-title {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--ink-soft);
+      margin-bottom: 2px;
+    }
+    .h2h-recent-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink);
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: rgba(42, 38, 32, .045);
+    }
+    .h2h-recent-date {
+      font-size: 10.5px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .h2h-recent-mode {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink-soft);
+    }
+    .h2h-recent-score {
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .h2h-score-lead {
+      color: var(--brass-dark);
     }
 
     /* Botón de instalación PWA y selector de idioma en cabecera */

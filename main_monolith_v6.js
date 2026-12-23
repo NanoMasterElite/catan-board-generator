@@ -956,6 +956,11 @@
         trackLairs: 'GUARIDAS PIRATAS',
         trackFish: 'PECES',
         trackSpices: 'ESPECIAS',
+        ckBarbarianTrackTitle: 'LLEGADA DE LOS BÁRBAROS',
+        ckMerchantLabel: 'COMERCIANTE',
+        ckMerchantVp: '+1 PV',
+        legendCkBarbarians: '⚔️ Pista Bárbaros (CyC)',
+        legendCkMerchant: '🟣 Comerciante (+1 PV · CyC)',
         legendPort31: 'Puerto genérico 3:1',
         legendPort21: 'Puerto específico 2:1',
         legendFishery: 'Caladero de Pesca',
@@ -1073,15 +1078,19 @@
         kpiAvgGoal: '% Meta promedio',
         kpiFavMode: 'Modo favorito',
         chartWinRate: '🏆 Tasa de Victoria',
+        chartWinRateSubSome: 'Solo jugadores con ≥1 victoria · {n} sin victorias aún',
+        chartWinRateSubAll: 'Ordenado por % de victorias (todos con ≥1 victoria)',
+        chartWinRateEmpty: 'Ningún jugador tiene victorias registradas con estos filtros.',
         chartAvgGoal: '🎯 Rendimiento Promedio (% Meta · PV)',
         chartColorWins: '🎨 Victorias por Color de Ficha',
-        chartColorLeader: 'Líder: <b>{name}</b> ({pct}%)',
+        chartColorLeader: 'Ordenado por % victorias · Líder: <b>{name}</b> ({pct}%)',
         chartColorUsage: '🎨 Uso y Rendimiento por Color',
+        chartColorUsageSubPrefix: 'Ordenado por partidas usadas · Más frecuente:',
         chartTrend: '📈 Evolución de % Meta PV (últimas {n} partidas)',
         chartMetaWord: 'meta',
         chartUntagged: ' · {n} sin color',
         matrixTitle: '🧩 Matriz Jugador × Color',
-        matrixSub: 'Victorias / partidas y % con cada color de ficha',
+        matrixSub: 'Ordenado por partidas · Victorias/Partidas y % por color (dorado = ≥50%)',
         h2hTitle: '⚔️ Cara a Cara (Head-to-Head)',
         h2hSub: 'Partidas en las que coincidieron ambos jugadores',
         h2hEmpty: '<b>{a}</b> y <b>{b}</b> aún no han coincidido en partidas con los filtros actuales.',
@@ -1092,6 +1101,7 @@
         h2hOtherWinner: '{n} otro jugador',
         h2hAvgVp: 'PV promedio juntos',
         h2hAvgGoal: '% Meta PV juntos',
+        h2hRecentTitle: 'Últimos duelos compartidos',
         colPlayer: 'Jugador',
         colColor: '🎨 Color',
         colFavColor: '🎨 Color fav.',
@@ -1194,6 +1204,9 @@
         colMissionVp: '🧭 PV Misiones',
         colMissionBonuses: '🏅 Bonos Misión',
         colBoot: '👢 Bota',
+        colBootAggTitle: '👢 Bota Vieja: veces que terminó la partida con ella (+1 PV a su meta; 🏆 = victorias con la bota)',
+        colBootCellTitle: 'Terminó con la Bota Vieja {n} veces',
+        colBootCellWinsTitle: 'Terminó con la Bota Vieja {n} veces ({w} victoria(s) aun teniéndola)',
         colLongestRoad: '🛣️ Gran Ruta',
         colLargestArmy: '⚔️ Gran Ejército',
         colPortCaptain: '⚓ Capitán',
@@ -1231,8 +1244,15 @@
         captureModeAria: 'Modo de captura de tabla',
         captureQuick: '⚡ Rápida',
         captureDetailed: '📊 Detallada',
-        colExtraVp: '± Extra',
-        colExtraVpTitle: 'PV extra o penalizaciones de escenario (Telas, Ríos +1/-2, Caravanas, Pueblo Perdido, etc.)',
+        colExtraVp: '± Esc.',
+        colExtraVpPos: '+ Esc.',
+        colExtraVpTitle: 'PV extra o penalizaciones de escenario (Ríos +1/-2, Personalizado)',
+        colExtraVpPosTitle: 'PV extra de escenario (Telas, Pueblo Perdido, Caravanas, Bárbaros, Mercaderes)',
+        errMaxSettlements: '⚠️ {name} no puede superar 5 poblados en mesa.',
+        errMaxCities: '⚠️ {name} no puede superar 4 piezas de ciudad en mesa (ciudades + metrópolis).',
+        errMaxMetropolisTotal: '⚠️ Solo puede haber un máximo de 3 metrópolis en total en toda la partida.',
+        errMaxVpDevTotal: '⚠️ Solo hay un máximo de 5 cartas de PV de desarrollo en total en el mazo.',
+        errMaxMissionBonusesTotal: '⚠️ Solo puede haber un máximo de {max} bonos de misión en total en este escenario.',
         warnNoWinnerConfirm: '⚠️ No hay ningún ganador marcado. Marca al ganador o pulsa de nuevo Guardar para registrar sin ganador.',
         histSearchLabel: 'Buscar',
         histSearchPlaceholder: 'Jugador, tablero o semilla…',
@@ -1432,6 +1452,11 @@
         trackLairs: 'PIRATE LAIRS',
         trackFish: 'FISH',
         trackSpices: 'SPICES',
+        ckBarbarianTrackTitle: 'BARBARIAN ATTACK',
+        ckMerchantLabel: 'MERCHANT',
+        ckMerchantVp: '+1 VP',
+        legendCkBarbarians: '⚔️ Barbarian Track (C&K)',
+        legendCkMerchant: '🟣 Merchant (+1 VP · C&K)',
         legendPort31: '3:1 Generic Harbor',
         legendPort21: '2:1 Specialty Harbor',
         legendFishery: 'Fishery',
@@ -1549,15 +1574,19 @@
         kpiAvgGoal: 'Avg Goal %',
         kpiFavMode: 'Favorite mode',
         chartWinRate: '🏆 Win Rate',
+        chartWinRateSubSome: 'Players with ≥1 win only · {n} without wins yet',
+        chartWinRateSubAll: 'Sorted by win % (all active players have ≥1 win)',
+        chartWinRateEmpty: 'No player has logged a win under the current filters.',
         chartAvgGoal: '🎯 Average Performance (Goal % · VP)',
         chartColorWins: '🎨 Wins by Piece Color',
-        chartColorLeader: 'Leader: <b>{name}</b> ({pct}%)',
+        chartColorLeader: 'Sorted by win % · Leader: <b>{name}</b> ({pct}%)',
         chartColorUsage: '🎨 Usage & Performance by Color',
+        chartColorUsageSubPrefix: 'Sorted by matches used · Most frequent:',
         chartTrend: '📈 Goal % Trend (last {n} matches)',
         chartMetaWord: 'goal',
         chartUntagged: ' · {n} untagged',
         matrixTitle: '🧩 Player × Color Matrix',
-        matrixSub: 'Wins / matches and % with each piece color',
+        matrixSub: 'Sorted by matches · Wins/Matches and % per color (gold = ≥50%)',
         h2hTitle: '⚔️ Head-to-Head',
         h2hSub: 'Matches where both players played together',
         h2hEmpty: '<b>{a}</b> and <b>{b}</b> haven\'t played together under the current filters.',
@@ -1568,6 +1597,7 @@
         h2hOtherWinner: '{n} other player',
         h2hAvgVp: 'Avg VP together',
         h2hAvgGoal: 'Avg Goal % together',
+        h2hRecentTitle: 'Recent shared matches',
         colPlayer: 'Player',
         colColor: '🎨 Color',
         colFavColor: '🎨 Fav. Color',
@@ -1670,6 +1700,9 @@
         colMissionVp: '🧭 Mission VP',
         colMissionBonuses: '🏅 Mission Bonuses',
         colBoot: '👢 Boot',
+        colBootAggTitle: '👢 Old Boot: times finished match holding it (+1 VP to goal; 🏆 = wins while holding it)',
+        colBootCellTitle: 'Finished with the Old Boot {n} time(s)',
+        colBootCellWinsTitle: 'Finished with the Old Boot {n} time(s) ({w} win(s) while holding it)',
         colLongestRoad: '🛣️ Longest Road',
         colLargestArmy: '⚔️ Largest Army',
         colPortCaptain: '⚓ Harbormaster',
@@ -1707,8 +1740,15 @@
         captureModeAria: 'Score entry mode',
         captureQuick: '⚡ Quick',
         captureDetailed: '📊 Detailed',
-        colExtraVp: '± Extra',
-        colExtraVpTitle: 'Bonus or penalty scenario VP (Cloth, Rivers +1/-2, Caravans, Forgotten Tribe, etc.)',
+        colExtraVp: '± Scen.',
+        colExtraVpPos: '+ Scen.',
+        colExtraVpTitle: 'Bonus or penalty scenario VP (Rivers +1/-2, Custom)',
+        colExtraVpPosTitle: 'Scenario bonus VP (Cloth, Forgotten Tribe, Caravans, Barbarians, Traders)',
+        errMaxSettlements: '⚠️ {name} cannot exceed 5 settlements on the board.',
+        errMaxCities: '⚠️ {name} cannot exceed 4 city pieces on the board (cities + metropolises).',
+        errMaxMetropolisTotal: '⚠️ There can be at most 3 metropolises in total across the whole match.',
+        errMaxVpDevTotal: '⚠️ There are at most 5 VP development cards in total in the deck.',
+        errMaxMissionBonusesTotal: '⚠️ There can be at most {max} mission bonus tiles in total in this scenario.',
         warnNoWinnerConfirm: '⚠️ No winner selected. Check a winner or click Save again to log without a winner.',
         histSearchLabel: 'Search',
         histSearchPlaceholder: 'Player, board, or seed…',
@@ -7524,6 +7564,80 @@
       return pipsOverlaySvg;
     }
 
+    function renderCkAccessoriesSVG(board, cx, trayY, showTrack, hc, rot) {
+      const trackW = 248;
+      const merchW = 82;
+      const gap = 14;
+      const h = 48;
+      const totalW = showTrack ? (trackW + gap + merchW) : merchW;
+      const startX = cx - totalW / 2;
+      const borderCol = hc ? '#FFFFFF' : '#E0B65A';
+      const bgCol = hc ? '#091B26' : '#0A2939';
+
+      let inner = '';
+      if (showTrack) {
+        const tx = startX;
+        // Placa de la Pista de la Llegada de los Bárbaros (8 casillas: inicio + 6 avance + ataque)
+        inner += `<g class="ck-barbarian-track">`;
+        inner += `<rect x="${tx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${trackW}" height="${h}" rx="10" fill="${bgCol}" stroke="${borderCol}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+        inner += `<rect x="${(tx + 3).toFixed(1)}" y="${(trayY - h / 2 + 3).toFixed(1)}" width="${trackW - 6}" height="${h - 6}" rx="7.5" fill="none" stroke="rgba(224,182,90,0.28)" stroke-width="0.9"/>`;
+        inner += `<text x="${(tx + trackW / 2).toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.5" font-weight="800" letter-spacing="0.8" fill="${hc ? '#FFFFFF' : '#F3D683'}">⚔️ ${t('ckBarbarianTrackTitle')}</text>`;
+
+        const spaces = 8;
+        const padX = 20;
+        const stepX = (trackW - padX * 2) / (spaces - 1);
+        const lineY = trayY + 6;
+        inner += `<line x1="${(tx + padX).toFixed(1)}" y1="${lineY.toFixed(1)}" x2="${(tx + trackW - padX).toFixed(1)}" y2="${lineY.toFixed(1)}" stroke="${hc ? '#E2E8F0' : '#5EA8C6'}" stroke-width="2" stroke-dasharray="4,3" opacity="0.75"/>`;
+
+        for (let i = 0; i < spaces; i++) {
+          const sx = tx + padX + i * stepX;
+          const isStart = i === 0;
+          const isRaid = i === spaces - 1;
+          const r = isRaid ? 11 : (isStart ? 10.5 : 8.2);
+          const fill = isRaid ? (hc ? '#D55E00' : '#8E2018') : (isStart ? '#134B66' : '#0F3C54');
+          const stroke = isRaid ? '#F6D365' : (isStart ? '#E0B65A' : '#7BC4E2');
+          inner += `<circle cx="${sx.toFixed(1)}" cy="${lineY.toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${isRaid || isStart ? '1.8' : '1.2'}"/>`;
+          if (isStart) {
+            // Barco Bárbaro vectorial en la casilla de salida
+            inner += `<g transform="translate(${sx.toFixed(1)},${lineY.toFixed(1)})">
+              <path d="M-7,2 L7,2 L4.8,6 L-4.8,6 Z" fill="#1C1917" stroke="#F6EFDA" stroke-width="0.6"/>
+              <line x1="0" y1="2" x2="0" y2="-6.5" stroke="#F6EFDA" stroke-width="1.2"/>
+              <path d="M0,-6.2 L5.8,-1.2 L0,0.4 Z" fill="#C92A2A" stroke="#F6EFDA" stroke-width="0.45"/>
+              <path d="M0,-6.2 L-4.4,-1.8 L0,0.2 Z" fill="#F8FAFC" opacity="0.9"/>
+            </g>`;
+          } else if (isRaid) {
+            inner += `<text x="${sx.toFixed(1)}" y="${(lineY + 3.6).toFixed(1)}" text-anchor="middle" font-size="10.5">⚔️</text>`;
+          } else {
+            inner += `<text x="${sx.toFixed(1)}" y="${(lineY + 3).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="700" fill="#DCEEF5">${i}</text>`;
+          }
+        }
+        inner += `</g>`;
+      }
+
+      // Pieza del Comerciante (cono imperial violeta con ribete dorado en reserva)
+      const mx = showTrack ? (startX + trackW + gap) : startX;
+      const mcx = mx + merchW / 2;
+      const merchFill = hc ? '#0072B2' : '#7C3AED';
+      const merchDark = hc ? '#004E7A' : '#4C1D95';
+      inner += `<g class="ck-merchant-piece">`;
+      inner += `<rect x="${mx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${merchW}" height="${h}" rx="10" fill="${bgCol}" stroke="${hc ? '#FFFFFF' : '#C084FC'}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+      inner += `<text x="${mcx.toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="6.8" font-weight="800" letter-spacing="0.5" fill="${hc ? '#FFFFFF' : '#E9D5FF'}">${t('ckMerchantLabel')}</text>`;
+      // Cono 3D estilizado del Comerciante + insignia +1 PV
+      inner += `<g transform="translate(${(mcx - 16).toFixed(1)},${(trayY + 6).toFixed(1)})">
+        <ellipse cx="0" cy="9.5" rx="9" ry="2.6" fill="#000" opacity="0.35"/>
+        <path d="M-8,8 L-3,-6 Q0,-9 3,-6 L8,8 Q0,11 -8,8 Z" fill="${merchFill}" stroke="#F6D365" stroke-width="1.1"/>
+        <path d="M0,-8 L3,-6 L8,8 Q4,10 0,9.5 Z" fill="${merchDark}" opacity="0.45"/>
+        <circle cx="0" cy="-8.5" r="2.6" fill="#F6D365" stroke="${merchDark}" stroke-width="0.7"/>
+        <path d="M-5.5,3 Q0,5.2 5.5,3" fill="none" stroke="#F6D365" stroke-width="1.1" opacity="0.9"/>
+      </g>`;
+      inner += `<rect x="${(mcx + 1).toFixed(1)}" y="${(trayY - 1.5).toFixed(1)}" width="31" height="15" rx="7.5" fill="${merchDark}" stroke="#F6D365" stroke-width="1"/>`;
+      inner += `<text x="${(mcx + 16.5).toFixed(1)}" y="${(trayY + 9).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.8" font-weight="800" fill="#FFF8E1">${t('ckMerchantVp')}</text>`;
+      inner += `</g>`;
+
+      const rotAttr = rot ? ` transform="rotate(${-rot} ${cx.toFixed(1)} ${trayY.toFixed(1)})"` : '';
+      return `<g id="ck-accessories-inner"${rotAttr} pointer-events="none">${inner}</g>`;
+    }
+
     function renderBoardSVG(board) {
       const { hexes, resourceAssignment, numberAssignment, ports } = board;
       const frame = getCachedBoardFrame(board);
@@ -7543,6 +7657,17 @@
           xs.push(fx - 20, fx + 20);
           ys.push(fy - 20, fy + 20);
         });
+      }
+      const isCkActive = Boolean(board.opts && board.opts.citiesAndKnights);
+      const showCkTrack = isCkActive && !(board.template && (board.template.ckNoBarbarianTrack || board.template.family === 'ataquebarbaros'));
+      const rawMinX = Math.min(...xs), rawMaxX = Math.max(...xs);
+      const rawMinY = Math.min(...ys), rawMaxY = Math.max(...ys);
+      const ckCx = (rawMinX + rawMaxX) / 2;
+      const ckTrayY = rawMinY - 40;
+      if (isCkActive) {
+        const ckHalfW = showCkTrack ? 174 : 44;
+        xs.push(ckCx - ckHalfW, ckCx + ckHalfW);
+        ys.push(ckTrayY - 28);
       }
       const margin = SIZE * 0.28;
       const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
@@ -7977,6 +8102,9 @@
       const scenarioLayerStyle = (guideStep === 1 || guideStep === 2) ? ' style="display:none"' : (guideStep === 3 ? ' opacity="0.35"' : '');
       const vpTransform = `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})` : ''}`;
 
+      const ckAccessoriesSvg = isCkActive ? renderCkAccessoriesSVG(board, ckCx, ckTrayY, showCkTrack, hc, rot) : '';
+      const ckLayerStyle = guideStep === 2 ? ' opacity="0.35"' : '';
+
       return `<svg id="catanSvg" viewBox="${minX} ${minY} ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
     ${defs}
     <g id="viewportGroup" data-cx="${cx.toFixed(1)}" data-cy="${cy.toFixed(1)}" transform="${vpTransform}">
@@ -7990,6 +8118,7 @@
       <g id="layer-heatmap" data-built="${showHeatmap ? '1' : '0'}" pointer-events="none" style="display:${showHeatmap ? '' : 'none'}">${heatmapSvg}</g>
       <g id="layer-scenario"${scenarioLayerStyle}>${scenarioOverlaySvg}</g>
       <g id="layer-pirate"${scenarioLayerStyle}>${pirateSvg}</g>
+      <g id="layer-ck"${ckLayerStyle}>${ckAccessoriesSvg}</g>
       <g id="layer-pips" data-built="${showPips ? '1' : '0'}" pointer-events="none" style="display:${showPips ? '' : 'none'}">${pipsOverlaySvg}</g>
     </g>
       </svg>`;
@@ -10855,6 +10984,12 @@
       if (template && Array.isArray(template.wonderMarkers) && template.wonderMarkers.length > 0) {
         html += `<div class="legend-item">${t('legendWonderSite')}</div>`;
       }
+      if (board && board.opts && board.opts.citiesAndKnights) {
+        if (!(template && (template.ckNoBarbarianTrack || template.family === 'ataquebarbaros'))) {
+          html += `<div class="legend-item">${t('legendCkBarbarians')}</div>`;
+        }
+        html += `<div class="legend-item">${t('legendCkMerchant')}</div>`;
+      }
 
       const legendEl = document.getElementById('legend');
       legendEl.innerHTML = html;
@@ -11333,44 +11468,40 @@
         appState.editingGameId = null;
         if (onSwitchStatsSub) onSwitchStatsSub('newgame');
 
-        if (tplId) {
-          const boardEl = document.getElementById('ngBoard');
-          if (boardEl) boardEl.value = tplId;
-        }
         if (seed) {
           const seedEl = document.getElementById('ngSeed');
           if (seedEl) seedEl.value = seed;
         }
 
-        const boardEl = document.getElementById('ngBoard');
-        if (boardEl && tplId) {
-          boardEl.value = tplId;
-          boardEl.dispatchEvent(new Event('change'));
-        }
-
         const boardOpts = appState.currentBoard?.opts || {};
         const expEl = document.getElementById('ngExpansion');
-        if (expEl && tpl?.seafarersTb) {
-          if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
-            expEl.value = 'Navegantes + Mercaderes y Bárbaros';
-            expEl.dispatchEvent(new Event('change'));
-          }
-        } else if (expEl && tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
-          if ([...expEl.options].some(o => o.value === 'Navegantes + Mercaderes y Bárbaros')) {
-            expEl.value = 'Navegantes + Mercaderes y Bárbaros';
-            expEl.dispatchEvent(new Event('change'));
-          }
-        } else if (expEl && boardOpts.citiesAndKnights) {
+        const boardEl = document.getElementById('ngBoard');
+        let preferredExp = 'Catán Estándar';
+        if (tpl?.explorersPirates) {
+          preferredExp = 'Exploradores y Piratas';
+        } else if (tpl?.seafarersTb) {
+          preferredExp = 'Navegantes + Mercaderes y Bárbaros';
+        } else if (tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
+          preferredExp = 'Navegantes + Mercaderes y Bárbaros';
+        } else if (boardOpts.citiesAndKnights) {
           const isTbScenario = ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family);
           const hasTbVariantOnClassic = !tpl?.seafarers && !tpl?.explorersPirates
             && (boardOpts.catanForTwo || (boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none'));
-          const preferredCk = tpl?.seafarers
+          preferredExp = tpl?.seafarers
             ? 'Ciudades y Caballeros + Navegantes'
             : ((isTbScenario || hasTbVariantOnClassic) ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros');
-          if ([...expEl.options].some(o => o.value === preferredCk)) {
-            expEl.value = preferredCk;
-            expEl.dispatchEvent(new Event('change'));
-          }
+        } else if (tpl?.seafarers) {
+          preferredExp = 'Navegantes';
+        } else if (tpl?.tbCombo || ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family)) {
+          preferredExp = 'Mercaderes y Bárbaros';
+        }
+        if (expEl && [...expEl.options].some(o => o.value === preferredExp)) {
+          expEl.value = preferredExp;
+          expEl.dispatchEvent(new Event('change'));
+        }
+        if (boardEl && tplId && [...boardEl.options].some(o => o.value === tplId)) {
+          boardEl.value = tplId;
+          boardEl.dispatchEvent(new Event('change'));
         }
         const syncCb = (id, val) => {
           const el = document.getElementById(id);
@@ -11425,6 +11556,56 @@
     // ============================================================
     // INTERFAZ DE JUGADORES, GRUPOS, PARTIDAS Y ESTADÍSTICAS
     // ============================================================
+
+    function getScenarioScoringContext(boardId, expansion) {
+      const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
+      const isCyC = (expansion === 'Ciudades y Caballeros' || expansion === 'Ciudades y Caballeros + Navegantes' || expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+      const isNav = (expansion === 'Navegantes' || expansion === 'Ciudades y Caballeros + Navegantes' || expansion === 'Navegantes + Mercaderes y Bárbaros');
+      const isEP = (expansion === 'Exploradores y Piratas');
+      const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania' || tpl?.baseSeafarersFamily === 'oceania');
+      const isPiratas = Boolean(tpl && (tpl.family === 'piratas' || tpl.baseSeafarersFamily === 'piratas'));
+      const isTelas = Boolean(tpl && tpl.family === 'telas');
+      const isAtaqueBarbaros = Boolean(tpl && (
+        tpl.family === 'ataquebarbaros' ||
+        tpl.tbScenario === 'ataquebarbaros' ||
+        (tpl.tbCombo && tpl.family.includes('barbaros'))
+      ));
+      const isMercaderes = Boolean(tpl && (
+        tpl.family === 'mercaderes' ||
+        tpl.tbScenario === 'mercaderes' ||
+        (tpl.tbCombo && tpl.family.includes('mercaderes'))
+      ));
+      const hasRiversPenalty = Boolean(tpl && (
+        tpl.family === 'rios' ||
+        tpl.family === 'tb_rios_caravanas' ||
+        tpl.tbScenario === 'rios'
+      ));
+      const hasSpecialScenarioVp = Boolean(
+        expansion === 'Personalizado' ||
+        (tpl && (
+          tpl.seafarersTb ||
+          tpl.tbCombo ||
+          ['telas', 'pueblo', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family)
+        ))
+      );
+      const allowNegativeExtraVp = Boolean(expansion === 'Personalizado' || hasRiversPenalty);
+      const startsWithCity = Boolean(isCyC || isEP || isAtaqueBarbaros || isMercaderes);
+      const defaultSettlements = startsWithCity ? 1 : (isTelas ? 3 : 2);
+      const defaultCities = startsWithCity ? 1 : 0;
+      const noCampeador = Boolean(isCyC && (tpl?.ckNoBarbarianTrack || isAtaqueBarbaros));
+      const noLongestRoad = Boolean(isEP || tpl?.noLongestRoad || isMercaderes || isTelas || isPiratas);
+      const noLargestArmy = Boolean(isCyC || isEP || tpl?.noLargestArmy || isAtaqueBarbaros || isPiratas);
+      const epMissionCount = isEP ? (tpl && Array.isArray(tpl.missions) ? tpl.missions.length : 3) : 0;
+      return {
+        tpl, isCyC, isNav, isEP, isOceania,
+        hasSpecialScenarioVp, allowNegativeExtraVp,
+        startsWithCity, defaultSettlements, defaultCities,
+        noCampeador, noLongestRoad, noLargestArmy,
+        epMissionCount,
+        maxEpMissionVp: epMissionCount * 3,
+        maxEpMissionBonuses: epMissionCount
+      };
+    }
 
     function renderPlayersView() {
       const el = document.getElementById('sub-players');
@@ -11710,30 +11891,31 @@
         if (existingWinner) manualWinnerId = existingWinner.playerId;
       }
 
-      // Agrupar las 43 plantillas en <optgroup> por expansión
-      const boardOptions = EXPANSIONS.map(exp => {
-        const expLabel = tExpansionTab(exp).label;
-        const fams = FAMILIES.filter(f => f.expansion === exp.id);
-        const tplIds = [];
-        fams.forEach(f => Object.values(f.variants || {}).forEach(id => { if (BOARD_TEMPLATES[id] && !tplIds.includes(id)) tplIds.push(id); }));
-        if (!tplIds.length) return '';
-        const opts = tplIds.map(id => `<option value="${id}">${escapeHtml(tTemplateLabel(BOARD_TEMPLATES[id]))}</option>`).join('');
-        return `<optgroup label="${escapeHtml(expLabel)}">${opts}</optgroup>`;
-      }).join('');
+      const ALL_EXPANSIONS = [
+        'Catán Estándar',
+        'Ciudades y Caballeros',
+        'Navegantes',
+        'Ciudades y Caballeros + Navegantes',
+        'Mercaderes y Bárbaros',
+        'Ciudades y Caballeros + Mercaderes y Bárbaros',
+        'Navegantes + Mercaderes y Bárbaros',
+        'Exploradores y Piratas',
+        'Personalizado'
+      ];
+
       function getAvailableExpansions(boardId) {
-        if (!boardId) {
-          return [
-            'Catán Estándar',
-            'Ciudades y Caballeros',
-            'Navegantes',
-            'Ciudades y Caballeros + Navegantes',
-            'Mercaderes y Bárbaros',
-            'Ciudades y Caballeros + Mercaderes y Bárbaros',
-            'Navegantes + Mercaderes y Bárbaros',
-            'Exploradores y Piratas',
-            'Personalizado'
-          ];
-        }
+        const allExps = [
+          'Catán Estándar',
+          'Ciudades y Caballeros',
+          'Navegantes',
+          'Ciudades y Caballeros + Navegantes',
+          'Mercaderes y Bárbaros',
+          'Ciudades y Caballeros + Mercaderes y Bárbaros',
+          'Navegantes + Mercaderes y Bárbaros',
+          'Exploradores y Piratas',
+          'Personalizado'
+        ];
+        if (!boardId) return allExps;
         const tpl = BOARD_TEMPLATES[boardId];
         const fam = FAMILIES.find(f => f.id === tpl?.family);
         const isEP = tpl?.explorersPirates || fam?.expansion === 'exploradores';
@@ -11772,38 +11954,70 @@
             'Personalizado'
           ];
         }
-        return [
-          'Catán Estándar',
-          'Ciudades y Caballeros',
-          'Navegantes',
-          'Ciudades y Caballeros + Navegantes',
-          'Mercaderes y Bárbaros',
-          'Ciudades y Caballeros + Mercaderes y Bárbaros',
-          'Navegantes + Mercaderes y Bárbaros',
-          'Exploradores y Piratas',
-          'Personalizado'
-        ];
+        return allExps;
+      }
+
+      function isBoardCompatibleWithExpansion(boardId, expansion) {
+        if (!expansion || expansion === 'Personalizado') return true;
+        const tpl = BOARD_TEMPLATES[boardId];
+        if (!tpl) return false;
+        const fam = FAMILIES.find(f => f.id === tpl.family);
+        const isClasico = fam?.expansion === 'clasico' || boardId === 'base' || boardId === 'extension56';
+        if (expansion === 'Catán Estándar') return isClasico;
+        return getAvailableExpansions(boardId).includes(expansion);
+      }
+
+      function buildBoardOptionsHtml(expansion) {
+        const groupsHtml = EXPANSIONS.map(exp => {
+          const expLabel = tExpansionTab(exp).label;
+          const fams = FAMILIES.filter(f => f.expansion === exp.id);
+          const tplIds = [];
+          fams.forEach(f => Object.values(f.variants || {}).forEach(id => {
+            if (BOARD_TEMPLATES[id] && !tplIds.includes(id) && isBoardCompatibleWithExpansion(id, expansion)) {
+              tplIds.push(id);
+            }
+          }));
+          if (!tplIds.length) return '';
+          const opts = tplIds.map(id => `<option value="${id}">${escapeHtml(tTemplateLabel(BOARD_TEMPLATES[id]))}</option>`).join('');
+          return `<optgroup label="${escapeHtml(expLabel)}">${opts}</optgroup>`;
+        }).join('');
+        return `<option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${groupsHtml}`;
+      }
+
+      function syncBoardOptionsForExpansion(expansion, preferredBoardId) {
+        const boardSelect = document.getElementById('ngBoard');
+        if (!boardSelect) return;
+        const curBoard = preferredBoardId !== undefined ? preferredBoardId : boardSelect.value;
+        boardSelect.innerHTML = buildBoardOptionsHtml(expansion);
+        if (curBoard && isBoardCompatibleWithExpansion(curBoard, expansion)) {
+          boardSelect.value = curBoard;
+        } else {
+          boardSelect.value = '';
+        }
       }
 
       function syncExpansionOptions(boardId, preferredValue) {
         const expSelect = document.getElementById('ngExpansion');
         if (!expSelect) return;
-        const available = getAvailableExpansions(boardId).slice();
+        const available = getAvailableExpansions(boardId);
         const currentVal = preferredValue !== undefined ? preferredValue : expSelect.value;
-        if (currentVal && !available.includes(currentVal) && EXPANSION_RULES[currentVal]) {
-          available.push(currentVal);
+        const list = ALL_EXPANSIONS.slice();
+        if (currentVal && !list.includes(currentVal) && EXPANSION_RULES[currentVal]) {
+          list.push(currentVal);
         }
-        expSelect.innerHTML = available.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
-        if (available.includes(currentVal)) {
+        expSelect.innerHTML = list.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
+        if (currentVal && (!boardId || available.includes(currentVal) || currentVal === 'Personalizado')) {
           expSelect.value = currentVal;
         } else {
-          expSelect.value = available[0];
+          expSelect.value = available[0] || 'Catán Estándar';
         }
+        syncBoardOptionsForExpansion(expSelect.value, boardId);
       }
 
       const initialBoardId = editGame?.boardId || rematch?.boardId || '';
-      const initialAvailableExp = getAvailableExpansions(initialBoardId);
-      const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
+      const initialExpansion = editGame?.expansion || rematch?.expansion || (initialBoardId ? getAvailableExpansions(initialBoardId)[0] : 'Catán Estándar');
+      const expansionOptions = ALL_EXPANSIONS.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
+      const boardOptions = buildBoardOptionsHtml(initialExpansion);
       const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
       const quickColorOpts = `<option value="">${escapeHtml(t('noHabitualColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
         `<option value="${c.hex}">${escapeHtml(tColor(c))}</option>`
@@ -11824,10 +12038,10 @@
       <div class="section-title">${escapeHtml(t('gameDataTitle'))}</div>
       <div class="form-grid-2">
         <div><label for="ngDate">${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
-        <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
+        <div><label for="ngExpansion">${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
       </div>
       <div class="form-grid-2 mt-12">
-        <div><label for="ngExpansion">${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
+        <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard">${boardOptions}</select></div>
         <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-61-XXXX"></div>
       </div>
       <div class="form-grid-2 mt-12">
@@ -11878,8 +12092,7 @@
     </div>`;
 
       document.getElementById('ngDate').value = editGame?.date || new Date().toISOString().slice(0, 10);
-      if (initialBoardId) document.getElementById('ngBoard').value = initialBoardId;
-      syncExpansionOptions(document.getElementById('ngBoard')?.value || '', editGame?.expansion || rematch?.expansion);
+      syncExpansionOptions(initialBoardId, editGame?.expansion || rematch?.expansion);
       if (editGame?.groupId || rematch?.groupId) document.getElementById('ngGroup').value = editGame?.groupId || rematch?.groupId;
       if (editGame?.seed) document.getElementById('ngSeed').value = editGame.seed;
       if (editGame) {
@@ -12050,14 +12263,19 @@
       });
 
       document.getElementById('ngBoard').addEventListener('change', (e) => {
-        syncExpansionOptions(e.target.value);
+        const boardId = e.target.value;
+        const expSel = document.getElementById('ngExpansion');
+        if (boardId && expSel && !isBoardCompatibleWithExpansion(boardId, expSel.value)) {
+          syncExpansionOptions(boardId);
+        }
         syncNewGameRulesVisibility({ autoFishermen: true });
         updateTargetVp();
         renderStatsTable();
       });
 
-      document.getElementById('ngExpansion').addEventListener('change', () => {
-        syncNewGameRulesVisibility();
+      document.getElementById('ngExpansion').addEventListener('change', (e) => {
+        syncBoardOptionsForExpansion(e.target.value);
+        syncNewGameRulesVisibility({ autoFishermen: true });
         updateTargetVp();
         renderStatsTable();
       });
@@ -12156,6 +12374,8 @@
         recalcPoints();
       });
 
+      let lastStructureDefaults = null;
+
       function renderStatsTable() {
         captureCurrentTableDraft();
         const ids = getSelectedIds();
@@ -12163,23 +12383,37 @@
         if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
         const exp = document.getElementById('ngExpansion').value;
-        const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
-        const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Navegantes + Mercaderes y Bárbaros');
-        const isEP = (exp === 'Exploradores y Piratas');
         const quickMode = !!appState.newGameQuickMode;
 
         syncNewGameRulesVisibility();
 
         const boardId = document.getElementById('ngBoard')?.value;
-        const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
-        const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania' || tpl?.baseSeafarersFamily === 'oceania');
+        const sc = getScenarioScoringContext(boardId, exp);
+        const {
+          tpl, isCyC, isNav, isEP, isOceania,
+          hasSpecialScenarioVp, allowNegativeExtraVp,
+          defaultSettlements, defaultCities,
+          noCampeador, noLongestRoad, noLargestArmy,
+          epMissionCount, maxEpMissionVp, maxEpMissionBonuses
+        } = sc;
+        if (lastStructureDefaults && (lastStructureDefaults.settlements !== defaultSettlements || lastStructureDefaults.cities !== defaultCities)) {
+          ids.forEach(pid => {
+            const d = draftByPlayerId[pid];
+            if (d && d.settlements === lastStructureDefaults.settlements && d.cities === lastStructureDefaults.cities) {
+              d.settlements = defaultSettlements;
+              d.cities = defaultCities;
+            }
+          });
+        }
+        lastStructureDefaults = { settlements: defaultSettlements, cities: defaultCities };
         const foreignIslandVp = getForeignIslandVp(boardId);
-        const noCampeador = Boolean(isCyC && (tpl?.ckNoBarbarianTrack || tpl?.family === 'ataquebarbaros'));
-        const noLongestRoad = Boolean(isEP || tpl?.noLongestRoad || tpl?.family === 'mercaderes');
-        const noLargestArmy = Boolean(isCyC || isEP || tpl?.noLargestArmy || tpl?.family === 'ataquebarbaros');
-        const specialVpFamily = tpl && (tpl.seafarersTb || tpl.tbCombo || ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family));
         const anyHasExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) !== 0);
-        const showExtraVp = !quickMode || exp === 'Personalizado' || Boolean(specialVpFamily) || anyHasExtraVp;
+        const anyHasNegExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) < 0);
+        const showExtraVp = Boolean(hasSpecialScenarioVp || anyHasExtraVp);
+        const extraVpMin = (allowNegativeExtraVp || anyHasNegExtraVp) ? -2 : 0;
+        const extraVpLabel = extraVpMin < 0 ? t('colExtraVp') : t('colExtraVpPos');
+        const extraVpTitle = extraVpMin < 0 ? t('colExtraVpTitle') : t('colExtraVpPosTitle');
+        const hasEpMissions = Boolean(isEP && epMissionCount > 0);
 
         const is56p = ids.length >= 5 || (boardId && (boardId.includes('6') || boardId.includes('5') || tpl?.playerCount === '6'));
         const maxKnights = is56p ? 20 : 14;
@@ -12188,9 +12422,6 @@
         const maxRoads = is56p ? 3 : 2;
         const maxVpDev = 5;
         const maxDevCards = is56p ? 34 : 25;
-
-        const defaultSettlements = (isCyC || isEP) ? 1 : 2;
-        const defaultCities = (isCyC || isEP) ? 1 : 0;
 
         const usePC = !isEP && document.getElementById('ngOptPortCaptain').checked;
         const useEA = document.getElementById('ngOptEntreAmigos').checked;
@@ -12225,10 +12456,10 @@
               return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
             }
           },
-          { key: 'settlements', label: t('colSettlements'), type: 'number', def: defaultSettlements, min: 0 },
+          { key: 'settlements', label: t('colSettlements'), type: 'number', def: defaultSettlements, min: 0, max: 5 },
           { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? t('colHarborSett') : (isCyC ? t('colCitiesNoMet') : t('colCities')), type: 'number', def: defaultCities, min: 0, max: 4 },
-          { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: 9, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
-          { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: 3, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
+          { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: typeof maxEpMissionVp !== 'undefined' ? maxEpMissionVp : 9, when: () => typeof hasEpMissions !== 'undefined' ? hasEpMissions : (typeof isEP !== 'undefined' && isEP), inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
+          { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: typeof maxEpMissionBonuses !== 'undefined' ? maxEpMissionBonuses : 3, when: () => typeof hasEpMissions !== 'undefined' ? hasEpMissions : (typeof isEP !== 'undefined' && isEP), inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
           { key: 'metropolis', label: t('colMetropolis'), type: 'number', def: 0, min: 0, max: 3, when: () => isCyC },
           { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC && !(typeof noCampeador !== 'undefined' && noCampeador),
             valueGetter: (eData) => {
@@ -12257,7 +12488,7 @@
           { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP) && !(typeof noLongestRoad !== 'undefined' && noLongestRoad), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
           { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && !(typeof noLargestArmy !== 'undefined' && noLargestArmy), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
           { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
-          { key: 'extraVp', label: t('colExtraVp'), type: 'number', def: 0, min: -2, max: 15, title: t('colExtraVpTitle'), when: () => typeof showExtraVp === 'undefined' || showExtraVp, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
+          { key: 'extraVp', label: typeof extraVpLabel !== 'undefined' ? extraVpLabel : t('colExtraVp'), type: 'number', def: 0, min: typeof extraVpMin !== 'undefined' ? extraVpMin : 0, max: 15, title: typeof extraVpTitle !== 'undefined' ? extraVpTitle : t('colExtraVpTitle'), when: () => typeof showExtraVp !== 'undefined' ? showExtraVp : false, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
           { key: 'points', label: t('colPoints'), type: 'readonly',
             renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
             renderTd: (p, id, eData) => {
@@ -12323,26 +12554,152 @@
           <tbody>${rowsHtml}</tbody>
         </table></div>`;
 
-        // Auto-reduce poblados al aumentar ciudades (salvo Ciudades y Caballeros)
-        if (!isCyC) {
-          tableEl.querySelectorAll('.ng-cities').forEach(input => {
-            input._prevVal = parseInt(input.value, 10) || 0;
-            input.addEventListener('input', (e) => {
-              const row = e.target.closest('tr');
-              const newCities = parseInt(e.target.value, 10) || 0;
-              const oldCities = e.target._prevVal !== undefined ? e.target._prevVal : newCities;
-              if (newCities > oldCities && row) {
-                const diff = newCities - oldCities;
-                const settInput = row.querySelector('.ng-settlements');
-                if (settInput) {
-                  const curSett = parseInt(settInput.value, 10) || 0;
-                  settInput.value = Math.max(0, curSett - diff);
-                }
+        const clampInt = (v, min, max) => {
+          const n = parseInt(v, 10);
+          if (!Number.isFinite(n)) return min;
+          return Math.max(min, Math.min(max, n));
+        };
+
+        const syncDynamicStructureMaxes = () => {
+          const rows = [...tableEl.querySelectorAll('tr[data-player-row]')];
+          // Tope global de 3 metrópolis por partida y 4 piezas de ciudad (ciudades + metrópolis) por jugador en CyC
+          if (isCyC) {
+            const metInputs = rows.map(r => r.querySelector('.ng-metropolis')).filter(Boolean);
+            const totalMet = metInputs.reduce((acc, el) => acc + (parseInt(el.value, 10) || 0), 0);
+            rows.forEach(r => {
+              const cEl = r.querySelector('.ng-cities');
+              const mEl = r.querySelector('.ng-metropolis');
+              const curM = mEl ? (parseInt(mEl.value, 10) || 0) : 0;
+              const otherM = totalMet - curM;
+              if (cEl) cEl.max = String(Math.max(0, 4 - curM));
+              if (mEl) mEl.max = String(Math.min(3, Math.max(0, 3 - otherM)));
+            });
+          }
+          // Tope global de 5 cartas PV de desarrollo por partida
+          if (!isCyC && !isEP) {
+            const vpInputs = rows.map(r => r.querySelector('.ng-vpdev')).filter(Boolean);
+            const totalVpDev = vpInputs.reduce((acc, el) => acc + (parseInt(el.value, 10) || 0), 0);
+            vpInputs.forEach(el => {
+              const cur = parseInt(el.value, 10) || 0;
+              el.max = String(Math.min(maxVpDev, Math.max(0, maxVpDev - (totalVpDev - cur))));
+            });
+          }
+          // Tope global de bonos de misión en E&P (= número de misiones activas del escenario)
+          if (hasEpMissions) {
+            const mbInputs = rows.map(r => r.querySelector('.ng-missionbonuses')).filter(Boolean);
+            const totalMb = mbInputs.reduce((acc, el) => acc + (parseInt(el.value, 10) || 0), 0);
+            mbInputs.forEach(el => {
+              const cur = parseInt(el.value, 10) || 0;
+              el.max = String(Math.min(maxEpMissionBonuses, Math.max(0, maxEpMissionBonuses - (totalMb - cur))));
+            });
+          }
+        };
+
+        // Clamping estricto de poblados (0..5)
+        tableEl.querySelectorAll('.ng-settlements').forEach(input => {
+          input.addEventListener('input', (e) => {
+            if (e.target.value === '') return;
+            const clamped = clampInt(e.target.value, 0, 5);
+            if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+          });
+        });
+
+        // Auto-reduce poblados al aumentar ciudades en TODOS los escenarios (incluido CyC y E&P) + tope físico 4 piezas de ciudad
+        tableEl.querySelectorAll('.ng-cities').forEach(input => {
+          input._prevVal = clampInt(input.value, 0, 4);
+          input.addEventListener('input', (e) => {
+            if (e.target.value === '') return;
+            const row = e.target.closest('tr');
+            const curMet = (isCyC && row) ? (parseInt(row.querySelector('.ng-metropolis')?.value, 10) || 0) : 0;
+            const maxAllowedCities = isCyC ? Math.max(0, 4 - curMet) : 4;
+            const newCities = clampInt(e.target.value, 0, maxAllowedCities);
+            if (String(newCities) !== String(e.target.value)) e.target.value = String(newCities);
+            const oldCities = e.target._prevVal !== undefined ? e.target._prevVal : newCities;
+            if (newCities > oldCities && row) {
+              const diff = newCities - oldCities;
+              const settInput = row.querySelector('.ng-settlements');
+              if (settInput) {
+                const curSett = parseInt(settInput.value, 10) || 0;
+                settInput.value = String(Math.max(0, curSett - diff));
               }
-              e.target._prevVal = newCities;
+            }
+            e.target._prevVal = newCities;
+            syncDynamicStructureMaxes();
+          });
+        });
+
+        // En CyC: al subir Metrópolis, respeta tope global 3/partida, promueve ciudad existente si hay (baja cities) y garantiza cities + metropolis <= 4
+        if (isCyC) {
+          tableEl.querySelectorAll('.ng-metropolis').forEach(input => {
+            input._prevVal = clampInt(input.value, 0, 3);
+            input.addEventListener('input', (e) => {
+              if (e.target.value === '') return;
+              const row = e.target.closest('tr');
+              const allMet = [...tableEl.querySelectorAll('.ng-metropolis')];
+              const otherMet = allMet.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
+              const maxForPlayer = Math.min(3, Math.max(0, 3 - otherMet));
+              const newMet = clampInt(e.target.value, 0, maxForPlayer);
+              if (String(newMet) !== String(e.target.value)) e.target.value = String(newMet);
+              const oldMet = e.target._prevVal !== undefined ? e.target._prevVal : newMet;
+              const citiesInput = row?.querySelector('.ng-cities');
+              if (citiesInput) {
+                let curCities = parseInt(citiesInput.value, 10) || 0;
+                if (newMet > oldMet && curCities > 0) {
+                  curCities = Math.max(0, curCities - (newMet - oldMet));
+                }
+                if (curCities + newMet > 4) {
+                  curCities = Math.max(0, 4 - newMet);
+                }
+                citiesInput.value = String(curCities);
+                citiesInput._prevVal = curCities;
+              }
+              e.target._prevVal = newMet;
+              syncDynamicStructureMaxes();
             });
           });
         }
+
+        // Clamping global en vivo para vpDev (máx. 5 en el mazo) y bonos de misión E&P
+        if (!isCyC && !isEP) {
+          tableEl.querySelectorAll('.ng-vpdev').forEach(input => {
+            input.addEventListener('input', (e) => {
+              if (e.target.value === '') return;
+              const all = [...tableEl.querySelectorAll('.ng-vpdev')];
+              const other = all.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
+              const clamped = clampInt(e.target.value, 0, Math.min(maxVpDev, Math.max(0, maxVpDev - other)));
+              if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+              syncDynamicStructureMaxes();
+            });
+          });
+        }
+        if (hasEpMissions) {
+          tableEl.querySelectorAll('.ng-missionbonuses').forEach(input => {
+            input.addEventListener('input', (e) => {
+              if (e.target.value === '') return;
+              const all = [...tableEl.querySelectorAll('.ng-missionbonuses')];
+              const other = all.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
+              const clamped = clampInt(e.target.value, 0, Math.min(maxEpMissionBonuses, Math.max(0, maxEpMissionBonuses - other)));
+              if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+              syncDynamicStructureMaxes();
+            });
+          });
+          tableEl.querySelectorAll('.ng-missionvp').forEach(input => {
+            input.addEventListener('input', (e) => {
+              if (e.target.value === '') return;
+              const clamped = clampInt(e.target.value, 0, maxEpMissionVp);
+              if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+            });
+          });
+        }
+        tableEl.querySelectorAll('.ng-extravp').forEach(input => {
+          input.addEventListener('input', (e) => {
+            if (e.target.value === '' || e.target.value === '-') return;
+            const clamped = clampInt(e.target.value, extraVpMin, 15);
+            if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+          });
+        });
+
+        syncDynamicStructureMaxes();
 
         // Auto-sumar Dev Totales (solo lectura; se sincroniza en recalcPoints)
         if (!isCyC) {
@@ -12435,11 +12792,12 @@
 
         recalcPoints = () => {
           const currentExp = document.getElementById('ngExpansion').value;
-          const currentCyC = (currentExp === 'Ciudades y Caballeros' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
-          const currentNav = (currentExp === 'Navegantes' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Navegantes + Mercaderes y Bárbaros');
-          const currentEP = (currentExp === 'Exploradores y Piratas');
           const currentBoardId = document.getElementById('ngBoard')?.value;
-          const currentIsOceania = (currentBoardId === 'oceania3' || currentBoardId === 'oceania4' || currentBoardId === 'oceania6' || BOARD_TEMPLATES[currentBoardId]?.family === 'oceania' || BOARD_TEMPLATES[currentBoardId]?.baseSeafarersFamily === 'oceania');
+          const curSc = getScenarioScoringContext(currentBoardId, currentExp);
+          const currentCyC = curSc.isCyC;
+          const currentNav = curSc.isNav;
+          const currentEP = curSc.isEP;
+          const currentIsOceania = curSc.isOceania;
           const currentForeignVp = getForeignIslandVp(currentBoardId);
           const useEA = document.getElementById('ngOptEntreAmigos')?.checked;
           const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || 10;
@@ -12501,8 +12859,12 @@
               const pob = num('.ng-settlements');
               const ciu = num('.ng-cities');
               const met = num('.ng-metropolis');
-              const built = currentCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
-              settInput.title = `${pob} poblados en mesa (${built} fundados en total a lo largo de la partida)`;
+              const built = curSc.startsWithCity
+                ? (pob + Math.max(0, (ciu + (currentCyC ? met : 0)) - 1))
+                : (pob + ciu);
+              settInput.title = getLang() === 'en'
+                ? `${pob} settlements on board (${built} total founded during the match)`
+                : `${pob} poblados en mesa (${built} fundados en total a lo largo de la partida)`;
             }
 
             const hasBoot = bool('.ng-botavieja');
@@ -12563,7 +12925,9 @@
               dot.style.background = meta ? meta.hex : '';
             }
             sel.classList.remove('is-dup-color');
-            sel.title = 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
+            sel.title = getLang() === 'en'
+              ? 'Piece color used in this match (only shows available colors)'
+              : 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
           });
         };
 
@@ -12631,6 +12995,34 @@
         if (!entries.some(e => e.winner) && !noWinnerConfirmed) {
           noWinnerConfirmed = true;
           showInlineMessage('newGameMsg', t('warnNoWinnerConfirm'));
+          return;
+        }
+
+        // Validar topes físicos y límites globales de partida antes de guardar
+        const saveBoardId = document.getElementById('ngBoard').value;
+        const saveExpansion = document.getElementById('ngExpansion').value;
+        const saveSc = getScenarioScoringContext(saveBoardId, saveExpansion);
+        for (const entry of entries) {
+          if (entry.settlements > 5 || entry.settlements < 0) {
+            showInlineMessage('newGameMsg', t('errMaxSettlements', { name: entry.name }));
+            return;
+          }
+          const totalCityPieces = entry.cities + (saveSc.isCyC ? entry.metropolis : 0);
+          if (entry.cities < 0 || entry.metropolis < 0 || totalCityPieces > 4) {
+            showInlineMessage('newGameMsg', t('errMaxCities', { name: entry.name }));
+            return;
+          }
+        }
+        if (saveSc.isCyC && entries.reduce((acc, e) => acc + (e.metropolis || 0), 0) > 3) {
+          showInlineMessage('newGameMsg', t('errMaxMetropolisTotal'));
+          return;
+        }
+        if (!saveSc.isCyC && !saveSc.isEP && entries.reduce((acc, e) => acc + (e.vpDev || 0), 0) > 5) {
+          showInlineMessage('newGameMsg', t('errMaxVpDevTotal'));
+          return;
+        }
+        if (saveSc.isEP && saveSc.epMissionCount > 0 && entries.reduce((acc, e) => acc + (e.missionBonuses || 0), 0) > saveSc.epMissionCount) {
+          showInlineMessage('newGameMsg', t('errMaxMissionBonusesTotal', { max: saveSc.epMissionCount }));
           return;
         }
 
@@ -12819,7 +13211,8 @@
         const pob = e.settlements || 0;
         const ciu = e.cities || 0;
         const met = e.metropolis || 0;
-        const built = isCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
+        const histSc = getScenarioScoringContext(g.boardId, g.expansion);
+        const built = histSc.startsWithCity ? (pob + Math.max(0, (ciu + (isCyC ? met : 0)) - 1)) : (pob + ciu);
         const settShort = isEn ? 'sett' : 'pob';
         const cityShort = isEP ? (isEn ? 'harbor sett.' : 'asent. port.') : (isEn ? 'cit' : 'ciu');
         let details = `${pts} ${vpUnit} <span class="stat-sub-pct">(${pct}%)</span> · ${pob} <span class="stat-sub-built">(${built})</span> ${settShort} · ${ciu} ${cityShort}`;
@@ -12963,8 +13356,9 @@
             const pob = e.settlements || 0;
             const ciu = e.cities || 0;
             const met = e.metropolis || 0;
-            if (isCyC) {
-              totalSettlementsBuilt += pob + Math.max(0, (ciu + met) - 1);
+            const statSc = getScenarioScoringContext(g.boardId, g.expansion);
+            if (statSc.startsWithCity) {
+              totalSettlementsBuilt += pob + Math.max(0, (ciu + (isCyC ? met : 0)) - 1);
             } else {
               totalSettlementsBuilt += pob + ciu;
             }
@@ -13011,7 +13405,8 @@
         totalMissionBonuses: sum('missionBonuses'),
         totalDev: sum('devCards'), totalKnights: sum('knights'), totalMonopolies: sum('monopolies'), totalInventions: sum('inventions'), totalRoadCards: sum('roadCards'), totalVpDev: sum('vpDev'),
         longestRoads: entries.filter(e => e.longestRoad).length, largestArmies: entries.filter(e => e.largestArmy).length, portCaptains: entries.filter(e => e.portCaptain).length,
-        totalBotaVieja: entries.filter(e => e.botaVieja).length
+        totalBotaVieja: entries.filter(e => e.botaVieja).length,
+        botaViejaWins: entries.filter(e => e.botaVieja && e.winner).length
       };
     }
 
@@ -13066,7 +13461,68 @@
       return { colors, taggedEntries, untaggedEntries };
     }
 
-    function buildStatsChartsHtml(playerStats, games = []) {
+    function buildStatBarSvg(rows, getPct, getValText, maxPct = 100, refLinePct = null, ariaTitle = '') {
+      const compact = rows.length > 10;
+      const barRowH = compact ? 24 : 28;
+      const rectH = compact ? 13 : 15;
+      const rectY = compact ? 3 : 4;
+      const textY = compact ? 13.5 : 15;
+      const barPadTop = 8;
+      const labelW = 104;
+      const trackW = 180;
+      const valW = 108;
+      const barW = labelW + trackW + valW;
+      const h = barPadTop + rows.length * barRowH + 6;
+      let body = '';
+      if (refLinePct !== null && maxPct > 0) {
+        const rx = labelW + (refLinePct / maxPct) * trackW;
+        body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
+      }
+      const summaryParts = [];
+      rows.forEach((item, idx) => {
+        const y = barPadTop + idx * barRowH;
+        const pct = Math.max(0, Math.min(maxPct, getPct(item)));
+        const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
+        const color = sanitizeColor(item.player.color);
+        const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
+        const valText = getValText(item);
+        summaryParts.push(`${item.player.name}: ${valText}`);
+        body += `<text x="${labelW - 8}" y="${y + textY}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
+        body += `<rect x="${labelW}" y="${y + rectY}" width="${trackW}" height="${rectH}" rx="4" fill="rgba(42,38,32,0.09)"/>`;
+        if (fillW > 0) {
+          const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
+          body += `<rect x="${labelW}" y="${y + rectY}" width="${fillW.toFixed(1)}" height="${rectH}" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
+        }
+        body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
+      });
+      const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
+      const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
+      return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
+    }
+
+    function buildColorUsageCardHtml(games = []) {
+      const colorStatsData = computeColorStats(games);
+      if (!colorStatsData.colors.length) return '';
+      const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
+      const cRowsUsage = [...colorStatsData.colors]
+        .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
+        .map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
+      const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
+      const colorUsageSvg = buildStatBarSvg(
+        cRowsUsage,
+        x => x.stats.gamesPlayed,
+        x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% ${t('chartMetaWord')}`,
+        maxUses,
+        null
+      );
+      return `<div class="stats-chart-card">
+        <div class="stats-chart-title">${escapeHtml(t('chartColorUsage'))}</div>
+        <div class="stats-chart-sub">${escapeHtml(t('chartColorUsageSubPrefix'))} ${colorStatsData.colors.map(c => `${escapeHtml(tColor(c))}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
+        ${colorUsageSvg}
+      </div>`;
+    }
+
+    function buildStatsChartsHtml(playerStats, games = [], opts = {}) {
       const active = playerStats.filter(item => item.stats.gamesPlayed > 0);
       if (!active.length || !games.length) return '';
 
@@ -13092,53 +13548,25 @@
         <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiFavMode'))}</span><b class="stats-kpi-value">${escapeHtml(topExp ? tExpansion(topExp[0]) : '—')}</b></div>
       </div>`;
 
-      // 1. Gráfica horizontal: % de victorias
-      const barRowH = 28;
-      const barPadTop = 10;
-      const labelW = 104;
-      const trackW = 180;
-      const valW = 108;
-      const barW = labelW + trackW + valW;
-      const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null, ariaTitle = '') => {
-        const h = barPadTop + rows.length * barRowH + 8;
-        let body = '';
-        if (refLinePct !== null && maxPct > 0) {
-          const rx = labelW + (refLinePct / maxPct) * trackW;
-          body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
-        }
-        const summaryParts = [];
-        rows.forEach((item, idx) => {
-          const y = barPadTop + idx * barRowH;
-          const pct = Math.max(0, Math.min(maxPct, getPct(item)));
-          const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
-          const color = sanitizeColor(item.player.color);
-          const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
-          const valText = getValText(item);
-          summaryParts.push(`${item.player.name}: ${valText}`);
-          body += `<text x="${labelW - 8}" y="${y + 15}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
-          body += `<rect x="${labelW}" y="${y + 4}" width="${trackW}" height="15" rx="4" fill="rgba(42,38,32,0.09)"/>`;
-          if (fillW > 0) {
-            const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
-            body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
-          }
-          body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
-        });
-        const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
-        const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
-        return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
-      };
-
-      const winChartSvg = buildBarSvg(
-        byWinPct,
-        x => x.stats.winPct,
-        x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
-        100,
-        null,
-        t('chartWinPct')
-      );
+      // 1. Gráficas horizontales: Tasa de Victoria + Rendimiento Promedio
+      const winnersByWinPct = byWinPct.filter(x => x.stats.wins > 0);
+      const zeroWinCount = active.length - winnersByWinPct.length;
+      const winChartSub = winnersByWinPct.length > 0
+        ? (zeroWinCount > 0 ? t('chartWinRateSubSome', { n: zeroWinCount }) : t('chartWinRateSubAll'))
+        : '';
+      const winChartSvg = winnersByWinPct.length > 0
+        ? buildStatBarSvg(
+          winnersByWinPct,
+          x => x.stats.winPct,
+          x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
+          100,
+          null,
+          t('chartWinPct')
+        )
+        : `<div class="h2h-empty">${escapeHtml(t('chartWinRateEmpty'))}</div>`;
 
       const maxGoal = Math.max(110, ...byGoal.map(x => Math.ceil(x.stats.goalPct / 10) * 10));
-      const goalChartSvg = buildBarSvg(
+      const goalChartSvg = buildStatBarSvg(
         byGoal,
         x => x.stats.goalPct,
         x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} ${vpUnit}`,
@@ -13215,55 +13643,51 @@
 
       // 3. Estadísticas globales por color de ficha (independiente del jugador)
       const colorStatsData = computeColorStats(games);
-      let colorCardsHtml = '';
+      let colorWinCardHtml = '';
+      let colorUsageCardHtml = '';
       if (colorStatsData.colors.length > 0) {
         const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
         const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
-        const cRowsUsage = [...colorStatsData.colors]
-          .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
-          .map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
-        const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
-        const colorWinSvg = buildBarSvg(
+        const colorWinSvg = buildStatBarSvg(
           cRowsWin,
           x => x.stats.winPct,
           x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
           100,
           null
         );
-        const colorUsageSvg = buildBarSvg(
-          cRowsUsage,
-          x => x.stats.gamesPlayed,
-          x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% ${t('chartMetaWord')}`,
-          maxUses,
-          null
-        );
         const untaggedHint = colorStatsData.untaggedEntries > 0
           ? t('chartUntagged', { n: colorStatsData.untaggedEntries })
           : '';
         const topWinnerColor = colorStatsData.colors[0];
-        colorCardsHtml = `
-        <div class="stats-chart-card">
+        colorWinCardHtml = `<div class="stats-chart-card">
           <div class="stats-chart-title">${escapeHtml(t('chartColorWins'))}</div>
           <div class="stats-chart-sub">${t('chartColorLeader', { name: escapeHtml(tColor(topWinnerColor)), pct: topWinnerColor.winPct.toFixed(0) })}${escapeHtml(untaggedHint)}</div>
           ${colorWinSvg}
-        </div>
-        <div class="stats-chart-card">
-          <div class="stats-chart-title">${escapeHtml(t('chartColorUsage'))}</div>
-          <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(tColor(c))}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
-          ${colorUsageSvg}
         </div>`;
+        if (!opts.omitColorUsage) {
+          colorUsageCardHtml = buildColorUsageCardHtml(games);
+        }
       }
 
-      return `${kpiHtml}<div class="stats-charts-grid">
-        <div class="stats-chart-card">
+      const winRateCardHtml = `<div class="stats-chart-card">
           <div class="stats-chart-title">${escapeHtml(t('chartWinRate'))}</div>
+          ${winChartSub ? `<div class="stats-chart-sub">${escapeHtml(winChartSub)}</div>` : ''}
           ${winChartSvg}
-        </div>
-        <div class="stats-chart-card">
+        </div>`;
+      const goalCardHtml = `<div class="stats-chart-card">
           <div class="stats-chart-title">${escapeHtml(t('chartAvgGoal'))}</div>
           ${goalChartSvg}
-        </div>
-        ${colorCardsHtml}
+        </div>`;
+
+      // Stack win-rate + color-wins on the left so their combined height balances the taller all-players goal card on the right
+      const leftStackHtml = colorWinCardHtml
+        ? `<div class="stats-col-stack">${winRateCardHtml}${colorWinCardHtml}</div>`
+        : winRateCardHtml;
+
+      return `${kpiHtml}<div class="stats-charts-grid">
+        ${leftStackHtml}
+        ${goalCardHtml}
+        ${colorUsageCardHtml}
         ${trendCardHtml}
       </div>`;
     }
@@ -13292,14 +13716,21 @@
         .map(p => {
           const raw = byPlayer.get(p.id);
           const cells = {};
+          let totalGames = 0;
+          let totalWins = 0;
           colors.forEach(c => {
             const d = raw.get(c.id);
+            if (d) {
+              totalGames += d.games;
+              totalWins += d.wins;
+            }
             cells[c.id] = d
               ? { games: d.games, wins: d.wins, winPct: (d.wins / d.games) * 100, avgPoints: d.sumPoints / d.games }
               : null;
           });
-          return { player: p, cells };
-        });
+          return { player: p, cells, totalGames, totalWins };
+        })
+        .sort((a, b) => (b.totalGames - a.totalGames) || (b.totalWins - a.totalWins) || a.player.name.localeCompare(b.player.name));
 
       return { colors, rows };
     }
@@ -13310,7 +13741,8 @@
         aAhead: 0, bAhead: 0, ties: 0,
         aWins: 0, bWins: 0, otherWins: 0,
         aAvgPts: 0, bAvgPts: 0,
-        aGoalPct: 0, bGoalPct: 0
+        aGoalPct: 0, bGoalPct: 0,
+        recentDuels: []
       };
       if (!playerAId || !playerBId || playerAId === playerBId) return res;
       let sumAPts = 0, sumBPts = 0, sumAGoal = 0, sumBGoal = 0;
@@ -13338,7 +13770,18 @@
         else if (ptsA > ptsB) res.aAhead++;
         else if (ptsB > ptsA) res.bAhead++;
         else res.ties++;
+
+        res.recentDuels.push({
+          date: g.date || '',
+          expansion: g.expansion || 'Catán Estándar',
+          boardLabel: g.boardId ? tTemplateLabel(g.boardId) : (g.boardName || ''),
+          ptsA,
+          ptsB,
+          winA: !!eA.winner,
+          winB: !!eB.winner
+        });
       });
+      res.recentDuels.sort((x, y) => (y.date || '').localeCompare(x.date || ''));
       if (res.sharedGames > 0) {
         res.aAvgPts = sumAPts / res.sharedGames;
         res.bAvgPts = sumBPts / res.sharedGames;
@@ -13407,6 +13850,24 @@
           ${wB > 0 ? `<rect x="${(wA + wTie).toFixed(1)}" y="2" width="${wB.toFixed(1)}" height="14" rx="4" fill="${colB}"/>` : ''}
         </svg>`;
 
+        const recentList = (h.recentDuels || []).slice(0, 5);
+        const recentHtml = recentList.length > 0 ? `
+          <div class="h2h-recent">
+            <div class="h2h-recent-title">${escapeHtml(t('h2hRecentTitle'))}</div>
+            ${recentList.map(d => {
+              const scoreA = `${d.winA ? '🏆 ' : ''}${d.ptsA}`;
+              const scoreB = `${d.ptsB}${d.winB ? ' 🏆' : ''}`;
+              const clsA = (d.winA || (!d.winB && d.ptsA > d.ptsB)) ? ' class="h2h-score-lead"' : '';
+              const clsB = (d.winB || (!d.winA && d.ptsB > d.ptsA)) ? ' class="h2h-score-lead"' : '';
+              const meta = d.boardLabel || tExpansion(d.expansion);
+              return `<div class="h2h-recent-row">
+                <span class="h2h-recent-date">${escapeHtml(d.date || t('noDate'))}</span>
+                <span class="h2h-recent-mode" title="${escapeHtml(tExpansion(d.expansion))}">${escapeHtml(meta)}</span>
+                <span class="h2h-recent-score"><b${clsA}>${scoreA}</b> – <b${clsB}>${scoreB}</b></span>
+              </div>`;
+            }).join('')}
+          </div>` : '';
+
         bodyHtml = `
           <div class="h2h-headline">
             <span><span class="color-dot" style="background:${colA}"></span><b>${escapeHtml(pA.name)}</b> (${h.aAhead})</span>
@@ -13418,10 +13879,11 @@
             <div class="h2h-stat-box"><span>${escapeHtml(t('h2hDirectWins'))}</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${escapeHtml(t('h2hOtherWinner', { n: h.otherWins }))}</small>` : ''}</div>
             <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgVp'))}</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
             <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgGoal'))}</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
-          </div>`;
+          </div>
+          ${recentHtml}`;
       }
 
-      return `<div class="stats-chart-card">
+      return `<div class="stats-chart-card" id="statsH2HCard">
         <div class="stats-chart-title">${escapeHtml(t('h2hTitle'))}</div>
         <div class="stats-chart-sub">${escapeHtml(t('h2hSub'))}</div>
         <div class="h2h-pickers">
@@ -13526,7 +13988,18 @@
         cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: t('colPortCaptain'), render: (p, s) => `<td>${s.portCaptains}</td>` });
       }
       if (showBotaVieja) {
-        cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: t('colBoot'), render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
+        cols.push({
+          key: 'totalBotaVieja',
+          label: '👢',
+          sortable: true,
+          title: t('colBootAggTitle'),
+          render: (p, s) => {
+            const n = s.totalBotaVieja || 0;
+            const w = s.botaViejaWins || 0;
+            const cellTitle = w > 0 ? t('colBootCellWinsTitle', { n, w }) : t('colBootCellTitle', { n });
+            return `<td title="${escapeHtml(cellTitle)}">${n}${w > 0 ? ` <span class="stat-sub-pct">(🏆${w})</span>` : ''}</td>`;
+          }
+        });
       }
       return cols;
     }
@@ -13593,22 +14066,30 @@
         ? playerStats.filter(item => item.stats.gamesPlayed > 0)
         : playerStats;
 
-      visiblePlayerStats.sort((a, b) => {
-        let valA, valB;
-        if (appState.statsSortKey === 'name') {
-          valA = a.player.name.toLowerCase();
-          valB = b.player.name.toLowerCase();
-          return appState.statsSortDir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
-        } else if (appState.statsSortKey === 'totalSettlements') {
-          valA = (a.stats.totalSettlementsBuilt * 1000) + a.stats.totalSettlements;
-          valB = (b.stats.totalSettlementsBuilt * 1000) + b.stats.totalSettlements;
-          return appState.statsSortDir === 'asc' ? valA - valB : valB - valA;
-        } else {
-          valA = a.stats[appState.statsSortKey] ?? 0;
-          valB = b.stats[appState.statsSortKey] ?? 0;
-          return appState.statsSortDir === 'asc' ? valA - valB : valB - valA;
-        }
-      });
+      const sortVisiblePlayerStats = () => {
+        const dir = appState.statsSortDir === 'asc' ? 1 : -1;
+        const key = appState.statsSortKey;
+        visiblePlayerStats.sort((a, b) => {
+          let cmp = 0;
+          if (key === 'name') {
+            cmp = a.player.name.toLowerCase().localeCompare(b.player.name.toLowerCase()) * dir;
+          } else if (key === 'totalSettlements') {
+            const valA = (a.stats.totalSettlementsBuilt * 1000) + a.stats.totalSettlements;
+            const valB = (b.stats.totalSettlementsBuilt * 1000) + b.stats.totalSettlements;
+            cmp = (valA - valB) * dir;
+          } else {
+            const valA = a.stats[key] ?? 0;
+            const valB = b.stats[key] ?? 0;
+            cmp = (valA - valB) * dir;
+          }
+          if (cmp !== 0) return cmp;
+          return (b.stats.wins - a.stats.wins)
+            || (b.stats.gamesPlayed - a.stats.gamesPlayed)
+            || a.player.name.localeCompare(b.player.name);
+        });
+      };
+
+      sortVisiblePlayerStats();
 
       const thSort = (key, label, title = '') => {
         const isActive = appState.statsSortKey === key;
@@ -13618,27 +14099,33 @@
         return `<th data-sort-key="${key}" aria-sort="${ariaSort}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}><button type="button" class="sort-th-btn" data-sort-btn="${key}">${label}${arrow}</button></th>`;
       };
 
+      const buildTableHeadRowHtml = () => visibleCols.map(c =>
+        c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
+      ).join('');
+
+      const buildTableBodyRowsHtml = () => visiblePlayerStats.map(({ player: p, stats: s }) =>
+        `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
+      ).join('');
+
       if (allGames.length > 0 && filteredGames.length === 0) {
         el.innerHTML = `${filterBarHtml}<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`;
       } else {
-        const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames);
         const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
         const matrixHtml = buildPlayerColorMatrixHtml(activePlayers, filteredGames);
         const h2hHtml = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
-        const depthGridHtml = (matrixHtml || h2hHtml)
-          ? `<div class="stats-depth-grid">${matrixHtml}${h2hHtml}</div>`
+        const pairColorUsageWithH2H = Boolean(matrixHtml && h2hHtml);
+        const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames, { omitColorUsage: pairColorUsageWithH2H });
+        const colorUsageRightHtml = pairColorUsageWithH2H ? buildColorUsageCardHtml(filteredGames) : '';
+        const depthRightHtml = (h2hHtml && colorUsageRightHtml)
+          ? `<div class="stats-col-stack">${h2hHtml}${colorUsageRightHtml}</div>`
+          : (h2hHtml || colorUsageRightHtml);
+        const depthGridHtml = (matrixHtml || depthRightHtml)
+          ? `<div class="stats-depth-grid">${matrixHtml}${depthRightHtml}</div>`
           : '';
 
-        const theadCells = visibleCols.map(c =>
-          c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
-        ).join('');
-        const tbodyRows = visiblePlayerStats.map(({ player: p, stats: s }) =>
-          `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
-        ).join('');
-
         el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
-    <thead><tr>${theadCells}</tr></thead>
-    <tbody>${tbodyRows}</tbody></table></div>`;
+    <thead><tr>${buildTableHeadRowHtml()}</tr></thead>
+    <tbody>${buildTableBodyRowsHtml()}</tbody></table></div>`;
       }
 
       document.getElementById('statsFilterGroup')?.addEventListener('change', (ev) => {
@@ -13665,27 +14152,49 @@
         renderStatsAggView();
       });
 
-      document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
-        h2hState.a = ev.target.value;
-        renderStatsAggView();
-      });
-      document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
-        h2hState.b = ev.target.value;
-        renderStatsAggView();
-      });
-
-      el.querySelectorAll('button[data-sort-btn]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const key = btn.dataset.sortBtn;
-          if (appState.statsSortKey === key) {
-            appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
-          } else {
-            appState.statsSortKey = key;
-            appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
-          }
-          renderStatsAggView();
-          el.querySelector(`button[data-sort-btn="${key}"]`)?.focus?.({ preventScroll: true });
+      const bindH2HListeners = () => {
+        const refreshH2H = () => {
+          const card = document.getElementById('statsH2HCard');
+          if (!card) return;
+          const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
+          card.outerHTML = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
+          bindH2HListeners();
+        };
+        document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
+          h2hState.a = ev.target.value;
+          refreshH2H();
         });
+        document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
+          h2hState.b = ev.target.value;
+          refreshH2H();
+        });
+      };
+      bindH2HListeners();
+
+      const statsTable = el.querySelector('.stats-sortable-table');
+      const statsThead = statsTable?.querySelector('thead');
+      const statsTbody = statsTable?.querySelector('tbody');
+      const statsWrap = el.querySelector('.stats-table-wrap');
+      // Delegated click on <th> expands hitbox across icon-only columns and sorts in-place without rebuilding charts or resetting horizontal scroll
+      statsThead?.addEventListener('click', (ev) => {
+        const th = ev.target.closest('th[data-sort-key]');
+        if (!th || !statsThead.contains(th)) return;
+        const key = th.dataset.sortKey;
+        if (!key) return;
+        if (appState.statsSortKey === key) {
+          appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          appState.statsSortKey = key;
+          appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
+        }
+        const prevScrollLeft = statsWrap ? statsWrap.scrollLeft : 0;
+        sortVisiblePlayerStats();
+        const headRow = statsThead.querySelector('tr');
+        if (headRow) headRow.innerHTML = buildTableHeadRowHtml();
+        if (statsTbody) statsTbody.innerHTML = buildTableBodyRowsHtml();
+        const nextBtn = statsThead.querySelector(`button[data-sort-btn="${key}"]`);
+        nextBtn?.focus?.({ preventScroll: true });
+        if (statsWrap) statsWrap.scrollLeft = prevScrollLeft;
       });
     }
 

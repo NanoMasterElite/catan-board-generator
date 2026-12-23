@@ -9,6 +9,56 @@ import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHt
 import { restoreBoardSnapshot } from './mapgen.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
 
+export function getScenarioScoringContext(boardId, expansion) {
+  const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
+  const isCyC = (expansion === 'Ciudades y Caballeros' || expansion === 'Ciudades y Caballeros + Navegantes' || expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+  const isNav = (expansion === 'Navegantes' || expansion === 'Ciudades y Caballeros + Navegantes' || expansion === 'Navegantes + Mercaderes y Bárbaros');
+  const isEP = (expansion === 'Exploradores y Piratas');
+  const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania' || tpl?.baseSeafarersFamily === 'oceania');
+  const isPiratas = Boolean(tpl && (tpl.family === 'piratas' || tpl.baseSeafarersFamily === 'piratas'));
+  const isTelas = Boolean(tpl && tpl.family === 'telas');
+  const isAtaqueBarbaros = Boolean(tpl && (
+    tpl.family === 'ataquebarbaros' ||
+    tpl.tbScenario === 'ataquebarbaros' ||
+    (tpl.tbCombo && tpl.family.includes('barbaros'))
+  ));
+  const isMercaderes = Boolean(tpl && (
+    tpl.family === 'mercaderes' ||
+    tpl.tbScenario === 'mercaderes' ||
+    (tpl.tbCombo && tpl.family.includes('mercaderes'))
+  ));
+  const hasRiversPenalty = Boolean(tpl && (
+    tpl.family === 'rios' ||
+    tpl.family === 'tb_rios_caravanas' ||
+    tpl.tbScenario === 'rios'
+  ));
+  const hasSpecialScenarioVp = Boolean(
+    expansion === 'Personalizado' ||
+    (tpl && (
+      tpl.seafarersTb ||
+      tpl.tbCombo ||
+      ['telas', 'pueblo', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family)
+    ))
+  );
+  const allowNegativeExtraVp = Boolean(expansion === 'Personalizado' || hasRiversPenalty);
+  const startsWithCity = Boolean(isCyC || isEP || isAtaqueBarbaros || isMercaderes);
+  const defaultSettlements = startsWithCity ? 1 : (isTelas ? 3 : 2);
+  const defaultCities = startsWithCity ? 1 : 0;
+  const noCampeador = Boolean(isCyC && (tpl?.ckNoBarbarianTrack || isAtaqueBarbaros));
+  const noLongestRoad = Boolean(isEP || tpl?.noLongestRoad || isMercaderes || isTelas || isPiratas);
+  const noLargestArmy = Boolean(isCyC || isEP || tpl?.noLargestArmy || isAtaqueBarbaros || isPiratas);
+  const epMissionCount = isEP ? (tpl && Array.isArray(tpl.missions) ? tpl.missions.length : 3) : 0;
+  return {
+    tpl, isCyC, isNav, isEP, isOceania,
+    hasSpecialScenarioVp, allowNegativeExtraVp,
+    startsWithCity, defaultSettlements, defaultCities,
+    noCampeador, noLongestRoad, noLargestArmy,
+    epMissionCount,
+    maxEpMissionVp: epMissionCount * 3,
+    maxEpMissionBonuses: epMissionCount
+  };
+}
+
 export function renderPlayersView() {
   const el = document.getElementById('sub-players');
   const editPlayer = appState.editingPlayerId ? appState.players.find(p => p.id === appState.editingPlayerId) : null;
@@ -293,30 +343,31 @@ export function renderNewGameView() {
     if (existingWinner) manualWinnerId = existingWinner.playerId;
   }
 
-  // Agrupar las 43 plantillas en <optgroup> por expansión
-  const boardOptions = EXPANSIONS.map(exp => {
-    const expLabel = tExpansionTab(exp).label;
-    const fams = FAMILIES.filter(f => f.expansion === exp.id);
-    const tplIds = [];
-    fams.forEach(f => Object.values(f.variants || {}).forEach(id => { if (BOARD_TEMPLATES[id] && !tplIds.includes(id)) tplIds.push(id); }));
-    if (!tplIds.length) return '';
-    const opts = tplIds.map(id => `<option value="${id}">${escapeHtml(tTemplateLabel(BOARD_TEMPLATES[id]))}</option>`).join('');
-    return `<optgroup label="${escapeHtml(expLabel)}">${opts}</optgroup>`;
-  }).join('');
+  const ALL_EXPANSIONS = [
+    'Catán Estándar',
+    'Ciudades y Caballeros',
+    'Navegantes',
+    'Ciudades y Caballeros + Navegantes',
+    'Mercaderes y Bárbaros',
+    'Ciudades y Caballeros + Mercaderes y Bárbaros',
+    'Navegantes + Mercaderes y Bárbaros',
+    'Exploradores y Piratas',
+    'Personalizado'
+  ];
+
   function getAvailableExpansions(boardId) {
-    if (!boardId) {
-      return [
-        'Catán Estándar',
-        'Ciudades y Caballeros',
-        'Navegantes',
-        'Ciudades y Caballeros + Navegantes',
-        'Mercaderes y Bárbaros',
-        'Ciudades y Caballeros + Mercaderes y Bárbaros',
-        'Navegantes + Mercaderes y Bárbaros',
-        'Exploradores y Piratas',
-        'Personalizado'
-      ];
-    }
+    const allExps = [
+      'Catán Estándar',
+      'Ciudades y Caballeros',
+      'Navegantes',
+      'Ciudades y Caballeros + Navegantes',
+      'Mercaderes y Bárbaros',
+      'Ciudades y Caballeros + Mercaderes y Bárbaros',
+      'Navegantes + Mercaderes y Bárbaros',
+      'Exploradores y Piratas',
+      'Personalizado'
+    ];
+    if (!boardId) return allExps;
     const tpl = BOARD_TEMPLATES[boardId];
     const fam = FAMILIES.find(f => f.id === tpl?.family);
     const isEP = tpl?.explorersPirates || fam?.expansion === 'exploradores';
@@ -355,38 +406,70 @@ export function renderNewGameView() {
         'Personalizado'
       ];
     }
-    return [
-      'Catán Estándar',
-      'Ciudades y Caballeros',
-      'Navegantes',
-      'Ciudades y Caballeros + Navegantes',
-      'Mercaderes y Bárbaros',
-      'Ciudades y Caballeros + Mercaderes y Bárbaros',
-      'Navegantes + Mercaderes y Bárbaros',
-      'Exploradores y Piratas',
-      'Personalizado'
-    ];
+    return allExps;
+  }
+
+  function isBoardCompatibleWithExpansion(boardId, expansion) {
+    if (!expansion || expansion === 'Personalizado') return true;
+    const tpl = BOARD_TEMPLATES[boardId];
+    if (!tpl) return false;
+    const fam = FAMILIES.find(f => f.id === tpl.family);
+    const isClasico = fam?.expansion === 'clasico' || boardId === 'base' || boardId === 'extension56';
+    if (expansion === 'Catán Estándar') return isClasico;
+    return getAvailableExpansions(boardId).includes(expansion);
+  }
+
+  function buildBoardOptionsHtml(expansion) {
+    const groupsHtml = EXPANSIONS.map(exp => {
+      const expLabel = tExpansionTab(exp).label;
+      const fams = FAMILIES.filter(f => f.expansion === exp.id);
+      const tplIds = [];
+      fams.forEach(f => Object.values(f.variants || {}).forEach(id => {
+        if (BOARD_TEMPLATES[id] && !tplIds.includes(id) && isBoardCompatibleWithExpansion(id, expansion)) {
+          tplIds.push(id);
+        }
+      }));
+      if (!tplIds.length) return '';
+      const opts = tplIds.map(id => `<option value="${id}">${escapeHtml(tTemplateLabel(BOARD_TEMPLATES[id]))}</option>`).join('');
+      return `<optgroup label="${escapeHtml(expLabel)}">${opts}</optgroup>`;
+    }).join('');
+    return `<option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${groupsHtml}`;
+  }
+
+  function syncBoardOptionsForExpansion(expansion, preferredBoardId) {
+    const boardSelect = document.getElementById('ngBoard');
+    if (!boardSelect) return;
+    const curBoard = preferredBoardId !== undefined ? preferredBoardId : boardSelect.value;
+    boardSelect.innerHTML = buildBoardOptionsHtml(expansion);
+    if (curBoard && isBoardCompatibleWithExpansion(curBoard, expansion)) {
+      boardSelect.value = curBoard;
+    } else {
+      boardSelect.value = '';
+    }
   }
 
   function syncExpansionOptions(boardId, preferredValue) {
     const expSelect = document.getElementById('ngExpansion');
     if (!expSelect) return;
-    const available = getAvailableExpansions(boardId).slice();
+    const available = getAvailableExpansions(boardId);
     const currentVal = preferredValue !== undefined ? preferredValue : expSelect.value;
-    if (currentVal && !available.includes(currentVal) && EXPANSION_RULES[currentVal]) {
-      available.push(currentVal);
+    const list = ALL_EXPANSIONS.slice();
+    if (currentVal && !list.includes(currentVal) && EXPANSION_RULES[currentVal]) {
+      list.push(currentVal);
     }
-    expSelect.innerHTML = available.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
-    if (available.includes(currentVal)) {
+    expSelect.innerHTML = list.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
+    if (currentVal && (!boardId || available.includes(currentVal) || currentVal === 'Personalizado')) {
       expSelect.value = currentVal;
     } else {
-      expSelect.value = available[0];
+      expSelect.value = available[0] || 'Catán Estándar';
     }
+    syncBoardOptionsForExpansion(expSelect.value, boardId);
   }
 
   const initialBoardId = editGame?.boardId || rematch?.boardId || '';
-  const initialAvailableExp = getAvailableExpansions(initialBoardId);
-  const expansionOptions = initialAvailableExp.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
+  const initialExpansion = editGame?.expansion || rematch?.expansion || (initialBoardId ? getAvailableExpansions(initialBoardId)[0] : 'Catán Estándar');
+  const expansionOptions = ALL_EXPANSIONS.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
+  const boardOptions = buildBoardOptionsHtml(initialExpansion);
   const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
   const quickColorOpts = `<option value="">${escapeHtml(t('noHabitualColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
     `<option value="${c.hex}">${escapeHtml(tColor(c))}</option>`
@@ -407,10 +490,10 @@ export function renderNewGameView() {
   <div class="section-title">${escapeHtml(t('gameDataTitle'))}</div>
   <div class="form-grid-2">
     <div><label for="ngDate">${escapeHtml(t('dateLabel'))}</label><input type="date" id="ngDate"></div>
-    <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard"><option value="">${escapeHtml(t('unspecifiedOpt'))}</option>${boardOptions}</select></div>
+    <div><label for="ngExpansion">${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
   </div>
   <div class="form-grid-2 mt-12">
-    <div><label for="ngExpansion">${escapeHtml(t('expansionRulesLabel'))}</label><select id="ngExpansion">${expansionOptions}</select></div>
+    <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard">${boardOptions}</select></div>
     <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-61-XXXX"></div>
   </div>
   <div class="form-grid-2 mt-12">
@@ -461,8 +544,7 @@ export function renderNewGameView() {
 </div>`;
 
   document.getElementById('ngDate').value = editGame?.date || new Date().toISOString().slice(0, 10);
-  if (initialBoardId) document.getElementById('ngBoard').value = initialBoardId;
-  syncExpansionOptions(document.getElementById('ngBoard')?.value || '', editGame?.expansion || rematch?.expansion);
+  syncExpansionOptions(initialBoardId, editGame?.expansion || rematch?.expansion);
   if (editGame?.groupId || rematch?.groupId) document.getElementById('ngGroup').value = editGame?.groupId || rematch?.groupId;
   if (editGame?.seed) document.getElementById('ngSeed').value = editGame.seed;
   if (editGame) {
@@ -633,14 +715,19 @@ export function renderNewGameView() {
   });
 
   document.getElementById('ngBoard').addEventListener('change', (e) => {
-    syncExpansionOptions(e.target.value);
+    const boardId = e.target.value;
+    const expSel = document.getElementById('ngExpansion');
+    if (boardId && expSel && !isBoardCompatibleWithExpansion(boardId, expSel.value)) {
+      syncExpansionOptions(boardId);
+    }
     syncNewGameRulesVisibility({ autoFishermen: true });
     updateTargetVp();
     renderStatsTable();
   });
 
-  document.getElementById('ngExpansion').addEventListener('change', () => {
-    syncNewGameRulesVisibility();
+  document.getElementById('ngExpansion').addEventListener('change', (e) => {
+    syncBoardOptionsForExpansion(e.target.value);
+    syncNewGameRulesVisibility({ autoFishermen: true });
     updateTargetVp();
     renderStatsTable();
   });
@@ -739,6 +826,8 @@ export function renderNewGameView() {
     recalcPoints();
   });
 
+  let lastStructureDefaults = null;
+
   function renderStatsTable() {
     captureCurrentTableDraft();
     const ids = getSelectedIds();
@@ -746,23 +835,37 @@ export function renderNewGameView() {
     if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
     const exp = document.getElementById('ngExpansion').value;
-    const isCyC = (exp === 'Ciudades y Caballeros' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
-    const isNav = (exp === 'Navegantes' || exp === 'Ciudades y Caballeros + Navegantes' || exp === 'Navegantes + Mercaderes y Bárbaros');
-    const isEP = (exp === 'Exploradores y Piratas');
     const quickMode = !!appState.newGameQuickMode;
 
     syncNewGameRulesVisibility();
 
     const boardId = document.getElementById('ngBoard')?.value;
-    const tpl = boardId ? BOARD_TEMPLATES[boardId] : null;
-    const isOceania = (boardId === 'oceania3' || boardId === 'oceania4' || boardId === 'oceania6' || tpl?.family === 'oceania' || tpl?.baseSeafarersFamily === 'oceania');
+    const sc = getScenarioScoringContext(boardId, exp);
+    const {
+      tpl, isCyC, isNav, isEP, isOceania,
+      hasSpecialScenarioVp, allowNegativeExtraVp,
+      defaultSettlements, defaultCities,
+      noCampeador, noLongestRoad, noLargestArmy,
+      epMissionCount, maxEpMissionVp, maxEpMissionBonuses
+    } = sc;
+    if (lastStructureDefaults && (lastStructureDefaults.settlements !== defaultSettlements || lastStructureDefaults.cities !== defaultCities)) {
+      ids.forEach(pid => {
+        const d = draftByPlayerId[pid];
+        if (d && d.settlements === lastStructureDefaults.settlements && d.cities === lastStructureDefaults.cities) {
+          d.settlements = defaultSettlements;
+          d.cities = defaultCities;
+        }
+      });
+    }
+    lastStructureDefaults = { settlements: defaultSettlements, cities: defaultCities };
     const foreignIslandVp = getForeignIslandVp(boardId);
-    const noCampeador = Boolean(isCyC && (tpl?.ckNoBarbarianTrack || tpl?.family === 'ataquebarbaros'));
-    const noLongestRoad = Boolean(isEP || tpl?.noLongestRoad || tpl?.family === 'mercaderes');
-    const noLargestArmy = Boolean(isCyC || isEP || tpl?.noLargestArmy || tpl?.family === 'ataquebarbaros');
-    const specialVpFamily = tpl && (tpl.seafarersTb || tpl.tbCombo || ['telas', 'pueblo', 'maravillas', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl.family));
     const anyHasExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) !== 0);
-    const showExtraVp = !quickMode || exp === 'Personalizado' || Boolean(specialVpFamily) || anyHasExtraVp;
+    const anyHasNegExtraVp = ids.some(id => ((draftByPlayerId[id]?.extraVp ?? editGame?.entries?.find(e => e.playerId === id)?.extraVp) || 0) < 0);
+    const showExtraVp = Boolean(hasSpecialScenarioVp || anyHasExtraVp);
+    const extraVpMin = (allowNegativeExtraVp || anyHasNegExtraVp) ? -2 : 0;
+    const extraVpLabel = extraVpMin < 0 ? t('colExtraVp') : t('colExtraVpPos');
+    const extraVpTitle = extraVpMin < 0 ? t('colExtraVpTitle') : t('colExtraVpPosTitle');
+    const hasEpMissions = Boolean(isEP && epMissionCount > 0);
 
     const is56p = ids.length >= 5 || (boardId && (boardId.includes('6') || boardId.includes('5') || tpl?.playerCount === '6'));
     const maxKnights = is56p ? 20 : 14;
@@ -771,9 +874,6 @@ export function renderNewGameView() {
     const maxRoads = is56p ? 3 : 2;
     const maxVpDev = 5;
     const maxDevCards = is56p ? 34 : 25;
-
-    const defaultSettlements = (isCyC || isEP) ? 1 : 2;
-    const defaultCities = (isCyC || isEP) ? 1 : 0;
 
     const usePC = !isEP && document.getElementById('ngOptPortCaptain').checked;
     const useEA = document.getElementById('ngOptEntreAmigos').checked;
@@ -808,10 +908,10 @@ export function renderNewGameView() {
           return `<td><div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="${escapeHtml(p.name)}">${optsHtml}</select></div></td>`;
         }
       },
-      { key: 'settlements', label: t('colSettlements'), type: 'number', def: defaultSettlements, min: 0 },
+      { key: 'settlements', label: t('colSettlements'), type: 'number', def: defaultSettlements, min: 0, max: 5 },
       { key: 'cities', label: (typeof isEP !== 'undefined' && isEP) ? t('colHarborSett') : (isCyC ? t('colCitiesNoMet') : t('colCities')), type: 'number', def: defaultCities, min: 0, max: 4 },
-      { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: 9, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
-      { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: 3, when: () => typeof isEP !== 'undefined' && isEP, inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
+      { key: 'missionVp', label: t('colMissionVp'), type: 'number', def: 0, min: 0, max: typeof maxEpMissionVp !== 'undefined' ? maxEpMissionVp : 9, when: () => typeof hasEpMissions !== 'undefined' ? hasEpMissions : (typeof isEP !== 'undefined' && isEP), inputClass: 'ng-missionvp', inputStyle: 'text-align:center;' },
+      { key: 'missionBonuses', label: t('colMissionBonuses'), type: 'number', def: 0, min: 0, max: typeof maxEpMissionBonuses !== 'undefined' ? maxEpMissionBonuses : 3, when: () => typeof hasEpMissions !== 'undefined' ? hasEpMissions : (typeof isEP !== 'undefined' && isEP), inputClass: 'ng-missionbonuses', inputStyle: 'text-align:center;' },
       { key: 'metropolis', label: t('colMetropolis'), type: 'number', def: 0, min: 0, max: 3, when: () => isCyC },
       { key: 'campeador', label: t('colCampeador'), type: 'number', def: 0, min: 0, when: () => isCyC && !(typeof noCampeador !== 'undefined' && noCampeador),
         valueGetter: (eData) => {
@@ -840,7 +940,7 @@ export function renderNewGameView() {
       { key: 'longestRoad', label: t('colLongestRoad'), type: 'checkbox', def: false, when: () => !(typeof isEP !== 'undefined' && isEP) && !(typeof noLongestRoad !== 'undefined' && noLongestRoad), inputClass: 'ng-longestroad', tdStyle: 'text-align:center' },
       { key: 'largestArmy', label: t('colLargestArmy'), type: 'checkbox', def: false, when: () => !isCyC && !(typeof isEP !== 'undefined' && isEP) && !(typeof noLargestArmy !== 'undefined' && noLargestArmy), inputClass: 'ng-largestarmy', tdStyle: 'text-align:center' },
       { key: 'portCaptain', label: t('colPortCaptain'), type: 'checkbox', def: false, className: 'col-portcaptain', when: () => usePC, tdStyle: 'text-align:center;', inputClass: 'ng-portcaptain' },
-      { key: 'extraVp', label: t('colExtraVp'), type: 'number', def: 0, min: -2, max: 15, title: t('colExtraVpTitle'), when: () => typeof showExtraVp === 'undefined' || showExtraVp, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
+      { key: 'extraVp', label: typeof extraVpLabel !== 'undefined' ? extraVpLabel : t('colExtraVp'), type: 'number', def: 0, min: typeof extraVpMin !== 'undefined' ? extraVpMin : 0, max: 15, title: typeof extraVpTitle !== 'undefined' ? extraVpTitle : t('colExtraVpTitle'), when: () => typeof showExtraVp !== 'undefined' ? showExtraVp : false, inputClass: 'ng-extravp', inputStyle: 'text-align:center;' },
       { key: 'points', label: t('colPoints'), type: 'readonly',
         renderTh: (col) => `<th class="cell-center">${col.label}</th>`,
         renderTd: (p, id, eData) => {
@@ -906,26 +1006,152 @@ export function renderNewGameView() {
       <tbody>${rowsHtml}</tbody>
     </table></div>`;
 
-    // Auto-reduce poblados al aumentar ciudades (salvo Ciudades y Caballeros)
-    if (!isCyC) {
-      tableEl.querySelectorAll('.ng-cities').forEach(input => {
-        input._prevVal = parseInt(input.value, 10) || 0;
-        input.addEventListener('input', (e) => {
-          const row = e.target.closest('tr');
-          const newCities = parseInt(e.target.value, 10) || 0;
-          const oldCities = e.target._prevVal !== undefined ? e.target._prevVal : newCities;
-          if (newCities > oldCities && row) {
-            const diff = newCities - oldCities;
-            const settInput = row.querySelector('.ng-settlements');
-            if (settInput) {
-              const curSett = parseInt(settInput.value, 10) || 0;
-              settInput.value = Math.max(0, curSett - diff);
-            }
+    const clampInt = (v, min, max) => {
+      const n = parseInt(v, 10);
+      if (!Number.isFinite(n)) return min;
+      return Math.max(min, Math.min(max, n));
+    };
+
+    const syncDynamicStructureMaxes = () => {
+      const rows = [...tableEl.querySelectorAll('tr[data-player-row]')];
+      // Tope global de 3 metrópolis por partida y 4 piezas de ciudad (ciudades + metrópolis) por jugador en CyC
+      if (isCyC) {
+        const metInputs = rows.map(r => r.querySelector('.ng-metropolis')).filter(Boolean);
+        const totalMet = metInputs.reduce((acc, el) => acc + (parseInt(el.value, 10) || 0), 0);
+        rows.forEach(r => {
+          const cEl = r.querySelector('.ng-cities');
+          const mEl = r.querySelector('.ng-metropolis');
+          const curM = mEl ? (parseInt(mEl.value, 10) || 0) : 0;
+          const otherM = totalMet - curM;
+          if (cEl) cEl.max = String(Math.max(0, 4 - curM));
+          if (mEl) mEl.max = String(Math.min(3, Math.max(0, 3 - otherM)));
+        });
+      }
+      // Tope global de 5 cartas PV de desarrollo por partida
+      if (!isCyC && !isEP) {
+        const vpInputs = rows.map(r => r.querySelector('.ng-vpdev')).filter(Boolean);
+        const totalVpDev = vpInputs.reduce((acc, el) => acc + (parseInt(el.value, 10) || 0), 0);
+        vpInputs.forEach(el => {
+          const cur = parseInt(el.value, 10) || 0;
+          el.max = String(Math.min(maxVpDev, Math.max(0, maxVpDev - (totalVpDev - cur))));
+        });
+      }
+      // Tope global de bonos de misión en E&P (= número de misiones activas del escenario)
+      if (hasEpMissions) {
+        const mbInputs = rows.map(r => r.querySelector('.ng-missionbonuses')).filter(Boolean);
+        const totalMb = mbInputs.reduce((acc, el) => acc + (parseInt(el.value, 10) || 0), 0);
+        mbInputs.forEach(el => {
+          const cur = parseInt(el.value, 10) || 0;
+          el.max = String(Math.min(maxEpMissionBonuses, Math.max(0, maxEpMissionBonuses - (totalMb - cur))));
+        });
+      }
+    };
+
+    // Clamping estricto de poblados (0..5)
+    tableEl.querySelectorAll('.ng-settlements').forEach(input => {
+      input.addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const clamped = clampInt(e.target.value, 0, 5);
+        if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+      });
+    });
+
+    // Auto-reduce poblados al aumentar ciudades en TODOS los escenarios (incluido CyC y E&P) + tope físico 4 piezas de ciudad
+    tableEl.querySelectorAll('.ng-cities').forEach(input => {
+      input._prevVal = clampInt(input.value, 0, 4);
+      input.addEventListener('input', (e) => {
+        if (e.target.value === '') return;
+        const row = e.target.closest('tr');
+        const curMet = (isCyC && row) ? (parseInt(row.querySelector('.ng-metropolis')?.value, 10) || 0) : 0;
+        const maxAllowedCities = isCyC ? Math.max(0, 4 - curMet) : 4;
+        const newCities = clampInt(e.target.value, 0, maxAllowedCities);
+        if (String(newCities) !== String(e.target.value)) e.target.value = String(newCities);
+        const oldCities = e.target._prevVal !== undefined ? e.target._prevVal : newCities;
+        if (newCities > oldCities && row) {
+          const diff = newCities - oldCities;
+          const settInput = row.querySelector('.ng-settlements');
+          if (settInput) {
+            const curSett = parseInt(settInput.value, 10) || 0;
+            settInput.value = String(Math.max(0, curSett - diff));
           }
-          e.target._prevVal = newCities;
+        }
+        e.target._prevVal = newCities;
+        syncDynamicStructureMaxes();
+      });
+    });
+
+    // En CyC: al subir Metrópolis, respeta tope global 3/partida, promueve ciudad existente si hay (baja cities) y garantiza cities + metropolis <= 4
+    if (isCyC) {
+      tableEl.querySelectorAll('.ng-metropolis').forEach(input => {
+        input._prevVal = clampInt(input.value, 0, 3);
+        input.addEventListener('input', (e) => {
+          if (e.target.value === '') return;
+          const row = e.target.closest('tr');
+          const allMet = [...tableEl.querySelectorAll('.ng-metropolis')];
+          const otherMet = allMet.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
+          const maxForPlayer = Math.min(3, Math.max(0, 3 - otherMet));
+          const newMet = clampInt(e.target.value, 0, maxForPlayer);
+          if (String(newMet) !== String(e.target.value)) e.target.value = String(newMet);
+          const oldMet = e.target._prevVal !== undefined ? e.target._prevVal : newMet;
+          const citiesInput = row?.querySelector('.ng-cities');
+          if (citiesInput) {
+            let curCities = parseInt(citiesInput.value, 10) || 0;
+            if (newMet > oldMet && curCities > 0) {
+              curCities = Math.max(0, curCities - (newMet - oldMet));
+            }
+            if (curCities + newMet > 4) {
+              curCities = Math.max(0, 4 - newMet);
+            }
+            citiesInput.value = String(curCities);
+            citiesInput._prevVal = curCities;
+          }
+          e.target._prevVal = newMet;
+          syncDynamicStructureMaxes();
         });
       });
     }
+
+    // Clamping global en vivo para vpDev (máx. 5 en el mazo) y bonos de misión E&P
+    if (!isCyC && !isEP) {
+      tableEl.querySelectorAll('.ng-vpdev').forEach(input => {
+        input.addEventListener('input', (e) => {
+          if (e.target.value === '') return;
+          const all = [...tableEl.querySelectorAll('.ng-vpdev')];
+          const other = all.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
+          const clamped = clampInt(e.target.value, 0, Math.min(maxVpDev, Math.max(0, maxVpDev - other)));
+          if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+          syncDynamicStructureMaxes();
+        });
+      });
+    }
+    if (hasEpMissions) {
+      tableEl.querySelectorAll('.ng-missionbonuses').forEach(input => {
+        input.addEventListener('input', (e) => {
+          if (e.target.value === '') return;
+          const all = [...tableEl.querySelectorAll('.ng-missionbonuses')];
+          const other = all.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
+          const clamped = clampInt(e.target.value, 0, Math.min(maxEpMissionBonuses, Math.max(0, maxEpMissionBonuses - other)));
+          if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+          syncDynamicStructureMaxes();
+        });
+      });
+      tableEl.querySelectorAll('.ng-missionvp').forEach(input => {
+        input.addEventListener('input', (e) => {
+          if (e.target.value === '') return;
+          const clamped = clampInt(e.target.value, 0, maxEpMissionVp);
+          if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+        });
+      });
+    }
+    tableEl.querySelectorAll('.ng-extravp').forEach(input => {
+      input.addEventListener('input', (e) => {
+        if (e.target.value === '' || e.target.value === '-') return;
+        const clamped = clampInt(e.target.value, extraVpMin, 15);
+        if (String(clamped) !== String(e.target.value)) e.target.value = String(clamped);
+      });
+    });
+
+    syncDynamicStructureMaxes();
 
     // Auto-sumar Dev Totales (solo lectura; se sincroniza en recalcPoints)
     if (!isCyC) {
@@ -1018,11 +1244,12 @@ export function renderNewGameView() {
 
     recalcPoints = () => {
       const currentExp = document.getElementById('ngExpansion').value;
-      const currentCyC = (currentExp === 'Ciudades y Caballeros' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
-      const currentNav = (currentExp === 'Navegantes' || currentExp === 'Ciudades y Caballeros + Navegantes' || currentExp === 'Navegantes + Mercaderes y Bárbaros');
-      const currentEP = (currentExp === 'Exploradores y Piratas');
       const currentBoardId = document.getElementById('ngBoard')?.value;
-      const currentIsOceania = (currentBoardId === 'oceania3' || currentBoardId === 'oceania4' || currentBoardId === 'oceania6' || BOARD_TEMPLATES[currentBoardId]?.family === 'oceania' || BOARD_TEMPLATES[currentBoardId]?.baseSeafarersFamily === 'oceania');
+      const curSc = getScenarioScoringContext(currentBoardId, currentExp);
+      const currentCyC = curSc.isCyC;
+      const currentNav = curSc.isNav;
+      const currentEP = curSc.isEP;
+      const currentIsOceania = curSc.isOceania;
       const currentForeignVp = getForeignIslandVp(currentBoardId);
       const useEA = document.getElementById('ngOptEntreAmigos')?.checked;
       const targetVp = parseInt(document.getElementById('ngTargetVp')?.value, 10) || 10;
@@ -1084,8 +1311,12 @@ export function renderNewGameView() {
           const pob = num('.ng-settlements');
           const ciu = num('.ng-cities');
           const met = num('.ng-metropolis');
-          const built = currentCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
-          settInput.title = `${pob} poblados en mesa (${built} fundados en total a lo largo de la partida)`;
+          const built = curSc.startsWithCity
+            ? (pob + Math.max(0, (ciu + (currentCyC ? met : 0)) - 1))
+            : (pob + ciu);
+          settInput.title = getLang() === 'en'
+            ? `${pob} settlements on board (${built} total founded during the match)`
+            : `${pob} poblados en mesa (${built} fundados en total a lo largo de la partida)`;
         }
 
         const hasBoot = bool('.ng-botavieja');
@@ -1146,7 +1377,9 @@ export function renderNewGameView() {
           dot.style.background = meta ? meta.hex : '';
         }
         sel.classList.remove('is-dup-color');
-        sel.title = 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
+        sel.title = getLang() === 'en'
+          ? 'Piece color used in this match (only shows available colors)'
+          : 'Color de fichas usado en esta partida (solo muestra colores disponibles)';
       });
     };
 
@@ -1214,6 +1447,34 @@ export function renderNewGameView() {
     if (!entries.some(e => e.winner) && !noWinnerConfirmed) {
       noWinnerConfirmed = true;
       showInlineMessage('newGameMsg', t('warnNoWinnerConfirm'));
+      return;
+    }
+
+    // Validar topes físicos y límites globales de partida antes de guardar
+    const saveBoardId = document.getElementById('ngBoard').value;
+    const saveExpansion = document.getElementById('ngExpansion').value;
+    const saveSc = getScenarioScoringContext(saveBoardId, saveExpansion);
+    for (const entry of entries) {
+      if (entry.settlements > 5 || entry.settlements < 0) {
+        showInlineMessage('newGameMsg', t('errMaxSettlements', { name: entry.name }));
+        return;
+      }
+      const totalCityPieces = entry.cities + (saveSc.isCyC ? entry.metropolis : 0);
+      if (entry.cities < 0 || entry.metropolis < 0 || totalCityPieces > 4) {
+        showInlineMessage('newGameMsg', t('errMaxCities', { name: entry.name }));
+        return;
+      }
+    }
+    if (saveSc.isCyC && entries.reduce((acc, e) => acc + (e.metropolis || 0), 0) > 3) {
+      showInlineMessage('newGameMsg', t('errMaxMetropolisTotal'));
+      return;
+    }
+    if (!saveSc.isCyC && !saveSc.isEP && entries.reduce((acc, e) => acc + (e.vpDev || 0), 0) > 5) {
+      showInlineMessage('newGameMsg', t('errMaxVpDevTotal'));
+      return;
+    }
+    if (saveSc.isEP && saveSc.epMissionCount > 0 && entries.reduce((acc, e) => acc + (e.missionBonuses || 0), 0) > saveSc.epMissionCount) {
+      showInlineMessage('newGameMsg', t('errMaxMissionBonusesTotal', { max: saveSc.epMissionCount }));
       return;
     }
 
@@ -1402,7 +1663,8 @@ export function renderHistoryView() {
     const pob = e.settlements || 0;
     const ciu = e.cities || 0;
     const met = e.metropolis || 0;
-    const built = isCyC ? (pob + Math.max(0, (ciu + met) - 1)) : (pob + ciu);
+    const histSc = getScenarioScoringContext(g.boardId, g.expansion);
+    const built = histSc.startsWithCity ? (pob + Math.max(0, (ciu + (isCyC ? met : 0)) - 1)) : (pob + ciu);
     const settShort = isEn ? 'sett' : 'pob';
     const cityShort = isEP ? (isEn ? 'harbor sett.' : 'asent. port.') : (isEn ? 'cit' : 'ciu');
     let details = `${pts} ${vpUnit} <span class="stat-sub-pct">(${pct}%)</span> · ${pob} <span class="stat-sub-built">(${built})</span> ${settShort} · ${ciu} ${cityShort}`;
@@ -1546,8 +1808,9 @@ export function computePlayerStats(playerId, gamesSource = null) {
         const pob = e.settlements || 0;
         const ciu = e.cities || 0;
         const met = e.metropolis || 0;
-        if (isCyC) {
-          totalSettlementsBuilt += pob + Math.max(0, (ciu + met) - 1);
+        const statSc = getScenarioScoringContext(g.boardId, g.expansion);
+        if (statSc.startsWithCity) {
+          totalSettlementsBuilt += pob + Math.max(0, (ciu + (isCyC ? met : 0)) - 1);
         } else {
           totalSettlementsBuilt += pob + ciu;
         }
@@ -1594,7 +1857,8 @@ export function computePlayerStats(playerId, gamesSource = null) {
     totalMissionBonuses: sum('missionBonuses'),
     totalDev: sum('devCards'), totalKnights: sum('knights'), totalMonopolies: sum('monopolies'), totalInventions: sum('inventions'), totalRoadCards: sum('roadCards'), totalVpDev: sum('vpDev'),
     longestRoads: entries.filter(e => e.longestRoad).length, largestArmies: entries.filter(e => e.largestArmy).length, portCaptains: entries.filter(e => e.portCaptain).length,
-    totalBotaVieja: entries.filter(e => e.botaVieja).length
+    totalBotaVieja: entries.filter(e => e.botaVieja).length,
+    botaViejaWins: entries.filter(e => e.botaVieja && e.winner).length
   };
 }
 
@@ -1649,7 +1913,68 @@ export function computeColorStats(games = []) {
   return { colors, taggedEntries, untaggedEntries };
 }
 
-export function buildStatsChartsHtml(playerStats, games = []) {
+function buildStatBarSvg(rows, getPct, getValText, maxPct = 100, refLinePct = null, ariaTitle = '') {
+  const compact = rows.length > 10;
+  const barRowH = compact ? 24 : 28;
+  const rectH = compact ? 13 : 15;
+  const rectY = compact ? 3 : 4;
+  const textY = compact ? 13.5 : 15;
+  const barPadTop = 8;
+  const labelW = 104;
+  const trackW = 180;
+  const valW = 108;
+  const barW = labelW + trackW + valW;
+  const h = barPadTop + rows.length * barRowH + 6;
+  let body = '';
+  if (refLinePct !== null && maxPct > 0) {
+    const rx = labelW + (refLinePct / maxPct) * trackW;
+    body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
+  }
+  const summaryParts = [];
+  rows.forEach((item, idx) => {
+    const y = barPadTop + idx * barRowH;
+    const pct = Math.max(0, Math.min(maxPct, getPct(item)));
+    const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
+    const color = sanitizeColor(item.player.color);
+    const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
+    const valText = getValText(item);
+    summaryParts.push(`${item.player.name}: ${valText}`);
+    body += `<text x="${labelW - 8}" y="${y + textY}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
+    body += `<rect x="${labelW}" y="${y + rectY}" width="${trackW}" height="${rectH}" rx="4" fill="rgba(42,38,32,0.09)"/>`;
+    if (fillW > 0) {
+      const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
+      body += `<rect x="${labelW}" y="${y + rectY}" width="${fillW.toFixed(1)}" height="${rectH}" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
+    }
+    body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
+  });
+  const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
+  const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
+  return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
+}
+
+export function buildColorUsageCardHtml(games = []) {
+  const colorStatsData = computeColorStats(games);
+  if (!colorStatsData.colors.length) return '';
+  const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
+  const cRowsUsage = [...colorStatsData.colors]
+    .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
+    .map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
+  const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
+  const colorUsageSvg = buildStatBarSvg(
+    cRowsUsage,
+    x => x.stats.gamesPlayed,
+    x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% ${t('chartMetaWord')}`,
+    maxUses,
+    null
+  );
+  return `<div class="stats-chart-card">
+    <div class="stats-chart-title">${escapeHtml(t('chartColorUsage'))}</div>
+    <div class="stats-chart-sub">${escapeHtml(t('chartColorUsageSubPrefix'))} ${colorStatsData.colors.map(c => `${escapeHtml(tColor(c))}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
+    ${colorUsageSvg}
+  </div>`;
+}
+
+export function buildStatsChartsHtml(playerStats, games = [], opts = {}) {
   const active = playerStats.filter(item => item.stats.gamesPlayed > 0);
   if (!active.length || !games.length) return '';
 
@@ -1675,53 +2000,25 @@ export function buildStatsChartsHtml(playerStats, games = []) {
     <div class="stats-kpi-card"><span class="stats-kpi-label">${escapeHtml(t('kpiFavMode'))}</span><b class="stats-kpi-value">${escapeHtml(topExp ? tExpansion(topExp[0]) : '—')}</b></div>
   </div>`;
 
-  // 1. Gráfica horizontal: % de victorias
-  const barRowH = 28;
-  const barPadTop = 10;
-  const labelW = 104;
-  const trackW = 180;
-  const valW = 108;
-  const barW = labelW + trackW + valW;
-  const buildBarSvg = (rows, getPct, getValText, maxPct = 100, refLinePct = null, ariaTitle = '') => {
-    const h = barPadTop + rows.length * barRowH + 8;
-    let body = '';
-    if (refLinePct !== null && maxPct > 0) {
-      const rx = labelW + (refLinePct / maxPct) * trackW;
-      body += `<line x1="${rx.toFixed(1)}" y1="${barPadTop - 4}" x2="${rx.toFixed(1)}" y2="${h - 4}" stroke="#8F6A1E" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
-    }
-    const summaryParts = [];
-    rows.forEach((item, idx) => {
-      const y = barPadTop + idx * barRowH;
-      const pct = Math.max(0, Math.min(maxPct, getPct(item)));
-      const fillW = Math.max(pct > 0 ? 4 : 0, (pct / maxPct) * trackW);
-      const color = sanitizeColor(item.player.color);
-      const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
-      const valText = getValText(item);
-      summaryParts.push(`${item.player.name}: ${valText}`);
-      body += `<text x="${labelW - 8}" y="${y + 15}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
-      body += `<rect x="${labelW}" y="${y + 4}" width="${trackW}" height="15" rx="4" fill="rgba(42,38,32,0.09)"/>`;
-      if (fillW > 0) {
-        const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
-        body += `<rect x="${labelW}" y="${y + 4}" width="${fillW.toFixed(1)}" height="15" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
-      }
-      body += `<text x="${labelW + trackW + 8}" y="${y + 15}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
-    });
-    const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
-    const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
-    return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
-  };
-
-  const winChartSvg = buildBarSvg(
-    byWinPct,
-    x => x.stats.winPct,
-    x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
-    100,
-    null,
-    t('chartWinPct')
-  );
+  // 1. Gráficas horizontales: Tasa de Victoria + Rendimiento Promedio
+  const winnersByWinPct = byWinPct.filter(x => x.stats.wins > 0);
+  const zeroWinCount = active.length - winnersByWinPct.length;
+  const winChartSub = winnersByWinPct.length > 0
+    ? (zeroWinCount > 0 ? t('chartWinRateSubSome', { n: zeroWinCount }) : t('chartWinRateSubAll'))
+    : '';
+  const winChartSvg = winnersByWinPct.length > 0
+    ? buildStatBarSvg(
+      winnersByWinPct,
+      x => x.stats.winPct,
+      x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
+      100,
+      null,
+      t('chartWinPct')
+    )
+    : `<div class="h2h-empty">${escapeHtml(t('chartWinRateEmpty'))}</div>`;
 
   const maxGoal = Math.max(110, ...byGoal.map(x => Math.ceil(x.stats.goalPct / 10) * 10));
-  const goalChartSvg = buildBarSvg(
+  const goalChartSvg = buildStatBarSvg(
     byGoal,
     x => x.stats.goalPct,
     x => `${x.stats.goalPct.toFixed(0)}% · ${x.stats.avgPoints.toFixed(1)} ${vpUnit}`,
@@ -1798,55 +2095,51 @@ export function buildStatsChartsHtml(playerStats, games = []) {
 
   // 3. Estadísticas globales por color de ficha (independiente del jugador)
   const colorStatsData = computeColorStats(games);
-  let colorCardsHtml = '';
+  let colorWinCardHtml = '';
+  let colorUsageCardHtml = '';
   if (colorStatsData.colors.length > 0) {
     const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
     const cRowsWin = colorStatsData.colors.map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
-    const cRowsUsage = [...colorStatsData.colors]
-      .sort((a, b) => (b.gamesPlayed - a.gamesPlayed) || (b.wins - a.wins))
-      .map(c => ({ player: { name: colorBarLabel(c), color: c.hex }, stats: c }));
-    const maxUses = Math.max(1, ...colorStatsData.colors.map(c => c.gamesPlayed));
-    const colorWinSvg = buildBarSvg(
+    const colorWinSvg = buildStatBarSvg(
       cRowsWin,
       x => x.stats.winPct,
       x => `${x.stats.winPct.toFixed(0)}% (${x.stats.wins}/${x.stats.gamesPlayed})`,
       100,
       null
     );
-    const colorUsageSvg = buildBarSvg(
-      cRowsUsage,
-      x => x.stats.gamesPlayed,
-      x => `${x.stats.gamesPlayed}× · ${x.stats.goalPct.toFixed(0)}% ${t('chartMetaWord')}`,
-      maxUses,
-      null
-    );
     const untaggedHint = colorStatsData.untaggedEntries > 0
       ? t('chartUntagged', { n: colorStatsData.untaggedEntries })
       : '';
     const topWinnerColor = colorStatsData.colors[0];
-    colorCardsHtml = `
-    <div class="stats-chart-card">
+    colorWinCardHtml = `<div class="stats-chart-card">
       <div class="stats-chart-title">${escapeHtml(t('chartColorWins'))}</div>
       <div class="stats-chart-sub">${t('chartColorLeader', { name: escapeHtml(tColor(topWinnerColor)), pct: topWinnerColor.winPct.toFixed(0) })}${escapeHtml(untaggedHint)}</div>
       ${colorWinSvg}
-    </div>
-    <div class="stats-chart-card">
-      <div class="stats-chart-title">${escapeHtml(t('chartColorUsage'))}</div>
-      <div class="stats-chart-sub">${colorStatsData.colors.map(c => `${escapeHtml(tColor(c))}: ${escapeHtml(c.topPlayerName || '—')} (${c.topPlayerGames})`).slice(0, 4).join(' · ')}</div>
-      ${colorUsageSvg}
     </div>`;
+    if (!opts.omitColorUsage) {
+      colorUsageCardHtml = buildColorUsageCardHtml(games);
+    }
   }
 
-  return `${kpiHtml}<div class="stats-charts-grid">
-    <div class="stats-chart-card">
+  const winRateCardHtml = `<div class="stats-chart-card">
       <div class="stats-chart-title">${escapeHtml(t('chartWinRate'))}</div>
+      ${winChartSub ? `<div class="stats-chart-sub">${escapeHtml(winChartSub)}</div>` : ''}
       ${winChartSvg}
-    </div>
-    <div class="stats-chart-card">
+    </div>`;
+  const goalCardHtml = `<div class="stats-chart-card">
       <div class="stats-chart-title">${escapeHtml(t('chartAvgGoal'))}</div>
       ${goalChartSvg}
-    </div>
-    ${colorCardsHtml}
+    </div>`;
+
+  // Stack win-rate + color-wins on the left so their combined height balances the taller all-players goal card on the right
+  const leftStackHtml = colorWinCardHtml
+    ? `<div class="stats-col-stack">${winRateCardHtml}${colorWinCardHtml}</div>`
+    : winRateCardHtml;
+
+  return `${kpiHtml}<div class="stats-charts-grid">
+    ${leftStackHtml}
+    ${goalCardHtml}
+    ${colorUsageCardHtml}
     ${trendCardHtml}
   </div>`;
 }
@@ -1875,14 +2168,21 @@ export function computePlayerColorMatrix(players = [], games = []) {
     .map(p => {
       const raw = byPlayer.get(p.id);
       const cells = {};
+      let totalGames = 0;
+      let totalWins = 0;
       colors.forEach(c => {
         const d = raw.get(c.id);
+        if (d) {
+          totalGames += d.games;
+          totalWins += d.wins;
+        }
         cells[c.id] = d
           ? { games: d.games, wins: d.wins, winPct: (d.wins / d.games) * 100, avgPoints: d.sumPoints / d.games }
           : null;
       });
-      return { player: p, cells };
-    });
+      return { player: p, cells, totalGames, totalWins };
+    })
+    .sort((a, b) => (b.totalGames - a.totalGames) || (b.totalWins - a.totalWins) || a.player.name.localeCompare(b.player.name));
 
   return { colors, rows };
 }
@@ -1893,7 +2193,8 @@ export function computeHeadToHead(playerAId, playerBId, games = []) {
     aAhead: 0, bAhead: 0, ties: 0,
     aWins: 0, bWins: 0, otherWins: 0,
     aAvgPts: 0, bAvgPts: 0,
-    aGoalPct: 0, bGoalPct: 0
+    aGoalPct: 0, bGoalPct: 0,
+    recentDuels: []
   };
   if (!playerAId || !playerBId || playerAId === playerBId) return res;
   let sumAPts = 0, sumBPts = 0, sumAGoal = 0, sumBGoal = 0;
@@ -1921,7 +2222,18 @@ export function computeHeadToHead(playerAId, playerBId, games = []) {
     else if (ptsA > ptsB) res.aAhead++;
     else if (ptsB > ptsA) res.bAhead++;
     else res.ties++;
+
+    res.recentDuels.push({
+      date: g.date || '',
+      expansion: g.expansion || 'Catán Estándar',
+      boardLabel: g.boardId ? tTemplateLabel(g.boardId) : (g.boardName || ''),
+      ptsA,
+      ptsB,
+      winA: !!eA.winner,
+      winB: !!eB.winner
+    });
   });
+  res.recentDuels.sort((x, y) => (y.date || '').localeCompare(x.date || ''));
   if (res.sharedGames > 0) {
     res.aAvgPts = sumAPts / res.sharedGames;
     res.bAvgPts = sumBPts / res.sharedGames;
@@ -1990,6 +2302,24 @@ export function buildHeadToHeadHtml(players, games, h2hState) {
       ${wB > 0 ? `<rect x="${(wA + wTie).toFixed(1)}" y="2" width="${wB.toFixed(1)}" height="14" rx="4" fill="${colB}"/>` : ''}
     </svg>`;
 
+    const recentList = (h.recentDuels || []).slice(0, 5);
+    const recentHtml = recentList.length > 0 ? `
+      <div class="h2h-recent">
+        <div class="h2h-recent-title">${escapeHtml(t('h2hRecentTitle'))}</div>
+        ${recentList.map(d => {
+          const scoreA = `${d.winA ? '🏆 ' : ''}${d.ptsA}`;
+          const scoreB = `${d.ptsB}${d.winB ? ' 🏆' : ''}`;
+          const clsA = (d.winA || (!d.winB && d.ptsA > d.ptsB)) ? ' class="h2h-score-lead"' : '';
+          const clsB = (d.winB || (!d.winA && d.ptsB > d.ptsA)) ? ' class="h2h-score-lead"' : '';
+          const meta = d.boardLabel || tExpansion(d.expansion);
+          return `<div class="h2h-recent-row">
+            <span class="h2h-recent-date">${escapeHtml(d.date || t('noDate'))}</span>
+            <span class="h2h-recent-mode" title="${escapeHtml(tExpansion(d.expansion))}">${escapeHtml(meta)}</span>
+            <span class="h2h-recent-score"><b${clsA}>${scoreA}</b> – <b${clsB}>${scoreB}</b></span>
+          </div>`;
+        }).join('')}
+      </div>` : '';
+
     bodyHtml = `
       <div class="h2h-headline">
         <span><span class="color-dot" style="background:${colA}"></span><b>${escapeHtml(pA.name)}</b> (${h.aAhead})</span>
@@ -2001,10 +2331,11 @@ export function buildHeadToHeadHtml(players, games, h2hState) {
         <div class="h2h-stat-box"><span>${escapeHtml(t('h2hDirectWins'))}</span><b>${h.aWins} – ${h.bWins}</b>${h.otherWins ? `<small>${escapeHtml(t('h2hOtherWinner', { n: h.otherWins }))}</small>` : ''}</div>
         <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgVp'))}</span><b>${h.aAvgPts.toFixed(1)} – ${h.bAvgPts.toFixed(1)}</b></div>
         <div class="h2h-stat-box"><span>${escapeHtml(t('h2hAvgGoal'))}</span><b>${h.aGoalPct.toFixed(0)}% – ${h.bGoalPct.toFixed(0)}%</b></div>
-      </div>`;
+      </div>
+      ${recentHtml}`;
   }
 
-  return `<div class="stats-chart-card">
+  return `<div class="stats-chart-card" id="statsH2HCard">
     <div class="stats-chart-title">${escapeHtml(t('h2hTitle'))}</div>
     <div class="stats-chart-sub">${escapeHtml(t('h2hSub'))}</div>
     <div class="h2h-pickers">
@@ -2109,7 +2440,18 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
     cols.push({ key: 'portCaptains', label: '⚓', sortable: true, title: t('colPortCaptain'), render: (p, s) => `<td>${s.portCaptains}</td>` });
   }
   if (showBotaVieja) {
-    cols.push({ key: 'totalBotaVieja', label: '👢', sortable: true, title: t('colBoot'), render: (p, s) => `<td>${s.totalBotaVieja || 0}</td>` });
+    cols.push({
+      key: 'totalBotaVieja',
+      label: '👢',
+      sortable: true,
+      title: t('colBootAggTitle'),
+      render: (p, s) => {
+        const n = s.totalBotaVieja || 0;
+        const w = s.botaViejaWins || 0;
+        const cellTitle = w > 0 ? t('colBootCellWinsTitle', { n, w }) : t('colBootCellTitle', { n });
+        return `<td title="${escapeHtml(cellTitle)}">${n}${w > 0 ? ` <span class="stat-sub-pct">(🏆${w})</span>` : ''}</td>`;
+      }
+    });
   }
   return cols;
 }
@@ -2176,22 +2518,30 @@ export function renderStatsAggView() {
     ? playerStats.filter(item => item.stats.gamesPlayed > 0)
     : playerStats;
 
-  visiblePlayerStats.sort((a, b) => {
-    let valA, valB;
-    if (appState.statsSortKey === 'name') {
-      valA = a.player.name.toLowerCase();
-      valB = b.player.name.toLowerCase();
-      return appState.statsSortDir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
-    } else if (appState.statsSortKey === 'totalSettlements') {
-      valA = (a.stats.totalSettlementsBuilt * 1000) + a.stats.totalSettlements;
-      valB = (b.stats.totalSettlementsBuilt * 1000) + b.stats.totalSettlements;
-      return appState.statsSortDir === 'asc' ? valA - valB : valB - valA;
-    } else {
-      valA = a.stats[appState.statsSortKey] ?? 0;
-      valB = b.stats[appState.statsSortKey] ?? 0;
-      return appState.statsSortDir === 'asc' ? valA - valB : valB - valA;
-    }
-  });
+  const sortVisiblePlayerStats = () => {
+    const dir = appState.statsSortDir === 'asc' ? 1 : -1;
+    const key = appState.statsSortKey;
+    visiblePlayerStats.sort((a, b) => {
+      let cmp = 0;
+      if (key === 'name') {
+        cmp = a.player.name.toLowerCase().localeCompare(b.player.name.toLowerCase()) * dir;
+      } else if (key === 'totalSettlements') {
+        const valA = (a.stats.totalSettlementsBuilt * 1000) + a.stats.totalSettlements;
+        const valB = (b.stats.totalSettlementsBuilt * 1000) + b.stats.totalSettlements;
+        cmp = (valA - valB) * dir;
+      } else {
+        const valA = a.stats[key] ?? 0;
+        const valB = b.stats[key] ?? 0;
+        cmp = (valA - valB) * dir;
+      }
+      if (cmp !== 0) return cmp;
+      return (b.stats.wins - a.stats.wins)
+        || (b.stats.gamesPlayed - a.stats.gamesPlayed)
+        || a.player.name.localeCompare(b.player.name);
+    });
+  };
+
+  sortVisiblePlayerStats();
 
   const thSort = (key, label, title = '') => {
     const isActive = appState.statsSortKey === key;
@@ -2201,27 +2551,33 @@ export function renderStatsAggView() {
     return `<th data-sort-key="${key}" aria-sort="${ariaSort}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}><button type="button" class="sort-th-btn" data-sort-btn="${key}">${label}${arrow}</button></th>`;
   };
 
+  const buildTableHeadRowHtml = () => visibleCols.map(c =>
+    c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
+  ).join('');
+
+  const buildTableBodyRowsHtml = () => visiblePlayerStats.map(({ player: p, stats: s }) =>
+    `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
+  ).join('');
+
   if (allGames.length > 0 && filteredGames.length === 0) {
     el.innerHTML = `${filterBarHtml}<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`;
   } else {
-    const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames);
     const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
     const matrixHtml = buildPlayerColorMatrixHtml(activePlayers, filteredGames);
     const h2hHtml = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
-    const depthGridHtml = (matrixHtml || h2hHtml)
-      ? `<div class="stats-depth-grid">${matrixHtml}${h2hHtml}</div>`
+    const pairColorUsageWithH2H = Boolean(matrixHtml && h2hHtml);
+    const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames, { omitColorUsage: pairColorUsageWithH2H });
+    const colorUsageRightHtml = pairColorUsageWithH2H ? buildColorUsageCardHtml(filteredGames) : '';
+    const depthRightHtml = (h2hHtml && colorUsageRightHtml)
+      ? `<div class="stats-col-stack">${h2hHtml}${colorUsageRightHtml}</div>`
+      : (h2hHtml || colorUsageRightHtml);
+    const depthGridHtml = (matrixHtml || depthRightHtml)
+      ? `<div class="stats-depth-grid">${matrixHtml}${depthRightHtml}</div>`
       : '';
 
-    const theadCells = visibleCols.map(c =>
-      c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
-    ).join('');
-    const tbodyRows = visiblePlayerStats.map(({ player: p, stats: s }) =>
-      `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
-    ).join('');
-
     el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
-<thead><tr>${theadCells}</tr></thead>
-<tbody>${tbodyRows}</tbody></table></div>`;
+<thead><tr>${buildTableHeadRowHtml()}</tr></thead>
+<tbody>${buildTableBodyRowsHtml()}</tbody></table></div>`;
   }
 
   document.getElementById('statsFilterGroup')?.addEventListener('change', (ev) => {
@@ -2248,27 +2604,49 @@ export function renderStatsAggView() {
     renderStatsAggView();
   });
 
-  document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
-    h2hState.a = ev.target.value;
-    renderStatsAggView();
-  });
-  document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
-    h2hState.b = ev.target.value;
-    renderStatsAggView();
-  });
-
-  el.querySelectorAll('button[data-sort-btn]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.sortBtn;
-      if (appState.statsSortKey === key) {
-        appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
-      } else {
-        appState.statsSortKey = key;
-        appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
-      }
-      renderStatsAggView();
-      el.querySelector(`button[data-sort-btn="${key}"]`)?.focus?.({ preventScroll: true });
+  const bindH2HListeners = () => {
+    const refreshH2H = () => {
+      const card = document.getElementById('statsH2HCard');
+      if (!card) return;
+      const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
+      card.outerHTML = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
+      bindH2HListeners();
+    };
+    document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
+      h2hState.a = ev.target.value;
+      refreshH2H();
     });
+    document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
+      h2hState.b = ev.target.value;
+      refreshH2H();
+    });
+  };
+  bindH2HListeners();
+
+  const statsTable = el.querySelector('.stats-sortable-table');
+  const statsThead = statsTable?.querySelector('thead');
+  const statsTbody = statsTable?.querySelector('tbody');
+  const statsWrap = el.querySelector('.stats-table-wrap');
+  // Delegated click on <th> expands hitbox across icon-only columns and sorts in-place without rebuilding charts or resetting horizontal scroll
+  statsThead?.addEventListener('click', (ev) => {
+    const th = ev.target.closest('th[data-sort-key]');
+    if (!th || !statsThead.contains(th)) return;
+    const key = th.dataset.sortKey;
+    if (!key) return;
+    if (appState.statsSortKey === key) {
+      appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      appState.statsSortKey = key;
+      appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
+    }
+    const prevScrollLeft = statsWrap ? statsWrap.scrollLeft : 0;
+    sortVisiblePlayerStats();
+    const headRow = statsThead.querySelector('tr');
+    if (headRow) headRow.innerHTML = buildTableHeadRowHtml();
+    if (statsTbody) statsTbody.innerHTML = buildTableBodyRowsHtml();
+    const nextBtn = statsThead.querySelector(`button[data-sort-btn="${key}"]`);
+    nextBtn?.focus?.({ preventScroll: true });
+    if (statsWrap) statsWrap.scrollLeft = prevScrollLeft;
   });
 }
 

@@ -230,6 +230,80 @@ function buildPipsLayerSvg(board, hc, rot) {
   return pipsOverlaySvg;
 }
 
+function renderCkAccessoriesSVG(board, cx, trayY, showTrack, hc, rot) {
+  const trackW = 248;
+  const merchW = 82;
+  const gap = 14;
+  const h = 48;
+  const totalW = showTrack ? (trackW + gap + merchW) : merchW;
+  const startX = cx - totalW / 2;
+  const borderCol = hc ? '#FFFFFF' : '#E0B65A';
+  const bgCol = hc ? '#091B26' : '#0A2939';
+
+  let inner = '';
+  if (showTrack) {
+    const tx = startX;
+    // Placa de la Pista de la Llegada de los Bárbaros (8 casillas: inicio + 6 avance + ataque)
+    inner += `<g class="ck-barbarian-track">`;
+    inner += `<rect x="${tx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${trackW}" height="${h}" rx="10" fill="${bgCol}" stroke="${borderCol}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+    inner += `<rect x="${(tx + 3).toFixed(1)}" y="${(trayY - h / 2 + 3).toFixed(1)}" width="${trackW - 6}" height="${h - 6}" rx="7.5" fill="none" stroke="rgba(224,182,90,0.28)" stroke-width="0.9"/>`;
+    inner += `<text x="${(tx + trackW / 2).toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.5" font-weight="800" letter-spacing="0.8" fill="${hc ? '#FFFFFF' : '#F3D683'}">⚔️ ${t('ckBarbarianTrackTitle')}</text>`;
+
+    const spaces = 8;
+    const padX = 20;
+    const stepX = (trackW - padX * 2) / (spaces - 1);
+    const lineY = trayY + 6;
+    inner += `<line x1="${(tx + padX).toFixed(1)}" y1="${lineY.toFixed(1)}" x2="${(tx + trackW - padX).toFixed(1)}" y2="${lineY.toFixed(1)}" stroke="${hc ? '#E2E8F0' : '#5EA8C6'}" stroke-width="2" stroke-dasharray="4,3" opacity="0.75"/>`;
+
+    for (let i = 0; i < spaces; i++) {
+      const sx = tx + padX + i * stepX;
+      const isStart = i === 0;
+      const isRaid = i === spaces - 1;
+      const r = isRaid ? 11 : (isStart ? 10.5 : 8.2);
+      const fill = isRaid ? (hc ? '#D55E00' : '#8E2018') : (isStart ? '#134B66' : '#0F3C54');
+      const stroke = isRaid ? '#F6D365' : (isStart ? '#E0B65A' : '#7BC4E2');
+      inner += `<circle cx="${sx.toFixed(1)}" cy="${lineY.toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${isRaid || isStart ? '1.8' : '1.2'}"/>`;
+      if (isStart) {
+        // Barco Bárbaro vectorial en la casilla de salida
+        inner += `<g transform="translate(${sx.toFixed(1)},${lineY.toFixed(1)})">
+          <path d="M-7,2 L7,2 L4.8,6 L-4.8,6 Z" fill="#1C1917" stroke="#F6EFDA" stroke-width="0.6"/>
+          <line x1="0" y1="2" x2="0" y2="-6.5" stroke="#F6EFDA" stroke-width="1.2"/>
+          <path d="M0,-6.2 L5.8,-1.2 L0,0.4 Z" fill="#C92A2A" stroke="#F6EFDA" stroke-width="0.45"/>
+          <path d="M0,-6.2 L-4.4,-1.8 L0,0.2 Z" fill="#F8FAFC" opacity="0.9"/>
+        </g>`;
+      } else if (isRaid) {
+        inner += `<text x="${sx.toFixed(1)}" y="${(lineY + 3.6).toFixed(1)}" text-anchor="middle" font-size="10.5">⚔️</text>`;
+      } else {
+        inner += `<text x="${sx.toFixed(1)}" y="${(lineY + 3).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="700" fill="#DCEEF5">${i}</text>`;
+      }
+    }
+    inner += `</g>`;
+  }
+
+  // Pieza del Comerciante (cono imperial violeta con ribete dorado en reserva)
+  const mx = showTrack ? (startX + trackW + gap) : startX;
+  const mcx = mx + merchW / 2;
+  const merchFill = hc ? '#0072B2' : '#7C3AED';
+  const merchDark = hc ? '#004E7A' : '#4C1D95';
+  inner += `<g class="ck-merchant-piece">`;
+  inner += `<rect x="${mx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${merchW}" height="${h}" rx="10" fill="${bgCol}" stroke="${hc ? '#FFFFFF' : '#C084FC'}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+  inner += `<text x="${mcx.toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="6.8" font-weight="800" letter-spacing="0.5" fill="${hc ? '#FFFFFF' : '#E9D5FF'}">${t('ckMerchantLabel')}</text>`;
+  // Cono 3D estilizado del Comerciante + insignia +1 PV
+  inner += `<g transform="translate(${(mcx - 16).toFixed(1)},${(trayY + 6).toFixed(1)})">
+    <ellipse cx="0" cy="9.5" rx="9" ry="2.6" fill="#000" opacity="0.35"/>
+    <path d="M-8,8 L-3,-6 Q0,-9 3,-6 L8,8 Q0,11 -8,8 Z" fill="${merchFill}" stroke="#F6D365" stroke-width="1.1"/>
+    <path d="M0,-8 L3,-6 L8,8 Q4,10 0,9.5 Z" fill="${merchDark}" opacity="0.45"/>
+    <circle cx="0" cy="-8.5" r="2.6" fill="#F6D365" stroke="${merchDark}" stroke-width="0.7"/>
+    <path d="M-5.5,3 Q0,5.2 5.5,3" fill="none" stroke="#F6D365" stroke-width="1.1" opacity="0.9"/>
+  </g>`;
+  inner += `<rect x="${(mcx + 1).toFixed(1)}" y="${(trayY - 1.5).toFixed(1)}" width="31" height="15" rx="7.5" fill="${merchDark}" stroke="#F6D365" stroke-width="1"/>`;
+  inner += `<text x="${(mcx + 16.5).toFixed(1)}" y="${(trayY + 9).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.8" font-weight="800" fill="#FFF8E1">${t('ckMerchantVp')}</text>`;
+  inner += `</g>`;
+
+  const rotAttr = rot ? ` transform="rotate(${-rot} ${cx.toFixed(1)} ${trayY.toFixed(1)})"` : '';
+  return `<g id="ck-accessories-inner"${rotAttr} pointer-events="none">${inner}</g>`;
+}
+
 export function renderBoardSVG(board) {
   const { hexes, resourceAssignment, numberAssignment, ports } = board;
   const frame = getCachedBoardFrame(board);
@@ -249,6 +323,17 @@ export function renderBoardSVG(board) {
       xs.push(fx - 20, fx + 20);
       ys.push(fy - 20, fy + 20);
     });
+  }
+  const isCkActive = Boolean(board.opts && board.opts.citiesAndKnights);
+  const showCkTrack = isCkActive && !(board.template && (board.template.ckNoBarbarianTrack || board.template.family === 'ataquebarbaros'));
+  const rawMinX = Math.min(...xs), rawMaxX = Math.max(...xs);
+  const rawMinY = Math.min(...ys), rawMaxY = Math.max(...ys);
+  const ckCx = (rawMinX + rawMaxX) / 2;
+  const ckTrayY = rawMinY - 40;
+  if (isCkActive) {
+    const ckHalfW = showCkTrack ? 174 : 44;
+    xs.push(ckCx - ckHalfW, ckCx + ckHalfW);
+    ys.push(ckTrayY - 28);
   }
   const margin = SIZE * 0.28;
   const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
@@ -683,6 +768,9 @@ export function renderBoardSVG(board) {
   const scenarioLayerStyle = (guideStep === 1 || guideStep === 2) ? ' style="display:none"' : (guideStep === 3 ? ' opacity="0.35"' : '');
   const vpTransform = `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})` : ''}`;
 
+  const ckAccessoriesSvg = isCkActive ? renderCkAccessoriesSVG(board, ckCx, ckTrayY, showCkTrack, hc, rot) : '';
+  const ckLayerStyle = guideStep === 2 ? ' opacity="0.35"' : '';
+
   return `<svg id="catanSvg" viewBox="${minX} ${minY} ${w} ${h}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
 ${defs}
 <g id="viewportGroup" data-cx="${cx.toFixed(1)}" data-cy="${cy.toFixed(1)}" transform="${vpTransform}">
@@ -696,6 +784,7 @@ ${defs}
   <g id="layer-heatmap" data-built="${showHeatmap ? '1' : '0'}" pointer-events="none" style="display:${showHeatmap ? '' : 'none'}">${heatmapSvg}</g>
   <g id="layer-scenario"${scenarioLayerStyle}>${scenarioOverlaySvg}</g>
   <g id="layer-pirate"${scenarioLayerStyle}>${pirateSvg}</g>
+  <g id="layer-ck"${ckLayerStyle}>${ckAccessoriesSvg}</g>
   <g id="layer-pips" data-built="${showPips ? '1' : '0'}" pointer-events="none" style="display:${showPips ? '' : 'none'}">${pipsOverlaySvg}</g>
 </g>
   </svg>`;

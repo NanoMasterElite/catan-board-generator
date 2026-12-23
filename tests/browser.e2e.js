@@ -454,18 +454,54 @@ async function main() {
     assert.strictEqual(exclusiveCheck.s2HasRedAfter, true, 'Al cambiar Ana a verde, Rojo debe volver a estar disponible para Luis');
     assert.strictEqual(exclusiveCheck.s2HasGreenAfter, false, 'Al elegir Ana verde, Verde debe desaparecer de las opciones de Luis');
 
-    // Verificar mejoras A–E en Registrar Partida: <optgroup>, preservación de borrador, ±Extra, modo rápido/detallado y ganador exclusivo
+    // Verificar filtrado dinámico Expansión -> Tablero + límites físicos (5 pob / 4 ciu / 3 met) + ±Esc. contextual + CyC auto-descuento
     const newGameUx = await cdp.eval(`(() => {
+      const expSel = document.getElementById('ngExpansion');
+      const boardSel = document.getElementById('ngBoard');
+      // En Catán Estándar solo deben mostrarse tableros clásicos (base y extension56)
+      const baseBoardVals = [...boardSel.options].map(o => o.value).filter(Boolean);
+      // En CyC + Navegantes solo deben mostrarse tableros puros de Navegantes (sin base, sin combos riosRumbo4, sin E&P)
+      expSel.value = 'Ciudades y Caballeros + Navegantes';
+      expSel.dispatchEvent(new Event('change', { bubbles: true }));
+      const ckNavVals = [...boardSel.options].map(o => o.value).filter(Boolean);
+      const ckNavHasRumbo = ckNavVals.includes('rumboNuevasOrillas4');
+      const ckNavHasBase = ckNavVals.includes('base');
+      const ckNavHasNavTb = ckNavVals.includes('riosRumbo4');
+      const ckNavHasEp = ckNavVals.includes('epFull4');
+      // En Personalizado deben aparecer los 4 <optgroup>
+      expSel.value = 'Personalizado';
+      expSel.dispatchEvent(new Event('change', { bubbles: true }));
       const optgroups = document.querySelectorAll('#ngBoard optgroup').length;
+      // Volver a Catán Estándar para pruebas de clamping y ±Extra oculta
+      expSel.value = 'Catán Estándar';
+      expSel.dispatchEvent(new Event('change', { bubbles: true }));
+
+      const baseRows = [...document.querySelectorAll('#ngStatsTable tr[data-player-row]')];
+      const extraHiddenInBase = !baseRows[0].querySelector('.ng-extravp');
+
+      // Verificar clamping de poblados (max 5) y ciudades (max 4)
+      const sTest = baseRows[0].querySelector('.ng-settlements');
+      sTest.value = '9'; sTest.dispatchEvent(new Event('input', { bubbles: true }));
+      const clampedSett = sTest.value;
+      const cTest = baseRows[0].querySelector('.ng-cities');
+      cTest.value = '7'; cTest.dispatchEvent(new Event('input', { bubbles: true }));
+      const clampedCities = cTest.value;
+      // Restaurar a defaults (2, 0) antes de cambiar escenario
+      cTest.value = '0'; cTest.dispatchEvent(new Event('input', { bubbles: true }));
+      sTest.value = '2'; sTest.dispatchEvent(new Event('input', { bubbles: true }));
+
+      // Cambiar a Mercaderes y Bárbaros -> Ríos de Catán: ±Esc. aparece con min=-2 y preserva borrador entre Rápida/Detallada
+      expSel.value = 'Mercaderes y Bárbaros';
+      expSel.dispatchEvent(new Event('change', { bubbles: true }));
+      boardSel.value = 'riosCatan4';
+      boardSel.dispatchEvent(new Event('change', { bubbles: true }));
       const rows = [...document.querySelectorAll('#ngStatsTable tr[data-player-row]')];
-      // Modificar poblados y extraVp de Ana
-      const s0 = rows[0].querySelector('.ng-settlements');
-      s0.value = '4';
-      s0.dispatchEvent(new Event('input', { bubbles: true }));
       const ex0 = rows[0].querySelector('.ng-extravp');
-      ex0.value = '2';
-      ex0.dispatchEvent(new Event('input', { bubbles: true }));
-      // Alternar modo rápido y volver a detallado: los valores capturados deben conservarse intactos
+      const riosExtraMin = ex0 ? ex0.min : null;
+      const s0 = rows[0].querySelector('.ng-settlements');
+      s0.value = '4'; s0.dispatchEvent(new Event('input', { bubbles: true }));
+      ex0.value = '2'; ex0.dispatchEvent(new Event('input', { bubbles: true }));
+
       document.querySelector('#ngCaptureModeSeg button[data-qmode="quick"]')?.click();
       const quickColsCount = document.querySelectorAll('#ngStatsTable thead th').length;
       document.querySelector('#ngCaptureModeSeg button[data-qmode="full"]')?.click();
@@ -474,20 +510,62 @@ async function main() {
       const preservedSett = rowsAfter[0]?.querySelector('.ng-settlements')?.value;
       const preservedExtra = rowsAfter[0]?.querySelector('.ng-extravp')?.value;
       const ptsAfter = parseInt(rowsAfter[0]?.querySelector('.ng-points')?.value || '0', 10);
+
       // Ganador exclusivo: marcar fila 1 desmarca fila 0
       const w0 = rowsAfter[0].querySelector('.ng-winner');
       const w1 = rowsAfter[1].querySelector('.ng-winner');
       w0.checked = true; w0.dispatchEvent(new Event('change', { bubbles: true }));
       w1.checked = true; w1.dispatchEvent(new Event('change', { bubbles: true }));
       const winnerExclusive = (!w0.checked && w1.checked);
-      return { optgroups, quickColsCount, fullColsCount, preservedSett, preservedExtra, ptsAfter, winnerExclusive };
+
+      // Cambiar a Ciudades y Caballeros -> Catán Base: probar auto-descuento cities->settlements, metropolis->cities y tope global 3 metrópolis
+      expSel.value = 'Ciudades y Caballeros';
+      expSel.dispatchEvent(new Event('change', { bubbles: true }));
+      boardSel.value = 'base';
+      boardSel.dispatchEvent(new Event('change', { bubbles: true }));
+      const ckRows = [...document.querySelectorAll('#ngStatsTable tr[data-player-row]')];
+      const ckS0 = ckRows[0].querySelector('.ng-settlements');
+      const ckC0 = ckRows[0].querySelector('.ng-cities');
+      const ckM0 = ckRows[0].querySelector('.ng-metropolis');
+      const ckM1 = ckRows[1].querySelector('.ng-metropolis');
+      ckS0.value = '1'; ckS0.dispatchEvent(new Event('input', { bubbles: true }));
+      ckC0.value = '1'; ckC0.dispatchEvent(new Event('input', { bubbles: true }));
+      ckC0.value = '2'; ckC0.dispatchEvent(new Event('input', { bubbles: true }));
+      const ckSettAfterCityUp = ckS0.value;
+      ckM0.value = '1'; ckM0.dispatchEvent(new Event('input', { bubbles: true }));
+      const ckCityAfterMetUp = ckC0.value;
+      ckM0.value = '2'; ckM0.dispatchEvent(new Event('input', { bubbles: true }));
+      ckM1.value = '3'; ckM1.dispatchEvent(new Event('input', { bubbles: true }));
+      const ckMet1Clamped = ckM1.value;
+      ckC0.value = '4'; ckC0.dispatchEvent(new Event('input', { bubbles: true }));
+      const ckCity0ClampedWithMet = ckC0.value;
+
+      return {
+        optgroups, baseBoardVals, ckNavHasRumbo, ckNavHasBase, ckNavHasNavTb, ckNavHasEp,
+        extraHiddenInBase, clampedSett, clampedCities, riosExtraMin,
+        quickColsCount, fullColsCount, preservedSett, preservedExtra, ptsAfter, winnerExclusive,
+        ckSettAfterCityUp, ckCityAfterMetUp, ckMet1Clamped, ckCity0ClampedWithMet
+      };
     })()`);
-    assert.strictEqual(newGameUx.optgroups, 4, '#ngBoard debe agrupar tableros en 4 <optgroup>');
+    assert.strictEqual(newGameUx.optgroups, 4, '#ngBoard en Personalizado debe agrupar tableros en 4 <optgroup>');
+    assert.deepStrictEqual(newGameUx.baseBoardVals, ['base', 'extension56'], 'En Catán Estándar solo deben aparecer base y extension56');
+    assert.strictEqual(newGameUx.ckNavHasRumbo, true, 'En CyC + Navegantes deben aparecer tableros de Navegantes');
+    assert.strictEqual(newGameUx.ckNavHasBase, false, 'En CyC + Navegantes NO debe aparecer Catán Básico');
+    assert.strictEqual(newGameUx.ckNavHasNavTb, false, 'En CyC + Navegantes NO deben aparecer combos Navegantes+M&B');
+    assert.strictEqual(newGameUx.ckNavHasEp, false, 'En CyC + Navegantes NO debe aparecer E&P');
+    assert.strictEqual(newGameUx.extraHiddenInBase, true, '± Extra debe ocultarse en Catán Estándar');
+    assert.strictEqual(newGameUx.clampedSett, '5', 'Poblados debe clamparse a máximo 5');
+    assert.strictEqual(newGameUx.clampedCities, '4', 'Ciudades debe clamparse a máximo 4');
+    assert.strictEqual(newGameUx.riosExtraMin, '-2', 'Ríos de Catán debe permitir min=-2 en ± Esc.');
     assert.ok(newGameUx.quickColsCount < newGameUx.fullColsCount, 'Captura rápida debe mostrar menos columnas que Detallada');
     assert.strictEqual(newGameUx.preservedSett, '4', 'El borrador de poblados debe preservarse al reconstruir la tabla');
-    assert.strictEqual(newGameUx.preservedExtra, '2', 'El borrador de ± Extra debe preservarse al reconstruir la tabla');
-    assert.strictEqual(newGameUx.ptsAfter, 6, 'Puntos calculados deben incluir 4 poblados + 2 Extra = 6 PV');
+    assert.strictEqual(newGameUx.preservedExtra, '2', 'El borrador de ± Esc. debe preservarse al reconstruir la tabla');
+    assert.strictEqual(newGameUx.ptsAfter, 6, 'Puntos calculados deben incluir 4 poblados + 2 Esc. = 6 PV');
     assert.strictEqual(newGameUx.winnerExclusive, true, 'El checkbox de Ganador debe ser exclusivo');
+    assert.strictEqual(newGameUx.ckSettAfterCityUp, '0', 'En CyC al subir ciudades de 1 a 2 debe bajar poblados de 1 a 0');
+    assert.strictEqual(newGameUx.ckCityAfterMetUp, '1', 'En CyC al subir metrópolis de 0 a 1 debe bajar ciudades de 2 a 1');
+    assert.strictEqual(newGameUx.ckMet1Clamped, '1', 'El total global de metrópolis en la partida no debe superar 3');
+    assert.strictEqual(newGameUx.ckCity0ClampedWithMet, '2', 'En CyC ciudades + metrópolis por jugador no debe superar 4');
 
     const statsOverflow = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
     assert.ok(statsOverflow <= 2, `Desbordamiento horizontal en pestaña Registro: ${statsOverflow}px`);
