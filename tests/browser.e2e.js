@@ -292,7 +292,7 @@ async function main() {
     assert.strictEqual(desktopCheck.tabZeroCount, 1, 'Debe haber exactamente 1 hexágono con tabindex="0"');
     assert.ok(desktopCheck.portCount > 0, 'Debe renderizar puertos en #layer-ports');
     assert.ok(desktopCheck.overflow <= 2, `Desbordamiento horizontal en escritorio: ${desktopCheck.overflow}px`);
-    assert.ok(desktopCheck.seed.startsWith('CATAN-61-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
+    assert.ok(desktopCheck.seed.startsWith('CATAN-62-'), `Semilla inicial inesperada: ${desktopCheck.seed}`);
 
     // Forzar idioma inicial 'es' para que las aserciones E2E sean independientes del locale del SO
     await cdp.eval(`document.querySelector('#langSwitcher button[data-lang="es"]')?.click()`);
@@ -948,6 +948,34 @@ async function main() {
     assert.strictEqual(v64Check.attachChecked && v64Check.ngHasVisualKeypad && v64Check.ngHasDistSvg && v64Check.ngDice8Badge === '1', true, 'Registrar Partida debe mostrar el widget visual (teclado + gráfica SVG) con el 8 precargado desde Mesa');
     assert.strictEqual(v64Check.hasDistSvg, true, 'El Asistente de Mesa debe mostrar la gráfica SVG de distribución');
     assert.strictEqual(v64Check.hasShareCardBtn, true, 'El Historial debe mostrar el botón 🖼️ para generar Tarjeta PNG');
+
+    // Verificar V6.5 en navegador real: Tema Nocturno completo + Reglas caseras opcionales
+    const v65Check = await cdp.eval(`(() => {
+      document.getElementById('btnToggleDarkTheme')?.click();
+      const darkOn = document.body.classList.contains('dark-theme');
+      const darkBg = getComputedStyle(document.querySelector('aside.panel')).backgroundImage;
+      document.getElementById('btnToggleDarkTheme')?.click();
+      const darkOff = !document.body.classList.contains('dark-theme');
+
+      // Seleccionar Catán Básico y activar Desierto al centro
+      document.querySelector('#expansionSeg button[data-exp="clasico"]')?.click();
+      const cbCenter = document.getElementById('optCenterDesert');
+      const cbCap = document.getElementById('optCapVertexPips');
+      const cbPort = document.getElementById('optNoMatchingPort');
+      if (cbCenter) {
+        cbCenter.checked = true;
+        cbCenter.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      const centerIsDesert = Boolean(appState.currentBoard && appState.currentBoard.hexes.some(h => h.q === 0 && h.r === 2 && appState.currentBoard.resourceAssignment[h.id] === 'desert'));
+      if (cbCenter) {
+        cbCenter.checked = false;
+        cbCenter.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return { darkOn, darkOff, hasDarkBg: Boolean(darkBg), hasHouseToggles: Boolean(cbCenter && cbCap && cbPort), centerIsDesert };
+    })()`);
+    assert.strictEqual(v65Check.darkOn && v65Check.darkOff && v65Check.hasDarkBg, true, 'El botón 🌙 Oscuro debe alternar body.dark-theme correctamente');
+    assert.strictEqual(v65Check.hasHouseToggles, true, 'Deben existir los 3 interruptores de reglas caseras en Restricciones avanzadas');
+    assert.strictEqual(v65Check.centerIsDesert, true, 'Activar Desierto al centro en Catán Básico debe fijar el desierto en el centro (0,2)');
 
     // Verificar 0 desbordamiento horizontal a 320×568 (incluyendo vista de Estadísticas)
     await cdp.send('Emulation.setDeviceMetricsOverride', {

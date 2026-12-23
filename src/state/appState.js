@@ -18,6 +18,7 @@ export const appState = {
   activePipsOverlay: false,
   activeEditMode: false,
   highContrast: false,
+  darkTheme: false,
   shortcutsEnabled: true,
   storagePersisted: null,      // true = concedido por el navegador, false = mejor esfuerzo, null = no comprobado
   wakeLockActive: false,

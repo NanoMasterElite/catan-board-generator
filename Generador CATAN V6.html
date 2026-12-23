@@ -3144,6 +3144,186 @@
       color: #FFFFFF;
     }
 
+    /* V6.5: Tema nocturno completo (tarjetas, paneles, tablas, gráficas y modales) */
+    body.dark-theme {
+      --sea-1: #091C24;
+      --sea-2: #06131A;
+      --sea-3: #030B10;
+      --parchment: #152630;
+      --parchment-2: #101E27;
+      --parchment-edge: #274454;
+      --ink: #EAF1F4;
+      --ink-soft: #9FB7C3;
+      --brass-dark: #F0C667;
+      --red-ink: #F87171;
+      --chart-track: rgba(234, 241, 244, .11);
+      --chart-grid: rgba(234, 241, 244, .16);
+      color: var(--ink);
+    }
+    body.dark-theme .panel,
+    body.dark-theme .stats-kpi-card,
+    body.dark-theme .stats-chart-card,
+    body.dark-theme .stats-filter-bar,
+    body.dark-theme .stats-table-wrap,
+    body.dark-theme .game-card,
+    body.dark-theme .list-card,
+    body.dark-theme .dialog-card,
+    body.dark-theme .edit-modal {
+      border-color: var(--parchment-edge);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .48);
+    }
+    body.dark-theme input[type=text],
+    body.dark-theme input[type=number],
+    body.dark-theme input[type=date],
+    body.dark-theme select,
+    body.dark-theme textarea {
+      background: #0C1820;
+      color: var(--ink);
+      border-color: #2E4E60;
+    }
+    body.dark-theme .expansion-seg button,
+    body.dark-theme .family-grid button,
+    body.dark-theme .seg button,
+    body.dark-theme .subgroup-seg button,
+    body.dark-theme .fishermen-seg button,
+    body.dark-theme .tt-player-chip,
+    body.dark-theme .tt-key-btn,
+    body.dark-theme .tt-ck-pick-btn,
+    body.dark-theme .tt-order-pill,
+    body.dark-theme .tt-order-result,
+    body.dark-theme .tt-roll-stage,
+    body.dark-theme .tt-dist-card,
+    body.dark-theme .edit-grid button {
+      background: rgba(255, 255, 255, .06);
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, .16);
+    }
+    body.dark-theme .expansion-seg button:hover:not(.active),
+    body.dark-theme .family-grid button:hover:not(.active),
+    body.dark-theme .seg button:hover:not(.active),
+    body.dark-theme .subgroup-seg button:hover:not(.active),
+    body.dark-theme .fishermen-seg button:hover:not(.active),
+    body.dark-theme .tt-key-btn:hover {
+      background: rgba(240, 198, 103, .16);
+      border-color: var(--brass-light);
+    }
+    body.dark-theme .expansion-seg button.active,
+    body.dark-theme .family-grid button.active,
+    body.dark-theme .seg button.active,
+    body.dark-theme .subgroup-seg button.active {
+      background: var(--brass-light);
+      color: #1B1304;
+      border-color: var(--brass-light);
+    }
+    body.dark-theme .toggle-row .hint,
+    body.dark-theme .scenario-note,
+    body.dark-theme .stats,
+    body.dark-theme .edition-compat-body {
+      color: var(--ink-soft);
+    }
+    body.dark-theme .scenario-note,
+    body.dark-theme .stats,
+    body.dark-theme .recent-maps-details,
+    body.dark-theme .edition-compat-details,
+    body.dark-theme .ng-dice-details,
+    body.dark-theme .tt-attach-existing,
+    body.dark-theme .h2h-stat-box,
+    body.dark-theme .h2h-recent-row {
+      background: rgba(255, 255, 255, .045);
+      border-color: rgba(255, 255, 255, .12);
+    }
+    body.dark-theme .data-table th {
+      color: var(--ink-soft);
+      border-bottom-color: rgba(255, 255, 255, .16);
+    }
+    body.dark-theme .data-table td {
+      border-bottom-color: rgba(255, 255, 255, .08);
+    }
+    body.dark-theme .data-table th:first-child {
+      background: #1B313E;
+      border-right-color: rgba(255, 255, 255, .12);
+    }
+    body.dark-theme .data-table td:first-child {
+      background: var(--parchment);
+      border-right-color: rgba(255, 255, 255, .1);
+    }
+    body.dark-theme .data-table tr.target-reached {
+      background: rgba(240, 198, 103, .14);
+    }
+    body.dark-theme .data-table tr.target-reached td:first-child {
+      background: #28362B;
+    }
+    body.dark-theme .btn-secondary,
+    body.dark-theme .seed-row button,
+    body.dark-theme .edit-banner-cancel,
+    body.dark-theme .btn-icon {
+      background: rgba(255, 255, 255, .09);
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, .18);
+    }
+    body.dark-theme .btn-secondary:hover,
+    body.dark-theme .seed-row button:hover {
+      background: rgba(255, 255, 255, .16);
+    }
+    body.dark-theme .badge-ck {
+      background: rgba(248, 113, 113, .18);
+      color: #FCA5A5;
+    }
+    body.dark-theme .badge-green {
+      background: rgba(74, 222, 128, .16);
+      color: #86EFAC;
+    }
+    body.dark-theme .badge-blue {
+      background: rgba(96, 165, 250, .18);
+      color: #93C5FD;
+    }
+    body.dark-theme .badge-purple {
+      background: rgba(192, 132, 252, .18);
+      color: #D8B4FE;
+    }
+    body.dark-theme .badge-amber {
+      background: rgba(251, 191, 36, .18);
+      color: #FDE68A;
+    }
+    body.dark-theme .badge-teal {
+      background: rgba(45, 212, 191, .18);
+      color: #99F6E4;
+    }
+    body.dark-theme .badge-fish {
+      background: rgba(251, 146, 60, .18);
+      color: #FDBA74;
+    }
+    body.dark-theme .history-color-pill,
+    body.dark-theme .tt-hist-pill {
+      background: rgba(255, 255, 255, .1);
+      color: var(--ink);
+    }
+    body.dark-theme .tt-hist-pill.is-red {
+      background: rgba(248, 113, 113, .2);
+      color: #FCA5A5;
+    }
+    body.dark-theme .tt-key-btn.is-red b {
+      color: #FCA5A5;
+    }
+    body.dark-theme .slider {
+      background: rgba(255, 255, 255, .22);
+    }
+    body.dark-theme .toast {
+      background: linear-gradient(180deg, #1A303D, #12232D);
+      color: var(--ink);
+      border-color: var(--parchment-edge);
+    }
+
+    @media print {
+      body.dark-theme {
+        --parchment: #EFE5C8;
+        --parchment-2: #E3D6AE;
+        --ink: #2A2620;
+        --ink-soft: #5B5240;
+        --brass-dark: #6E4F12;
+      }
+    }
+
     /* Bloque D: Fila de exportación (PNG / SVG / Imprimir) y hoja de impresión */
     .export-btn-row {
       display: grid;
@@ -3334,6 +3514,7 @@
         </p>
       </div>
       <div class="header-actions">
+        <button type="button" class="btn-hc-toggle" id="btnToggleDarkTheme" aria-pressed="false" data-i18n="tbDarkTheme" data-i18n-title="tbDarkThemeTitle" title="Alternar tema nocturno oscuro para partidas con poca luz">🌙 Oscuro</button>
         <button type="button" class="btn-hc-toggle" id="btnToggleHighContrast" aria-pressed="false" data-i18n="tbHighContrast" data-i18n-title="tbHighContrastTitle" title="Modo alto contraste y paleta segura para daltonismo (Atajo: C)">◐ Contraste</button>
         <button type="button" class="btn-hc-toggle active" id="btnToggleShortcuts" aria-pressed="true" title="Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)">⌨️ Atajos</button>
         <div class="lang-switcher" id="langSwitcher" role="group" aria-label="Idioma / Language">
@@ -3500,6 +3681,29 @@
               </label>
               <label class="switch"><input type="checkbox" id="optResourcePipBalance"><span class="slider"></span></label>
             </div>
+
+            <div class="restr-subhead" data-i18n="restrGroupHouse">🏠 Reglas caseras (opcionales)</div>
+
+            <div class="toggle-row" id="rowOptCenterDesert">
+              <label class="txt" for="optCenterDesert"><span data-i18n="optCenterDesert">🏜️ Desierto al centro</span>
+                <span class="hint" data-i18n="optCenterDesertHint">Fija el desierto en el hexágono más cercano al centro de la isla principal</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optCenterDesert"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row" id="rowOptCapVertexPips">
+              <label class="txt" for="optCapVertexPips"><span data-i18n="optCapVertexPips">⚖️ Tope de pips por vértice (≤ 12)</span>
+                <span class="hint" data-i18n="optCapVertexPipsHint">Prioriza tableros sin intersecciones de 13–15 pips (ej. 6-5-9 o 6-8-5)</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optCapVertexPips"><span class="slider"></span></label>
+            </div>
+
+            <div class="toggle-row" id="rowOptNoMatchingPort">
+              <label class="txt" for="optNoMatchingPort"><span data-i18n="optNoMatchingPort">⚓ Sin puerto 2:1 junto a su recurso</span>
+                <span class="hint" data-i18n="optNoMatchingPortHint">Evita puertos 2:1 tocando su mismo recurso (y avisa al editar manualmente)</span>
+              </label>
+              <label class="switch"><input type="checkbox" id="optNoMatchingPort"><span class="slider"></span></label>
+            </div>
           </details>
 
           <div class="section-title section-title-row">
@@ -3507,7 +3711,7 @@
             <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" data-i18n="editedTag" data-i18n-title="editedTagTitle" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-61-XXXX:base:3r" aria-label="Semilla de mapa">
+            <input type="text" id="seedInput" placeholder="CATAN-62-XXXX:base:3r" aria-label="Semilla de mapa">
             <button type="button" id="btnCopySeed" data-i18n-title="btnCopySeedTitle" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
             <button type="button" id="btnCopyLink" data-i18n-title="btnCopyLinkTitle" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
             <button type="button" id="btnShowQr" data-i18n-title="btnShowQrTitle" title="Mostrar código QR para escanear este mapa en la mesa">📱</button>

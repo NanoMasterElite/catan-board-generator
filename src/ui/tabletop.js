@@ -472,19 +472,19 @@ export function buildDiceDistSvg(counts, totalRolls) {
     const fill = n === 7 ? '#6E6875' : ((n === 6 || n === 8) ? '#B33A3A' : '#2E5C8A');
     bars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${fill}" opacity="0.88"/>`;
     if (act > 0) {
-      bars += `<text x="${cx.toFixed(1)}" y="${Math.max(10, by - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#2A2620">${act}</text>`;
+      bars += `<text x="${cx.toFixed(1)}" y="${Math.max(10, by - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink)">${act}</text>`;
     }
-    bars += `<text x="${cx.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="9.5" font-weight="${(n === 6 || n === 8) ? '800' : '600'}" fill="${(n === 6 || n === 8) ? '#9E2B1F' : '#4A4236'}">${n}</text>`;
+    bars += `<text x="${cx.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="9.5" font-weight="${(n === 6 || n === 8) ? '800' : '600'}" fill="${(n === 6 || n === 8) ? 'var(--red-ink)' : 'var(--ink-soft)'}">${n}</text>`;
     const ey = padT + plotH - (maxY > 0 ? (exp / maxY) * plotH : 0);
     linePts.push(`${cx.toFixed(1)},${ey.toFixed(1)}`);
   });
 
   const expectedLine = totalRolls > 0
-    ? `<polyline points="${linePts.join(' ')}" fill="none" stroke="#8F6A1E" stroke-width="1.8" stroke-dasharray="4,3"/>`
+    ? `<polyline points="${linePts.join(' ')}" fill="none" stroke="var(--brass-dark)" stroke-width="1.8" stroke-dasharray="4,3"/>`
     : '';
 
   return `<svg class="tt-dist-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(t('ttDistAria'))}">
-    <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(42,38,32,0.2)" stroke-width="1"/>
+    <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--chart-grid, rgba(42,38,32,0.2))" stroke-width="1"/>
     ${bars}
     ${expectedLine}
   </svg>`;

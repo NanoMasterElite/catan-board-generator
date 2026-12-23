@@ -30,7 +30,10 @@ const RESTRICTION_OPT_IDS = [
   'optNoSameResourceNumber',
   'optNoTwoTwelveAdjacent',
   'optPipBalance',
-  'optResourcePipBalance'
+  'optResourcePipBalance',
+  'optCenterDesert',
+  'optCapVertexPips',
+  'optNoMatchingPort'
 ];
 
 export async function loadRecentMaps() {
@@ -190,6 +193,21 @@ export function updateSidebarSummaries() {
         ? t('optResourcePipBalanceAutoHint')
         : t('optResourcePipBalanceHint');
     }
+  }
+
+  // Mostrar/ocultar reglas caseras solo cuando aplican al escenario activo
+  const rowCenterDesert = document.getElementById('rowOptCenterDesert');
+  if (rowCenterDesert && tplForRes) {
+    const hasFreeDesert = Boolean(
+      (tplForRes.resourceCounts && (tplForRes.resourceCounts.desert || 0) > 0) ||
+      (Array.isArray(tplForRes.regionGroups2) && tplForRes.regionGroups2.some(g => g.resourceCounts && (g.resourceCounts.desert || 0) > 0))
+    );
+    rowCenterDesert.style.display = hasFreeDesert ? 'flex' : 'none';
+  }
+  const rowNoMatchPort = document.getElementById('rowOptNoMatchingPort');
+  if (rowNoMatchPort && tplForRes) {
+    const hasPorts = Object.values(tplForRes.ports || {}).reduce((a, b) => a + b, 0) > 0;
+    rowNoMatchPort.style.display = hasPorts ? 'flex' : 'none';
   }
 }
 
@@ -808,6 +826,9 @@ export function getOpts() {
     noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
     pipBalance: document.getElementById('optPipBalance').checked,
     resourcePipBalance: checked('optResourcePipBalance'),
+    centerDesert: checked('optCenterDesert'),
+    capVertexPips: checked('optCapVertexPips'),
+    noMatchingPort: checked('optNoMatchingPort'),
     randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
     portPlacementMode: appState.currentPortPlacementMode || 'official',
     citiesAndKnights: Boolean(ckCompatible && appState.currentExpansion === 'ciudades'),
@@ -889,8 +910,13 @@ export function renderBoardStats(board) {
       const tip = t('resPipChipTitle', { terrain: terrainName, pips: rp.totalPips, n: rp.hexCount, avg: rp.avgPips.toFixed(1) }) + suffix;
       return `<span class="res-pip-chip${cls}" title="${escapeHtml(tip)}">${icon} ${rp.totalPips}</span>`;
     }).join('');
-    resPipsHtml = `<div class="fairness-strip"><span class="fairness-strip-label">${escapeHtml(t('resPipsLabel'))}:</span>${chips}</div>`;
-    printResPipsText = fairness.resourcePips.map(rp => `${(RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || ''} ${tTerrain(rp.id)}: ${rp.totalPips}`).join(' · ');
+    const fp = fairness.fishPips;
+    const fishChip = (fp && fp.totalPips > 0)
+      ? `<span class="res-pip-chip" title="${escapeHtml(t('fishPipChipTitle', { pips: fp.totalPips, lakes: fp.lakeCount, fisheries: fp.fisheryCount }))}">🐟 ${fp.totalPips}</span>`
+      : '';
+    resPipsHtml = `<div class="fairness-strip"><span class="fairness-strip-label">${escapeHtml(t('resPipsLabel'))}:</span>${chips}${fishChip}</div>`;
+    printResPipsText = fairness.resourcePips.map(rp => `${(RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || ''} ${tTerrain(rp.id)}: ${rp.totalPips}`).join(' · ')
+      + ((fp && fp.totalPips > 0) ? ` · 🐟 ${t('summaryFishermen')}: ${fp.totalPips}` : '');
   }
 
   let islandLine = '';
@@ -1168,6 +1194,26 @@ export function onBoardEdited(board) {
   renderBoardStats(board);
   renderLegend(board);
   renderDiceStrip(board);
+}
+
+export function applyDarkTheme(enabled, { persist = false, silent = true } = {}) {
+  appState.darkTheme = !!enabled;
+  if (typeof document !== 'undefined') {
+    document.body && document.body.classList.toggle('dark-theme', appState.darkTheme);
+    const btn = document.getElementById('btnToggleDarkTheme');
+    if (btn) {
+      btn.classList.toggle('active', appState.darkTheme);
+      btn.setAttribute('aria-pressed', appState.darkTheme ? 'true' : 'false');
+      btn.textContent = appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme');
+      btn.title = t('tbDarkThemeTitle');
+    }
+  }
+  if (persist) {
+    saveKey('catan_dark_mode', appState.darkTheme, { silent: true });
+  }
+  if (!silent) {
+    showToast(t(appState.darkTheme ? 'toastDarkThemeOn' : 'toastDarkThemeOff'), 'info', 2400);
+  }
 }
 
 export function applyHighContrast(enabled, { persist = false, silent = true } = {}) {
@@ -1835,6 +1881,10 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
       }
     });
   }
+
+  document.getElementById('btnToggleDarkTheme')?.addEventListener('click', () => {
+    applyDarkTheme(!appState.darkTheme, { persist: true, silent: false });
+  });
 
   document.getElementById('btnToggleHighContrast')?.addEventListener('click', () => {
     applyHighContrast(!appState.highContrast, { persist: true, silent: false });

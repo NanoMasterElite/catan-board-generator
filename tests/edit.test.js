@@ -723,6 +723,52 @@ const BALANCED = {
   });
   assert.strictEqual(cardData.entries[0].name, 'Ana', 'buildMatchCardData debe ordenar al ganador primero');
   assert.ok(cardData.entries[0].tags.includes('🏛️1') && cardData.entries[0].tags.includes('💼'), 'buildMatchCardData debe incluir insignias CyC');
+
+  // 15. V6.5: Reglas caseras opcionales (Desierto al centro, Tope de pips <= 12, Sin puerto 2:1 junto a su recurso) + semillas retrocompatibles
+  const houseOpts = { ...BALANCED, centerDesert: true, capVertexPips: true, noMatchingPort: true, portPlacementMode: 'random' };
+  const houseSeed = sandbox.encodeShareSeed('CATAN-61-HOUSE', 'base', houseOpts);
+  const decodedHouse = sandbox.decodeShareSeed(houseSeed);
+  assert.strictEqual(decodedHouse.opts.centerDesert && decodedHouse.opts.capVertexPips && decodedHouse.opts.noMatchingPort, true, 'Los bits 18–20 de reglas caseras deben sobrevivir encode/decodeShareSeed');
+  const bHouse = generateBoard('base', houseOpts, 'CATAN-61-HOUSE');
+  const desertHex = bHouse.hexes.find(h => bHouse.resourceAssignment[h.id] === 'desert');
+  assert.ok(desertHex && desertHex.q === 0 && desertHex.r === 2, `En Catán Básico con centerDesert el desierto debe quedar en el centro (0,2), obtuvo (${desertHex?.q},${desertHex?.r})`);
+  const houseFair = sandbox.computeBoardFairness(bHouse);
+  assert.ok(houseFair.maxVertexPips <= 12, `Con capVertexPips el vértice máximo debe ser <= 12, obtuvo ${houseFair.maxVertexPips}`);
+  const matchingPortsCount = bHouse.ports.filter(p => p.type !== 'generic' && bHouse.resourceAssignment[p.hexIds[0]] === p.type).length;
+  assert.strictEqual(matchingPortsCount, 0, 'Con noMatchingPort y piezas barajadas en Base no debe haber puertos 2:1 tocando su mismo recurso');
+  // En Navegantes con puertos aleatorios también debe evitar puertos 2:1 junto a su recurso
+  const bSeaHouse = generateBoard('rumboNuevasOrillas4', { ...BALANCED, noMatchingPort: true, portPlacementMode: 'random' }, 'CATAN-61-SEAH');
+  const seaMatchPorts = bSeaHouse.ports.filter(p => p.type !== 'generic' && bSeaHouse.resourceAssignment[p.hexIds[0]] === p.type).length;
+  assert.strictEqual(seaMatchPorts, 0, 'Con noMatchingPort en Navegantes (puertos aleatorios) no debe haber puertos 2:1 junto a su recurso');
+
+  // 16. V6.5 (v62): Pips de lagos y caladeros + evitar caladero con el mismo número que un terreno adyacente
+  for (const [tplId, seedBase] of [['pescadores4', 'FISH-4P'], ['pescadores6', 'FISH-6P'], ['desierto6', 'FISH-DES6']]) {
+    for (let i = 0; i < 6; i++) {
+      const bf = generateBoard(tplId, { ...BALANCED, fishermenMode: 'full' }, `${seedBase}-${i}`);
+      assert.ok(bf.fisheries && bf.fisheries.length >= 6, `${tplId} debe generar caladeros costeros`);
+      const vFish = sandbox.evaluateBoardRules(bf);
+      const fishSame = vFish.violations.filter(v => v.code === 'fisherySameNum');
+      assert.strictEqual(fishSame.length, 0, `${tplId} (${seedBase}-${i}) no debe tener caladeros con el mismo número que un hexágono adyacente`);
+    }
+  }
+  const bFish = generateBoard('pescadores4', { ...BALANCED, fishermenMode: 'full' }, 'FISH-PIPS-1');
+  const fairFish = sandbox.computeBoardFairness(bFish);
+  assert.ok(fairFish.fishPips && fairFish.fishPips.lakeCount === 1 && fairFish.fishPips.fisheryCount === 6, 'computeBoardFairness debe contabilizar lago y caladeros en fishPips');
+  const expectedFishPips = 6 + bFish.fisheries.reduce((s, f) => s + sandbox.pipCount(f.num), 0);
+  assert.strictEqual(fairFish.fishPips.totalPips, expectedFishPips, `fishPips.totalPips debe sumar lago (6) + caladeros (${expectedFishPips})`);
+  // Verificar que los vértices del lago suman sus 6 pips al calcular buildPipsLayerSvg
+  appState.activePipsOverlay = true;
+  const svgFishPips = renderBoardSVG(bFish);
+  appState.activePipsOverlay = false;
+  assert.ok(svgFishPips.includes('class="pip-top-halo"'), 'El overlay de pips debe incluir el Top 4 con lagos/caladeros');
+  // Al editar manualmente un hexágono adyacente a un caladero con su mismo número, evaluateBoardRules debe reportar fisherySameNum
+  const targetFishery = bFish.fisheries.find(f => f.hexIds && f.hexIds.length > 0 && bFish.numberAssignment[f.hexIds[0]] != null);
+  assert.ok(targetFishery, 'Debe existir al menos un caladero adyacente a un hexágono numerado');
+  const origAdjNum = bFish.numberAssignment[targetFishery.hexIds[0]];
+  bFish.numberAssignment[targetFishery.hexIds[0]] = targetFishery.num;
+  const vEditedFish = sandbox.evaluateBoardRules(bFish);
+  assert.ok(vEditedFish.violations.some(v => v.code === 'fisherySameNum'), 'evaluateBoardRules debe detectar fisherySameNum al editar manualmente un hexágono adyacente');
+  bFish.numberAssignment[targetFishery.hexIds[0]] = origAdjNum;
 }
 
 console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA e i18n (ES/EN) superadas.');

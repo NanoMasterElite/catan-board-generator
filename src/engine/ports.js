@@ -6,6 +6,29 @@ import { hexCorners, roundPt, buildBoundaryLoops } from './geometry.js';
 
 const PORT_DIR_TO_EDGE = { E: 0, SE: 1, SW: 2, W: 3, NW: 4, NE: 5 };
 
+function avoidMatchingResourcePorts(ports, resourceAssignment) {
+  if (!Array.isArray(ports) || ports.length < 2) return ports;
+  const matchesAt = (idx, type) => type && type !== 'generic' && resourceAssignment[ports[idx].hexIds[0]] === type;
+  for (let pass = 0; pass < 3; pass++) {
+    let swapped = false;
+    for (let i = 0; i < ports.length; i++) {
+      if (!matchesAt(i, ports[i].type)) continue;
+      for (let j = 0; j < ports.length; j++) {
+        if (i === j) continue;
+        if (!matchesAt(i, ports[j].type) && !matchesAt(j, ports[i].type)) {
+          const tmp = ports[i].type;
+          ports[i].type = ports[j].type;
+          ports[j].type = tmp;
+          swapped = true;
+          break;
+        }
+      }
+    }
+    if (!swapped) break;
+  }
+  return ports;
+}
+
 export function findTargetWaterHex(edge, hexes, resourceAssignment) {
   const midX = (edge.p1.x + edge.p2.x) / 2, midY = (edge.p1.y + edge.p2.y) / 2;
   const h = hexes[edge.hexIds[0]];
@@ -91,6 +114,9 @@ export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, 
   } else {
     // Montaje variable oficial 6.ª ed.: baraja las piezas físicas completas del marco
     // (6 piezas base entre sí, y extensiones pequeñas entre sí), garantizando 0 vértices compartidos entre puertos.
+    const wantNoMatch = !!opts.noMatchingPort;
+    let bestCand = null;
+    let bestMatches = Infinity;
     for (let attempt = 0; attempt < 40; attempt++) {
       const basePool = shuffle(frameLayout.basePieces || [], rng);
       const extPool = shuffle(frameLayout.extPieces || [], rng);
@@ -115,10 +141,31 @@ export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, 
         if (idxSet.has((idx + 1) % n)) { clash = true; break; }
       }
       if (!clash) {
-        chosenPieces = cand;
-        break;
+        if (!wantNoMatch) {
+          chosenPieces = cand;
+          break;
+        }
+        let mCount = 0;
+        let cOff = 0;
+        for (let s = 0; s < cand.length; s++) {
+          const piece = cand[s];
+          const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
+          for (const pSpec of piece.ports) {
+            if (pSpec.type !== 'generic') {
+              const e = rotatedEdges[cOff + pSpec.offset];
+              if (e && resourceAssignment[e.hexIds[0]] === pSpec.type) mCount++;
+            }
+          }
+          cOff += slotLen;
+        }
+        if (mCount < bestMatches) {
+          bestMatches = mCount;
+          bestCand = cand;
+          if (mCount === 0) break;
+        }
       }
     }
+    if (!chosenPieces && bestCand) chosenPieces = bestCand;
     if (!chosenPieces) {
       chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
     }
@@ -202,6 +249,10 @@ export function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef,
       badgeDist: 34,
       isOfficial: true
     });
+  }
+
+  if (opts.noMatchingPort && (opts.randomPorts !== false || !hasAllFixedTypes)) {
+    avoidMatchingResourcePorts(ports, resourceAssignment);
   }
 
   // Ajuste visual suave cuando 2 puertos oficiales comparten el mismo hex de mar (p. ej. Oceanía 3j)
@@ -470,6 +521,7 @@ export function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds
       if (bestPorts.length === totalPorts && bestRelax === 0) break;
     }
     bestPorts._relaxLevel = bestRelax === Infinity ? 0 : bestRelax;
+    if (opts.noMatchingPort) avoidMatchingResourcePorts(bestPorts, resourceAssignment);
     return resolveTightPortBadges(bestPorts);
   }
 
@@ -528,5 +580,6 @@ export function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds
     if (bestPorts.length === totalPorts && bestRelax === 0) break;
   }
   bestPorts._relaxLevel = bestRelax === Infinity ? 0 : bestRelax;
+  if (opts.noMatchingPort) avoidMatchingResourcePorts(bestPorts, resourceAssignment);
   return resolveTightPortBadges(bestPorts);
 }

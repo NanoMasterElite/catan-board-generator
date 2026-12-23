@@ -141,7 +141,7 @@
 
     // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
     // haga que una misma semilla produzca un tablero distinto.
-    const GENERATOR_VERSION = '61';
+    const GENERATOR_VERSION = '62';
 
     function generateRandomSeed() {
       const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -175,7 +175,10 @@
     const FISHERMEN_MODES = ['none', 'full', 'fisheries_only', 'lakes_only'];
     // Opciones añadidas en V6.1+: se empaquetan a partir del bit 17 para mantener 100 % compatibilidad con semillas v58 previas
     const SHARE_EXTRA_OPT_BITS = [
-      'resourcePipBalance'
+      'resourcePipBalance',
+      'centerDesert',
+      'capVertexPips',
+      'noMatchingPort'
     ];
     const SHARE_EXTRA_BIT_OFFSET = SHARE_OPT_BITS.length + 3;
 
@@ -347,7 +350,10 @@
         optNoSameResourceNumber: false,
         optNoTwoTwelveAdjacent: false,
         optPipBalance: false,
-        optResourcePipBalance: false
+        optResourcePipBalance: false,
+        optCenterDesert: false,
+        optCapVertexPips: false,
+        optNoMatchingPort: false
       },
       balanced: {
         optNoSameAdjacent: true,
@@ -356,7 +362,10 @@
         optNoSameResourceNumber: false,
         optNoTwoTwelveAdjacent: true,
         optPipBalance: true,
-        optResourcePipBalance: false
+        optResourcePipBalance: false,
+        optCenterDesert: false,
+        optCapVertexPips: false,
+        optNoMatchingPort: false
       },
       chaotic: {
         optNoSameAdjacent: false,
@@ -365,7 +374,10 @@
         optNoSameResourceNumber: false,
         optNoTwoTwelveAdjacent: false,
         optPipBalance: false,
-        optResourcePipBalance: false
+        optResourcePipBalance: false,
+        optCenterDesert: false,
+        optCapVertexPips: false,
+        optNoMatchingPort: false
       }
     };
 
@@ -392,7 +404,9 @@
     const OPT_CHECKBOXES = {
       optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
       optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
-      optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance', optRandomPorts: 'randomPorts',
+      optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance',
+      optCenterDesert: 'centerDesert', optCapVertexPips: 'capVertexPips', optNoMatchingPort: 'noMatchingPort',
+      optRandomPorts: 'randomPorts',
       optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
       optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
     };
@@ -431,6 +445,7 @@
       activePipsOverlay: false,
       activeEditMode: false,
       highContrast: false,
+      darkTheme: false,
       shortcutsEnabled: true,
       storagePersisted: null,      // true = concedido por el navegador, false = mejor esfuerzo, null = no comprobado
       wakeLockActive: false,
@@ -762,7 +777,11 @@
       sameNumberAdjacent: 'Same number adjacent',
       twoTwelveAdjacent: '2 and 12 adjacent',
       sameResourceNumber: 'Same number on same resource',
-      goldRed: '6 or 8 on Gold River'
+      goldRed: '6 or 8 on Gold River',
+      redOnGold: '6 or 8 on Gold River',
+      vertexPipCap: 'Vertex exceeds 12 pips',
+      matchingPort: '2:1 harbor next to its resource',
+      fisherySameNum: 'Fishery shares number with adjacent hex'
     };
 
     const I18N = {
@@ -823,6 +842,18 @@
         optResourcePipBalance: 'Equilibrar pips por recurso',
         optResourcePipBalanceHint: 'Evita escasez severa repartiendo pips de forma pareja entre madera, arcilla, oveja, trigo y mineral',
         optResourcePipBalanceAutoHint: 'Incluido automáticamente en Exploradores y Piratas cuando el equilibrio de pips está activo',
+        restrGroupHouse: '🏠 Reglas caseras (opcionales)',
+        optCenterDesert: '🏜️ Desierto al centro',
+        optCenterDesertHint: 'Fija el desierto en el hexágono más cercano al centro de la isla principal',
+        optCapVertexPips: '⚖️ Tope de pips por vértice (≤ 12)',
+        optCapVertexPipsHint: 'Prioriza tableros sin intersecciones de 13–15 pips (ej. 6-5-9 o 6-8-5)',
+        optNoMatchingPort: '⚓ Sin puerto 2:1 junto a su recurso',
+        optNoMatchingPortHint: 'Evita puertos 2:1 tocando su mismo recurso (y avisa al editar manualmente)',
+        tbDarkTheme: '🌙 Oscuro',
+        tbLightTheme: '☀️ Claro',
+        tbDarkThemeTitle: 'Alternar tema nocturno oscuro para partidas con poca luz',
+        toastDarkThemeOn: '🌙 Tema nocturno activado.',
+        toastDarkThemeOff: '☀️ Tema pergamino clásico activado.',
         optRandomPorts: 'Mezclar tipos de puertos (2:1 / 3:1)',
         optRandomPortsHint: 'Desactívalo para respetar exactamente qué recurso marca el diagrama oficial en cada arista',
         secSeed: 'Semilla de Mapa (Seed)',
@@ -958,6 +989,7 @@
         fairnessTitle: 'Fairness Score {score}/100 · Varianza vértices: {pip} · Máx. vértice: {max} pips',
         resPipsLabel: 'Pips por recurso',
         resPipChipTitle: '{terrain}: {pips} pips en {n} hex (prom. {avg}/hex)',
+        fishPipChipTitle: 'Pesca: {pips} pips ({lakes} lago(s) + {fisheries} caladeros)',
         resPipLowSuffix: ' · escaso',
         resPipHighSuffix: ' · abundante',
         printFairnessLead: 'Equilibrio y pips por recurso:',
@@ -1398,6 +1430,18 @@
         optResourcePipBalance: 'Balance pips per resource',
         optResourcePipBalanceHint: 'Prevents resource starvation by evening pip averages across wood, brick, sheep, wheat, and ore',
         optResourcePipBalanceAutoHint: 'Automatically included in Explorers & Pirates when pip balance is enabled',
+        restrGroupHouse: '🏠 House Rules (optional)',
+        optCenterDesert: '🏜️ Center desert',
+        optCenterDesertHint: 'Places the desert on the hex closest to the center of the main island',
+        optCapVertexPips: '⚖️ Cap vertex pips (≤ 12)',
+        optCapVertexPipsHint: 'Prioritizes boards without 13–15 pip intersections (e.g. 6-5-9 or 6-8-5)',
+        optNoMatchingPort: '⚓ No 2:1 harbor on its resource',
+        optNoMatchingPortHint: 'Avoids placing a 2:1 harbor next to its matching resource (and warns on manual edits)',
+        tbDarkTheme: '🌙 Dark',
+        tbLightTheme: '☀️ Light',
+        tbDarkThemeTitle: 'Toggle full dark night theme for low-light sessions',
+        toastDarkThemeOn: '🌙 Dark night theme enabled.',
+        toastDarkThemeOff: '☀️ Classic parchment theme enabled.',
         optRandomPorts: 'Shuffle harbor types (2:1 / 3:1)',
         optRandomPortsHint: 'Turn off to keep the exact resource harbor shown on each edge in the official rulebook diagram',
         secSeed: 'Board Seed',
@@ -1533,6 +1577,7 @@
         fairnessTitle: 'Fairness Score {score}/100 · Vertex variance: {pip} · Max vertex: {max} pips',
         resPipsLabel: 'Pips by resource',
         resPipChipTitle: '{terrain}: {pips} pips across {n} hexes (avg {avg}/hex)',
+        fishPipChipTitle: 'Fishing: {pips} pips ({lakes} lake(s) + {fisheries} fisheries)',
         resPipLowSuffix: ' · scarce',
         resPipHighSuffix: ' · abundant',
         printFairnessLead: 'Fairness & pips by resource:',
@@ -5289,6 +5334,29 @@
 
     const PORT_DIR_TO_EDGE = { E: 0, SE: 1, SW: 2, W: 3, NW: 4, NE: 5 };
 
+    function avoidMatchingResourcePorts(ports, resourceAssignment) {
+      if (!Array.isArray(ports) || ports.length < 2) return ports;
+      const matchesAt = (idx, type) => type && type !== 'generic' && resourceAssignment[ports[idx].hexIds[0]] === type;
+      for (let pass = 0; pass < 3; pass++) {
+        let swapped = false;
+        for (let i = 0; i < ports.length; i++) {
+          if (!matchesAt(i, ports[i].type)) continue;
+          for (let j = 0; j < ports.length; j++) {
+            if (i === j) continue;
+            if (!matchesAt(i, ports[j].type) && !matchesAt(j, ports[i].type)) {
+              const tmp = ports[i].type;
+              ports[i].type = ports[j].type;
+              ports[j].type = tmp;
+              swapped = true;
+              break;
+            }
+          }
+        }
+        if (!swapped) break;
+      }
+      return ports;
+    }
+
     function findTargetWaterHex(edge, hexes, resourceAssignment) {
       const midX = (edge.p1.x + edge.p2.x) / 2, midY = (edge.p1.y + edge.p2.y) / 2;
       const h = hexes[edge.hexIds[0]];
@@ -5374,6 +5442,9 @@
       } else {
         // Montaje variable oficial 6.ª ed.: baraja las piezas físicas completas del marco
         // (6 piezas base entre sí, y extensiones pequeñas entre sí), garantizando 0 vértices compartidos entre puertos.
+        const wantNoMatch = !!opts.noMatchingPort;
+        let bestCand = null;
+        let bestMatches = Infinity;
         for (let attempt = 0; attempt < 40; attempt++) {
           const basePool = shuffle(frameLayout.basePieces || [], rng);
           const extPool = shuffle(frameLayout.extPieces || [], rng);
@@ -5398,10 +5469,31 @@
             if (idxSet.has((idx + 1) % n)) { clash = true; break; }
           }
           if (!clash) {
-            chosenPieces = cand;
-            break;
+            if (!wantNoMatch) {
+              chosenPieces = cand;
+              break;
+            }
+            let mCount = 0;
+            let cOff = 0;
+            for (let s = 0; s < cand.length; s++) {
+              const piece = cand[s];
+              const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
+              for (const pSpec of piece.ports) {
+                if (pSpec.type !== 'generic') {
+                  const e = rotatedEdges[cOff + pSpec.offset];
+                  if (e && resourceAssignment[e.hexIds[0]] === pSpec.type) mCount++;
+                }
+              }
+              cOff += slotLen;
+            }
+            if (mCount < bestMatches) {
+              bestMatches = mCount;
+              bestCand = cand;
+              if (mCount === 0) break;
+            }
           }
         }
+        if (!chosenPieces && bestCand) chosenPieces = bestCand;
         if (!chosenPieces) {
           chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
         }
@@ -5485,6 +5577,10 @@
           badgeDist: 34,
           isOfficial: true
         });
+      }
+
+      if (opts.noMatchingPort && (opts.randomPorts !== false || !hasAllFixedTypes)) {
+        avoidMatchingResourcePorts(ports, resourceAssignment);
       }
 
       // Ajuste visual suave cuando 2 puertos oficiales comparten el mismo hex de mar (p. ej. Oceanía 3j)
@@ -5753,6 +5849,7 @@
           if (bestPorts.length === totalPorts && bestRelax === 0) break;
         }
         bestPorts._relaxLevel = bestRelax === Infinity ? 0 : bestRelax;
+        if (opts.noMatchingPort) avoidMatchingResourcePorts(bestPorts, resourceAssignment);
         return resolveTightPortBadges(bestPorts);
       }
 
@@ -5811,6 +5908,7 @@
         if (bestPorts.length === totalPorts && bestRelax === 0) break;
       }
       bestPorts._relaxLevel = bestRelax === Infinity ? 0 : bestRelax;
+      if (opts.noMatchingPort) avoidMatchingResourcePorts(bestPorts, resourceAssignment);
       return resolveTightPortBadges(bestPorts);
     }
 
@@ -5821,6 +5919,66 @@
 
     // Físicamente, cada loseta de caladero tiene forma de "V" (chevron) que encaja
     // ÚNICAMENTE en una muesca costera entre 2 hexágonos adyacentes (nunca en puntas de 1 hex).
+    function hexTokenContains(val, targetNum, template = null) {
+      if (val === null || val === undefined) return false;
+      if (typeof val === 'number') {
+        if (val === targetNum) return true;
+        return !!(template && template.dualTwoTwelve && val === 12 && targetNum === 2);
+      }
+      if (typeof val === 'string' && val.includes('/')) {
+        return val.split('/').some(p => Number(p) === targetNum);
+      }
+      return false;
+    }
+
+    function optimizeFisheryTokenGroup(groupFisheries, numberAssignment, template = null) {
+      const k = groupFisheries.length;
+      if (k <= 1 || !Array.isArray(numberAssignment)) return;
+      const tokens = groupFisheries.map(f => f.num);
+      const conflictCost = (fIdx, tok) => {
+        const f = groupFisheries[fIdx];
+        let c = 0;
+        (f.hexIds || []).forEach(hId => {
+          if (hexTokenContains(numberAssignment[hId], tok, template)) c++;
+        });
+        return c;
+      };
+      let curConflicts = 0;
+      for (let i = 0; i < k; i++) curConflicts += conflictCost(i, tokens[i]);
+      if (curConflicts === 0) return;
+
+      // Backtracking exacto sobre <= 8 caladeros preservando el orden barajado como desempate
+      const used = new Uint8Array(k);
+      const cur = new Array(k);
+      let best = tokens.slice();
+      let bestConflicts = curConflicts;
+
+      function dfs(idx, acc) {
+        if (acc >= bestConflicts) return;
+        if (idx === k) {
+          bestConflicts = acc;
+          best = cur.slice();
+          return;
+        }
+        const triedVals = new Set();
+        for (let tIdx = 0; tIdx < k; tIdx++) {
+          if (used[tIdx]) continue;
+          const tok = tokens[tIdx];
+          if (triedVals.has(tok)) continue;
+          triedVals.add(tok);
+          const nextAcc = acc + conflictCost(idx, tok);
+          if (nextAcc >= bestConflicts) continue;
+          used[tIdx] = 1;
+          cur[idx] = tok;
+          dfs(idx + 1, nextAcc);
+          used[tIdx] = 0;
+          if (bestConflicts === 0) return;
+        }
+      }
+      dfs(0, 0);
+      for (let i = 0; i < k; i++) groupFisheries[i].num = best[i];
+    }
+
     function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null, opts = {}) {
       const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
       const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
@@ -6012,13 +6170,20 @@
         });
         const sortedLoops = [...byLoop.values()].sort((a, b) => b.length - a.length);
         const remTokens = [];
+        const groupBuckets = [];
         opts.islandTokenGroups.forEach((group, gIdx) => {
           const loopSpots = sortedLoops[gIdx] ? shuffle(sortedLoops[gIdx], rng) : [];
+          const placedInGroup = [];
           shuffle(group, rng).forEach(tok => {
             const spot = loopSpots.find(sp => canPlaceSpot(sp, 38, false)) || loopSpots.find(sp => canPlaceSpot(sp, 30, true));
-            if (spot) addFishery(spot, tok);
-            else remTokens.push(tok);
+            if (spot) {
+              addFishery(spot, tok);
+              placedInGroup.push(fisheries[fisheries.length - 1]);
+            } else {
+              remTokens.push(tok);
+            }
           });
+          if (placedInGroup.length > 1) groupBuckets.push(placedInGroup);
         });
         if (remTokens.length > 0) {
           const restSpots = shuffle([...primaryValleys, ...fallbackValleys], rng);
@@ -6026,6 +6191,9 @@
             const spot = restSpots.find(sp => canPlaceSpot(sp, 30, true));
             if (spot) addFishery(spot, tok);
           });
+        }
+        if (opts.numberAssignment) {
+          groupBuckets.forEach(bucket => optimizeFisheryTokenGroup(bucket, opts.numberAssignment, opts.template));
         }
         return fisheries;
       }
@@ -6050,6 +6218,7 @@
         if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
         if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
         if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
+        if (opts.numberAssignment) optimizeFisheryTokenGroup(fisheries, opts.numberAssignment, opts.template);
         return fisheries;
       }
 
@@ -6058,6 +6227,7 @@
       if (fisheries.length < targetCount) placeFromPool(primaryValleys, 38, targetCount - fisheries.length, false, true);
       if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
       if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
+      if (opts.numberAssignment) optimizeFisheryTokenGroup(fisheries, opts.numberAssignment, opts.template);
       return fisheries;
     }
 
@@ -6092,6 +6262,10 @@
         return n.split('/').reduce((s, p) => s + (PIP_MAP[Number(p)] || 0), 0);
       }
       return PIP_MAP[n] || 0;
+    }
+    // Lago (2/3/11/12 = 1+2+2+1) y Lago 5-6j (4/10 = 3+3) producen en 6/36 tiradas
+    function lakePipCount(res) {
+      return (res === 'lake' || res === 'lake2') ? 6 : 0;
     }
     function effectivePipCount(n, template) {
       if (template && template.dualTwoTwelve && n === 12) return 2;
@@ -6391,32 +6565,15 @@
 
       // Estado incremental de vecinos colocados dentro de esta región
       const placed = new Uint8Array(n);
-      const placedTokIdx = new Int32Array(n).fill(-1);
       const nbRedCount = new Int32Array(n);
       const nb2Count = new Int32Array(n);
       const nb12Count = new Int32Array(n);
+      const nbTokCount = noSameNumberAdjacent ? new Uint8Array(n * K) : null;
+      const nbTokMask = noSameNumberAdjacent ? new Int32Array(n) : null;
       let steps = 0;
 
-      // Buffer reutilizable para candidatos del nodo seleccionado (evita allocs en el bucle MRV)
-      const candBuf = new Int32Array(K);
-
-      function getDomainMask(i) {
-        let mask = staticMask[i] & availCountMask;
-        if (noSameResourceNumber) mask &= ~usedResMask[hexResIdx[i]];
-        if (noRedAdjacent && nbRedCount[i] > 0) mask &= ~redMask;
-        if (noTwoTwelveAdjacent) {
-          if (nb2Count[i] > 0) mask &= ~has12Mask;
-          if (nb12Count[i] > 0) mask &= ~has2Mask;
-        }
-        if (noSameNumberAdjacent && mask !== 0) {
-          const lNbs = localAdj[i];
-          for (let j = 0; j < lNbs.length; j++) {
-            const pt = placedTokIdx[lNbs[j]];
-            if (pt !== -1) mask &= ~(1 << pt);
-          }
-        }
-        return mask;
-      }
+      // Pila plana preasignada de candidatos por profundidad (cero allocs en el árbol de backtracking)
+      const candStack = new Int32Array(n * K);
 
       function backtrack(placedCount) {
         steps++;
@@ -6424,7 +6581,7 @@
         if (deadlineMs > 0 && (steps & 255) === 0 && performance.now() > deadlineMs) return 'DEADLINE';
         if (placedCount === n) return true;
 
-        // MRV dinámico + forward checking + propagación unitaria rápida
+        // MRV dinámico + forward checking + propagación unitaria rápida (O(1) por hexágono)
         let bestIdx = -1;
         let bestMask = 0;
         let bestLen = 999;
@@ -6433,8 +6590,21 @@
         let fullScan = true;
         for (let i = 0; i < n; i++) {
           if (placed[i]) continue;
-          const mask = getDomainMask(i);
+          let mask = staticMask[i] & availCountMask;
+          if (noSameResourceNumber) mask &= ~usedResMask[hexResIdx[i]];
+          if (noRedAdjacent && nbRedCount[i] > 0) mask &= ~redMask;
+          if (noTwoTwelveAdjacent) {
+            if (nb2Count[i] > 0) mask &= ~has12Mask;
+            if (nb12Count[i] > 0) mask &= ~has2Mask;
+          }
+          if (noSameNumberAdjacent) mask &= ~nbTokMask[i];
           if (mask === 0) return false;
+          if ((mask & (mask - 1)) === 0) {
+            bestIdx = i;
+            bestMask = mask;
+            fullScan = false;
+            break;
+          }
           unionMask |= mask;
           if ((mask & redMask) !== 0) redCap++;
           const len = popcount32(mask);
@@ -6442,7 +6612,6 @@
             bestLen = len;
             bestIdx = i;
             bestMask = mask;
-            if (len === 1) { fullScan = false; break; }
           }
         }
         if (fullScan) {
@@ -6450,31 +6619,32 @@
           if (remRed > 0 && redCap < remRed) return false;
         }
 
-        // Extraer índices de candidatos y barajar in-place si hay >1
+        // Extraer índices de candidatos en el tramo propio de candStack y barajar in-place si hay >1
+        const base = placedCount * K;
         let cLen = 0;
         let m = bestMask;
         while (m !== 0) {
           const lsb = m & -m;
-          const tIdx = 31 - Math.clz32(lsb);
-          candBuf[cLen++] = tIdx;
+          candStack[base + (cLen++)] = 31 - Math.clz32(lsb);
           m ^= lsb;
         }
-        const candidates = new Int32Array(cLen);
-        for (let c = 0; c < cLen; c++) candidates[c] = candBuf[c];
         if (cLen > 1) {
           for (let c = cLen - 1; c > 0; c--) {
             const j = Math.floor(rng() * (c + 1));
-            const tmp = candidates[c]; candidates[c] = candidates[j]; candidates[j] = tmp;
+            const tmp = candStack[base + c];
+            candStack[base + c] = candStack[base + j];
+            candStack[base + j] = tmp;
           }
         }
 
         const rIdx = hexResIdx[bestIdx];
         const lNbs = localAdj[bestIdx];
+        const lLen = lNbs.length;
         placed[bestIdx] = 1;
         remByRes[rIdx]--;
 
         for (let c = 0; c < cLen; c++) {
-          const tIdx = candidates[c];
+          const tIdx = candStack[base + c];
           const bit = 1 << tIdx;
           const isR = (redMask & bit) !== 0;
           const is2 = (has2Mask & bit) !== 0;
@@ -6483,14 +6653,14 @@
           counts[tIdx]--;
           if (counts[tIdx] === 0) availCountMask &= ~bit;
           if (isR) remRed--;
-          placedTokIdx[bestIdx] = tIdx;
           if (noSameResourceNumber) usedResMask[rIdx] |= bit;
-          if (isR || is2 || is12) {
-            for (let j = 0; j < lNbs.length; j++) {
+          if (noSameNumberAdjacent || isR || is2 || is12) {
+            for (let j = 0; j < lLen; j++) {
               const nb = lNbs[j];
               if (isR) nbRedCount[nb]++;
               if (is2) nb2Count[nb]++;
               if (is12) nb12Count[nb]++;
+              if (noSameNumberAdjacent && nbTokCount[nb * K + tIdx]++ === 0) nbTokMask[nb] |= bit;
             }
           }
 
@@ -6517,16 +6687,16 @@
             }
           }
 
-          if (isR || is2 || is12) {
-            for (let j = 0; j < lNbs.length; j++) {
+          if (noSameNumberAdjacent || isR || is2 || is12) {
+            for (let j = 0; j < lLen; j++) {
               const nb = lNbs[j];
               if (isR) nbRedCount[nb]--;
               if (is2) nb2Count[nb]--;
               if (is12) nb12Count[nb]--;
+              if (noSameNumberAdjacent && --nbTokCount[nb * K + tIdx] === 0) nbTokMask[nb] &= ~bit;
             }
           }
           if (noSameResourceNumber) usedResMask[rIdx] &= ~bit;
-          placedTokIdx[bestIdx] = -1;
           if (isR) remRed++;
           if (counts[tIdx] === 0) availCountMask |= bit;
           counts[tIdx]++;
@@ -6664,6 +6834,27 @@
         return { id, totalPips, hexCount, avgPips, status };
       });
 
+      // Mapear pips de caladeros costeros a sus 3 vértices (p1, v, p2) y contabilizar lagos
+      const fisheryPipsByVertex = new Map();
+      let lakeCount = 0;
+      let fisheryCount = 0;
+      let totalFishPips = 0;
+      for (let i = 0; i < hexes.length; i++) {
+        const lp = lakePipCount(resourceAssignment[i]);
+        if (lp > 0) { lakeCount++; totalFishPips += lp; }
+      }
+      (board.fisheries || []).forEach(f => {
+        const fp = pipCount(f.num);
+        if (fp <= 0) return;
+        fisheryCount++;
+        totalFishPips += fp;
+        [f.p1, f.v, f.p2].forEach(pt => {
+          if (!pt) return;
+          const k = roundPt(pt);
+          fisheryPipsByVertex.set(k, (fisheryPipsByVertex.get(k) || 0) + fp);
+        });
+      });
+
       const rankedVertices = [];
       let maxVertexPips = 0;
       vertexEntries.forEach(v => {
@@ -6673,12 +6864,23 @@
         v.hexIds.forEach(id => {
           const n = numberAssignment[id];
           const r = resourceAssignment[id];
-          if (n && !isNoNumberHex(r, id, template)) {
+          const lp = lakePipCount(r);
+          if (lp > 0) {
+            sumPips += lp;
+            numberedCount++;
+            resSet.add('fish');
+          } else if (n && !isNoNumberHex(r, id, template)) {
             sumPips += effectivePipCount(n, template);
             numberedCount++;
             if (r) resSet.add(r);
           }
         });
+        const fp = fisheryPipsByVertex.get(v.key) || 0;
+        if (fp > 0) {
+          sumPips += fp;
+          numberedCount++;
+          resSet.add('fish');
+        }
         if (sumPips > maxVertexPips) maxVertexPips = sumPips;
         if (sumPips > 0 && numberedCount >= 2) {
           rankedVertices.push({ key: v.key, sumPips, diversity: resSet.size, x: v.x, y: v.y });
@@ -6697,7 +6899,11 @@
       const score = Math.max(0, Math.min(100, Math.round(rawScore)));
       const grade = score >= 80 ? 'optimal' : (score >= 60 ? 'good' : 'uneven');
 
-      return { score, grade, pipScore, resourceVariance, resourcePips, maxVertexPips, topVertexKeys };
+      return {
+        score, grade, pipScore, resourceVariance, resourcePips,
+        fishPips: { totalPips: totalFishPips, lakeCount, fisheryCount },
+        maxVertexPips, topVertexKeys
+      };
     }
 
     /**
@@ -6730,7 +6936,10 @@
         sameNumber: { code: 'sameNumber', label: 'Números iguales juntos', count: 0, hexSet: new Set() },
         twoTwelve: { code: 'twoTwelve', label: '2 y 12 adyacentes', count: 0, hexSet: new Set() },
         sameResourceNumber: { code: 'sameResourceNumber', label: 'Mismo n° en igual recurso', count: 0, hexSet: new Set() },
-        redOnGold: { code: 'redOnGold', label: '6/8 en Río Aurífero', count: 0, hexSet: new Set() }
+        redOnGold: { code: 'redOnGold', label: '6/8 en Río Aurífero', count: 0, hexSet: new Set() },
+        vertexPipCap: { code: 'vertexPipCap', label: 'Vértice > 12 pips', count: 0, hexSet: new Set() },
+        matchingPort: { code: 'matchingPort', label: 'Puerto 2:1 junto a su recurso', count: 0, hexSet: new Set() },
+        fisherySameNum: { code: 'fisherySameNum', label: 'Caladero con igual n° adyacente', count: 0, hexSet: new Set() }
       };
 
       const allowRedGoldHexes = new Set();
@@ -6799,6 +7008,53 @@
           if (ids.length > 1) {
             buckets.sameResourceNumber.count++;
             ids.forEach(id => buckets.sameResourceNumber.hexSet.add(id));
+          }
+        });
+      }
+
+      if (opts.capVertexPips) {
+        const fishByVtx = new Map();
+        (board.fisheries || []).forEach(f => {
+          const fp = pipCount(f.num);
+          if (fp <= 0) return;
+          [f.p1, f.v, f.p2].forEach(pt => {
+            if (!pt) return;
+            const k = roundPt(pt);
+            fishByVtx.set(k, (fishByVtx.get(k) || 0) + fp);
+          });
+        });
+        vertexMap.forEach((ids, k) => {
+          const sum = ids.reduce((s, id) => {
+            const lp = lakePipCount(resourceAssignment[id]);
+            return s + (lp > 0 ? lp : effectivePipCount(numberAssignment[id], template));
+          }, 0) + (fishByVtx.get(k) || 0);
+          if (sum > 12) {
+            buckets.vertexPipCap.count++;
+            ids.forEach(id => { if (numberAssignment[id] || lakePipCount(resourceAssignment[id]) > 0) buckets.vertexPipCap.hexSet.add(id); });
+          }
+        });
+      }
+
+      if (Array.isArray(board.fisheries)) {
+        board.fisheries.forEach(f => {
+          if (!f || typeof f.num !== 'number' || !Array.isArray(f.hexIds)) return;
+          f.hexIds.forEach(hId => {
+            const n = numberAssignment[hId];
+            if (n !== null && n !== undefined && (tokenHasNum(n, f.num) || (template && template.dualTwoTwelve && n === 12 && f.num === 2))) {
+              buckets.fisherySameNum.count++;
+              buckets.fisherySameNum.hexSet.add(hId);
+            }
+          });
+        });
+      }
+
+      if (opts.noMatchingPort && Array.isArray(board.ports)) {
+        board.ports.forEach(p => {
+          if (!p || !p.type || p.type === 'generic' || !Array.isArray(p.hexIds)) return;
+          const hId = p.hexIds[0];
+          if (hId !== undefined && resourceAssignment[hId] === p.type) {
+            buckets.matchingPort.count++;
+            buckets.matchingPort.hexSet.add(hId);
           }
         });
       }
@@ -7032,12 +7288,14 @@
 
         const pipBalance = !!opts.pipBalance;
         const resourcePipBalance = !!opts.resourcePipBalance;
-        const useScoring = pipBalance || resourcePipBalance;
+        const capVertexPips = !!opts.capVertexPips;
+        const centerDesert = !!opts.centerDesert;
+        const useScoring = pipBalance || resourcePipBalance || capVertexPips;
         const attempts = useScoring ? (template.id === 'seisIslas' ? 5 : (opts.pipAttempts || 15)) : 1;
         let best = null, bestScore = Infinity;
 
         const vertexMap = new Map();
-        if (pipBalance) {
+        if (pipBalance || capVertexPips) {
           hexes.forEach(h => hexCorners(h).forEach(c => {
             const k = roundPt(c);
             if (!vertexMap.has(k)) vertexMap.set(k, []);
@@ -7095,6 +7353,29 @@
           for (const region of sortedRegions) {
             const combinedFixed = { ...region.fixedHexes };
             region.hexIds.forEach(id => { if (frameFixed[id] !== undefined) combinedFixed[id] = frameFixed[id]; });
+            // Regla casera opcional: fijar el desierto libre más cercano al centro geométrico de la región
+            if (centerDesert && region.resourceCounts && (region.resourceCounts.desert || 0) > 0) {
+              const alreadyFixedDesert = region.hexIds.some(id => combinedFixed[id] === 'desert');
+              if (!alreadyFixedDesert) {
+                const freeIds = region.hexIds.filter(id => combinedFixed[id] === undefined);
+                if (freeIds.length > 0) {
+                  const cx = region.hexIds.reduce((s, id) => s + hexes[id].x, 0) / region.hexIds.length;
+                  const cy = region.hexIds.reduce((s, id) => s + hexes[id].y, 0) / region.hexIds.length;
+                  const interiorFree = freeIds.filter(id => !(adjacency[id] || []).some(nId => combinedFixed[nId] === 'water'));
+                  const pool = interiorFree.length > 0 ? interiorFree : freeIds;
+                  let bestCenterId = pool[0];
+                  let bestDist = Infinity;
+                  for (const id of pool) {
+                    const d = Math.hypot(hexes[id].x - cx, hexes[id].y - cy);
+                    if (d < bestDist - 1e-6 || (Math.abs(d - bestDist) <= 1e-6 && id < bestCenterId)) {
+                      bestDist = d;
+                      bestCenterId = id;
+                    }
+                  }
+                  combinedFixed[bestCenterId] = 'desert';
+                }
+              }
+            }
             const subRes = assignResourcesRegion(region.hexIds, adjacency, region.resourceCounts, combinedFixed, resOpts, rng, resourceAssignment);
             if (!subRes) { ok = false; break; }
             if (subRes._relaxed) localRelaxed = true;
@@ -7145,6 +7426,14 @@
           let score = pipBalance ? pipBadness(vertexMap, numberAssignment, template) : 0;
           if ((pipBalance && hasFixedNumbers) || resourcePipBalance) {
             score += computeResourcePipVariance(hexes, resourceAssignment, numberAssignment, template) * 10;
+          }
+          if (capVertexPips) {
+            let maxVtx = 0;
+            vertexMap.forEach(ids => {
+              const s = ids.reduce((acc, id) => acc + effectivePipCount(numberAssignment[id], template), 0);
+              if (s > maxVtx) maxVtx = s;
+            });
+            if (maxVtx > 12) score += (maxVtx - 12) * 100;
           }
           const isBetter = !best
             || (best.relaxed && !localRelaxed)
@@ -7269,7 +7558,9 @@
           _hasOfficialPorts: !!officialPortsDef
         };
         const fisheryOpts = {
-          varyRemoteFisheries: template.family === 'desierto' || !!(template.seafarers && template.portRegions && template.portRegions.includes('main'))
+          varyRemoteFisheries: template.family === 'desierto' || !!(template.seafarers && template.portRegions && template.portRegions.includes('main')),
+          numberAssignment: best.numberAssignment,
+          template
         };
         if (wantFisheries) {
           if (template.id === 'tresIslas' || template.id === 'cuatroIslas') {
@@ -7720,13 +8011,30 @@
           vertexMap.get(k).hexIds.push(h.id);
         });
       });
+      const fisheryPipsByVertex = new Map();
+      (board.fisheries || []).forEach(f => {
+        const fp = pipCount(f.num);
+        if (fp <= 0) return;
+        [f.p1, f.v, f.p2].forEach(pt => {
+          if (!pt) return;
+          const k = roundPt(pt);
+          fisheryPipsByVertex.set(k, (fisheryPipsByVertex.get(k) || 0) + fp);
+        });
+      });
+
       let pipsOverlaySvg = '';
       vertexMap.forEach(v => {
         let sumPips = 0;
         v.hexIds.forEach(id => {
-          const num = numberAssignment[id];
-          if (num) sumPips += effectivePipCount(num, board.template);
+          const lp = lakePipCount(resourceAssignment[id]);
+          if (lp > 0) {
+            sumPips += lp;
+          } else {
+            const num = numberAssignment[id];
+            if (num) sumPips += effectivePipCount(num, board.template);
+          }
         });
+        sumPips += fisheryPipsByVertex.get(v.key) || 0;
         if (sumPips > 0) {
           const isTop = topSet.has(v.key);
           const color = hc
@@ -10760,19 +11068,19 @@
         const fill = n === 7 ? '#6E6875' : ((n === 6 || n === 8) ? '#B33A3A' : '#2E5C8A');
         bars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${fill}" opacity="0.88"/>`;
         if (act > 0) {
-          bars += `<text x="${cx.toFixed(1)}" y="${Math.max(10, by - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#2A2620">${act}</text>`;
+          bars += `<text x="${cx.toFixed(1)}" y="${Math.max(10, by - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink)">${act}</text>`;
         }
-        bars += `<text x="${cx.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="9.5" font-weight="${(n === 6 || n === 8) ? '800' : '600'}" fill="${(n === 6 || n === 8) ? '#9E2B1F' : '#4A4236'}">${n}</text>`;
+        bars += `<text x="${cx.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="9.5" font-weight="${(n === 6 || n === 8) ? '800' : '600'}" fill="${(n === 6 || n === 8) ? 'var(--red-ink)' : 'var(--ink-soft)'}">${n}</text>`;
         const ey = padT + plotH - (maxY > 0 ? (exp / maxY) * plotH : 0);
         linePts.push(`${cx.toFixed(1)},${ey.toFixed(1)}`);
       });
 
       const expectedLine = totalRolls > 0
-        ? `<polyline points="${linePts.join(' ')}" fill="none" stroke="#8F6A1E" stroke-width="1.8" stroke-dasharray="4,3"/>`
+        ? `<polyline points="${linePts.join(' ')}" fill="none" stroke="var(--brass-dark)" stroke-width="1.8" stroke-dasharray="4,3"/>`
         : '';
 
       return `<svg class="tt-dist-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(t('ttDistAria'))}">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(42,38,32,0.2)" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="var(--chart-grid, rgba(42,38,32,0.2))" stroke-width="1"/>
         ${bars}
         ${expectedLine}
       </svg>`;
@@ -11222,7 +11530,10 @@
       'optNoSameResourceNumber',
       'optNoTwoTwelveAdjacent',
       'optPipBalance',
-      'optResourcePipBalance'
+      'optResourcePipBalance',
+      'optCenterDesert',
+      'optCapVertexPips',
+      'optNoMatchingPort'
     ];
 
     async function loadRecentMaps() {
@@ -11382,6 +11693,21 @@
             ? t('optResourcePipBalanceAutoHint')
             : t('optResourcePipBalanceHint');
         }
+      }
+
+      // Mostrar/ocultar reglas caseras solo cuando aplican al escenario activo
+      const rowCenterDesert = document.getElementById('rowOptCenterDesert');
+      if (rowCenterDesert && tplForRes) {
+        const hasFreeDesert = Boolean(
+          (tplForRes.resourceCounts && (tplForRes.resourceCounts.desert || 0) > 0) ||
+          (Array.isArray(tplForRes.regionGroups2) && tplForRes.regionGroups2.some(g => g.resourceCounts && (g.resourceCounts.desert || 0) > 0))
+        );
+        rowCenterDesert.style.display = hasFreeDesert ? 'flex' : 'none';
+      }
+      const rowNoMatchPort = document.getElementById('rowOptNoMatchingPort');
+      if (rowNoMatchPort && tplForRes) {
+        const hasPorts = Object.values(tplForRes.ports || {}).reduce((a, b) => a + b, 0) > 0;
+        rowNoMatchPort.style.display = hasPorts ? 'flex' : 'none';
       }
     }
 
@@ -12000,6 +12326,9 @@
         noTwoTwelveAdjacent: document.getElementById('optNoTwoTwelveAdjacent').checked,
         pipBalance: document.getElementById('optPipBalance').checked,
         resourcePipBalance: checked('optResourcePipBalance'),
+        centerDesert: checked('optCenterDesert'),
+        capVertexPips: checked('optCapVertexPips'),
+        noMatchingPort: checked('optNoMatchingPort'),
         randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
         portPlacementMode: appState.currentPortPlacementMode || 'official',
         citiesAndKnights: Boolean(ckCompatible && appState.currentExpansion === 'ciudades'),
@@ -12081,8 +12410,13 @@
           const tip = t('resPipChipTitle', { terrain: terrainName, pips: rp.totalPips, n: rp.hexCount, avg: rp.avgPips.toFixed(1) }) + suffix;
           return `<span class="res-pip-chip${cls}" title="${escapeHtml(tip)}">${icon} ${rp.totalPips}</span>`;
         }).join('');
-        resPipsHtml = `<div class="fairness-strip"><span class="fairness-strip-label">${escapeHtml(t('resPipsLabel'))}:</span>${chips}</div>`;
-        printResPipsText = fairness.resourcePips.map(rp => `${(RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || ''} ${tTerrain(rp.id)}: ${rp.totalPips}`).join(' · ');
+        const fp = fairness.fishPips;
+        const fishChip = (fp && fp.totalPips > 0)
+          ? `<span class="res-pip-chip" title="${escapeHtml(t('fishPipChipTitle', { pips: fp.totalPips, lakes: fp.lakeCount, fisheries: fp.fisheryCount }))}">🐟 ${fp.totalPips}</span>`
+          : '';
+        resPipsHtml = `<div class="fairness-strip"><span class="fairness-strip-label">${escapeHtml(t('resPipsLabel'))}:</span>${chips}${fishChip}</div>`;
+        printResPipsText = fairness.resourcePips.map(rp => `${(RESOURCE_META[rp.id] && RESOURCE_META[rp.id].icon) || ''} ${tTerrain(rp.id)}: ${rp.totalPips}`).join(' · ')
+          + ((fp && fp.totalPips > 0) ? ` · 🐟 ${t('summaryFishermen')}: ${fp.totalPips}` : '');
       }
 
       let islandLine = '';
@@ -12360,6 +12694,26 @@
       renderBoardStats(board);
       renderLegend(board);
       renderDiceStrip(board);
+    }
+
+    function applyDarkTheme(enabled, { persist = false, silent = true } = {}) {
+      appState.darkTheme = !!enabled;
+      if (typeof document !== 'undefined') {
+        document.body && document.body.classList.toggle('dark-theme', appState.darkTheme);
+        const btn = document.getElementById('btnToggleDarkTheme');
+        if (btn) {
+          btn.classList.toggle('active', appState.darkTheme);
+          btn.setAttribute('aria-pressed', appState.darkTheme ? 'true' : 'false');
+          btn.textContent = appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme');
+          btn.title = t('tbDarkThemeTitle');
+        }
+      }
+      if (persist) {
+        saveKey('catan_dark_mode', appState.darkTheme, { silent: true });
+      }
+      if (!silent) {
+        showToast(t(appState.darkTheme ? 'toastDarkThemeOn' : 'toastDarkThemeOff'), 'info', 2400);
+      }
     }
 
     function applyHighContrast(enabled, { persist = false, silent = true } = {}) {
@@ -13027,6 +13381,10 @@
           }
         });
       }
+
+      document.getElementById('btnToggleDarkTheme')?.addEventListener('click', () => {
+        applyDarkTheme(!appState.darkTheme, { persist: true, silent: false });
+      });
 
       document.getElementById('btnToggleHighContrast')?.addEventListener('click', () => {
         applyHighContrast(!appState.highContrast, { persist: true, silent: false });
@@ -15230,13 +15588,13 @@
         const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
         const valText = getValText(item);
         summaryParts.push(`${item.player.name}: ${valText}`);
-        body += `<text x="${labelW - 8}" y="${y + textY}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
-        body += `<rect x="${labelW}" y="${y + rectY}" width="${trackW}" height="${rectH}" rx="4" fill="rgba(42,38,32,0.09)"/>`;
+        body += `<text x="${labelW - 8}" y="${y + textY}" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">${escapeHtml(shortName)}</text>`;
+        body += `<rect x="${labelW}" y="${y + rectY}" width="${trackW}" height="${rectH}" rx="4" fill="var(--chart-track, rgba(42,38,32,0.09))"/>`;
         if (fillW > 0) {
           const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
           body += `<rect x="${labelW}" y="${y + rectY}" width="${fillW.toFixed(1)}" height="${rectH}" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
         }
-        body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
+        body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="var(--ink)">${escapeHtml(valText)}</text>`;
       });
       const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
       const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
@@ -15350,15 +15708,15 @@
           if (tick > maxY) return;
           const y = yAt(tick);
           const isGoal = tick === 100;
-          grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isGoal ? '#8F6A1E' : 'rgba(42,38,32,0.14)'}" stroke-width="${isGoal ? '1.3' : '1'}" ${isGoal ? 'stroke-dasharray="4,3"' : ''}/>`;
-          grid += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="${isGoal ? '#8F6A1E' : '#5B5240'}" font-weight="${isGoal ? '700' : '500'}">${tick}%</text>`;
+          grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isGoal ? 'var(--brass-dark)' : 'var(--chart-grid, rgba(42,38,32,0.14))'}" stroke-width="${isGoal ? '1.3' : '1'}" ${isGoal ? 'stroke-dasharray="4,3"' : ''}/>`;
+          grid += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="${isGoal ? 'var(--brass-dark)' : 'var(--ink-soft)'}" font-weight="${isGoal ? '700' : '500'}">${tick}%</text>`;
         });
 
         chrono.forEach((g, idx) => {
           if (chrono.length > 8 && idx !== 0 && idx !== chrono.length - 1 && idx % 2 !== 0) return;
           const x = xAt(idx);
           const lbl = g.date ? g.date.slice(5) : `#${idx + 1}`;
-          grid += `<text x="${x.toFixed(1)}" y="${svgH - 6}" text-anchor="middle" font-size="9.5" fill="#5B5240">${escapeHtml(lbl)}</text>`;
+          grid += `<text x="${x.toFixed(1)}" y="${svgH - 6}" text-anchor="middle" font-size="9.5" fill="var(--ink-soft)">${escapeHtml(lbl)}</text>`;
         });
 
         let lines = '';
@@ -16428,6 +16786,7 @@
       renderBuildGuideBar();
       updateEditToolbarUI();
       syncShortcutsToggleUI();
+      applyDarkTheme(appState.darkTheme, { persist: false, silent: true });
       const ttOverlay = typeof document !== 'undefined' ? document.getElementById('tabletopModalOverlay') : null;
       if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') {
         renderTabletopModal();
@@ -16474,6 +16833,8 @@
         initPwaSupport();
         const savedHc = await loadKey('catan_high_contrast', false);
         applyHighContrast(!!savedHc, { persist: false, silent: true });
+        const savedDark = await loadKey('catan_dark_mode', false);
+        applyDarkTheme(!!savedDark, { persist: false, silent: true });
         const savedShortcuts = await loadKey('catan_shortcuts_enabled', true);
         appState.shortcutsEnabled = savedShortcuts !== false;
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }

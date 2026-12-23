@@ -2,6 +2,23 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-23] - V6.5: Reglas Caseras Opcionales, Tema Nocturno Completo y Mejoras de Pescadores (Motor `v62`)
+- **Pescadores de Catán — Pips de lagos/caladeros y caladeros sin número repetido (`src/engine/fisheries.js`, `src/engine/solver.js`, `src/renderer/svg.js`, `src/ui/mapgen.js`, `src/config/constants.js`):**
+  - Incluidos los **Lagos** (`2/3/11/12` y `4/10` → `+6` pips en sus 6 vértices) y los **Caladeros costeros** (`+pipCount(num)` en sus 3 vértices de la muesca "V") en el cálculo de pips por intersección (`🎯 Pips`), **Top 4 vértices**, **Fairness Score** y tope `≤ 12 pips`, además de un chip `🐟 N` en el desglose de pips cuando la pesca está activa.
+  - Añadido backtracking determinista en `assignFisheries` para evitar que un caladero costero comparta número con cualquiera de sus dos hexágonos terrestres adyacentes (`f.hexIds`, respetando `islandTokenGroups`), junto a la validación en vivo `fisherySameNum` en `evaluateBoardRules`.
+  - Optimizado `assignNumbersRegionOnce` en `src/engine/solver.js` con pila plana preasignada (`candStack`) y máscara incremental $O(1)$ de números vecinos (`nbTokCount`/`nbTokMask`), eliminando asignaciones en heap durante el backtracking sin alterar las 79 huellas `v62`.
+  - Actualizado `GENERATOR_VERSION` de `'61'` a `'62'` (solo cambiaron 2 de las 79 huellas deterministas: `pescadores6` y `desierto6` con pesca).
+- **Reglas caseras opcionales retrocompatibles (`src/config/constants.js`, `src/engine/solver.js`, `src/engine/ports.js`, `src/ui/mapgen.js`):**
+  - Empaquetados 3 nuevos bits en `SHARE_EXTRA_OPT_BITS` (`18–20`) sin afectar los presets oficiales (*Oficial / Equilibrado / Caótico*):
+    - **`🏜️ Desierto al centro` (`centerDesert`):** fija el desierto libre más cercano al centro geométrico de la isla principal (oculto automáticamente en escenarios sin desierto libre).
+    - **`⚖️ Tope de pips por vértice (≤ 12)` (`capVertexPips`):** prioriza candidatos sin intersecciones de `13–15` pips y reporta aviso en vivo si algún vértice supera `12`.
+    - **`⚓ Sin puerto 2:1 junto a su recurso` (`noMatchingPort`):** evita emparejar un puerto `2:1 X` adyacente a su recurso `X` al colocar puertos aleatorios/mezclados o piezas barajadas del marco, y valida en vivo en `evaluateBoardRules`.
+- **Tema nocturno completo (`Generador CATAN V6.html`, `src/ui/mapgen.js`, `src/main.js`, `src/ui/stats.js`, `src/ui/tabletop.js`, `src/i18n/i18n.js`):**
+  - Nuevo toggle persistido **`🌙 Oscuro` / `☀️ Claro`** en cabecera (`catan_dark_mode` en IndexedDB + `localStorage`) con paleta marina oscura (`body.dark-theme`) de contraste WCAG AA/AAA en paneles, formularios, tablas con columna fija, modales (`Editar`, `QR`, `Mesa`), toasts y badges.
+  - Migrados los textos y rejillas de las gráficas SVG de *Estadísticas* y *Asistente de Mesa* a variables CSS (`var(--ink)`, `var(--ink-soft)`, `var(--brass-dark)`), preservando `@media print` en papel claro y código QR con fondo blanco.
+- **Pruebas automatizadas (`tests/determinism.test.js`, `tests/edit.test.js`, `tests/browser.e2e.js`):**
+  - Verificadas las 3 reglas caseras (incl. ida y vuelta en `encodeShareSeed`/`decodeShareSeed`), pips de lagos y caladeros, 0 caladeros con número repetido respecto a sus hexágonos adyacentes, validación `fisherySameNum`, las 79 huellas deterministas `v62` y el toggle de Tema Nocturno en Chrome real (**7/7 suites**).
+
 ## [2026-12-22] - V6.4: Expansión Ciudades y Caballeros, Marco en Alto Contraste, Código QR, Tarjeta PNG y Asistente de Mesa
 - **Sección propia `⚔️ Ciudades y Caballeros` y compatibilidad oficial 6.ª ed. (`src/config/constants.js`, `src/ui/mapgen.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`):**
   - Reorganizado `EXPANSIÓN / MODO` en `🏠 Catán Básico` (fila superior) + cuadrícula 2×2 simétrica para las 4 expansiones (`⛵ Navegantes`, `⚔️ Ciudades y Caballeros`, `🏰 Mercaderes & Bárbaros`, `🧭 Exploradores & Piratas`), retirando el checkbox redundante `#optCitiesAndKnights` de `🎛️ Módulos y Puertos` con 100 % retrocompatibilidad para semillas `v61`, snapshots y preferencias previas.

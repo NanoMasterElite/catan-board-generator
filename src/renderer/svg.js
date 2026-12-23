@@ -5,7 +5,7 @@ import { SIZE, NO_NUMBER_TYPES, isNoNumberHex, RESOURCE_META, HEX_FILL_HEX, HEX_
 import { appState } from '../state/appState.js';
 import { t, tTerrain, tRuleViolation } from '../i18n/i18n.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
-import { pipCount, effectivePipCount, formatNumberToken, parseTokenNumbers, computeBoardFairness, isDualToken, isRedNumber } from '../engine/solver.js';
+import { pipCount, lakePipCount, effectivePipCount, formatNumberToken, parseTokenNumbers, computeBoardFairness, isDualToken, isRedNumber } from '../engine/solver.js';
 
 export function getBoardRows(board) {
   if (!board || !Array.isArray(board.hexes)) return [];
@@ -224,13 +224,30 @@ function buildPipsLayerSvg(board, hc, rot) {
       vertexMap.get(k).hexIds.push(h.id);
     });
   });
+  const fisheryPipsByVertex = new Map();
+  (board.fisheries || []).forEach(f => {
+    const fp = pipCount(f.num);
+    if (fp <= 0) return;
+    [f.p1, f.v, f.p2].forEach(pt => {
+      if (!pt) return;
+      const k = roundPt(pt);
+      fisheryPipsByVertex.set(k, (fisheryPipsByVertex.get(k) || 0) + fp);
+    });
+  });
+
   let pipsOverlaySvg = '';
   vertexMap.forEach(v => {
     let sumPips = 0;
     v.hexIds.forEach(id => {
-      const num = numberAssignment[id];
-      if (num) sumPips += effectivePipCount(num, board.template);
+      const lp = lakePipCount(resourceAssignment[id]);
+      if (lp > 0) {
+        sumPips += lp;
+      } else {
+        const num = numberAssignment[id];
+        if (num) sumPips += effectivePipCount(num, board.template);
+      }
     });
+    sumPips += fisheryPipsByVertex.get(v.key) || 0;
     if (sumPips > 0) {
       const isTop = topSet.has(v.key);
       const color = hc

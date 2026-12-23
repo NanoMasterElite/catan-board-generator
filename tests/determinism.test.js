@@ -17,7 +17,7 @@ const { performance } = require('perf_hooks');
 const ROOT = path.resolve(__dirname, '..');
 const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v6.js'), 'utf8');
 
-const EXPECTED_VERSION = '61';
+const EXPECTED_VERSION = '62';
 
 const BALANCED = {
   noSameAdjacent: true,
@@ -56,7 +56,7 @@ const GOLDEN_CASES = [
   { id: 'unNuevoMundo4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-UNNUEVOM', hash: 'cb3dc3d2b242d16d' },
   { id: 'unNuevoMundo6', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-UNNUEVOM', hash: '559ee74601e8bd0e' },
   { id: 'pescadores4', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-PESCADOR', hash: '6cd2115b06265933' },
-  { id: 'pescadores6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-PESCADOR', hash: '0fbd9fc3f812486b' },
+  { id: 'pescadores6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-PESCADOR', hash: '335f19574e439a0d' },
   { id: 'riosCatan4', opts: { ...BALANCED }, seed: 'CATAN-58-RIOSCATA', hash: 'b69445edb0a99c26' },
   { id: 'riosCatan6', opts: { ...BALANCED }, seed: 'CATAN-58-RIOSCATA', hash: '27f8f6bcab4ead56' },
   { id: 'caravanas4', opts: { ...BALANCED }, seed: 'CATAN-58-CARAVANA', hash: '17c914d9ff1019fd' },
@@ -76,7 +76,7 @@ const GOLDEN_CASES = [
   { id: 'epFull6', opts: { ...BALANCED }, seed: 'CATAN-58-EPFULL6', hash: '8681eae1584fc959' },
   { id: 'base', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-BASE-SHUF', hash: '47668ec148d63f1e' },
   { id: 'rumboNuevasOrillas4', opts: { ...BALANCED, portPlacementMode: 'random' }, seed: 'CATAN-58-RUMB-RND', hash: '45d4d45839bcf443' },
-  { id: 'desierto6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-DES6-FISH', hash: '53d2bffb7838ea84' },
+  { id: 'desierto6', opts: { ...BALANCED, fishermenMode: 'full' }, seed: 'CATAN-58-DES6-FISH', hash: '9e1cfa37040ee270' },
   // 27 combinaciones oficiales Navegantes + Mercaderes y Bárbaros
   { id: 'riosRumbo3', opts: { ...BALANCED }, seed: 'CATAN-59-RIOSRUMB', hash: 'ad2d20e2acca090f' },
   { id: 'riosRumbo4', opts: { ...BALANCED }, seed: 'CATAN-59-RIOSRUMB', hash: 'e1666c75bd60f78a' },
@@ -245,7 +245,10 @@ const sampleOpts = {
   helpersOfCatan: true,
   portPlacementMode: 'random',
   fishermenMode: 'fisheries_only',
-  resourcePipBalance: true
+  resourcePipBalance: true,
+  centerDesert: true,
+  capVertexPips: false,
+  noMatchingPort: true
 };
 const encoded = sandbox.encodeShareSeed('CATAN-58-TEST', 'desierto6', sampleOpts);
 assert.strictEqual(sandbox.encodeShareSeed(encoded, 'desierto6', sampleOpts), encoded, 'encodeShareSeed debe ser idempotente');

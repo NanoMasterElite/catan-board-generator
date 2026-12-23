@@ -135,7 +135,7 @@ export function poolFromSequence(sequence) { return sequence.slice(); }
 
 // Versión del motor de generación. Súbela cuando un cambio en plantillas o algoritmos
 // haga que una misma semilla produzca un tablero distinto.
-export const GENERATOR_VERSION = '61';
+export const GENERATOR_VERSION = '62';
 
 export function generateRandomSeed() {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -169,7 +169,10 @@ export const SHARE_OPT_BITS = [
 export const FISHERMEN_MODES = ['none', 'full', 'fisheries_only', 'lakes_only'];
 // Opciones añadidas en V6.1+: se empaquetan a partir del bit 17 para mantener 100 % compatibilidad con semillas v58 previas
 export const SHARE_EXTRA_OPT_BITS = [
-  'resourcePipBalance'
+  'resourcePipBalance',
+  'centerDesert',
+  'capVertexPips',
+  'noMatchingPort'
 ];
 const SHARE_EXTRA_BIT_OFFSET = SHARE_OPT_BITS.length + 3;
 
@@ -341,7 +344,10 @@ export const RESTRICTION_PRESETS = {
     optNoSameResourceNumber: false,
     optNoTwoTwelveAdjacent: false,
     optPipBalance: false,
-    optResourcePipBalance: false
+    optResourcePipBalance: false,
+    optCenterDesert: false,
+    optCapVertexPips: false,
+    optNoMatchingPort: false
   },
   balanced: {
     optNoSameAdjacent: true,
@@ -350,7 +356,10 @@ export const RESTRICTION_PRESETS = {
     optNoSameResourceNumber: false,
     optNoTwoTwelveAdjacent: true,
     optPipBalance: true,
-    optResourcePipBalance: false
+    optResourcePipBalance: false,
+    optCenterDesert: false,
+    optCapVertexPips: false,
+    optNoMatchingPort: false
   },
   chaotic: {
     optNoSameAdjacent: false,
@@ -359,7 +368,10 @@ export const RESTRICTION_PRESETS = {
     optNoSameResourceNumber: false,
     optNoTwoTwelveAdjacent: false,
     optPipBalance: false,
-    optResourcePipBalance: false
+    optResourcePipBalance: false,
+    optCenterDesert: false,
+    optCapVertexPips: false,
+    optNoMatchingPort: false
   }
 };
 
@@ -386,7 +398,9 @@ export const ENTRY_BOOL_FIELDS = ['botaVieja', 'merchant', 'imprenta', 'constitu
 export const OPT_CHECKBOXES = {
   optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
   optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
-  optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance', optRandomPorts: 'randomPorts',
+  optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance',
+  optCenterDesert: 'centerDesert', optCapVertexPips: 'capVertexPips', optNoMatchingPort: 'noMatchingPort',
+  optRandomPorts: 'randomPorts',
   optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
   optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
 };

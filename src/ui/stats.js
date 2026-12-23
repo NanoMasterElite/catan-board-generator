@@ -2028,13 +2028,13 @@ function buildStatBarSvg(rows, getPct, getValText, maxPct = 100, refLinePct = nu
     const shortName = item.player.name.length > 13 ? item.player.name.slice(0, 12) + '…' : item.player.name;
     const valText = getValText(item);
     summaryParts.push(`${item.player.name}: ${valText}`);
-    body += `<text x="${labelW - 8}" y="${y + textY}" text-anchor="end" font-size="11.5" font-weight="600" fill="#2A2620">${escapeHtml(shortName)}</text>`;
-    body += `<rect x="${labelW}" y="${y + rectY}" width="${trackW}" height="${rectH}" rx="4" fill="rgba(42,38,32,0.09)"/>`;
+    body += `<text x="${labelW - 8}" y="${y + textY}" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">${escapeHtml(shortName)}</text>`;
+    body += `<rect x="${labelW}" y="${y + rectY}" width="${trackW}" height="${rectH}" rx="4" fill="var(--chart-track, rgba(42,38,32,0.09))"/>`;
     if (fillW > 0) {
       const strokeAttr = color.toLowerCase() === '#e8dcc0' ? ' stroke="rgba(42,38,32,0.45)" stroke-width="1"' : '';
       body += `<rect x="${labelW}" y="${y + rectY}" width="${fillW.toFixed(1)}" height="${rectH}" rx="4" fill="${color}" opacity="0.92"${strokeAttr}/>`;
     }
-    body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="#2A2620">${escapeHtml(valText)}</text>`;
+    body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="var(--ink)">${escapeHtml(valText)}</text>`;
   });
   const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
   const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
@@ -2148,15 +2148,15 @@ export function buildStatsChartsHtml(playerStats, games = [], opts = {}) {
       if (tick > maxY) return;
       const y = yAt(tick);
       const isGoal = tick === 100;
-      grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isGoal ? '#8F6A1E' : 'rgba(42,38,32,0.14)'}" stroke-width="${isGoal ? '1.3' : '1'}" ${isGoal ? 'stroke-dasharray="4,3"' : ''}/>`;
-      grid += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="${isGoal ? '#8F6A1E' : '#5B5240'}" font-weight="${isGoal ? '700' : '500'}">${tick}%</text>`;
+      grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="${isGoal ? 'var(--brass-dark)' : 'var(--chart-grid, rgba(42,38,32,0.14))'}" stroke-width="${isGoal ? '1.3' : '1'}" ${isGoal ? 'stroke-dasharray="4,3"' : ''}/>`;
+      grid += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="${isGoal ? 'var(--brass-dark)' : 'var(--ink-soft)'}" font-weight="${isGoal ? '700' : '500'}">${tick}%</text>`;
     });
 
     chrono.forEach((g, idx) => {
       if (chrono.length > 8 && idx !== 0 && idx !== chrono.length - 1 && idx % 2 !== 0) return;
       const x = xAt(idx);
       const lbl = g.date ? g.date.slice(5) : `#${idx + 1}`;
-      grid += `<text x="${x.toFixed(1)}" y="${svgH - 6}" text-anchor="middle" font-size="9.5" fill="#5B5240">${escapeHtml(lbl)}</text>`;
+      grid += `<text x="${x.toFixed(1)}" y="${svgH - 6}" text-anchor="middle" font-size="9.5" fill="var(--ink-soft)">${escapeHtml(lbl)}</text>`;
     });
 
     let lines = '';

@@ -6,6 +6,66 @@ import { roundPt, buildBoundaryLoops } from './geometry.js';
 
 // Físicamente, cada loseta de caladero tiene forma de "V" (chevron) que encaja
 // ÚNICAMENTE en una muesca costera entre 2 hexágonos adyacentes (nunca en puntas de 1 hex).
+function hexTokenContains(val, targetNum, template = null) {
+  if (val === null || val === undefined) return false;
+  if (typeof val === 'number') {
+    if (val === targetNum) return true;
+    return !!(template && template.dualTwoTwelve && val === 12 && targetNum === 2);
+  }
+  if (typeof val === 'string' && val.includes('/')) {
+    return val.split('/').some(p => Number(p) === targetNum);
+  }
+  return false;
+}
+
+function optimizeFisheryTokenGroup(groupFisheries, numberAssignment, template = null) {
+  const k = groupFisheries.length;
+  if (k <= 1 || !Array.isArray(numberAssignment)) return;
+  const tokens = groupFisheries.map(f => f.num);
+  const conflictCost = (fIdx, tok) => {
+    const f = groupFisheries[fIdx];
+    let c = 0;
+    (f.hexIds || []).forEach(hId => {
+      if (hexTokenContains(numberAssignment[hId], tok, template)) c++;
+    });
+    return c;
+  };
+  let curConflicts = 0;
+  for (let i = 0; i < k; i++) curConflicts += conflictCost(i, tokens[i]);
+  if (curConflicts === 0) return;
+
+  // Backtracking exacto sobre <= 8 caladeros preservando el orden barajado como desempate
+  const used = new Uint8Array(k);
+  const cur = new Array(k);
+  let best = tokens.slice();
+  let bestConflicts = curConflicts;
+
+  function dfs(idx, acc) {
+    if (acc >= bestConflicts) return;
+    if (idx === k) {
+      bestConflicts = acc;
+      best = cur.slice();
+      return;
+    }
+    const triedVals = new Set();
+    for (let tIdx = 0; tIdx < k; tIdx++) {
+      if (used[tIdx]) continue;
+      const tok = tokens[tIdx];
+      if (triedVals.has(tok)) continue;
+      triedVals.add(tok);
+      const nextAcc = acc + conflictCost(idx, tok);
+      if (nextAcc >= bestConflicts) continue;
+      used[tIdx] = 1;
+      cur[idx] = tok;
+      dfs(idx + 1, nextAcc);
+      used[tIdx] = 0;
+      if (bestConflicts === 0) return;
+    }
+  }
+  dfs(0, 0);
+  for (let i = 0; i < k; i++) groupFisheries[i].num = best[i];
+}
+
 export function assignFisheries(hexes, resourceAssignment, playerCount, rng, ports = [], allowedHexIds = null, opts = {}) {
   const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
   const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
@@ -197,13 +257,20 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
     });
     const sortedLoops = [...byLoop.values()].sort((a, b) => b.length - a.length);
     const remTokens = [];
+    const groupBuckets = [];
     opts.islandTokenGroups.forEach((group, gIdx) => {
       const loopSpots = sortedLoops[gIdx] ? shuffle(sortedLoops[gIdx], rng) : [];
+      const placedInGroup = [];
       shuffle(group, rng).forEach(tok => {
         const spot = loopSpots.find(sp => canPlaceSpot(sp, 38, false)) || loopSpots.find(sp => canPlaceSpot(sp, 30, true));
-        if (spot) addFishery(spot, tok);
-        else remTokens.push(tok);
+        if (spot) {
+          addFishery(spot, tok);
+          placedInGroup.push(fisheries[fisheries.length - 1]);
+        } else {
+          remTokens.push(tok);
+        }
       });
+      if (placedInGroup.length > 1) groupBuckets.push(placedInGroup);
     });
     if (remTokens.length > 0) {
       const restSpots = shuffle([...primaryValleys, ...fallbackValleys], rng);
@@ -211,6 +278,9 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
         const spot = restSpots.find(sp => canPlaceSpot(sp, 30, true));
         if (spot) addFishery(spot, tok);
       });
+    }
+    if (opts.numberAssignment) {
+      groupBuckets.forEach(bucket => optimizeFisheryTokenGroup(bucket, opts.numberAssignment, opts.template));
     }
     return fisheries;
   }
@@ -235,6 +305,7 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
     if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true);
     if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
     if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
+    if (opts.numberAssignment) optimizeFisheryTokenGroup(fisheries, opts.numberAssignment, opts.template);
     return fisheries;
   }
 
@@ -243,5 +314,6 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
   if (fisheries.length < targetCount) placeFromPool(primaryValleys, 38, targetCount - fisheries.length, false, true);
   if (fisheries.length < targetCount) placeFromPool(primaryValleys, 30, targetCount - fisheries.length, false, true);
   if (fisheries.length < targetCount) placeFromPool(fallbackValleys, 30, targetCount - fisheries.length, true, true);
+  if (opts.numberAssignment) optimizeFisheryTokenGroup(fisheries, opts.numberAssignment, opts.template);
   return fisheries;
 }

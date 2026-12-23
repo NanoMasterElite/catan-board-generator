@@ -24,6 +24,7 @@ import {
   renderRecentMaps,
   renderBuildGuideBar,
   applyHighContrast,
+  applyDarkTheme,
   updateSidebarSummaries,
   loadGeneratorPrefs,
   loadRecentMaps,
@@ -146,6 +147,7 @@ export function refreshAllLanguageUI() {
   renderBuildGuideBar();
   updateEditToolbarUI();
   syncShortcutsToggleUI();
+  applyDarkTheme(appState.darkTheme, { persist: false, silent: true });
   const ttOverlay = typeof document !== 'undefined' ? document.getElementById('tabletopModalOverlay') : null;
   if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') {
     renderTabletopModal();
@@ -192,6 +194,8 @@ export function initLanguageSwitcher() {
     initPwaSupport();
     const savedHc = await loadKey('catan_high_contrast', false);
     applyHighContrast(!!savedHc, { persist: false, silent: true });
+    const savedDark = await loadKey('catan_dark_mode', false);
+    applyDarkTheme(!!savedDark, { persist: false, silent: true });
     const savedShortcuts = await loadKey('catan_shortcuts_enabled', true);
     appState.shortcutsEnabled = savedShortcuts !== false;
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
