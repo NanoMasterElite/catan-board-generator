@@ -250,8 +250,8 @@
     }
 
     .expansion-seg {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 5px;
       margin-bottom: 12px;
     }
@@ -260,17 +260,23 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 12px;
+      padding: 8px 10px;
       background: rgba(255, 255, 255, .55);
       border: 1px solid rgba(0, 0, 0, .2);
       border-radius: 9px;
       font-family: var(--font-ui);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       color: var(--ink);
       cursor: pointer;
       transition: all .15s ease;
       text-align: left;
+      line-height: 1.25;
+    }
+
+    .expansion-seg button[data-exp="clasico"] {
+      grid-column: 1 / -1;
+      padding: 8px 12px;
     }
 
     .expansion-seg button:hover:not(.active) {
@@ -347,7 +353,8 @@
     }
 
     .subgroup-seg button[data-tbgroup="base"],
-    .subgroup-seg button[data-tbsubgroup="to_nav"] {
+    .subgroup-seg button[data-tbsubgroup="to_nav"],
+    .subgroup-seg button[data-ckgroup="clasico"] {
       grid-column: 1 / -1;
     }
 
@@ -413,6 +420,13 @@
       justify-content: space-between;
       padding: 6px 2px;
       gap: 10px;
+    }
+
+    .ck-compat-note {
+      border-left: 3px solid #9E2B1F;
+      background: rgba(158, 43, 31, .08);
+      color: var(--ink);
+      margin-top: 6px;
     }
 
     .toggle-row label.txt {
@@ -2132,6 +2146,593 @@
       color: var(--brass-dark);
     }
 
+    /* V6.4: Modales de Código QR y Asistente de Mesa */
+    .dialog-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      background: rgba(6, 24, 32, .72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .dialog-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, var(--parchment), var(--parchment-2));
+      border: 2px solid var(--brass);
+      border-radius: 14px;
+      padding: 16px 18px;
+      color: var(--ink);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
+    }
+    .dialog-card--wide {
+      max-width: 520px;
+    }
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(42, 38, 32, .15);
+    }
+    .dialog-head h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: var(--ink);
+    }
+    .qr-svg-host {
+      display: flex;
+      justify-content: center;
+      padding: 10px;
+      background: #FFFFFF;
+      border: 1px solid rgba(42, 38, 32, .15);
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .qr-svg {
+      width: min(240px, 70vw);
+      height: auto;
+      display: block;
+    }
+    .qr-seed-code {
+      display: block;
+      text-align: center;
+      font-family: monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brass-dark);
+      background: rgba(224, 182, 90, .2);
+      padding: 6px 8px;
+      border-radius: 7px;
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+    .qr-hint {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      text-align: center;
+    }
+    .tt-group-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tt-group-row label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      margin: 0;
+    }
+    .tt-group-row select {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 12.5px;
+    }
+    .tt-player-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tt-player-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .6);
+      border: 1px solid rgba(42, 38, 32, .2);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tt-player-chip input {
+      margin: 0;
+      accent-color: var(--brass-dark);
+    }
+    .tt-player-chip.is-selected {
+      background: rgba(224, 182, 90, .3);
+      border-color: var(--brass-dark);
+    }
+    .tt-custom-wrap {
+      margin-bottom: 10px;
+    }
+    .tt-custom-wrap label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-bottom: 4px;
+    }
+    .tt-order-result {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .55);
+      border: 1px solid rgba(42, 38, 32, .14);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tt-order-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--brass-dark);
+      margin-bottom: 5px;
+    }
+    .tt-order-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .tt-order-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--parchment);
+      border: 1px solid rgba(42, 38, 32, .18);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tt-order-num {
+      font-size: 10.5px;
+      color: var(--ink-soft);
+    }
+    .tt-order-arrow {
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .tt-order-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .tt-order-actions .btn {
+      margin-top: 0;
+      width: auto;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .tt-roll-empty {
+      text-align: center;
+      padding: 16px 10px;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      background: rgba(42, 38, 32, .05);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .tt-roll-stage {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .65);
+      border: 1px solid rgba(42, 38, 32, .16);
+      margin-bottom: 10px;
+    }
+    .tt-roll-total {
+      min-width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      background: #0D3542;
+      color: #FAF6EC;
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tt-roll-total.is-red {
+      background: #9E2B1F;
+    }
+    .tt-roll-total.is-seven {
+      background: #4A4452;
+    }
+    .tt-roll-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .tt-dice-pair {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+    .tt-die {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: #F5E09A;
+      border: 1.5px solid #8F6A1E;
+      font-weight: 800;
+      color: #2A1B05;
+    }
+    .tt-die-red {
+      background: #D96B5A;
+      border-color: #7F1D1D;
+      color: #FFFDF7;
+    }
+    .tt-event-card-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .tt-ck-die-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: #6E4F12;
+    }
+    .tt-roll-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tt-roll-controls .btn {
+      margin-top: 0;
+    }
+    .tt-roll-controls .btn-primary {
+      flex: 1;
+    }
+    .tt-roll-controls .btn-secondary {
+      width: 44px;
+      padding: 8px;
+    }
+    .tt-roll-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+    }
+    .tt-check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .tt-deck-meta {
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+    }
+    .tt-history-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .tt-hist-pill {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(42, 38, 32, .1);
+      color: var(--ink);
+    }
+    .tt-hist-pill.is-red {
+      background: rgba(158, 43, 31, .16);
+      color: #9E2B1F;
+    }
+    .tt-hist-pill.is-seven {
+      background: rgba(74, 68, 82, .18);
+      color: #3D3744;
+    }
+    .tt-dist-card {
+      background: rgba(255, 255, 255, .52);
+      border: 1px solid rgba(42, 38, 32, .14);
+      border-radius: 10px;
+      padding: 8px 10px 4px;
+    }
+    .tt-dist-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .tt-dist-legend {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+    .tt-dist-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .tt-turn-btns {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .tt-turn-btns .btn {
+      margin-top: 0;
+    }
+    .tt-order-hint {
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--ink-soft);
+    }
+    .tt-move-btn {
+      background: rgba(42, 38, 32, .08);
+      border: none;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      line-height: 16px;
+      padding: 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .tt-move-btn:hover:not(:disabled) {
+      background: rgba(224, 182, 90, .45);
+    }
+    .tt-move-btn:disabled {
+      opacity: .28;
+      cursor: default;
+    }
+    .tt-ck-pick-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .tt-ck-pick-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    .tt-ck-pick-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(42, 38, 32, .22);
+      background: rgba(255, 255, 255, .6);
+      color: var(--ink);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tt-ck-pick-btn.active {
+      background: #0D3542;
+      color: #FAF6EC;
+      border-color: #0D3542;
+    }
+    .tt-manual-keypad {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tt-key-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 4px 6px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(42, 38, 32, .22);
+      background: rgba(255, 255, 255, .78);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform .08s, background .12s;
+    }
+    .tt-key-count {
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--brass-dark);
+      line-height: 1;
+    }
+    .tt-widget-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tt-widget-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tt-save-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(42, 38, 32, .18);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tt-save-box > .btn {
+      margin-top: 0;
+    }
+    .tt-attach-existing {
+      background: rgba(42, 38, 32, .05);
+      border: 1px solid rgba(42, 38, 32, .14);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .tt-attach-existing summary {
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .tt-existing-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      align-items: center;
+    }
+    .tt-existing-row select {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .tt-existing-row .btn {
+      margin-top: 0;
+      width: auto;
+      padding: 6px 12px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .tt-key-btn:hover {
+      background: rgba(224, 182, 90, .3);
+      border-color: var(--brass-dark);
+    }
+    .tt-key-btn:active {
+      transform: scale(.95);
+    }
+    .tt-key-btn b {
+      font-size: 16px;
+      line-height: 1.1;
+    }
+    .tt-key-btn.is-red b {
+      color: #9E2B1F;
+    }
+    .tt-key-btn.is-seven {
+      background: rgba(74, 68, 82, .12);
+    }
+    .tt-key-pips {
+      font-size: 8px;
+      letter-spacing: 1px;
+      color: var(--ink-soft);
+      line-height: 1;
+      margin-top: 2px;
+    }
+    .tt-btn-undo-wide {
+      flex: 1;
+      width: auto !important;
+    }
+    .ng-dice-details {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(42, 38, 32, .05);
+      border: 1px solid rgba(42, 38, 32, .14);
+    }
+    .ng-dice-details summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      list-style: none;
+    }
+    .ng-dice-attach-wrap {
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(224, 182, 90, .2);
+    }
+    .ng-dice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .ng-dice-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .ng-dice-cell.is-red span {
+      color: #9E2B1F;
+    }
+    .ng-dice-cell input {
+      width: 100%;
+      text-align: center;
+      padding: 4px 2px;
+      font-size: 12px;
+    }
+    .ng-dice-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+    .hist-dice-details {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(42, 38, 32, .14);
+    }
+    .hist-dice-details summary {
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brass-dark);
+      margin-bottom: 4px;
+    }
+
     /* Botón de instalación PWA y selector de idioma en cabecera */
     .header-actions {
       margin-left: auto;
@@ -2761,22 +3362,13 @@
           <div class="section-title" data-i18n="secPlayers">Jugadores</div>
           <div class="seg" id="playerCountSeg"></div>
           <div class="scenario-note" id="scenarioNote" style="display:none"></div>
+          <div class="scenario-note ck-compat-note" id="ckCompatHint" style="display:none"></div>
 
           <details id="modulesDetails" class="sidebar-details">
             <summary class="section-title details-summary details-summary--spaced">
               <span data-i18n="secModules">🎛️ Módulos y Puertos</span>
               <span class="summary-right"><span class="summary-meta" id="modulesSummaryMeta"></span><span>▾</span></span>
             </summary>
-
-            <div id="ckModuleContainer" class="module-block">
-              <div class="section-title section-subtitle" data-i18n="secCk">⚔️ Módulo Ciudades y Caballeros</div>
-              <div class="toggle-row">
-                <label class="txt" for="optCitiesAndKnights"><span data-i18n="optCkLabel">Combinar con Ciudades y Caballeros</span>
-                  <span class="hint" data-i18n="optCkHint">6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes</span>
-                </label>
-                <label class="switch"><input type="checkbox" id="optCitiesAndKnights"><span class="slider"></span></label>
-              </div>
-            </div>
 
             <div id="fishermenModuleContainer">
               <div class="section-title section-subtitle" data-i18n="secFishermen">🐟 Módulo Pescadores de Catán</div>
@@ -2918,6 +3510,7 @@
             <input type="text" id="seedInput" placeholder="CATAN-61-XXXX:base:3r" aria-label="Semilla de mapa">
             <button type="button" id="btnCopySeed" data-i18n-title="btnCopySeedTitle" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
             <button type="button" id="btnCopyLink" data-i18n-title="btnCopyLinkTitle" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
+            <button type="button" id="btnShowQr" data-i18n-title="btnShowQrTitle" title="Mostrar código QR para escanear este mapa en la mesa">📱</button>
             <button type="button" id="btnApplySeed" data-i18n="btnApplySeed" data-i18n-title="btnApplySeedTitle" title="Cargar semilla (o enlace #seed=...)">Cargar</button>
           </div>
 
@@ -2968,6 +3561,7 @@
                 <button type="button" class="tb-btn" id="btnToggleHeatmap" aria-pressed="false" data-i18n="tbHeatmap" data-i18n-title="tbHeatmapTitle" title="Mapa de calor (H)">🔥 Calor</button>
                 <button type="button" class="tb-btn" id="btnTogglePips" aria-pressed="false" data-i18n="tbPips" data-i18n-title="tbPipsTitle" title="Pips en intersecciones (P)">🎯 Pips</button>
                 <button type="button" class="tb-btn" id="btnBuildGuide" aria-pressed="false" data-i18n="tbBuildGuide" data-i18n-title="tbBuildGuideTitle" title="Modo armado físico paso a paso en mesa">🧩 Armar</button>
+                <button type="button" class="tb-btn" id="btnTabletopTools" data-i18n="tbTabletop" data-i18n-title="tbTabletopTitle" title="Asistente de mesa: sorteo serpiente de turnos, dados y cartas de evento">🎲 Mesa</button>
                 <button type="button" class="tb-btn" id="btnWakeLock" aria-pressed="false" data-i18n="tbWakeLock" data-i18n-title="tbWakeLockTitle" title="Mantener la pantalla encendida mientras armas el tablero">☀️ Pantalla</button>
                 <button type="button" class="tb-btn" id="btnToggleEdit" aria-pressed="false" data-i18n="tbEdit" data-i18n-title="tbEditTitle" title="Modo edición (E · Esc)">✏️ Editar</button>
                 <button type="button" class="tb-btn" id="btnUndoEdit" data-i18n-title="undoEmptyTitle" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
@@ -3032,6 +3626,32 @@
       <div id="sub-history" class="sub-view" style="display:none"></div>
       <div id="sub-stats" class="sub-view" style="display:none"></div>
       <div id="sub-backup" class="sub-view" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="qrModalOverlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <h3 id="qrModalTitle" data-i18n="qrModalTitle">📱 Código QR del Mapa</h3>
+        <button type="button" class="btn-icon" id="btnCloseQrModal" data-i18n-title="editCloseTitle" title="Cerrar (Esc)">✕</button>
+      </div>
+      <div class="qr-svg-host" id="qrSvgHost"></div>
+      <code class="qr-seed-code" id="qrSeedText"></code>
+      <p class="qr-hint" id="qrModalHint"></p>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="tabletopModalOverlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="ttModalTitle">
+    <div class="dialog-card dialog-card--wide">
+      <div class="dialog-head">
+        <h3 id="ttModalTitle" data-i18n="ttModalTitle">🎲 Asistente de Mesa</h3>
+        <button type="button" class="btn-icon" id="btnCloseTabletopModal" data-i18n-title="editCloseTitle" title="Cerrar (Esc)">✕</button>
+      </div>
+      <div class="seg mb-12" id="tabletopTabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-tt-tab="turn" class="active" data-i18n="ttTabTurn">🐍 Orden de turno</button>
+        <button type="button" role="tab" aria-selected="false" data-tt-tab="dice" data-i18n="ttTabDice">🎲 Dados y Eventos</button>
+      </div>
+      <div id="tabletopModalBody"></div>
     </div>
   </div>
 

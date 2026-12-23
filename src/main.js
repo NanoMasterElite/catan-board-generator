@@ -8,6 +8,8 @@ import { generateBoard, validateTemplates } from './engine/solver.js';
 import { setupInteractiveControls, renderCurrentBoard } from './renderer/svg.js';
 import { loadAllData, showToast, loadKey, saveKey, initCrossTabSync } from './storage/persistence.js';
 import { handleBoardHexClick, initBoardEditor, updateEditToolbarUI } from './ui/boardEditor.js';
+import { initQrModal } from './ui/qr.js';
+import { initTabletopModal, renderTabletopModal } from './ui/tabletop.js';
 import {
   renderExpansionSeg,
   renderFamilySeg,
@@ -30,6 +32,7 @@ import {
   doGenerate,
   onBoardEdited,
   syncShortcutsToggleUI,
+  registerMatchFromCurrentBoard,
   initMapgenListeners
 } from './ui/mapgen.js';
 import { switchStatsSub, initStatsListeners, updateBackupBadge } from './ui/stats.js';
@@ -143,6 +146,10 @@ export function refreshAllLanguageUI() {
   renderBuildGuideBar();
   updateEditToolbarUI();
   syncShortcutsToggleUI();
+  const ttOverlay = typeof document !== 'undefined' ? document.getElementById('tabletopModalOverlay') : null;
+  if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') {
+    renderTabletopModal();
+  }
   if (appState.currentBoard) {
     renderCurrentBoard();
     renderBoardStats(appState.currentBoard);
@@ -200,6 +207,20 @@ export function initLanguageSwitcher() {
     renderVariantsModule();
     setupInteractiveControls({ onHexClick: handleBoardHexClick });
     initBoardEditor({ onBoardEdited });
+    initQrModal();
+    initTabletopModal({
+      onHighlightChange: renderDiceStrip,
+      onRegisterNewGame: (playerIds) => registerMatchFromCurrentBoard({ onSwitchStatsSub: switchStatsSub, preselectedPlayerIds: playerIds }),
+      onSavedToExistingGame: () => {
+        updateBackupBadge();
+        const activeSubBtn = typeof document !== 'undefined'
+          ? document.querySelector('#statsSubnav button.active')
+          : null;
+        if (activeSubBtn && (activeSubBtn.dataset.sub === 'history' || activeSubBtn.dataset.sub === 'stats')) {
+          switchStatsSub(activeSubBtn.dataset.sub);
+        }
+      }
+    });
     initMapgenListeners({ onSwitchStatsSub: switchStatsSub });
     initStatsListeners();
     const initialHashSeed = getSeedFromUrlHash();

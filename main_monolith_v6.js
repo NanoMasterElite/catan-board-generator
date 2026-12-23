@@ -255,6 +255,7 @@
     const EXPANSIONS = [
       { id: 'clasico', label: '🏠 Catán Básico', desc: 'Juego base original' },
       { id: 'navegantes', label: '⛵ Navegantes', desc: 'Escenarios 1–9 (+ combos M&B)' },
+      { id: 'ciudades', label: '⚔️ Ciudades y Caballeros', desc: 'Base + Navegantes + M&B' },
       { id: 'barbaros', label: '🏰 Mercaderes & Bárbaros', desc: '5 Escenarios (+ combos)' },
       { id: 'exploradores', label: '🧭 Exploradores & Piratas', desc: '5 Escenarios de exploración (2–6j)' }
     ];
@@ -392,7 +393,7 @@
       optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
       optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
       optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance', optRandomPorts: 'randomPorts',
-      optCitiesAndKnights: 'citiesAndKnights', optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
+      optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
       optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
     };
 
@@ -419,6 +420,7 @@
       currentExpansion: 'clasico',
       currentNavTbGroup: 'base',
       currentTbSubGroup: 'base',
+      currentCkSubGroup: 'clasico',
       currentFamilyIdx: 0,
       currentPlayerCount: '4',
       currentFishermenMode: 'none',
@@ -454,6 +456,7 @@
       lastBackup: null,            // { date, gameIds }
       pendingBoardSnapshot: null,  // mapa capturado al pulsar "Registrar partida con este mapa"
       pendingRematch: null,        // configuración precargada al pulsar "Revancha" en Historial
+      pendingTabletopPlayers: null,// jugadores elegidos en Asistente de Mesa al registrar partida
       newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
       lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
       statsSortKey: 'gamesPlayed',
@@ -518,6 +521,7 @@
     const EXPANSION_TAB_EN = {
       clasico: { label: '🏠 Catan Base', desc: 'Original base game' },
       navegantes: { label: '⛵ Seafarers', desc: 'Scenarios 1–9 (+ T&B combos)' },
+      ciudades: { label: '⚔️ Cities & Knights', desc: 'Base + Seafarers + T&B' },
       barbaros: { label: '🏰 Traders & Barbarians', desc: '5 Scenarios (+ combos)' },
       exploradores: { label: '🧭 Explorers & Pirates', desc: '5 Exploration scenarios (2–6p)' }
     };
@@ -826,6 +830,74 @@
         editedTagTitle: 'Este mapa fue editado manualmente; la semilla regenera el mapa original',
         btnCopySeedTitle: 'Copiar semilla con escenario y opciones al portapapeles',
         btnCopyLinkTitle: 'Copiar enlace directo (#seed=...) con escenario y opciones',
+        btnShowQrTitle: 'Mostrar código QR para escanear este mapa en la mesa',
+        qrModalTitle: '📱 Código QR del Mapa',
+        qrAriaLabel: 'Código QR de la semilla del mapa',
+        qrHintUrl: 'Escanea desde otro celular para abrir exactamente este mapa y sus reglas.',
+        qrHintFile: 'En modo archivo local el QR contiene la semilla exacta (cárgala en "Semilla de Mapa"). En GitHub Pages abre el mapa directo.',
+        qrTooLongErr: '⚠️ La URL es demasiado larga para codificarla en QR.',
+        tbTabletop: '🎲 Mesa',
+        tbTabletopTitle: 'Asistente de mesa: sorteo serpiente de turnos, dados y cartas de evento',
+        ttModalTitle: '🎲 Asistente de Mesa',
+        ttTabTurn: '🐍 Orden de turno',
+        ttTabDice: '🎲 Dados y Eventos',
+        ttPickGroup: 'Cargar grupo',
+        ttPickGroupNone: '— Elegir jugadores —',
+        ttCustomNamesOpt: 'O escribe nombres separados por coma (si no usas la lista):',
+        ttCustomNamesReq: 'Escribe los nombres de los jugadores separados por coma:',
+        ttCustomNamesPh: 'Ej.: Ana, Luis, Carlos, Sofía',
+        ttDrawBtn: '🎲 Sortear orden serpiente (1→N→1)',
+        ttManualOrderBtn: '✋ Orden manual',
+        ttReorderHint: 'usa ‹ › para reordenar',
+        ttMovePrev: 'Mover antes',
+        ttMoveNext: 'Mover después',
+        ttNeedTwoPlayers: '⚠️ Selecciona o escribe al menos 2 jugadores.',
+        ttRound1: 'Ronda 1 · 1.er poblado',
+        ttRound2Std: 'Ronda 2 · 2.º poblado (orden inverso)',
+        ttRound2Ck: 'Ronda 2 · Ciudad inicial CyC (orden inverso)',
+        ttCopyOrder: '📋 Copiar orden',
+        ttOrderCopied: '✅ Orden de turno copiado al portapapeles.',
+        ttModeDice: '🎲 2 Dados',
+        ttModeEvents: '🃏 Eventos M&B',
+        ttModeManual: '✋ Manual (físicos)',
+        ttRollPrompt: 'Pulsa para tirar los dados o sacar la siguiente carta.',
+        ttManualPrompt: 'Toca el número que salió en tus dados físicos (2–12).',
+        ttManualRecorded: 'Tirada física registrada manualmente',
+        ttManualCkLabel: 'Dado CyC (opcional):',
+        ttUndoRollBtn: 'Deshacer última',
+        ttRollBtn: '🎲 Tirar dados',
+        ttDrawCardBtn: '🃏 Sacar carta',
+        ttResetTitle: 'Reiniciar tiradas y barajar mazo',
+        ttHighlightMap: 'Resaltar número en el mapa',
+        ttTotalRolls: '{n} tiradas',
+        ttDeckRemaining: 'Quedan {n} cartas en el mazo (Año Nuevo a 5 del fondo)',
+        ttNewYearShuffled: '🎉 ¡Año Nuevo! Mazo barajado',
+        ttBarbarianPos: 'Barco Bárbaro: {n}/7',
+        ttBarbarianRaid: '¡ATAQUE BÁRBARO!',
+        ttDistTitle: 'Distribución real vs. teórica (2–12)',
+        ttDistLegend: 'Barras = real · línea = esperada',
+        ttDistAria: 'Distribución de tiradas de 2 a 12',
+        ngDiceSectionTitle: '🎲 Tiradas de dados de la partida (opcional)',
+        ngAttachDiceSession: 'Adjuntar las {n} tiradas registradas en el Asistente de Mesa',
+        ngDiceNumAria: 'Cantidad de veces que salió el {n}',
+        ngDiceTotalLabel: 'Total: {n} tiradas',
+        ngDiceClear: '↺ Limpiar',
+        wdModeKeypad: '✋ Teclado visual',
+        wdModeInputs: '⌨️ Editar totales',
+        ttRegisterNewGameBtn: '📝 Registrar nueva partida con estas {n} tiradas',
+        ttSaveExistingSummary: '📌 Guardar en una partida ya registrada',
+        ttSaveExistingBtn: '💾 Guardar',
+        ttSavedToExistingOk: '✅ Registro de tiradas guardado en la partida.',
+        ttSavedToExistingErr: '⚠️ No se pudieron guardar las tiradas en la partida.',
+        histRollsWord: 'tiradas',
+        histDiceSummary: 'Ver distribución de dados ({n} tiradas · moda: {top})',
+        statsDiceTitle: '🎲 Distribución Acumulada de Dados (Real vs. Teórica)',
+        statsDiceSub: '{total} tiradas en {games} partida(s) · Más frecuente: {hot} ({hotCount}×) · Menos frecuente: {cold} ({coldCount}×) · Sietes: {sevensPct}% (teórico 16.7%)',
+        histShareCardTitle: 'Generar tarjeta PNG de resultado para compartir',
+        toastCardExported: '🖼️ Tarjeta PNG de resultado generada.',
+        toastCardError: '⚠️ No se pudo generar la tarjeta PNG.',
+        cardTitlePrefix: 'Resultado de Partida · Catán',
+        cardFooter: 'Generador de Mapas de Catán (6.ª Ed.) · 100 % Offline',
         btnApplySeed: 'Cargar',
         btnApplySeedTitle: 'Cargar semilla (o enlace #seed=...)',
         recentMapsTitle: '🕘 Mapas recientes',
@@ -866,9 +938,14 @@
         ctaGoPlayers: '➕ Añadir jugador',
         ctaGoNewGame: '📝 Registrar partida',
         buildGuideStep1: 'Paso 1/4 · Marco y mar',
+        buildGuideStep1Dyn: 'Paso 1/{max} · Marco y mar',
+        buildGuideStep1Printed: 'Paso 1/{max} · Marco y puertos impresos',
         buildGuideStep2: 'Paso 2/4 · Terrenos',
+        buildGuideStep2Dyn: 'Paso 2/{max} · Terrenos',
         buildGuideStep3: 'Paso 3/4 · Fichas y ladrón',
+        buildGuideStep3Dyn: 'Paso 3/{max} · Fichas y ladrón',
         buildGuideStep4: 'Paso 4/4 · Puertos y caladeros',
+        buildGuideStep4Fish: 'Paso 4/4 · Caladeros de pesca',
         buildGuidePrev: '← Anterior',
         buildGuideNext: 'Siguiente →',
         buildGuideClose: 'Salir',
@@ -1141,8 +1218,11 @@
         btnImportBackup: '📂 Elegir archivo de respaldo…',
         confirmSure: '¿Seguro?',
         ckHintRec: '✅ Recomendado con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV',
+        ckHintSeafarersOther: '⛵ Isla principal apta con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV',
         ckHintNotRec: '⚠ No recomendado por 6.ª ed. (p. 12): niebla o muchas islas potencian a los bárbaros',
         ckHintDefault: '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes',
+        ckHintFishermen: '🐟 Pescadores + C&K (PDF oficial): 3 peces roba recurso/mercancía · 4 toma recurso · 7 carta progreso · Meta: 13 PV (14 Bota)',
+        ckHintRivers: '🌊 Ríos + C&K (PDF oficial): +1 oro por poblado/ciudad inicial en río · 5 oro evita saqueo · Diplomacia no quita puentes · Meta: 13 PV',
         ckHintBarbarianAttack: 'Sin pista ni barco bárbaro de C&K · Caballeros C&K en castillo · 3 prisioneros = 1 PV · Meta: 13 PV',
         ckHintTradersBarbarians: '3–4j: retira 1 bosque en vez de 1 campo · Con pista bárbara · Sin cartas de desarrollo · Meta: 15 PV',
         ckHintCaravans: 'Votación con ladrillo/madera · Ladrón entra tras 1.er ataque bárbaro · Meta: 15 PV',
@@ -1160,6 +1240,9 @@
         tbSubGroupBase: '📜 Escenarios base (1–5)',
         tbSubGroupCombos: '🔀 Combinaciones internas (3–4j)',
         tbSubGroupToNav: '⛵ + Navegantes ↗',
+        ckSubGroupBase: '🏠 Juego Base (Estándar)',
+        ckSubGroupNav: '⛵ + Navegantes (aptos)',
+        ckSubGroupTb: '🏰 + Mercaderes (1–5)',
         fishNoLakeHint: 'Regla oficial 3–4j: este escenario solo usa losetas de caladero costero (sin Lago).',
         noteFishCaravanas: '🐟 <b>Pescadores + Caravanas:</b> El Lago reemplaza 1 bosque adyacente al Oasis y la ficha 12 se apila sobre el 2 (2/12). Meta: 12 PV (13 con Bota Vieja).',
         noteFishAtaqueBarbaros: '🐟 <b>Pescadores + Ataque Bárbaro:</b> Sin Lago. Paga 2 peces para mover 1 caballero hasta 5 aristas (no hay ladrón). Prohibido construir en casillas conquistadas con peces. Meta: 12 PV (13 con Bota Vieja).',
@@ -1322,6 +1405,74 @@
         editedTagTitle: 'This board was manually edited; the seed regenerates the original board',
         btnCopySeedTitle: 'Copy seed with scenario & options to clipboard',
         btnCopyLinkTitle: 'Copy direct link (#seed=...) with scenario & options',
+        btnShowQrTitle: 'Show QR code to scan this board at the table',
+        qrModalTitle: '📱 Board QR Code',
+        qrAriaLabel: 'Board seed QR code',
+        qrHintUrl: 'Scan from another phone to open this exact board and rules.',
+        qrHintFile: 'In local file mode the QR encodes the exact seed (paste it in "Board Seed"). On GitHub Pages it opens the map directly.',
+        qrTooLongErr: '⚠️ Payload is too long to encode as a QR code.',
+        tbTabletop: '🎲 Table',
+        tbTabletopTitle: 'Tabletop assistant: snake turn-order draw, dice roller & event deck',
+        ttModalTitle: '🎲 Tabletop Assistant',
+        ttTabTurn: '🐍 Turn Order',
+        ttTabDice: '🎲 Dice & Events',
+        ttPickGroup: 'Load group',
+        ttPickGroupNone: '— Pick players —',
+        ttCustomNamesOpt: 'Or type comma-separated names (if not using the list):',
+        ttCustomNamesReq: 'Type player names separated by commas:',
+        ttCustomNamesPh: 'e.g. Ana, Luis, Carlos, Sofia',
+        ttDrawBtn: '🎲 Draw snake order (1→N→1)',
+        ttManualOrderBtn: '✋ Manual order',
+        ttReorderHint: 'use ‹ › to reorder',
+        ttMovePrev: 'Move earlier',
+        ttMoveNext: 'Move later',
+        ttNeedTwoPlayers: '⚠️ Select or enter at least 2 players.',
+        ttRound1: 'Round 1 · 1st settlement',
+        ttRound2Std: 'Round 2 · 2nd settlement (reverse)',
+        ttRound2Ck: 'Round 2 · Starting C&K city (reverse)',
+        ttCopyOrder: '📋 Copy order',
+        ttOrderCopied: '✅ Turn order copied to clipboard.',
+        ttModeDice: '🎲 2 Dice',
+        ttModeEvents: '🃏 Events T&B',
+        ttModeManual: '✋ Manual (physical)',
+        ttRollPrompt: 'Press to roll the dice or draw the next event card.',
+        ttManualPrompt: 'Tap the number rolled on your physical dice (2–12).',
+        ttManualRecorded: 'Physical roll logged manually',
+        ttManualCkLabel: 'C&K die (optional):',
+        ttUndoRollBtn: 'Undo last',
+        ttRollBtn: '🎲 Roll dice',
+        ttDrawCardBtn: '🃏 Draw card',
+        ttResetTitle: 'Reset session rolls and reshuffle deck',
+        ttHighlightMap: 'Highlight rolled number on board',
+        ttTotalRolls: '{n} rolls',
+        ttDeckRemaining: '{n} cards left in deck (New Year 5th from bottom)',
+        ttNewYearShuffled: '🎉 New Year! Deck reshuffled',
+        ttBarbarianPos: 'Barbarian Ship: {n}/7',
+        ttBarbarianRaid: 'BARBARIAN ATTACK!',
+        ttDistTitle: 'Actual vs. expected distribution (2–12)',
+        ttDistLegend: 'Bars = actual · line = expected',
+        ttDistAria: 'Dice roll distribution from 2 to 12',
+        ngDiceSectionTitle: '🎲 Match dice rolls (optional)',
+        ngAttachDiceSession: 'Attach the {n} rolls logged in the Tabletop Assistant',
+        ngDiceNumAria: 'Number of times {n} was rolled',
+        ngDiceTotalLabel: 'Total: {n} rolls',
+        ngDiceClear: '↺ Clear',
+        wdModeKeypad: '✋ Visual keypad',
+        wdModeInputs: '⌨️ Edit totals',
+        ttRegisterNewGameBtn: '📝 Log new match with these {n} rolls',
+        ttSaveExistingSummary: '📌 Save to an already logged match',
+        ttSaveExistingBtn: '💾 Save',
+        ttSavedToExistingOk: '✅ Dice log saved to the selected match.',
+        ttSavedToExistingErr: '⚠️ Could not save the dice log to that match.',
+        histRollsWord: 'rolls',
+        histDiceSummary: 'View dice distribution ({n} rolls · mode: {top})',
+        statsDiceTitle: '🎲 Cumulative Dice Distribution (Actual vs. Expected)',
+        statsDiceSub: '{total} rolls across {games} match(es) · Most rolled: {hot} ({hotCount}×) · Least rolled: {cold} ({coldCount}×) · Sevens: {sevensPct}% (expected 16.7%)',
+        histShareCardTitle: 'Generate shareable PNG result card',
+        toastCardExported: '🖼️ Match result PNG card exported.',
+        toastCardError: '⚠️ Could not generate the PNG card.',
+        cardTitlePrefix: 'Match Result · Catan',
+        cardFooter: 'Catan Board Generator (6th Ed.) · 100% Offline',
         btnApplySeed: 'Load',
         btnApplySeedTitle: 'Load seed (or #seed=... link)',
         recentMapsTitle: '🕘 Recent boards',
@@ -1362,9 +1513,14 @@
         ctaGoPlayers: '➕ Add player',
         ctaGoNewGame: '📝 Log match',
         buildGuideStep1: 'Step 1/4 · Frame & Sea',
+        buildGuideStep1Dyn: 'Step 1/{max} · Frame & Sea',
+        buildGuideStep1Printed: 'Step 1/{max} · Frame & Printed Harbors',
         buildGuideStep2: 'Step 2/4 · Terrains',
+        buildGuideStep2Dyn: 'Step 2/{max} · Terrains',
         buildGuideStep3: 'Step 3/4 · Tokens & Robber',
+        buildGuideStep3Dyn: 'Step 3/{max} · Tokens & Robber',
         buildGuideStep4: 'Step 4/4 · Harbors & Fisheries',
+        buildGuideStep4Fish: 'Step 4/4 · Fisheries',
         buildGuidePrev: '← Prev',
         buildGuideNext: 'Next →',
         buildGuideClose: 'Exit',
@@ -1637,8 +1793,11 @@
         btnImportBackup: '📂 Choose backup file…',
         confirmSure: 'Sure?',
         ckHintRec: '✅ Recommended with C&K (6th ed. p. 12) · Robber/Pirate on barbarian track · +2 VP',
+        ckHintSeafarersOther: '⛵ Main-island scenario suitable with C&K (6th ed. p. 12) · Robber/Pirate on barbarian track · +2 VP',
         ckHintNotRec: '⚠ Not recommended by 6th ed. (p. 12): fog or many small islands empower barbarians',
         ckHintDefault: '6th ed.: Robber/Pirate start off-board (barbarian track) · +2 VP in Seafarers',
+        ckHintFishermen: '🐟 Fishing + C&K (official PDF): 3 fish steal resource/commodity · 4 take resource · 7 progress card · Goal: 13 VP (14 Boot)',
+        ckHintRivers: '🌊 Rivers + C&K (official PDF): +1 gold per initial river settlement/city · 5 gold prevents pillage · Diplomacy cannot remove bridges · Goal: 13 VP',
         ckHintBarbarianAttack: 'No C&K barbarian track/ship · C&K knights at castle · 3 prisoners = 1 VP · Goal: 13 VP',
         ckHintTradersBarbarians: '3–4p: remove 1 forest instead of 1 field · Uses barbarian track · No dev cards · Goal: 15 VP',
         ckHintCaravans: 'Vote with brick/wood · Robber enters after 1st barbarian attack · Goal: 15 VP',
@@ -1656,6 +1815,9 @@
         tbSubGroupBase: '📜 Base scenarios (1–5)',
         tbSubGroupCombos: '🔀 Combined T&B scenarios (3–4p)',
         tbSubGroupToNav: '⛵ + Seafarers ↗',
+        ckSubGroupBase: '🏠 Base Game (Standard)',
+        ckSubGroupNav: '⛵ + Seafarers (suitable)',
+        ckSubGroupTb: '🏰 + T&B (1–5)',
         fishNoLakeHint: 'Official 3–4p rule: this scenario uses coastal fishery tiles only (no Lake).',
         noteFishCaravanas: '🐟 <b>Fishing + Merchant Trains:</b> The Lake replaces 1 forest hex next to the Oasis, and 12 stacks on 2 (2/12). Goal: 12 VP (13 with Old Boot).',
         noteFishAtaqueBarbaros: '🐟 <b>Fishing + Barbarian Attack:</b> No Lake. Spend 2 fish to move a knight up to 5 edges (no robber). Cannot spend fish on conquered hex edges. Goal: 12 VP (13 with Old Boot).',
@@ -7437,7 +7599,7 @@
       </g>`;
     }
 
-    function renderBoardFrameSVG(board, frame) {
+    function renderBoardFrameSVG(board, frame, hc = false, highlightFramePieces = false) {
       if (!frame || !frame.outerVertices.length) return '';
       const outerPath = 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z';
       const innerPath = frame.innerPoints.length
@@ -7448,25 +7610,38 @@
       let svg = '';
       // Base del marco con sombra exterior y degradado marino oficial
       svg += `<path d="${ringPath}" fill="url(#grad-frame-sea)" fill-rule="evenodd" filter="url(#frameShadow)"/>`;
-      svg += `<path d="${ringPath}" fill="url(#frameWavePattern)" fill-rule="evenodd" opacity="0.28" pointer-events="none"/>`;
+      svg += `<path d="${ringPath}" fill="url(#frameWavePattern)" fill-rule="evenodd" opacity="${hc ? '0.18' : '0.28'}" pointer-events="none"/>`;
 
       // Costa arenosa impresa en el marco frontal (Catán Básico, 5–6j y Mercaderes y Bárbaros)
       if (frame.coastline && innerPath) {
         svg += `<g clip-path="url(#clip-frame-ring)" pointer-events="none">
-          <path d="${innerPath}" fill="none" stroke="#B7E4F4" stroke-width="20" stroke-linejoin="round" opacity="0.48"/>
-          <path d="${innerPath}" fill="none" stroke="#E8D6A2" stroke-width="11.5" stroke-linejoin="round" opacity="0.95"/>
-          <path d="${innerPath}" fill="none" stroke="#C5A96A" stroke-width="3.2" stroke-linejoin="round" opacity="0.9"/>
+          <path d="${innerPath}" fill="none" stroke="${hc ? '#E6F7FF' : '#B7E4F4'}" stroke-width="${hc ? '21' : '20'}" stroke-linejoin="round" opacity="${hc ? '0.68' : '0.48'}"/>
+          <path d="${innerPath}" fill="none" stroke="${hc ? '#FFF4C2' : '#E8D6A2'}" stroke-width="${hc ? '12.5' : '11.5'}" stroke-linejoin="round" opacity="0.98"/>
+          <path d="${innerPath}" fill="none" stroke="${hc ? '#041521' : '#C5A96A'}" stroke-width="${hc ? '2.6' : '3.2'}" stroke-linejoin="round" opacity="0.92"/>
         </g>`;
       } else if (innerPath) {
         // Borde interior limpio del marco de mar abierto (Navegantes y E&P)
-        svg += `<path d="${innerPath}" fill="none" stroke="#093852" stroke-width="2" stroke-linejoin="round" opacity="0.7" pointer-events="none"/>`;
+        if (hc) {
+          svg += `<path d="${innerPath}" fill="none" stroke="#041521" stroke-width="4" stroke-linejoin="round" opacity="0.92" pointer-events="none"/>`;
+          svg += `<path d="${innerPath}" fill="none" stroke="#F0E442" stroke-width="1.9" stroke-linejoin="round" opacity="0.88" pointer-events="none"/>`;
+        } else {
+          svg += `<path d="${innerPath}" fill="none" stroke="#093852" stroke-width="2" stroke-linejoin="round" opacity="0.7" pointer-events="none"/>`;
+        }
       }
 
-      // Uniones de piezas tipo rompecabezas
+      // Uniones de piezas tipo rompecabezas (resaltadas en Alto Contraste y en Paso 1 de Armar)
       frame.seams.forEach(s => {
         const d = buildPuzzleSeamPath(s.pOut, s.pIn, s.flip);
-        svg += `<path d="${d}" fill="none" stroke="#7AD2F4" stroke-width="2.2" opacity="0.22" stroke-linecap="round" pointer-events="none"/>`;
-        svg += `<path d="${d}" fill="none" stroke="#06293E" stroke-width="1.35" opacity="0.65" stroke-linecap="round" pointer-events="none"/>`;
+        if (hc) {
+          svg += `<path class="frame-seam-hc" d="${d}" fill="none" stroke="#041521" stroke-width="5.2" opacity="0.96" stroke-linecap="round" pointer-events="none"/>`;
+          svg += `<path class="frame-seam-hc" d="${d}" fill="none" stroke="#F0E442" stroke-width="2.4" opacity="0.98" stroke-linecap="round" pointer-events="none"/>`;
+        } else if (highlightFramePieces) {
+          svg += `<path d="${d}" fill="none" stroke="#041521" stroke-width="3.6" opacity="0.85" stroke-linecap="round" pointer-events="none"/>`;
+          svg += `<path d="${d}" fill="none" stroke="#E0B65A" stroke-width="1.6" opacity="0.9" stroke-linecap="round" pointer-events="none"/>`;
+        } else {
+          svg += `<path d="${d}" fill="none" stroke="#7AD2F4" stroke-width="2.2" opacity="0.22" stroke-linecap="round" pointer-events="none"/>`;
+          svg += `<path d="${d}" fill="none" stroke="#06293E" stroke-width="1.35" opacity="0.65" stroke-linecap="round" pointer-events="none"/>`;
+        }
       });
 
       // Pistas de misión integradas en el marco de Exploradores y Piratas
@@ -7485,8 +7660,16 @@
       }
 
       // Bisel y contorno exterior del marco
-      svg += `<path d="${outerPath}" fill="none" stroke="#62C2E8" stroke-width="1.6" opacity="0.35" stroke-linejoin="round" pointer-events="none"/>`;
-      svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="2.8" stroke-linejoin="round" pointer-events="none"/>`;
+      if (hc) {
+        svg += `<path class="frame-outer-hc" d="${outerPath}" fill="none" stroke="#041521" stroke-width="5.4" stroke-linejoin="round" pointer-events="none"/>`;
+        svg += `<path class="frame-outer-hc" d="${outerPath}" fill="none" stroke="#F0E442" stroke-width="2.6" opacity="0.96" stroke-linejoin="round" pointer-events="none"/>`;
+      } else if (highlightFramePieces) {
+        svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="3.2" stroke-linejoin="round" pointer-events="none"/>`;
+        svg += `<path d="${outerPath}" fill="none" stroke="#E0B65A" stroke-width="1.6" opacity="0.72" stroke-linejoin="round" pointer-events="none"/>`;
+      } else {
+        svg += `<path d="${outerPath}" fill="none" stroke="#62C2E8" stroke-width="1.6" opacity="0.35" stroke-linejoin="round" pointer-events="none"/>`;
+        svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="2.8" stroke-linejoin="round" pointer-events="none"/>`;
+      }
       return svg;
     }
 
@@ -7703,7 +7886,7 @@
       defs += `<filter id="hexShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/></filter>`;
       defs += `<filter id="glowSelect" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E0B65A" flood-opacity="0.9"/></filter>`;
       defs += '</defs>';
-      const frameSvg = renderBoardFrameSVG(board, frame);
+      const frameSvg = renderBoardFrameSVG(board, frame, hc, guideStep === 1);
 
       // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
       const riverSegmentsByHex = new Map();
@@ -8096,8 +8279,12 @@
       const heatmapSvg = showHeatmap ? buildHeatmapLayerSvg(board, hc) : '';
       const pipsOverlaySvg = showPips ? buildPipsLayerSvg(board, hc, rot) : '';
 
+      const hasPrintedPorts = Boolean(board.template && board.template.framePortLayout);
       const hexesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
-      const portsLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
+      const portsLayerStyle = hasPrintedPorts
+        ? ((guideStep === 2 || guideStep === 3) ? ' opacity="0.22"' : '')
+        : (guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : ''));
+      const fisheriesLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
       const bridgesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
       const scenarioLayerStyle = (guideStep === 1 || guideStep === 2) ? ' style="display:none"' : (guideStep === 3 ? ' opacity="0.35"' : '');
       const vpTransform = `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})` : ''}`;
@@ -8112,7 +8299,7 @@
       <g id="layer-frame">${frameSvg}</g>
       <g id="layer-water">${waterSvg}</g>
       <g id="layer-ports"${portsLayerStyle}>${portsSvg}</g>
-      <g id="layer-fisheries"${portsLayerStyle}>${fisheriesSvg}</g>
+      <g id="layer-fisheries"${fisheriesLayerStyle}>${fisheriesSvg}</g>
       <g id="layer-hexes"${hexesLayerStyle}>${hexesSvg}</g>
       <g id="layer-bridges"${bridgesLayerStyle}>${bridgesSvg}</g>
       <g id="layer-heatmap" data-built="${showHeatmap ? '1' : '0'}" pointer-events="none" style="display:${showHeatmap ? '' : 'none'}">${heatmapSvg}</g>
@@ -8965,6 +9152,37 @@
       out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain, out.botaVieja);
       out.entries = Array.isArray(out.entries) ? out.entries.map(migrateEntry) : [];
       out.boardSnapshot = (out.boardSnapshot && typeof out.boardSnapshot === 'object' && !Array.isArray(out.boardSnapshot)) ? out.boardSnapshot : null;
+      if (g.diceLog && typeof g.diceLog === 'object' && g.diceLog.counts && typeof g.diceLog.counts === 'object') {
+        const counts = {};
+        let total = 0;
+        for (let n = 2; n <= 12; n++) {
+          const v = Math.max(0, toInt(g.diceLog.counts[n]));
+          counts[n] = v;
+          total += v;
+        }
+        if (total > 0) {
+          const cleanLog = {
+            mode: ['dice', 'events', 'manual'].includes(g.diceLog.mode) ? g.diceLog.mode : 'manual',
+            total,
+            counts
+          };
+          if (g.diceLog.ckEvents && typeof g.diceLog.ckEvents === 'object') {
+            const ck = {};
+            let hasCk = false;
+            ['barbarian', 'trade', 'science', 'politics'].forEach(k => {
+              const v = Math.max(0, toInt(g.diceLog.ckEvents[k]));
+              ck[k] = v;
+              if (v > 0) hasCk = true;
+            });
+            if (hasCk) cleanLog.ckEvents = ck;
+          }
+          out.diceLog = cleanLog;
+        } else {
+          delete out.diceLog;
+        }
+      } else if ('diceLog' in out) {
+        delete out.diceLog;
+      }
       const prevSchema = toInt(g.schemaVersion);
       out.schemaVersion = prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION;
       return out;
@@ -9668,6 +9886,1319 @@
       updateEditToolbarUI();
     }
 
+    // >>> MODULE: src/ui/qr.js
+    // ============================================================
+    // GENERADOR DE CÓDIGO QR EN SVG (ISO/IEC 18004 · 0 DEPENDENCIAS)
+    // ============================================================
+
+    // GF(256) con polinomio primitivo x^8 + x^4 + x^3 + x^2 + 1 (0x11D)
+    const GF_EXP = new Uint8Array(512);
+    const GF_LOG = new Uint8Array(256);
+    (() => {
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11D;
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    })();
+
+    function gfMul(a, b) {
+      if (a === 0 || b === 0) return 0;
+      return GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    }
+
+    function rsGeneratorPoly(degree) {
+      let poly = [1];
+      for (let i = 0; i < degree; i++) {
+        const next = new Array(poly.length + 1).fill(0);
+        const factor = GF_EXP[i];
+        for (let j = 0; j < poly.length; j++) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= gfMul(poly[j], factor);
+        }
+        poly = next;
+      }
+      return poly;
+    }
+
+    function rsComputeEcc(data, ecLen) {
+      const gen = rsGeneratorPoly(ecLen);
+      const res = new Uint8Array(ecLen);
+      for (let i = 0; i < data.length; i++) {
+        const factor = data[i] ^ res[0];
+        res.copyWithin(0, 1);
+        res[ecLen - 1] = 0;
+        if (factor !== 0) {
+          for (let j = 0; j < ecLen; j++) {
+            res[j] ^= gfMul(gen[j + 1], factor);
+          }
+        }
+      }
+      return res;
+    }
+
+    // Tabla ISO/IEC 18004 Nivel L (Versiones 1–10, hasta 271 bytes UTF-8)
+    const QR_LEVEL_L = [
+      null,
+      { v: 1,  size: 21, total: 26,  ec: 7,  blocks: [[1, 19]],           align: [] },
+      { v: 2,  size: 25, total: 44,  ec: 10, blocks: [[1, 34]],           align: [6, 18] },
+      { v: 3,  size: 29, total: 70,  ec: 15, blocks: [[1, 55]],           align: [6, 22] },
+      { v: 4,  size: 33, total: 100, ec: 20, blocks: [[1, 80]],           align: [6, 26] },
+      { v: 5,  size: 37, total: 134, ec: 26, blocks: [[1, 108]],          align: [6, 30] },
+      { v: 6,  size: 41, total: 172, ec: 18, blocks: [[2, 68]],           align: [6, 34] },
+      { v: 7,  size: 45, total: 196, ec: 20, blocks: [[2, 78]],           align: [6, 22, 38] },
+      { v: 8,  size: 49, total: 242, ec: 24, blocks: [[2, 97]],           align: [6, 24, 42] },
+      { v: 9,  size: 53, total: 292, ec: 30, blocks: [[2, 116]],          align: [6, 26, 46] },
+      { v: 10, size: 57, total: 346, ec: 18, blocks: [[2, 68], [2, 69]],  align: [6, 28, 50] }
+    ];
+
+    const QR_VERSION_BITS = {
+      7: 0x07C94,
+      8: 0x085BC,
+      9: 0x09A99,
+      10: 0x0A4D3
+    };
+
+    function utf8Bytes(str) {
+      if (typeof TextEncoder !== 'undefined') {
+        return Array.from(new TextEncoder().encode(String(str)));
+      }
+      const s = unescape(encodeURIComponent(String(str)));
+      const out = [];
+      for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i));
+      return out;
+    }
+
+    function getFormatBitsLevelL(maskIdx) {
+      // Nivel L = 01 (2 bits) + máscara (3 bits) -> BCH(15,5) con 0x537, XOR 0x5412
+      const data = (0b01 << 3) | (maskIdx & 7);
+      let rem = data << 10;
+      for (let i = 14; i >= 10; i--) {
+        if ((rem >> i) & 1) rem ^= (0x537 << (i - 10));
+      }
+      return ((data << 10) | rem) ^ 0x5412;
+    }
+
+    function selectVersion(byteLen) {
+      for (let v = 1; v < QR_LEVEL_L.length; v++) {
+        const cfg = QR_LEVEL_L[v];
+        const dataCap = cfg.blocks.reduce((acc, [cnt, cw]) => acc + cnt * cw, 0);
+        const headerBits = 4 + (v >= 10 ? 16 : 8);
+        if (headerBits + byteLen * 8 <= dataCap * 8) return cfg;
+      }
+      return null;
+    }
+
+    function buildCodewords(bytes, cfg) {
+      const dataCap = cfg.blocks.reduce((acc, [cnt, cw]) => acc + cnt * cw, 0);
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+      pushBits(0b0100, 4); // Modo Byte
+      pushBits(bytes.length, cfg.v >= 10 ? 16 : 8);
+      for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+      // Terminador (hasta 4 ceros)
+      const capBits = dataCap * 8;
+      for (let i = 0; i < 4 && bits.length < capBits; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const data = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let b = 0;
+        for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+        data.push(b);
+      }
+      let padToggle = 0;
+      while (data.length < dataCap) {
+        data.push(padToggle === 0 ? 0xEC : 0x11);
+        padToggle ^= 1;
+      }
+
+      // Dividir en bloques y calcular Reed-Solomon
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let offset = 0;
+      cfg.blocks.forEach(([cnt, cwLen]) => {
+        for (let i = 0; i < cnt; i++) {
+          const slice = data.slice(offset, offset + cwLen);
+          offset += cwLen;
+          dataBlocks.push(slice);
+          ecBlocks.push(rsComputeEcc(slice, cfg.ec));
+        }
+      });
+
+      // Intercalar palabras de datos y luego palabras de corrección
+      const out = [];
+      const maxDataLen = Math.max(...dataBlocks.map(b => b.length));
+      for (let i = 0; i < maxDataLen; i++) {
+        for (let b = 0; b < dataBlocks.length; b++) {
+          if (i < dataBlocks[b].length) out.push(dataBlocks[b][i]);
+        }
+      }
+      for (let i = 0; i < cfg.ec; i++) {
+        for (let b = 0; b < ecBlocks.length; b++) {
+          out.push(ecBlocks[b][i]);
+        }
+      }
+      return out;
+    }
+
+    function maskCondition(maskIdx, r, c) {
+      switch (maskIdx) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+        case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+        case 7: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+        default: return false;
+      }
+    }
+
+    function penaltyScore(mat, size) {
+      let score = 0;
+      // 1. Filas y columnas consecutivas del mismo color
+      for (let r = 0; r < size; r++) {
+        let runR = 1, runC = 1;
+        for (let c = 1; c < size; c++) {
+          if (mat[r][c] === mat[r][c - 1]) {
+            runR++;
+            if (runR === 5) score += 3;
+            else if (runR > 5) score += 1;
+          } else runR = 1;
+          if (mat[c][r] === mat[c - 1][r]) {
+            runC++;
+            if (runC === 5) score += 3;
+            else if (runC > 5) score += 1;
+          } else runC = 1;
+        }
+      }
+      // 2. Bloques 2×2
+      for (let r = 0; r < size - 1; r++) {
+        for (let c = 0; c < size - 1; c++) {
+          const v = mat[r][c];
+          if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) score += 3;
+        }
+      }
+      // 3. Proporción de módulos oscuros
+      let dark = 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) if (mat[r][c]) dark++;
+      }
+      const pct = (dark * 100) / (size * size);
+      score += Math.floor(Math.abs(pct - 50) / 5) * 10;
+      return score;
+    }
+
+    function generateQrMatrix(text) {
+      const bytes = utf8Bytes(text);
+      const cfg = selectVersion(bytes.length);
+      if (!cfg) return null;
+      const size = cfg.size;
+      const codewords = buildCodewords(bytes, cfg);
+
+      const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+      const base = Array.from({ length: size }, () => new Uint8Array(size));
+
+      const setFunc = (r, c, val) => {
+        if (r < 0 || r >= size || c < 0 || c >= size) return;
+        isFunc[r][c] = 1;
+        base[r][c] = val ? 1 : 0;
+      };
+
+      // 3 patrones de búsqueda + separadores
+      const placeFinder = (tr, tc) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const r = tr + dr, c = tc + dc;
+            if (r < 0 || r >= size || c < 0 || c >= size) continue;
+            const inBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+            const inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+            const inSep = dr === -1 || dr === 7 || dc === -1 || dc === 7;
+            setFunc(r, c, !inSep && (inBorder || inCenter));
+          }
+        }
+      };
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      // Patrones de temporización
+      for (let i = 8; i < size - 8; i++) {
+        setFunc(6, i, i % 2 === 0);
+        setFunc(i, 6, i % 2 === 0);
+      }
+
+      // Patrones de alineación
+      const aligns = cfg.align;
+      for (let i = 0; i < aligns.length; i++) {
+        for (let j = 0; j < aligns.length; j++) {
+          const cr = aligns[i], cc = aligns[j];
+          const overlapsTopLeft = cr <= 8 && cc <= 8;
+          const overlapsTopRight = cr <= 8 && cc >= size - 9;
+          const overlapsBotLeft = cr >= size - 9 && cc <= 8;
+          if (overlapsTopLeft || overlapsTopRight || overlapsBotLeft) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              const dist = Math.max(Math.abs(dr), Math.abs(dc));
+              setFunc(cr + dr, cc + dc, dist !== 1);
+            }
+          }
+        }
+      }
+
+      // Módulo oscuro fijo y reserva de información de formato
+      setFunc(size - 8, 8, 1);
+      for (let i = 0; i < 9; i++) {
+        if (!isFunc[8][i]) setFunc(8, i, 0);
+        if (!isFunc[i][8]) setFunc(i, 8, 0);
+      }
+      for (let i = 0; i < 8; i++) {
+        setFunc(8, size - 1 - i, 0);
+        if (i < 7) setFunc(size - 1 - i, 8, 0);
+      }
+
+      // Información de versión (v >= 7)
+      if (cfg.v >= 7 && QR_VERSION_BITS[cfg.v]) {
+        const vBits = QR_VERSION_BITS[cfg.v];
+        for (let i = 0; i < 18; i++) {
+          const bit = (vBits >> i) & 1;
+          const r = Math.floor(i / 3);
+          const c = size - 11 + (i % 3);
+          setFunc(r, c, bit);
+          setFunc(c, r, bit);
+        }
+      }
+
+      // Colocación de bits en zigzag (saltando columna 6)
+      let bitIdx = 0;
+      const totalBits = codewords.length * 8;
+      let upward = true;
+      for (let col = size - 1; col >= 1; col -= 2) {
+        if (col === 6) col--;
+        for (let step = 0; step < size; step++) {
+          const r = upward ? (size - 1 - step) : step;
+          for (let dx = 0; dx < 2; dx++) {
+            const c = col - dx;
+            if (isFunc[r][c]) continue;
+            let bit = 0;
+            if (bitIdx < totalBits) {
+              bit = (codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+            }
+            base[r][c] = bit;
+          }
+        }
+        upward = !upward;
+      }
+
+      // Evaluar las 8 máscaras y elegir la de menor penalización
+      let bestMat = null;
+      let bestScore = Infinity;
+      for (let m = 0; m < 8; m++) {
+        const mat = base.map((row, r) => row.map((v, c) => (isFunc[r][c] ? v : (maskCondition(m, r, c) ? (v ^ 1) : v))));
+        const fmt = getFormatBitsLevelL(m);
+        for (let i = 0; i <= 5; i++) mat[8][i] = (fmt >> (14 - i)) & 1;
+        mat[8][7] = (fmt >> 8) & 1;
+        mat[8][8] = (fmt >> 7) & 1;
+        mat[7][8] = (fmt >> 6) & 1;
+        for (let i = 9; i < 15; i++) mat[14 - i][8] = (fmt >> (14 - i)) & 1;
+        for (let i = 0; i < 8; i++) mat[8][size - 1 - i] = (fmt >> i) & 1;
+        for (let i = 0; i < 7; i++) mat[size - 1 - i][8] = (fmt >> (14 - i)) & 1;
+
+        const sc = penaltyScore(mat, size);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestMat = mat;
+        }
+      }
+      return { version: cfg.v, size, modules: bestMat };
+    }
+
+    function renderQrSvg(text, { margin = 4, darkColor = '#1C1712', lightColor = '#FFFFFF' } = {}) {
+      const qr = generateQrMatrix(text);
+      if (!qr) return '';
+      const dim = qr.size + margin * 2;
+      let d = '';
+      for (let r = 0; r < qr.size; r++) {
+        const row = qr.modules[r];
+        for (let c = 0; c < qr.size; c++) {
+          if (row[c]) d += `M${c + margin},${r + margin}h1v1h-1z`;
+        }
+      }
+      return `<svg class="qr-svg" viewBox="0 0 ${dim} ${dim}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(t('qrAriaLabel'))}"><rect width="${dim}" height="${dim}" rx="2" fill="${lightColor}"/><path d="${d}" fill="${darkColor}"/></svg>`;
+    }
+
+    let _qrPrevFocus = null;
+
+    function closeQrModal() {
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('qrModalOverlay');
+      if (!overlay) return;
+      overlay.style.display = 'none';
+      if (_qrPrevFocus && typeof _qrPrevFocus.focus === 'function') {
+        try { _qrPrevFocus.focus({ preventScroll: true }); } catch (_) {}
+      }
+      _qrPrevFocus = null;
+    }
+
+    function openQrModal(payloadText, seedDisplay = '') {
+      if (typeof document === 'undefined') return false;
+      const overlay = document.getElementById('qrModalOverlay');
+      const box = document.getElementById('qrSvgHost');
+      const codeEl = document.getElementById('qrSeedText');
+      const hintEl = document.getElementById('qrModalHint');
+      if (!overlay || !box) return false;
+
+      const svg = renderQrSvg(payloadText);
+      if (!svg) {
+        showToast(t('qrTooLongErr'), 'error', 3500);
+        return false;
+      }
+      _qrPrevFocus = document.activeElement;
+      box.innerHTML = svg;
+      if (codeEl) codeEl.textContent = seedDisplay || payloadText;
+      if (hintEl) {
+        const isFile = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+        hintEl.textContent = isFile ? t('qrHintFile') : t('qrHintUrl');
+      }
+      overlay.style.display = 'flex';
+      const closeBtn = document.getElementById('btnCloseQrModal');
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+      return true;
+    }
+
+    function initQrModal() {
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('qrModalOverlay');
+      if (!overlay) return;
+      document.getElementById('btnCloseQrModal')?.addEventListener('click', closeQrModal);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeQrModal();
+      });
+      overlay.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeQrModal();
+        }
+      });
+    }
+
+    // >>> MODULE: src/ui/tabletop.js
+    // ============================================================
+    // ASISTENTE DE MESA (SORTEO SERPIENTE, DADOS, EVENTOS M&B Y CyC)
+    // ============================================================
+
+    const DICE_SESSION_LS_KEY = 'catan_dice_session';
+
+    // Distribución exacta de 36 cartas numéricas del mazo de Cartas de Evento (M&B 6.ª ed.) + Año Nuevo (5.ª desde el fondo)
+    const TB_EVENT_DECK_SPEC = [
+      { num: 2,  es: 'Plaga',              en: 'Plague' },
+      { num: 3,  es: 'Año de Abundancia',  en: 'Year of Plenty' },
+      { num: 3,  es: 'Torneo',             en: 'Tournament' },
+      { num: 4,  es: 'Buen Vecino',        en: 'Good Neighbors' },
+      { num: 4,  es: 'Calma',              en: 'Calm Sea' },
+      { num: 4,  es: 'Comercio',           en: 'Trade Advantage' },
+      { num: 5,  es: 'Terremoto',          en: 'Earthquake' },
+      { num: 5,  es: 'Calma',              en: 'Calm Sea' },
+      { num: 5,  es: 'Año de Abundancia',  en: 'Year of Plenty' },
+      { num: 5,  es: 'Torneo',             en: 'Tournament' },
+      { num: 6,  es: 'Epidemia',           en: 'Epidemic' },
+      { num: 6,  es: 'Calma',              en: 'Calm Sea' },
+      { num: 6,  es: 'Buen Vecino',        en: 'Good Neighbors' },
+      { num: 6,  es: 'Conflicto Comercial',en: 'Trade Conflict' },
+      { num: 6,  es: 'Progreso',           en: 'Progress' },
+      { num: 7,  es: 'Ataque del Ladrón',  en: 'Robber Attacks' },
+      { num: 7,  es: 'Ataque del Ladrón',  en: 'Robber Attacks' },
+      { num: 7,  es: 'Ataque del Ladrón',  en: 'Robber Attacks' },
+      { num: 7,  es: 'Ladrón Huye',        en: 'Robber Flees' },
+      { num: 7,  es: 'Ladrón Huye',        en: 'Robber Flees' },
+      { num: 7,  es: 'Ladrón Huye',        en: 'Robber Flees' },
+      { num: 8,  es: 'Epidemia',           en: 'Epidemic' },
+      { num: 8,  es: 'Calma',              en: 'Calm Sea' },
+      { num: 8,  es: 'Comercio',           en: 'Trade Advantage' },
+      { num: 8,  es: 'Progreso',           en: 'Progress' },
+      { num: 8,  es: 'Torneo',             en: 'Tournament' },
+      { num: 9,  es: 'Buen Vecino',        en: 'Good Neighbors' },
+      { num: 9,  es: 'Calma',              en: 'Calm Sea' },
+      { num: 9,  es: 'Conflicto Comercial',en: 'Trade Conflict' },
+      { num: 9,  es: 'Calma',              en: 'Calm Sea' },
+      { num: 10, es: 'Año de Abundancia',  en: 'Year of Plenty' },
+      { num: 10, es: 'Calma',              en: 'Calm Sea' },
+      { num: 10, es: 'Progreso',           en: 'Progress' },
+      { num: 11, es: 'Terremoto',          en: 'Earthquake' },
+      { num: 11, es: 'Calma',              en: 'Calm Sea' },
+      { num: 12, es: 'Torneo',             en: 'Tournament' }
+    ];
+
+    // 6 caras del dado de eventos de Ciudades y Caballeros
+    const CK_EVENT_DIE_FACES = [
+      { id: 'barbarian', icon: '⛵', color: '#1F2937', es: 'Barco Bárbaro', en: 'Barbarian Ship' },
+      { id: 'barbarian', icon: '⛵', color: '#1F2937', es: 'Barco Bárbaro', en: 'Barbarian Ship' },
+      { id: 'barbarian', icon: '⛵', color: '#1F2937', es: 'Barco Bárbaro', en: 'Barbarian Ship' },
+      { id: 'trade',     icon: '🟡', color: '#C69214', es: 'Comercio',      en: 'Trade' },
+      { id: 'science',   icon: '🟢', color: '#2F7D3E', es: 'Ciencia',       en: 'Science' },
+      { id: 'politics',  icon: '🔵', color: '#2563EB', es: 'Política',      en: 'Politics' }
+    ];
+    const CK_FACE_BY_ID = {
+      barbarian: CK_EVENT_DIE_FACES[0],
+      trade: CK_EVENT_DIE_FACES[3],
+      science: CK_EVENT_DIE_FACES[4],
+      politics: CK_EVENT_DIE_FACES[5]
+    };
+
+    // Pesos teóricos de 2d6 (sobre 36)
+    const TWO_D6_WEIGHTS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+
+    function emptyDiceCounts() {
+      return { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 };
+    }
+
+    function emptyCkEvents() {
+      return { barbarian: 0, trade: 0, science: 0, politics: 0 };
+    }
+
+    const tabletopState = {
+      activeTab: 'turn',        // 'turn' | 'dice'
+      selectedPlayerIds: [],
+      customNamesText: '',
+      lastOrder: null,          // { round1: [{ name, color }], round2: [...] }
+      diceMode: 'dice',         // 'dice' | 'events' | 'manual'
+      manualCkFaceId: '',       // '' | 'barbarian' | 'trade' | 'science' | 'politics'
+      highlightBoard: true,
+      counts: emptyDiceCounts(),
+      ckEvents: emptyCkEvents(),
+      totalRolls: 0,
+      history: [],              // hasta 120 lanzamientos para soportar deshacer completo
+      lastRoll: null,
+      eventDeck: [],
+      barbarianPos: 0           // 0..7 en pista bárbara CyC
+    };
+
+    let _ttPrevFocus = null;
+    let _onHighlightChange = null;
+    let _onRegisterNewGame = null;
+    let _onSavedToExistingGame = null;
+
+    function persistDiceSession() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        if (tabletopState.totalRolls <= 0) {
+          localStorage.removeItem(DICE_SESSION_LS_KEY);
+          return;
+        }
+        localStorage.setItem(DICE_SESSION_LS_KEY, JSON.stringify({
+          v: 1,
+          diceMode: tabletopState.diceMode,
+          counts: tabletopState.counts,
+          ckEvents: tabletopState.ckEvents,
+          totalRolls: tabletopState.totalRolls,
+          history: tabletopState.history.slice(0, 60),
+          lastRoll: tabletopState.lastRoll,
+          barbarianPos: tabletopState.barbarianPos
+        }));
+      } catch (_) {}
+    }
+
+    function restoreDiceSession() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        const raw = localStorage.getItem(DICE_SESSION_LS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || !(parsed.totalRolls > 0)) return;
+        if (['dice', 'events', 'manual'].includes(parsed.diceMode)) {
+          tabletopState.diceMode = parsed.diceMode;
+        }
+        const counts = emptyDiceCounts();
+        let total = 0;
+        for (let n = 2; n <= 12; n++) {
+          const v = Math.max(0, parseInt(parsed.counts?.[n], 10) || 0);
+          counts[n] = v;
+          total += v;
+        }
+        tabletopState.counts = counts;
+        tabletopState.totalRolls = total;
+        const ck = emptyCkEvents();
+        Object.keys(ck).forEach(k => {
+          ck[k] = Math.max(0, parseInt(parsed.ckEvents?.[k], 10) || 0);
+        });
+        tabletopState.ckEvents = ck;
+        tabletopState.history = Array.isArray(parsed.history) ? parsed.history.slice(0, 60) : [];
+        tabletopState.lastRoll = parsed.lastRoll || tabletopState.history[0] || null;
+        tabletopState.barbarianPos = Math.max(0, Math.min(6, parseInt(parsed.barbarianPos, 10) || 0));
+      } catch (_) {}
+    }
+
+    function buildShuffledEventDeck(rng = Math.random) {
+      const cards = shuffle(TB_EVENT_DECK_SPEC.map(c => ({ ...c, isNewYear: false })), rng);
+      // Regla oficial M&B: colocar Año Nuevo con 5 cartas debajo (posición length - 5)
+      const insertAt = Math.max(0, cards.length - 5);
+      cards.splice(insertAt, 0, { num: 0, isNewYear: true, es: 'Año Nuevo (Barajar mazo)', en: 'New Year (Reshuffle deck)' });
+      return cards;
+    }
+
+    function drawSnakeTurnOrder(participants, rng = Math.random) {
+      const clean = (participants || []).filter(p => p && p.name && String(p.name).trim());
+      const round1 = shuffle(clean, rng);
+      const round2 = [...round1].reverse();
+      return { round1, round2 };
+    }
+
+    function setManualTurnOrder(participants) {
+      const clean = (participants || []).filter(p => p && p.name && String(p.name).trim()).map(p => ({ ...p }));
+      const round1 = clean;
+      const round2 = [...round1].reverse();
+      return { round1, round2 };
+    }
+
+    function moveTurnOrderPlayer(order, index, delta) {
+      if (!order || !Array.isArray(order.round1)) return order;
+      const target = index + delta;
+      if (index < 0 || index >= order.round1.length || target < 0 || target >= order.round1.length) return order;
+      const nextR1 = [...order.round1];
+      const tmp = nextR1[index];
+      nextR1[index] = nextR1[target];
+      nextR1[target] = tmp;
+      return { round1: nextR1, round2: [...nextR1].reverse() };
+    }
+
+    function pushRollRecord(record) {
+      if (record.total >= 2 && record.total <= 12) {
+        tabletopState.counts[record.total] = (tabletopState.counts[record.total] || 0) + 1;
+        tabletopState.totalRolls++;
+      }
+      if (record.ckFace && record.ckFace.id && record.ckFace.id in tabletopState.ckEvents) {
+        tabletopState.ckEvents[record.ckFace.id]++;
+      }
+      tabletopState.lastRoll = record;
+      tabletopState.history.unshift(record);
+      if (tabletopState.history.length > 120) tabletopState.history.length = 120;
+      persistDiceSession();
+      return record;
+    }
+
+    function rollTabletopTurn({ mode = 'dice', includeCkDie = false, rng = Math.random } = {}) {
+      let d1 = 0, d2 = 0, total = 0, eventCard = null, reshuffled = false;
+      if (mode === 'events') {
+        if (!tabletopState.eventDeck || tabletopState.eventDeck.length === 0) {
+          tabletopState.eventDeck = buildShuffledEventDeck(rng);
+        }
+        let drawn = tabletopState.eventDeck.shift();
+        if (drawn && drawn.isNewYear) {
+          reshuffled = true;
+          tabletopState.eventDeck = buildShuffledEventDeck(rng);
+          drawn = tabletopState.eventDeck.shift();
+        }
+        eventCard = drawn;
+        total = drawn ? drawn.num : 7;
+      } else {
+        d1 = Math.floor(rng() * 6) + 1;
+        d2 = Math.floor(rng() * 6) + 1;
+        total = d1 + d2;
+      }
+
+      const prevBarbarianPos = tabletopState.barbarianPos || 0;
+      let ckFace = null;
+      let barbarianRaid = false;
+      if (includeCkDie) {
+        ckFace = CK_EVENT_DIE_FACES[Math.floor(rng() * 6)];
+        if (ckFace.id === 'barbarian') {
+          tabletopState.barbarianPos = prevBarbarianPos + 1;
+          if (tabletopState.barbarianPos >= 7) {
+            barbarianRaid = true;
+            tabletopState.barbarianPos = 0;
+          }
+        }
+      }
+
+      return pushRollRecord({
+        mode,
+        d1,
+        d2,
+        total,
+        eventCard,
+        reshuffled,
+        ckFace,
+        barbarianRaid,
+        prevBarbarianPos,
+        barbarianPos: tabletopState.barbarianPos
+      });
+    }
+
+    function recordManualRoll(num, ckFaceId = null) {
+      const total = parseInt(num, 10);
+      if (!Number.isFinite(total) || total < 2 || total > 12) return null;
+      const prevBarbarianPos = tabletopState.barbarianPos || 0;
+      const ckFace = ckFaceId && CK_FACE_BY_ID[ckFaceId] ? CK_FACE_BY_ID[ckFaceId] : null;
+      let barbarianRaid = false;
+      if (ckFace && ckFace.id === 'barbarian') {
+        tabletopState.barbarianPos = prevBarbarianPos + 1;
+        if (tabletopState.barbarianPos >= 7) {
+          barbarianRaid = true;
+          tabletopState.barbarianPos = 0;
+        }
+      }
+      return pushRollRecord({
+        mode: 'manual',
+        d1: 0,
+        d2: 0,
+        total,
+        eventCard: null,
+        reshuffled: false,
+        ckFace,
+        barbarianRaid,
+        prevBarbarianPos,
+        barbarianPos: tabletopState.barbarianPos
+      });
+    }
+
+    function undoLastTabletopRoll() {
+      if (!tabletopState.history.length) return null;
+      const removed = tabletopState.history.shift();
+      if (removed.total >= 2 && removed.total <= 12 && tabletopState.counts[removed.total] > 0) {
+        tabletopState.counts[removed.total]--;
+        tabletopState.totalRolls = Math.max(0, tabletopState.totalRolls - 1);
+      }
+      if (removed.ckFace && removed.ckFace.id && tabletopState.ckEvents[removed.ckFace.id] > 0) {
+        tabletopState.ckEvents[removed.ckFace.id]--;
+      }
+      if (typeof removed.prevBarbarianPos === 'number') {
+        tabletopState.barbarianPos = removed.prevBarbarianPos;
+      }
+      if (removed.mode === 'events' && removed.eventCard && !removed.reshuffled) {
+        tabletopState.eventDeck.unshift(removed.eventCard);
+      }
+      tabletopState.lastRoll = tabletopState.history[0] || null;
+      persistDiceSession();
+      return removed;
+    }
+
+    function getTabletopDiceSessionSnapshot() {
+      if (tabletopState.totalRolls <= 0) return null;
+      const counts = {};
+      for (let n = 2; n <= 12; n++) counts[n] = tabletopState.counts[n] || 0;
+      const hasCk = Object.values(tabletopState.ckEvents).some(v => v > 0);
+      return {
+        mode: tabletopState.diceMode,
+        total: tabletopState.totalRolls,
+        counts,
+        ...(hasCk ? { ckEvents: { ...tabletopState.ckEvents } } : {})
+      };
+    }
+
+    function getTabletopSelectedPlayerIds() {
+      const valid = new Set((appState.players || []).map(p => p.id));
+      return (tabletopState.selectedPlayerIds || []).filter(id => valid.has(id));
+    }
+
+    async function saveDiceSessionToExistingGame(gameId) {
+      const snap = getTabletopDiceSessionSnapshot();
+      if (!snap || !gameId) return false;
+      const idx = (appState.games || []).findIndex(g => g.id === gameId);
+      if (idx === -1) return false;
+      const nextGames = appState.games.slice();
+      nextGames[idx] = { ...nextGames[idx], diceLog: snap };
+      const ok = await saveKey('catan_games', nextGames);
+      if (!ok) return false;
+      appState.games = nextGames;
+      resetTabletopDiceSession();
+      if (_onSavedToExistingGame) _onSavedToExistingGame(nextGames[idx]);
+      return true;
+    }
+
+    function mountDiceEditorWidget(containerEl, { initialCounts = null, onChange = null } = {}) {
+      if (!containerEl) return null;
+      const counts = emptyDiceCounts();
+      if (initialCounts && typeof initialCounts === 'object') {
+        for (let n = 2; n <= 12; n++) counts[n] = Math.max(0, parseInt(initialCounts[n], 10) || 0);
+      }
+      const undoStack = [];
+      let editMode = 'keypad'; // 'keypad' | 'inputs'
+
+      const getTotal = () => {
+        let sum = 0;
+        for (let n = 2; n <= 12; n++) sum += (counts[n] || 0);
+        return sum;
+      };
+      const notify = () => {
+        if (onChange) onChange({ ...counts }, getTotal());
+      };
+
+      const render = () => {
+        const total = getTotal();
+        const bodyHtml = editMode === 'keypad'
+          ? `<div class="tt-manual-keypad">${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => {
+              const cls = n === 7 ? ' is-seven' : ((n === 6 || n === 8) ? ' is-red' : '');
+              const dots = '•'.repeat(TWO_D6_WEIGHTS[n]);
+              const cnt = counts[n] || 0;
+              return `<button type="button" class="tt-key-btn${cls}" data-wd-num="${n}">
+                ${cnt > 0 ? `<span class="tt-key-count">${cnt}</span>` : ''}
+                <b>${n}</b><span class="tt-key-pips">${dots}</span>
+              </button>`;
+            }).join('')}</div>`
+          : `<div class="ng-dice-grid">${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => {
+              const cls = (n === 6 || n === 8) ? ' is-red' : (n === 7 ? ' is-seven' : '');
+              return `<label class="ng-dice-cell${cls}"><span>${n}</span><input type="number" min="0" max="999" value="${counts[n] || 0}" data-wd-input="${n}" aria-label="${escapeHtml(t('ngDiceNumAria', { n }))}"></label>`;
+            }).join('')}</div>`;
+
+        containerEl.innerHTML = `
+          <div class="tt-widget-head">
+            <div class="seg seg-compact" role="group">
+              <button type="button" data-wd-mode="keypad" class="${editMode === 'keypad' ? 'active' : ''}">${escapeHtml(t('wdModeKeypad'))}</button>
+              <button type="button" data-wd-mode="inputs" class="${editMode === 'inputs' ? 'active' : ''}">${escapeHtml(t('wdModeInputs'))}</button>
+            </div>
+            <div class="tt-widget-actions">
+              <span class="ng-dice-total">${escapeHtml(t('ngDiceTotalLabel', { n: total }))}</span>
+              ${editMode === 'keypad' ? `<button type="button" class="edit-banner-cancel" data-wd-undo="1" ${undoStack.length === 0 ? 'disabled' : ''} title="${escapeHtml(t('ttUndoRollBtn'))}">↶</button>` : ''}
+              <button type="button" class="edit-banner-cancel" data-wd-clear="1">${escapeHtml(t('ngDiceClear'))}</button>
+            </div>
+          </div>
+          ${bodyHtml}
+          <div class="tt-dist-card mt-6">
+            <div class="tt-dist-head">
+              <span>${escapeHtml(t('ttDistTitle'))}</span>
+              <span class="tt-dist-legend">${escapeHtml(t('ttDistLegend'))}</span>
+            </div>
+            <div class="tt-dist-svg-slot">${buildDiceDistSvg(counts, total)}</div>
+          </div>`;
+
+        containerEl.querySelectorAll('button[data-wd-mode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            editMode = btn.dataset.wdMode;
+            render();
+          });
+        });
+        containerEl.querySelectorAll('button[data-wd-num]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const n = parseInt(btn.dataset.wdNum, 10);
+            counts[n] = (counts[n] || 0) + 1;
+            undoStack.push(n);
+            render();
+            notify();
+          });
+        });
+        containerEl.querySelectorAll('input[data-wd-input]').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const n = parseInt(inp.dataset.wdInput, 10);
+            counts[n] = Math.max(0, parseInt(inp.value, 10) || 0);
+            const tot = getTotal();
+            const totEl = containerEl.querySelector('.ng-dice-total');
+            if (totEl) totEl.textContent = t('ngDiceTotalLabel', { n: tot });
+            const slot = containerEl.querySelector('.tt-dist-svg-slot');
+            if (slot) slot.innerHTML = buildDiceDistSvg(counts, tot);
+            notify();
+          });
+        });
+        containerEl.querySelector('[data-wd-undo]')?.addEventListener('click', () => {
+          if (!undoStack.length) return;
+          const n = undoStack.pop();
+          if (counts[n] > 0) counts[n]--;
+          render();
+          notify();
+        });
+        containerEl.querySelector('[data-wd-clear]')?.addEventListener('click', () => {
+          for (let n = 2; n <= 12; n++) counts[n] = 0;
+          undoStack.length = 0;
+          render();
+          notify();
+        });
+      };
+
+      render();
+      return {
+        getCounts: () => ({ ...counts }),
+        getTotal,
+        setCounts: (next) => {
+          for (let n = 2; n <= 12; n++) counts[n] = Math.max(0, parseInt(next?.[n], 10) || 0);
+          undoStack.length = 0;
+          render();
+          notify();
+        }
+      };
+    }
+
+    function resetTabletopDiceSession() {
+      tabletopState.counts = emptyDiceCounts();
+      tabletopState.ckEvents = emptyCkEvents();
+      tabletopState.totalRolls = 0;
+      tabletopState.history = [];
+      tabletopState.lastRoll = null;
+      tabletopState.eventDeck = [];
+      tabletopState.barbarianPos = 0;
+      tabletopState.manualCkFaceId = '';
+      persistDiceSession();
+    }
+
+    function buildDiceDistSvg(counts, totalRolls) {
+      const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      const w = 440, h = 112;
+      const padL = 22, padR = 10, padT = 14, padB = 20;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const slotW = plotW / nums.length;
+      const barW = slotW * 0.62;
+
+      const expectedVals = nums.map(n => totalRolls > 0 ? (totalRolls * TWO_D6_WEIGHTS[n]) / 36 : 0);
+      const actualVals = nums.map(n => (counts && counts[n]) || 0);
+      const maxY = Math.max(3, ...actualVals, ...expectedVals.map(v => Math.ceil(v)));
+
+      let bars = '';
+      const linePts = [];
+      nums.forEach((n, idx) => {
+        const cx = padL + idx * slotW + slotW / 2;
+        const act = actualVals[idx];
+        const exp = expectedVals[idx];
+        const bh = maxY > 0 ? (act / maxY) * plotH : 0;
+        const by = padT + plotH - bh;
+        const fill = n === 7 ? '#6E6875' : ((n === 6 || n === 8) ? '#B33A3A' : '#2E5C8A');
+        bars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${fill}" opacity="0.88"/>`;
+        if (act > 0) {
+          bars += `<text x="${cx.toFixed(1)}" y="${Math.max(10, by - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#2A2620">${act}</text>`;
+        }
+        bars += `<text x="${cx.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="9.5" font-weight="${(n === 6 || n === 8) ? '800' : '600'}" fill="${(n === 6 || n === 8) ? '#9E2B1F' : '#4A4236'}">${n}</text>`;
+        const ey = padT + plotH - (maxY > 0 ? (exp / maxY) * plotH : 0);
+        linePts.push(`${cx.toFixed(1)},${ey.toFixed(1)}`);
+      });
+
+      const expectedLine = totalRolls > 0
+        ? `<polyline points="${linePts.join(' ')}" fill="none" stroke="#8F6A1E" stroke-width="1.8" stroke-dasharray="4,3"/>`
+        : '';
+
+      return `<svg class="tt-dist-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(t('ttDistAria'))}">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(42,38,32,0.2)" stroke-width="1"/>
+        ${bars}
+        ${expectedLine}
+      </svg>`;
+    }
+
+    function isCkBoardActive() {
+      return Boolean(appState.currentBoard && appState.currentBoard.opts && appState.currentBoard.opts.citiesAndKnights);
+    }
+
+    function getParticipantsForDraw() {
+      const fromSaved = (appState.players || [])
+        .filter(p => tabletopState.selectedPlayerIds.includes(p.id))
+        .map(p => ({ name: p.name, color: sanitizeColor(p.color) }));
+      if (fromSaved.length >= 2) return fromSaved;
+      const rawNames = (tabletopState.customNamesText || '')
+        .split(/[\n,;]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (rawNames.length >= 2) {
+        return rawNames.map((name, i) => ({
+          name,
+          color: CATAN_PIECE_COLORS[i % CATAN_PIECE_COLORS.length].hex
+        }));
+      }
+      return fromSaved;
+    }
+
+    function syncBoardHighlightForNumber(num) {
+      if (!tabletopState.highlightBoard || !appState.currentBoard) return;
+      appState.highlightedNumber = (num && num !== 7) ? num : null;
+      if (_onHighlightChange) _onHighlightChange(appState.currentBoard);
+      if (!applyBoardHighlights()) renderCurrentBoard();
+    }
+
+    function renderTabletopModal() {
+      if (typeof document === 'undefined') return;
+      const body = document.getElementById('tabletopModalBody');
+      const tabBtns = document.querySelectorAll('#tabletopTabs button[data-tt-tab]');
+      if (!body) return;
+
+      tabBtns.forEach(b => {
+        const active = b.dataset.ttTab === tabletopState.activeTab;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+
+      const isEn = getLang() === 'en';
+      const ckActive = isCkBoardActive();
+
+      if (tabletopState.activeTab === 'turn') {
+        const players = appState.players || [];
+        const groups = appState.groups || [];
+        const groupBar = groups.length > 0
+          ? `<div class="tt-group-row">
+              <label for="ttGroupPick">${escapeHtml(t('ttPickGroup'))}</label>
+              <select id="ttGroupPick">
+                <option value="">${escapeHtml(t('ttPickGroupNone'))}</option>
+                ${groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${(g.playerIds || []).length})</option>`).join('')}
+              </select>
+            </div>`
+          : '';
+
+        const playerChips = players.length > 0
+          ? `<div class="tt-player-grid">${players.map(p => {
+              const checked = tabletopState.selectedPlayerIds.includes(p.id);
+              return `<label class="tt-player-chip${checked ? ' is-selected' : ''}">
+                <input type="checkbox" data-tt-pid="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}>
+                <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
+                <span>${escapeHtml(p.name)}</span>
+              </label>`;
+            }).join('')}</div>`
+          : '';
+
+        const customInput = `<div class="tt-custom-wrap">
+          <label for="ttCustomNames">${escapeHtml(players.length > 0 ? t('ttCustomNamesOpt') : t('ttCustomNamesReq'))}</label>
+          <input type="text" id="ttCustomNames" value="${escapeHtml(tabletopState.customNamesText)}" placeholder="${escapeHtml(t('ttCustomNamesPh'))}">
+        </div>`;
+
+        let resultHtml = '';
+        if (tabletopState.lastOrder && tabletopState.lastOrder.round1.length >= 2) {
+          const { round1, round2 } = tabletopState.lastOrder;
+          const r2Note = ckActive ? t('ttRound2Ck') : t('ttRound2Std');
+          const renderEditableR1 = (arr) => arr.map((p, i) => `
+            <span class="tt-order-pill">
+              <button type="button" class="tt-move-btn" data-tt-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${escapeHtml(t('ttMovePrev'))}" title="${escapeHtml(t('ttMovePrev'))}">‹</button>
+              <span class="tt-order-num">${i + 1}</span>
+              <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
+              <span>${escapeHtml(p.name)}</span>
+              <button type="button" class="tt-move-btn" data-tt-move="${i}:1" ${i === arr.length - 1 ? 'disabled' : ''} aria-label="${escapeHtml(t('ttMoveNext'))}" title="${escapeHtml(t('ttMoveNext'))}">›</button>
+            </span>`).join('<span class="tt-order-arrow">→</span>');
+          const renderListR2 = (arr) => arr.map((p, i) =>
+            `<span class="tt-order-pill"><span class="tt-order-num">${i + 1}</span><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</span>`
+          ).join('<span class="tt-order-arrow">→</span>');
+
+          resultHtml = `<div class="tt-order-result">
+            <div class="tt-order-block">
+              <div class="tt-order-label">${escapeHtml(t('ttRound1'))} <span class="tt-order-hint">(${escapeHtml(t('ttReorderHint'))})</span></div>
+              <div class="tt-order-flow">${renderEditableR1(round1)}</div>
+            </div>
+            <div class="tt-order-block">
+              <div class="tt-order-label">${escapeHtml(r2Note)}</div>
+              <div class="tt-order-flow">${renderListR2(round2)}</div>
+            </div>
+            <div class="tt-order-actions">
+              <button type="button" class="btn btn-secondary" id="btnTtCopyOrder">${escapeHtml(t('ttCopyOrder'))}</button>
+            </div>
+          </div>`;
+        }
+
+        body.innerHTML = `${groupBar}${playerChips}${customInput}
+          <div class="tt-turn-btns">
+            <button type="button" class="btn btn-primary" id="btnTtDrawOrder">${escapeHtml(t('ttDrawBtn'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnTtManualOrder">${escapeHtml(t('ttManualOrderBtn'))}</button>
+          </div>
+          ${resultHtml}`;
+
+        document.getElementById('ttGroupPick')?.addEventListener('change', (ev) => {
+          const grp = groups.find(g => g.id === ev.target.value);
+          if (grp) {
+            tabletopState.selectedPlayerIds = [...(grp.playerIds || [])];
+            renderTabletopModal();
+          }
+        });
+        body.querySelectorAll('input[data-tt-pid]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const id = cb.dataset.ttPid;
+            if (cb.checked) {
+              if (!tabletopState.selectedPlayerIds.includes(id)) tabletopState.selectedPlayerIds.push(id);
+            } else {
+              tabletopState.selectedPlayerIds = tabletopState.selectedPlayerIds.filter(x => x !== id);
+            }
+            cb.closest('.tt-player-chip')?.classList.toggle('is-selected', cb.checked);
+          });
+        });
+        document.getElementById('ttCustomNames')?.addEventListener('input', (ev) => {
+          tabletopState.customNamesText = ev.target.value;
+        });
+        document.getElementById('btnTtDrawOrder')?.addEventListener('click', () => {
+          const list = getParticipantsForDraw();
+          if (list.length < 2) {
+            showToast(t('ttNeedTwoPlayers'), 'warn', 3000);
+            return;
+          }
+          tabletopState.lastOrder = drawSnakeTurnOrder(list);
+          renderTabletopModal();
+        });
+        document.getElementById('btnTtManualOrder')?.addEventListener('click', () => {
+          const list = getParticipantsForDraw();
+          if (list.length < 2) {
+            showToast(t('ttNeedTwoPlayers'), 'warn', 3000);
+            return;
+          }
+          tabletopState.lastOrder = setManualTurnOrder(list);
+          renderTabletopModal();
+        });
+        body.querySelectorAll('button[data-tt-move]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const [idxStr, deltaStr] = btn.dataset.ttMove.split(':');
+            tabletopState.lastOrder = moveTurnOrderPlayer(tabletopState.lastOrder, parseInt(idxStr, 10), parseInt(deltaStr, 10));
+            renderTabletopModal();
+          });
+        });
+        document.getElementById('btnTtCopyOrder')?.addEventListener('click', async () => {
+          if (!tabletopState.lastOrder) return;
+          const r1 = tabletopState.lastOrder.round1.map((p, i) => `${i + 1}. ${p.name}`).join(' → ');
+          const r2 = tabletopState.lastOrder.round2.map((p, i) => `${i + 1}. ${p.name}`).join(' → ');
+          const txt = `${t('ttRound1')}: ${r1}\n${ckActive ? t('ttRound2Ck') : t('ttRound2Std')}: ${r2}`;
+          try {
+            await navigator.clipboard.writeText(txt);
+            showToast(t('ttOrderCopied'), 'ok', 2200);
+          } catch (_) {
+            showToast(txt, 'info', 5000);
+          }
+        });
+        return;
+      }
+
+      // Tab 2: Lanzador de Dados / Cartas de Evento (M&B) / Registro Manual (dados físicos)
+      const last = tabletopState.lastRoll;
+      const remaining = tabletopState.eventDeck.length;
+      const isManual = tabletopState.diceMode === 'manual';
+
+      let rollDisplayHtml = `<div class="tt-roll-empty">${escapeHtml(isManual ? t('ttManualPrompt') : t('ttRollPrompt'))}</div>`;
+      if (last) {
+        const isRed = last.total === 6 || last.total === 8;
+        const isSeven = last.total === 7;
+        const badgeCls = isSeven ? ' is-seven' : (isRed ? ' is-red' : '');
+        let diceDetail = '';
+        if (last.mode === 'events' && last.eventCard) {
+          diceDetail = `<div class="tt-event-card-name">🃏 ${escapeHtml(isEn ? last.eventCard.en : last.eventCard.es)}${last.reshuffled ? ` · <b>${escapeHtml(t('ttNewYearShuffled'))}</b>` : ''}</div>`;
+        } else if (last.mode === 'manual') {
+          diceDetail = `<div class="tt-event-card-name">✋ ${escapeHtml(t('ttManualRecorded'))}</div>`;
+        } else {
+          diceDetail = `<div class="tt-dice-pair"><span class="tt-die">${last.d1}</span> + <span class="tt-die tt-die-red">${last.d2}</span></div>`;
+        }
+        const ckBadge = last.ckFace
+          ? `<div class="tt-ck-die-badge">${last.ckFace.icon} ${escapeHtml(isEn ? last.ckFace.en : last.ckFace.es)}${last.barbarianRaid ? ` · <b>⚔️ ${escapeHtml(t('ttBarbarianRaid'))}</b>` : (last.ckFace.id === 'barbarian' ? ` (${last.barbarianPos}/7)` : '')}</div>`
+          : '';
+        rollDisplayHtml = `<div class="tt-roll-stage">
+          <div class="tt-roll-total${badgeCls}">${last.total}</div>
+          <div class="tt-roll-meta">
+            ${diceDetail}
+            ${ckBadge}
+          </div>
+        </div>`;
+      }
+
+      let controlsHtml = '';
+      if (isManual) {
+        const keyBtns = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => {
+          const cls = n === 7 ? ' is-seven' : ((n === 6 || n === 8) ? ' is-red' : '');
+          const dots = '•'.repeat(TWO_D6_WEIGHTS[n]);
+          const cnt = tabletopState.counts[n] || 0;
+          return `<button type="button" class="tt-key-btn${cls}" data-tt-manual-num="${n}">${cnt > 0 ? `<span class="tt-key-count">${cnt}</span>` : ''}<b>${n}</b><span class="tt-key-pips">${dots}</span></button>`;
+        }).join('');
+        const ckPickRow = ckActive ? `<div class="tt-ck-pick-row">
+          <span class="tt-ck-pick-label">${escapeHtml(t('ttManualCkLabel'))}</span>
+          ${[
+            { id: '', label: '—' },
+            { id: 'barbarian', label: '⛵' },
+            { id: 'trade', label: '🟡' },
+            { id: 'science', label: '🟢' },
+            { id: 'politics', label: '🔵' }
+          ].map(f => `<button type="button" class="tt-ck-pick-btn${tabletopState.manualCkFaceId === f.id ? ' active' : ''}" data-tt-ckface="${f.id}">${f.label}</button>`).join('')}
+        </div>` : '';
+        controlsHtml = `
+          ${ckPickRow}
+          <div class="tt-manual-keypad">${keyBtns}</div>
+          <div class="tt-roll-controls">
+            <button type="button" class="btn btn-secondary tt-btn-undo-wide" id="btnTtUndoRoll" ${tabletopState.history.length === 0 ? 'disabled' : ''}>↶ ${escapeHtml(t('ttUndoRollBtn'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnTtResetDice" title="${escapeHtml(t('ttResetTitle'))}">↺</button>
+          </div>`;
+      } else {
+        controlsHtml = `
+          <div class="tt-roll-controls">
+            <button type="button" class="btn btn-primary" id="btnTtRoll">${escapeHtml(tabletopState.diceMode === 'events' ? t('ttDrawCardBtn') : t('ttRollBtn'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnTtUndoRoll" ${tabletopState.history.length === 0 ? 'disabled' : ''} title="${escapeHtml(t('ttUndoRollBtn'))}">↶</button>
+            <button type="button" class="btn btn-secondary" id="btnTtResetDice" title="${escapeHtml(t('ttResetTitle'))}">↺</button>
+          </div>`;
+      }
+
+      const recentSlice = tabletopState.history.slice(0, 14);
+      const recentHtml = recentSlice.length > 0
+        ? `<div class="tt-history-strip">${recentSlice.map(r => {
+            const cls = r.total === 7 ? ' is-seven' : ((r.total === 6 || r.total === 8) ? ' is-red' : '');
+            return `<span class="tt-hist-pill${cls}">${r.total}${r.ckFace ? r.ckFace.icon : ''}</span>`;
+          }).join('')}</div>`
+        : '';
+
+      const deckMeta = tabletopState.diceMode === 'events'
+        ? `<div class="tt-deck-meta">${escapeHtml(t('ttDeckRemaining', { n: remaining || 37 }))}</div>`
+        : '';
+
+      const ckTrackNote = ckActive
+        ? `<div class="tt-deck-meta">⚔️ ${escapeHtml(t('ttBarbarianPos', { n: tabletopState.barbarianPos }))}</div>`
+        : '';
+
+      const existingGames = [...(appState.games || [])]
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const existingGamesHtml = existingGames.length > 0
+        ? `<details class="tt-attach-existing">
+            <summary>${escapeHtml(t('ttSaveExistingSummary'))}</summary>
+            <div class="tt-existing-row">
+              <select id="ttExistingGameSelect" aria-label="${escapeHtml(t('ttSaveExistingSummary'))}">
+                ${existingGames.map(g => {
+                  const win = (g.entries || []).find(e => e.winner);
+                  const bLbl = g.boardId ? tTemplateLabel(g.boardId) : (g.boardLabel || '');
+                  const label = [
+                    g.date || t('noDate'),
+                    tExpansion(g.expansion || 'Catán Estándar'),
+                    bLbl,
+                    win ? `🏆 ${win.name}` : '',
+                    (g.diceLog && g.diceLog.total > 0) ? `(🎲 ${g.diceLog.total})` : ''
+                  ].filter(Boolean).join(' · ');
+                  return `<option value="${escapeHtml(g.id)}">${escapeHtml(label)}</option>`;
+                }).join('')}
+              </select>
+              <button type="button" class="btn btn-secondary" id="btnTtSaveExistingGame">${escapeHtml(t('ttSaveExistingBtn'))}</button>
+            </div>
+          </details>`
+        : '';
+
+      const saveSessionHtml = tabletopState.totalRolls > 0
+        ? `<div class="tt-save-box">
+            <button type="button" class="btn btn-primary" id="btnTtRegisterNewGame">${escapeHtml(t('ttRegisterNewGameBtn', { n: tabletopState.totalRolls }))}</button>
+            ${existingGamesHtml}
+          </div>`
+        : '';
+
+      body.innerHTML = `
+        <div class="seg mb-8" id="ttDiceModeSeg">
+          <button type="button" data-tt-dmode="dice" class="${tabletopState.diceMode === 'dice' ? 'active' : ''}">${escapeHtml(t('ttModeDice'))}</button>
+          <button type="button" data-tt-dmode="events" class="${tabletopState.diceMode === 'events' ? 'active' : ''}">${escapeHtml(t('ttModeEvents'))}</button>
+          <button type="button" data-tt-dmode="manual" class="${tabletopState.diceMode === 'manual' ? 'active' : ''}">${escapeHtml(t('ttModeManual'))}</button>
+        </div>
+        ${rollDisplayHtml}
+        ${controlsHtml}
+        <div class="tt-roll-subbar">
+          <label class="tt-check-inline"><input type="checkbox" id="ttHighlightBoard" ${tabletopState.highlightBoard ? 'checked' : ''}> ${escapeHtml(t('ttHighlightMap'))}</label>
+          <span class="tt-rolls-count">${escapeHtml(t('ttTotalRolls', { n: tabletopState.totalRolls }))}</span>
+        </div>
+        ${deckMeta}${ckTrackNote}${recentHtml}
+        <div class="tt-dist-card">
+          <div class="tt-dist-head">
+            <span>${escapeHtml(t('ttDistTitle'))}</span>
+            <span class="tt-dist-legend">${escapeHtml(t('ttDistLegend'))}</span>
+          </div>
+          ${buildDiceDistSvg(tabletopState.counts, tabletopState.totalRolls)}
+        </div>
+        ${saveSessionHtml}
+      `;
+
+      body.querySelectorAll('#ttDiceModeSeg button[data-tt-dmode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabletopState.diceMode = btn.dataset.ttDmode;
+          renderTabletopModal();
+        });
+      });
+      body.querySelectorAll('button[data-tt-ckface]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabletopState.manualCkFaceId = btn.dataset.ttCkface;
+          renderTabletopModal();
+        });
+      });
+      body.querySelectorAll('button[data-tt-manual-num]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const n = parseInt(btn.dataset.ttManualNum, 10);
+          const rec = recordManualRoll(n, ckActive ? (tabletopState.manualCkFaceId || null) : null);
+          if (rec) syncBoardHighlightForNumber(rec.total);
+          renderTabletopModal();
+        });
+      });
+      document.getElementById('ttHighlightBoard')?.addEventListener('change', (ev) => {
+        tabletopState.highlightBoard = !!ev.target.checked;
+      });
+      document.getElementById('btnTtRoll')?.addEventListener('click', () => {
+        const rec = rollTabletopTurn({ mode: tabletopState.diceMode, includeCkDie: ckActive });
+        syncBoardHighlightForNumber(rec.total);
+        renderTabletopModal();
+      });
+      document.getElementById('btnTtUndoRoll')?.addEventListener('click', () => {
+        const removed = undoLastTabletopRoll();
+        if (removed) {
+          syncBoardHighlightForNumber(tabletopState.lastRoll ? tabletopState.lastRoll.total : null);
+          renderTabletopModal();
+        }
+      });
+      document.getElementById('btnTtResetDice')?.addEventListener('click', () => {
+        resetTabletopDiceSession();
+        if (appState.highlightedNumber !== null && appState.currentBoard) {
+          appState.highlightedNumber = null;
+          if (_onHighlightChange) _onHighlightChange(appState.currentBoard);
+          if (!applyBoardHighlights()) renderCurrentBoard();
+        }
+        renderTabletopModal();
+      });
+      document.getElementById('btnTtRegisterNewGame')?.addEventListener('click', () => {
+        closeTabletopModal();
+        if (_onRegisterNewGame) _onRegisterNewGame(getTabletopSelectedPlayerIds());
+      });
+      document.getElementById('btnTtSaveExistingGame')?.addEventListener('click', async () => {
+        const sel = document.getElementById('ttExistingGameSelect');
+        const gameId = sel ? sel.value : '';
+        if (!gameId) return;
+        const ok = await saveDiceSessionToExistingGame(gameId);
+        if (ok) {
+          showToast(t('ttSavedToExistingOk'), 'ok', 3200);
+          renderTabletopModal();
+        } else {
+          showToast(t('ttSavedToExistingErr'), 'error', 3500);
+        }
+      });
+    }
+
+    function closeTabletopModal() {
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('tabletopModalOverlay');
+      if (!overlay) return;
+      overlay.style.display = 'none';
+      if (_ttPrevFocus && typeof _ttPrevFocus.focus === 'function') {
+        try { _ttPrevFocus.focus({ preventScroll: true }); } catch (_) {}
+      }
+      _ttPrevFocus = null;
+    }
+
+    function openTabletopModal(initialTab = null) {
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('tabletopModalOverlay');
+      if (!overlay) return;
+      if (initialTab) tabletopState.activeTab = initialTab;
+      if (appState.currentBoard && appState.currentBoard.opts && appState.currentBoard.opts.eventCards && tabletopState.totalRolls === 0) {
+        tabletopState.diceMode = 'events';
+      }
+      _ttPrevFocus = document.activeElement;
+      renderTabletopModal();
+      overlay.style.display = 'flex';
+      const closeBtn = document.getElementById('btnCloseTabletopModal');
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+    }
+
+    function initTabletopModal({ onHighlightChange = null, onRegisterNewGame = null, onSavedToExistingGame = null } = {}) {
+      _onHighlightChange = onHighlightChange;
+      _onRegisterNewGame = onRegisterNewGame;
+      _onSavedToExistingGame = onSavedToExistingGame;
+      restoreDiceSession();
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('tabletopModalOverlay');
+      if (!overlay) return;
+      document.getElementById('btnCloseTabletopModal')?.addEventListener('click', closeTabletopModal);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeTabletopModal();
+      });
+      overlay.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeTabletopModal();
+        }
+      });
+      document.querySelectorAll('#tabletopTabs button[data-tt-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabletopState.activeTab = btn.dataset.ttTab;
+          renderTabletopModal();
+        });
+      });
+    }
+
     // >>> MODULE: src/ui/mapgen.js
     // ============================================================
     // INTERFAZ DEL GENERADOR DE MAPAS Y CONTROLES DE ESCENARIO
@@ -9785,17 +11316,15 @@
       const opts = getOpts();
 
       // Resumen dinámico de Módulos y Puertos
-      const ckVis = document.getElementById('ckModuleContainer')?.style.display !== 'none';
       const fishVis = document.getElementById('fishermenModuleContainer')?.style.display !== 'none';
       const portVis = document.getElementById('portPlacementContainer')?.style.display !== 'none';
       const modulesDetails = document.getElementById('modulesDetails');
       if (modulesDetails) {
-        modulesDetails.style.display = (ckVis || fishVis || portVis) ? 'block' : 'none';
+        modulesDetails.style.display = (fishVis || portVis) ? 'block' : 'none';
       }
       const modulesMeta = document.getElementById('modulesSummaryMeta');
       if (modulesMeta) {
         const parts = [];
-        if (ckVis && opts.citiesAndKnights) parts.push('C&K');
         if (fishVis && opts.fishermenMode && opts.fishermenMode !== 'none') parts.push(t('summaryFishermen'));
         if (portVis) {
           const tpl = BOARD_TEMPLATES[currentTemplateId()];
@@ -9908,6 +11437,7 @@
       saveKey(GEN_PREFS_KEY, {
         v: 1,
         expansion: appState.currentExpansion,
+        ckSubGroup: appState.currentCkSubGroup || 'clasico',
         familyId: fam ? fam.id : 'clasico',
         playerCount: appState.currentPlayerCount,
         fishermenMode: appState.currentFishermenMode,
@@ -9919,12 +11449,20 @@
     async function loadGeneratorPrefs() {
       const prefs = await loadKey(GEN_PREFS_KEY, null);
       if (!prefs || typeof prefs !== 'object') return false;
-      const migratedExp = prefs.expansion === 'nav_barbaros' ? 'navegantes' : prefs.expansion;
+      let migratedExp = prefs.expansion === 'nav_barbaros' ? 'navegantes' : prefs.expansion;
+      // Migración desde V6.2/V6.3 donde C&K era un checkbox en opts
+      if (migratedExp !== 'ciudades' && prefs.opts && prefs.opts.citiesAndKnights && ['clasico', 'navegantes', 'barbaros'].includes(migratedExp)) {
+        appState.currentCkSubGroup = migratedExp;
+        migratedExp = 'ciudades';
+      } else if (prefs.ckSubGroup && ['clasico', 'navegantes', 'barbaros'].includes(prefs.ckSubGroup)) {
+        appState.currentCkSubGroup = prefs.ckSubGroup;
+      }
       if (migratedExp && EXPANSIONS.some(e => e.id === migratedExp)) {
         appState.currentExpansion = migratedExp;
       }
       if (prefs.familyId) {
-        const idx = FAMILIES.findIndex(f => f.id === prefs.familyId && f.expansion === appState.currentExpansion);
+        const targetExp = appState.currentExpansion === 'ciudades' ? (appState.currentCkSubGroup || 'clasico') : appState.currentExpansion;
+        const idx = FAMILIES.findIndex(f => f.id === prefs.familyId && f.expansion === targetExp && (appState.currentExpansion !== 'ciudades' || isCkCompatibleFamily(f.id)));
         if (idx !== -1) {
           appState.currentFamilyIdx = idx;
           if (FAMILIES[idx].tbGroup) appState.currentNavTbGroup = FAMILIES[idx].tbGroup;
@@ -9987,16 +11525,33 @@
 
       el.querySelectorAll('button').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (appState.currentExpansion === btn.dataset.exp) return;
-          appState.currentExpansion = btn.dataset.exp;
-          const firstIdx = appState.currentExpansion === 'navegantes'
-            ? FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === (appState.currentNavTbGroup || 'base'))
-            : (appState.currentExpansion === 'barbaros'
-              ? FAMILIES.findIndex(f => f.expansion === 'barbaros' && f.tbSubGroup === (appState.currentTbSubGroup || 'base'))
-              : FAMILIES.findIndex(f => f.expansion === appState.currentExpansion));
-          const fallbackIdx = firstIdx !== -1 ? firstIdx : FAMILIES.findIndex(f => f.expansion === appState.currentExpansion);
-          if (fallbackIdx !== -1) {
-            appState.currentFamilyIdx = fallbackIdx;
+          const nextExp = btn.dataset.exp;
+          if (appState.currentExpansion === nextExp) return;
+          const prevFam = FAMILIES[appState.currentFamilyIdx];
+          appState.currentExpansion = nextExp;
+
+          if (nextExp === 'ciudades') {
+            if (prevFam && isCkCompatibleFamily(prevFam.id)) {
+              appState.currentCkSubGroup = prevFam.expansion;
+            } else {
+              const ckSub = appState.currentCkSubGroup || 'clasico';
+              const ckIdx = FAMILIES.findIndex(f => f.expansion === ckSub && isCkCompatibleFamily(f.id));
+              if (ckIdx !== -1) appState.currentFamilyIdx = ckIdx;
+            }
+          } else if (prevFam && prevFam.expansion === nextExp) {
+            // Conserva el escenario actual al salir de C&K hacia su expansión base
+            if (prevFam.tbGroup) appState.currentNavTbGroup = prevFam.tbGroup;
+            if (prevFam.tbSubGroup) appState.currentTbSubGroup = prevFam.tbSubGroup;
+          } else {
+            const firstIdx = nextExp === 'navegantes'
+              ? FAMILIES.findIndex(f => f.expansion === 'navegantes' && f.tbGroup === (appState.currentNavTbGroup || 'base'))
+              : (nextExp === 'barbaros'
+                ? FAMILIES.findIndex(f => f.expansion === 'barbaros' && f.tbSubGroup === (appState.currentTbSubGroup || 'base'))
+                : FAMILIES.findIndex(f => f.expansion === nextExp));
+            const fallbackIdx = firstIdx !== -1 ? firstIdx : FAMILIES.findIndex(f => f.expansion === nextExp);
+            if (fallbackIdx !== -1) {
+              appState.currentFamilyIdx = fallbackIdx;
+            }
           }
           renderExpansionSeg();
           renderFamilySeg();
@@ -10017,6 +11572,7 @@
       if (!el) return;
       const isNavegantes = appState.currentExpansion === 'navegantes';
       const isBarbaros = appState.currentExpansion === 'barbaros';
+      const isCiudades = appState.currentExpansion === 'ciudades';
       let subGroupEl = typeof document.createElement === 'function' ? document.getElementById('subGroupSeg') : null;
       if (!subGroupEl && el.parentNode && typeof document.createElement === 'function' && typeof el.parentNode.insertBefore === 'function') {
         subGroupEl = document.createElement('div');
@@ -10025,7 +11581,37 @@
         el.parentNode.insertBefore(subGroupEl, el);
       }
       if (subGroupEl) {
-        if (isNavegantes) {
+        if (isCiudades) {
+          const curFam = FAMILIES[appState.currentFamilyIdx];
+          if (curFam && isCkCompatibleFamily(curFam.id)) {
+            appState.currentCkSubGroup = curFam.expansion;
+          }
+          const groups = [
+            { id: 'clasico', label: t('ckSubGroupBase') },
+            { id: 'navegantes', label: t('ckSubGroupNav') },
+            { id: 'barbaros', label: t('ckSubGroupTb') }
+          ];
+          subGroupEl.style.display = '';
+          subGroupEl.innerHTML = groups.map(g => `
+            <button data-ckgroup="${g.id}" class="${appState.currentCkSubGroup === g.id ? 'active' : ''}">${g.label}</button>
+          `).join('');
+          subGroupEl.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (appState.currentCkSubGroup === btn.dataset.ckgroup) return;
+              appState.currentCkSubGroup = btn.dataset.ckgroup;
+              const idx = FAMILIES.findIndex(f => f.expansion === appState.currentCkSubGroup && isCkCompatibleFamily(f.id));
+              if (idx !== -1) appState.currentFamilyIdx = idx;
+              renderFamilySeg();
+              renderPlayerCountSeg();
+              renderFishermenSeg();
+              renderPortPlacementSeg();
+              renderCkModule();
+              renderVariantsModule();
+              saveGeneratorPrefs();
+              doGenerate();
+            });
+          });
+        } else if (isNavegantes) {
           const curFam = FAMILIES[appState.currentFamilyIdx];
           if (curFam && curFam.expansion === 'navegantes' && curFam.tbGroup) {
             appState.currentNavTbGroup = curFam.tbGroup;
@@ -10125,14 +11711,19 @@
         }
       }
 
-      const filtered = FAMILIES
-        .map((f, idx) => ({ ...f, globalIdx: idx }))
-        .filter(f => f.expansion === appState.currentExpansion
-          && (!isNavegantes || f.tbGroup === appState.currentNavTbGroup)
-          && (!isBarbaros || f.tbSubGroup === appState.currentTbSubGroup));
-      const singleFamily = filtered.length <= 1 && !isNavegantes && !isBarbaros;
-      if (titleEl) titleEl.style.display = singleFamily ? 'none' : '';
-      el.style.display = singleFamily ? 'none' : '';
+      const filtered = isCiudades
+        ? FAMILIES
+          .map((f, idx) => ({ ...f, globalIdx: idx }))
+          .filter(f => f.expansion === appState.currentCkSubGroup && isCkCompatibleFamily(f.id))
+        : FAMILIES
+          .map((f, idx) => ({ ...f, globalIdx: idx }))
+          .filter(f => f.expansion === appState.currentExpansion
+            && (!isNavegantes || f.tbGroup === appState.currentNavTbGroup)
+            && (!isBarbaros || f.tbSubGroup === appState.currentTbSubGroup));
+      const hideScenarioSection = filtered.length <= 1 && !isNavegantes && !isBarbaros && !isCiudades;
+      const hideFamilyGrid = filtered.length <= 1 && (!isNavegantes && !isBarbaros);
+      if (titleEl) titleEl.style.display = hideScenarioSection ? 'none' : '';
+      el.style.display = hideFamilyGrid ? 'none' : '';
 
       el.innerHTML = filtered.map(f => {
         const tf = tFamily(f);
@@ -10166,6 +11757,7 @@
       const fishContainer = document.getElementById('fishermenModuleContainer');
       const fam = FAMILIES[appState.currentFamilyIdx];
       const tplId = fam && (fam.variants[appState.currentPlayerCount] || Object.values(fam.variants)[0]);
+      const isCiudades = appState.currentExpansion === 'ciudades';
       const isClasico = appState.currentExpansion === 'clasico';
       const isExploradores = appState.currentExpansion === 'exploradores';
       const isNavBarbaros = !!(fam && fam.tbGroup && fam.tbGroup !== 'base');
@@ -10178,13 +11770,14 @@
       ].includes(tplId);
 
       if (fishContainer) {
-        fishContainer.style.display = (isClasico || isExploradores || isNavBarbaros || isPescadores || isPiratas || isTbCombo) ? 'none' : 'block';
+        // Sin reglas oficiales 3-way de C&K + otro escenario + Pescadores (Pescadores + C&K se elige directo como escenario)
+        fishContainer.style.display = (isClasico || isExploradores || isCiudades || isNavBarbaros || isPescadores || isPiratas || isTbCombo) ? 'none' : 'block';
       }
 
-      if (isClasico || isExploradores || isNavBarbaros || isPiratas || isTbCombo) {
-        appState.currentFishermenMode = 'none';
-      } else if (isPescadores) {
+      if (isPescadores) {
         appState.currentFishermenMode = 'full';
+      } else if (isClasico || isExploradores || isCiudades || isNavBarbaros || isPiratas || isTbCombo) {
+        appState.currentFishermenMode = 'none';
       } else if (noLakeSeafarers34) {
         if (appState.currentFishermenMode === 'full') appState.currentFishermenMode = 'fisheries_only';
         else if (appState.currentFishermenMode === 'lakes_only') appState.currentFishermenMode = 'none';
@@ -10325,36 +11918,49 @@
       }
     }
 
+    // Compatibilidad oficial 6.ª ed. (CN3087 p. 12 + PDFs T&B+C&K): excluye escenarios exploratorios/niebla y de muchas islas pequeñas
+    const CK_COMPATIBLE_FAMILIES = new Set([
+      'clasico',
+      'rumbo', 'desierto', 'pueblo', 'maravillas',
+      'pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'
+    ]);
+
     function isCkCompatibleFamily(famId) {
-      const id = String(famId || '');
-      return !id.startsWith('ep_') && !id.startsWith('nav_') && !id.startsWith('tb_');
+      return CK_COMPATIBLE_FAMILIES.has(String(famId || ''));
     }
 
     function renderCkModule() {
-      const container = document.getElementById('ckModuleContainer');
-      const cb = document.getElementById('optCitiesAndKnights');
-      const hint = container ? container.querySelector('.hint') : null;
+      const hintBox = document.getElementById('ckCompatHint');
       const fam = FAMILIES[appState.currentFamilyIdx];
-      const compatible = !fam || isCkCompatibleFamily(fam.id);
-      if (container) container.style.display = compatible ? 'block' : 'none';
-      if (cb && !compatible) cb.checked = false;
-      if (hint && fam) {
+      const isCk = appState.currentExpansion === 'ciudades';
+      if (!hintBox) return;
+      if (!isCk) {
+        hintBox.style.display = 'none';
+        hintBox.textContent = '';
+        return;
+      }
+      let txt = t('ckHintDefault');
+      if (fam) {
         if (fam.id === 'rumbo' || fam.id === 'desierto') {
-          hint.textContent = t('ckHintRec');
+          txt = t('ckHintRec');
+        } else if (fam.id === 'pueblo' || fam.id === 'maravillas') {
+          txt = t('ckHintSeafarersOther');
         } else if (fam.id === 'oceania' || fam.id === 'islas') {
-          hint.textContent = t('ckHintNotRec');
+          txt = t('ckHintNotRec');
         } else if (fam.id === 'ataquebarbaros') {
-          hint.textContent = t('ckHintBarbarianAttack');
+          txt = t('ckHintBarbarianAttack');
         } else if (fam.id === 'mercaderes') {
-          hint.textContent = t('ckHintTradersBarbarians');
+          txt = t('ckHintTradersBarbarians');
         } else if (fam.id === 'caravanas') {
-          hint.textContent = t('ckHintCaravans');
-        } else if (fam.id === 'pescadores' || fam.id === 'rios') {
-          hint.textContent = t('ckHintTbDefault');
-        } else {
-          hint.textContent = t('ckHintDefault');
+          txt = t('ckHintCaravans');
+        } else if (fam.id === 'pescadores') {
+          txt = t('ckHintFishermen');
+        } else if (fam.id === 'rios') {
+          txt = t('ckHintRivers');
         }
       }
+      hintBox.style.display = 'block';
+      hintBox.textContent = txt;
     }
 
     function renderVariantsModule() {
@@ -10385,7 +11991,6 @@
       const is56p = appState.currentPlayerCount === '6';
       const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
       const ckCompatible = !fam || isCkCompatibleFamily(fam.id);
-      const ckEl = document.getElementById('optCitiesAndKnights');
       const checked = id => !!(document.getElementById(id) && document.getElementById(id).checked);
       return {
         noSameAdjacent: document.getElementById('optNoSameAdjacent').checked,
@@ -10397,7 +12002,7 @@
         resourcePipBalance: checked('optResourcePipBalance'),
         randomPorts: document.getElementById('optRandomPorts') ? document.getElementById('optRandomPorts').checked : true,
         portPlacementMode: appState.currentPortPlacementMode || 'official',
-        citiesAndKnights: !!(ckCompatible && ckEl && ckEl.checked),
+        citiesAndKnights: Boolean(ckCompatible && appState.currentExpansion === 'ciudades'),
         entreAmigos: checked('optEntreAmigos'),
         harbormaster: !isEP && checked('optHarbormaster'),
         eventCards: !isEP && checked('optEventCards'),
@@ -10778,8 +12383,17 @@
       }
     }
 
+    function getBuildGuideConfig(board) {
+      const hasPrintedPorts = Boolean(board && board.template && board.template.framePortLayout);
+      const hasFisheries = Boolean(board && board.fisheries && board.fisheries.length > 0);
+      const hasLoosePorts = Boolean(board && board.ports && board.ports.length > 0 && !hasPrintedPorts);
+      const maxStep = (hasLoosePorts || hasFisheries) ? 4 : 3;
+      return { hasPrintedPorts, hasFisheries, hasLoosePorts, maxStep };
+    }
+
     function setBuildGuideStep(step) {
-      const clamped = Math.max(0, Math.min(4, step | 0));
+      const { maxStep } = getBuildGuideConfig(appState.currentBoard);
+      const clamped = Math.max(0, Math.min(maxStep, step | 0));
       appState.buildGuideStep = clamped;
       if (clamped !== 2 && clamped !== 3) {
         appState.buildGuideRow = null;
@@ -10792,7 +12406,12 @@
       if (typeof document === 'undefined') return;
       const bar = document.getElementById('buildGuideBar');
       const btn = document.getElementById('btnBuildGuide');
-      const step = appState.buildGuideStep || 0;
+      const { hasPrintedPorts, hasFisheries, maxStep } = getBuildGuideConfig(appState.currentBoard);
+      let step = appState.buildGuideStep || 0;
+      if (step > maxStep) {
+        step = maxStep;
+        appState.buildGuideStep = step;
+      }
       if (btn) btn.classList.toggle('active', step > 0);
       if (!bar) return;
       if (step <= 0) {
@@ -10801,7 +12420,13 @@
         return;
       }
       bar.classList.add('is-open');
-      const stepLabels = ['', t('buildGuideStep1'), t('buildGuideStep2'), t('buildGuideStep3'), t('buildGuideStep4')];
+      const stepLabels = [
+        '',
+        hasPrintedPorts ? t('buildGuideStep1Printed', { max: maxStep }) : t('buildGuideStep1Dyn', { max: maxStep }),
+        t('buildGuideStep2Dyn', { max: maxStep }),
+        t('buildGuideStep3Dyn', { max: maxStep }),
+        (hasPrintedPorts && hasFisheries) ? t('buildGuideStep4Fish') : t('buildGuideStep4')
+      ];
       const rows = (step === 2 || step === 3) && appState.currentBoard ? getBoardRows(appState.currentBoard) : [];
       let rowControls = '';
       if (rows.length > 1) {
@@ -10824,7 +12449,7 @@
         ${rowControls}
         <div class="build-guide-nav">
           <button type="button" class="bg-btn" data-bg-step="prev" ${step <= 1 ? 'disabled' : ''}>${escapeHtml(t('buildGuidePrev'))}</button>
-          <button type="button" class="bg-btn" data-bg-step="next" ${step >= 4 ? 'disabled' : ''}>${escapeHtml(t('buildGuideNext'))}</button>
+          <button type="button" class="bg-btn" data-bg-step="next" ${step >= maxStep ? 'disabled' : ''}>${escapeHtml(t('buildGuideNext'))}</button>
           <button type="button" class="bg-btn" data-bg-step="close">✕ ${escapeHtml(t('buildGuideClose'))}</button>
         </div>
       `;
@@ -11062,7 +12687,13 @@
       const famIdx = FAMILIES.findIndex(f => Object.values(f.variants).includes(templateId));
       if (famIdx === -1) return false;
       const fam = FAMILIES[famIdx];
-      appState.currentExpansion = fam.expansion;
+      const useCk = Boolean(opts && opts.citiesAndKnights && isCkCompatibleFamily(fam.id));
+      if (useCk) {
+        appState.currentExpansion = 'ciudades';
+        appState.currentCkSubGroup = fam.expansion;
+      } else {
+        appState.currentExpansion = fam.expansion;
+      }
       if (fam.tbGroup) appState.currentNavTbGroup = fam.tbGroup;
       if (fam.tbSubGroup) appState.currentTbSubGroup = fam.tbSubGroup;
       appState.currentFamilyIdx = famIdx;
@@ -11192,6 +12823,84 @@
       renderBoardStats(board);
     }
 
+    function registerMatchFromCurrentBoard({ onSwitchStatsSub = null, preselectedPlayerIds = null } = {}) {
+      const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.seed || '';
+      const tplId = currentTemplateId();
+      const tpl = BOARD_TEMPLATES[tplId];
+
+      setActiveTopTab('stats');
+
+      appState.pendingBoardSnapshot = makeBoardSnapshot(appState.currentBoard, seed);
+      appState.pendingTabletopPlayers = Array.isArray(preselectedPlayerIds) && preselectedPlayerIds.length > 0
+        ? [...preselectedPlayerIds]
+        : null;
+      appState.editingGameId = null;
+      if (onSwitchStatsSub) onSwitchStatsSub('newgame');
+
+      if (seed) {
+        const seedEl = document.getElementById('ngSeed');
+        if (seedEl) seedEl.value = seed;
+      }
+
+      const boardOpts = appState.currentBoard?.opts || {};
+      const expEl = document.getElementById('ngExpansion');
+      const boardEl = document.getElementById('ngBoard');
+      let preferredExp = 'Catán Estándar';
+      if (tpl?.explorersPirates) {
+        preferredExp = 'Exploradores y Piratas';
+      } else if (tpl?.seafarersTb) {
+        preferredExp = 'Navegantes + Mercaderes y Bárbaros';
+      } else if (tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
+        preferredExp = 'Navegantes + Mercaderes y Bárbaros';
+      } else if (boardOpts.citiesAndKnights) {
+        const isTbScenario = ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family);
+        const hasTbVariantOnClassic = !tpl?.seafarers && !tpl?.explorersPirates
+          && (boardOpts.catanForTwo || (boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none'));
+        preferredExp = tpl?.seafarers
+          ? 'Ciudades y Caballeros + Navegantes'
+          : ((isTbScenario || hasTbVariantOnClassic) ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros');
+      } else if (tpl?.seafarers) {
+        preferredExp = 'Navegantes';
+      } else if (tpl?.tbCombo || ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family)) {
+        preferredExp = 'Mercaderes y Bárbaros';
+      }
+      if (expEl && [...expEl.options].some(o => o.value === preferredExp)) {
+        expEl.value = preferredExp;
+        expEl.dispatchEvent(new Event('change'));
+      }
+      if (boardEl && tplId && [...boardEl.options].some(o => o.value === tplId)) {
+        boardEl.value = tplId;
+        boardEl.dispatchEvent(new Event('change'));
+      }
+      const syncCb = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val !== undefined) {
+          el.checked = !!val;
+          el.dispatchEvent(new Event('change'));
+        }
+      };
+      syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
+      syncCb('ngOptPortCaptain', boardOpts.harbormaster);
+      syncCb('ngOptBotaVieja', boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none');
+      syncCb('ngOptEventCards', boardOpts.eventCards);
+      syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
+      syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
+
+      const vpInput = document.getElementById('ngTargetVp');
+      if (vpInput) {
+        vpInput._userCustomized = false;
+        vpInput.value = getEffectiveTargetVp(
+          tplId,
+          expEl ? expEl.value : 'Catán Estándar',
+          !!boardOpts.entreAmigos,
+          !!boardOpts.harbormaster,
+          !!(boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none')
+        );
+        const badge = document.getElementById('targetVpBadge');
+        if (badge) badge.textContent = t('officialVpBadge', { vp: vpInput.value });
+      }
+    }
+
     function initMapgenListeners({ onSwitchStatsSub } = {}) {
       const triggerRandomGenerate = () => {
         const newSeed = generateRandomSeed();
@@ -11249,6 +12958,20 @@
             : `No se pudo copiar el enlace. Usa #seed=${seed}`;
           showToast(msg, 'warn', 4000);
         }
+      });
+
+      document.getElementById('btnShowQr')?.addEventListener('click', () => {
+        const seed = document.getElementById('seedInput')?.value.trim() || appState.currentBoard?.shareSeed || appState.currentBoard?.seed || '';
+        if (!seed) return;
+        const isHttp = typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol);
+        const payload = isHttp
+          ? `${window.location.href.split('#')[0]}#seed=${encodeURIComponent(seed)}`
+          : seed;
+        openQrModal(payload, seed);
+      });
+
+      document.getElementById('btnTabletopTools')?.addEventListener('click', () => {
+        openTabletopModal();
       });
 
       document.getElementById('btnClearRecentMaps')?.addEventListener('click', () => {
@@ -11323,6 +13046,10 @@
 
         const editModal = document.getElementById('editModal');
         if (editModal && editModal.style.display === 'block') return;
+        const qrOverlay = document.getElementById('qrModalOverlay');
+        if (qrOverlay && qrOverlay.style.display && qrOverlay.style.display !== 'none') return;
+        const ttOverlay = document.getElementById('tabletopModalOverlay');
+        if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') return;
 
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)) return;
@@ -11458,78 +13185,7 @@
       });
 
       document.getElementById('btnRegisterFromSeed')?.addEventListener('click', () => {
-        const seed = document.getElementById('seedInput').value.trim() || appState.currentBoard?.seed || '';
-        const tplId = currentTemplateId();
-        const tpl = BOARD_TEMPLATES[tplId];
-
-        setActiveTopTab('stats');
-
-        appState.pendingBoardSnapshot = makeBoardSnapshot(appState.currentBoard, seed);
-        appState.editingGameId = null;
-        if (onSwitchStatsSub) onSwitchStatsSub('newgame');
-
-        if (seed) {
-          const seedEl = document.getElementById('ngSeed');
-          if (seedEl) seedEl.value = seed;
-        }
-
-        const boardOpts = appState.currentBoard?.opts || {};
-        const expEl = document.getElementById('ngExpansion');
-        const boardEl = document.getElementById('ngBoard');
-        let preferredExp = 'Catán Estándar';
-        if (tpl?.explorersPirates) {
-          preferredExp = 'Exploradores y Piratas';
-        } else if (tpl?.seafarersTb) {
-          preferredExp = 'Navegantes + Mercaderes y Bárbaros';
-        } else if (tpl?.seafarers && !boardOpts.citiesAndKnights && boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none') {
-          preferredExp = 'Navegantes + Mercaderes y Bárbaros';
-        } else if (boardOpts.citiesAndKnights) {
-          const isTbScenario = ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family);
-          const hasTbVariantOnClassic = !tpl?.seafarers && !tpl?.explorersPirates
-            && (boardOpts.catanForTwo || (boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none'));
-          preferredExp = tpl?.seafarers
-            ? 'Ciudades y Caballeros + Navegantes'
-            : ((isTbScenario || hasTbVariantOnClassic) ? 'Ciudades y Caballeros + Mercaderes y Bárbaros' : 'Ciudades y Caballeros');
-        } else if (tpl?.seafarers) {
-          preferredExp = 'Navegantes';
-        } else if (tpl?.tbCombo || ['pescadores', 'rios', 'caravanas', 'ataquebarbaros', 'mercaderes'].includes(tpl?.family)) {
-          preferredExp = 'Mercaderes y Bárbaros';
-        }
-        if (expEl && [...expEl.options].some(o => o.value === preferredExp)) {
-          expEl.value = preferredExp;
-          expEl.dispatchEvent(new Event('change'));
-        }
-        if (boardEl && tplId && [...boardEl.options].some(o => o.value === tplId)) {
-          boardEl.value = tplId;
-          boardEl.dispatchEvent(new Event('change'));
-        }
-        const syncCb = (id, val) => {
-          const el = document.getElementById(id);
-          if (el && val !== undefined) {
-            el.checked = !!val;
-            el.dispatchEvent(new Event('change'));
-          }
-        };
-        syncCb('ngOptEntreAmigos', boardOpts.entreAmigos);
-        syncCb('ngOptPortCaptain', boardOpts.harbormaster);
-        syncCb('ngOptBotaVieja', boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none');
-        syncCb('ngOptEventCards', boardOpts.eventCards);
-        syncCb('ngOptCatanForTwo', boardOpts.catanForTwo);
-        syncCb('ngOptHelpers', boardOpts.helpersOfCatan);
-
-        const vpInput = document.getElementById('ngTargetVp');
-        if (vpInput) {
-          vpInput._userCustomized = false;
-          vpInput.value = getEffectiveTargetVp(
-            tplId,
-            expEl ? expEl.value : 'Catán Estándar',
-            !!boardOpts.entreAmigos,
-            !!boardOpts.harbormaster,
-            !!(boardOpts.fishermenMode && boardOpts.fishermenMode !== 'none')
-          );
-          const badge = document.getElementById('targetVpBadge');
-          if (badge) badge.textContent = t('officialVpBadge', { vp: vpInput.value });
-        }
+        registerMatchFromCurrentBoard({ onSwitchStatsSub });
       });
 
       Object.keys(OPT_CHECKBOXES).forEach(id => {
@@ -12085,6 +13741,16 @@
         </div>
       </div>
       <div id="ngStatsTable"></div>
+      <details class="ng-dice-details" id="ngDiceDetails">
+        <summary>
+          <span>${escapeHtml(t('ngDiceSectionTitle'))}</span>
+          <span class="summary-right"><span class="summary-meta" id="ngDiceSummaryMeta"></span><span>▾</span></span>
+        </summary>
+        <div id="ngDiceAttachWrap" class="ng-dice-attach-wrap" style="display:none">
+          <label class="checkbox-row"><input type="checkbox" id="ngAttachDiceSession" checked> <span id="ngAttachDiceLabel"></span></label>
+        </div>
+        <div id="ngDiceWidgetHost" class="mt-6"></div>
+      </details>
       <div class="form-actions">
         <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
       </div>
@@ -12155,6 +13821,42 @@
       }
       updateTargetVp(false);
 
+      // Inicializar sección opcional de registro de tiradas con el mismo widget visual del Asistente de Mesa
+      const liveDiceSnap = !editGame ? getTabletopDiceSessionSnapshot() : null;
+      const initialDiceLog = editGame?.diceLog || liveDiceSnap || null;
+      let ngDiceMode = initialDiceLog?.mode || 'manual';
+      let ngDiceCkEvents = initialDiceLog?.ckEvents ? { ...initialDiceLog.ckEvents } : null;
+      const diceDetailsEl = document.getElementById('ngDiceDetails');
+      const attachWrapEl = document.getElementById('ngDiceAttachWrap');
+      const attachCbEl = document.getElementById('ngAttachDiceSession');
+      const attachLblEl = document.getElementById('ngAttachDiceLabel');
+      if (liveDiceSnap && attachWrapEl && attachCbEl && attachLblEl) {
+        attachWrapEl.style.display = 'block';
+        attachCbEl.checked = true;
+        attachLblEl.textContent = t('ngAttachDiceSession', { n: liveDiceSnap.total });
+      }
+      if (initialDiceLog && initialDiceLog.total > 0 && diceDetailsEl) {
+        diceDetailsEl.open = true;
+      }
+      const syncNgDiceSummary = (totOverride = null) => {
+        const total = typeof totOverride === 'number' ? totOverride : (ngDiceWidget ? ngDiceWidget.getTotal() : 0);
+        const attached = !attachCbEl || !attachWrapEl || attachWrapEl.style.display === 'none' || attachCbEl.checked;
+        const metaEl = document.getElementById('ngDiceSummaryMeta');
+        if (metaEl) metaEl.textContent = (attached && total > 0) ? t('ttTotalRolls', { n: total }) : '';
+      };
+      const ngDiceWidget = mountDiceEditorWidget(document.getElementById('ngDiceWidgetHost'), {
+        initialCounts: initialDiceLog?.counts || null,
+        onChange: (_counts, total) => {
+          if (total > 0 && attachCbEl && attachWrapEl && attachWrapEl.style.display !== 'none') {
+            attachCbEl.checked = true;
+          }
+          if (total === 0) ngDiceCkEvents = null;
+          syncNgDiceSummary(total);
+        }
+      });
+      syncNgDiceSummary();
+      attachCbEl?.addEventListener('change', () => syncNgDiceSummary());
+
       if (editGame) {
         document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
           appState.editingGameId = null;
@@ -12197,9 +13899,13 @@
 
       function getSelectedIds() { return [...pickerEl.querySelectorAll('input:checked')].map(cb => cb.value); }
 
+      const tabletopPlayers = appState.pendingTabletopPlayers;
+      appState.pendingTabletopPlayers = null;
       const initialSelectedIds = editGame
         ? editGame.entries.map(e => e.playerId)
-        : (rematch ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id)) : []);
+        : (rematch
+          ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id))
+          : (Array.isArray(tabletopPlayers) ? tabletopPlayers.filter(id => appState.players.some(p => p.id === id)) : []));
       renderPicker(initialSelectedIds);
       syncNewGameRulesVisibility({ autoFishermen: false });
 
@@ -13065,6 +14771,21 @@
           boardSnapshot = appState.pendingBoardSnapshot;
         }
 
+        const useAttachDice = !attachCbEl || !attachWrapEl || attachWrapEl.style.display === 'none' || attachCbEl.checked;
+        let savedDiceLog = null;
+        if (useAttachDice && ngDiceWidget) {
+          const counts = ngDiceWidget.getCounts();
+          const diceTotal = ngDiceWidget.getTotal();
+          if (diceTotal > 0) {
+            savedDiceLog = {
+              mode: ngDiceMode || 'manual',
+              total: diceTotal,
+              counts,
+              ...(ngDiceCkEvents && Object.values(ngDiceCkEvents).some(v => v > 0) ? { ckEvents: { ...ngDiceCkEvents } } : {})
+            };
+          }
+        }
+
         const record = {
           schemaVersion: SCHEMA_VERSION,
           id: appState.editingGameId || uid(),
@@ -13083,6 +14804,7 @@
           seed,
           targetVp,
           boardSnapshot,
+          ...(savedDiceLog ? { diceLog: savedDiceLog } : {}),
           entries
         };
 
@@ -13103,6 +14825,10 @@
             ? 'Could not save the game. Your draft is preserved — retry or export a backup.'
             : 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.');
           return;
+        }
+
+        if (isNewGame && liveDiceSnap && useAttachDice && savedDiceLog) {
+          resetTabletopDiceSession();
         }
 
         appState.games = nextGames;
@@ -13192,9 +14918,11 @@
           ${g.catanForTwo ? ` <span class="badge badge-amber">${escapeHtml(t('histForTwo'))}</span>` : ''}
           ${g.helpersOfCatan ? ` <span class="badge badge-teal">${escapeHtml(t('histHelpers'))}</span>` : ''}
           <span class="badge badge-blue">🎯 ${g.targetVp || 10} ${vpUnit}</span>
+          ${(g.diceLog && g.diceLog.total > 0) ? ` <span class="badge badge-purple">🎲 ${g.diceLog.total} ${escapeHtml(t('histRollsWord'))}</span>` : ''}
           ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
         </div>
         <div class="inline-actions">
+          <button class="btn-icon btn-icon-sm" data-share-card="${escapeHtml(g.id)}" title="${escapeHtml(t('histShareCardTitle'))}">🖼️</button>
           <button class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
           ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
           <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
@@ -13244,6 +14972,14 @@
             <span>${details}</span>
           </div>`;
       }).join('')}
+      ${(g.diceLog && g.diceLog.total > 0) ? (() => {
+        const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        const topNum = nums.reduce((best, n) => ((g.diceLog.counts?.[n] || 0) > (g.diceLog.counts?.[best] || 0) ? n : best), 7);
+        return `<details class="hist-dice-details">
+          <summary>📊 ${escapeHtml(t('histDiceSummary', { n: g.diceLog.total, top: topNum }))}</summary>
+          ${buildDiceDistSvg(g.diceLog.counts, g.diceLog.total)}
+        </details>`;
+      })() : ''}
       </div>
     </div>`;
         }).join('');
@@ -13273,6 +15009,13 @@
         hFilters.expansion = '';
         hFilters.query = '';
         renderHistoryView();
+      });
+
+      el.querySelectorAll('[data-share-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const g = appState.games.find(x => x.id === btn.dataset.shareCard);
+          if (g) exportMatchCardPng(g);
+        });
       });
 
       el.querySelectorAll('[data-rematch-game]').forEach(btn => {
@@ -14004,6 +15747,38 @@
       return cols;
     }
 
+    function buildGlobalDiceCardHtml(games = []) {
+      const withDice = (games || []).filter(g => g && g.diceLog && g.diceLog.total > 0 && g.diceLog.counts);
+      if (!withDice.length) return '';
+      const counts = { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 };
+      let total = 0;
+      withDice.forEach(g => {
+        for (let n = 2; n <= 12; n++) {
+          const v = Math.max(0, parseInt(g.diceLog.counts[n], 10) || 0);
+          counts[n] += v;
+          total += v;
+        }
+      });
+      if (total <= 0) return '';
+      const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      const hotNum = nums.reduce((best, n) => (counts[n] > counts[best] ? n : best), 7);
+      const coldNum = nums.reduce((best, n) => (counts[n] < counts[best] ? n : best), 2);
+      const sevensPct = ((counts[7] / total) * 100).toFixed(1);
+      return `<div class="stats-chart-card stats-chart-card--wide mb-14">
+        <div class="stats-chart-title">${escapeHtml(t('statsDiceTitle'))}</div>
+        <div class="stats-chart-sub">${escapeHtml(t('statsDiceSub', {
+          total,
+          games: withDice.length,
+          hot: hotNum,
+          hotCount: counts[hotNum],
+          cold: coldNum,
+          coldCount: counts[coldNum],
+          sevensPct
+        }))}</div>
+        ${buildDiceDistSvg(counts, total)}
+      </div>`;
+    }
+
     function renderStatsAggView() {
       const el = document.getElementById('sub-stats');
       if (appState.players.length === 0) {
@@ -14122,8 +15897,9 @@
         const depthGridHtml = (matrixHtml || depthRightHtml)
           ? `<div class="stats-depth-grid">${matrixHtml}${depthRightHtml}</div>`
           : '';
+        const globalDiceHtml = buildGlobalDiceCardHtml(filteredGames);
 
-        el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
+        el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}${globalDiceHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
     <thead><tr>${buildTableHeadRowHtml()}</tr></thead>
     <tbody>${buildTableBodyRowsHtml()}</tbody></table></div>`;
       }
@@ -14204,6 +15980,297 @@
       if (!btn) return;
       const unsaved = gamesSinceBackup();
       btn.textContent = unsaved > 0 ? `${t('subBackup')} (${unsaved})` : t('subBackup');
+    }
+
+    function buildMatchCardData(game) {
+      if (!game) return null;
+      const groupObj = game.groupId ? (appState.groups || []).find(gr => gr.id === game.groupId) : null;
+      const boardLabel = game.boardId
+        ? (tTemplateLabel(BOARD_TEMPLATES[game.boardId] || game.boardId) || game.boardLabel || '')
+        : (game.boardLabel || '');
+      const targetVp = game.targetVp || 10;
+      const sortedEntries = [...(game.entries || [])]
+        .sort((a, b) => (Number(!!b.winner) - Number(!!a.winner)) || ((b.points || 0) - (a.points || 0)))
+        .map((e, idx) => {
+          const pc = getPieceColorMeta(e.pieceColor);
+          const playerObj = (appState.players || []).find(p => p.id === e.playerId);
+          const personalTarget = targetVp + (e.botaVieja ? 1 : 0);
+          const pct = personalTarget > 0 ? Math.round(((e.points || 0) / personalTarget) * 100) : 0;
+          const tags = [];
+          if (e.longestRoad) tags.push('🛣️');
+          if (e.largestArmy) tags.push('⚔️');
+          if (e.portCaptain) tags.push('⚓');
+          if (e.metropolis) tags.push(`🏛️${e.metropolis}`);
+          if (e.merchant) tags.push('💼');
+          if (e.botaVieja) tags.push('👢');
+          return {
+            rank: idx + 1,
+            name: e.name || (playerObj ? playerObj.name : 'Jugador'),
+            points: e.points || 0,
+            pct,
+            winner: !!e.winner,
+            colorHex: pc ? pc.hex : sanitizeColor(playerObj ? playerObj.color : '#8F6A1E'),
+            colorLabel: pc ? `${tColor(pc)} [${tColorAbbr(pc)}]` : '',
+            tags
+          };
+        });
+      return {
+        id: game.id,
+        date: game.date || t('noDate'),
+        expansionLabel: tExpansion(game.expansion || 'Catán Estándar'),
+        boardLabel,
+        groupName: groupObj ? groupObj.name : '',
+        targetVp,
+        seed: game.seed || '',
+        boardId: game.boardId || '',
+        boardSnapshot: game.boardSnapshot || null,
+        diceTotal: (game.diceLog && game.diceLog.total) || 0,
+        entries: sortedEntries
+      };
+    }
+
+    function buildMiniBoardSvgForCard(cardData) {
+      const snap = cardData.boardSnapshot;
+      const tplId = (snap && snap.templateId) || cardData.boardId;
+      if (!tplId || !BOARD_TEMPLATES[tplId]) return null;
+      const rawSeed = (snap && snap.seed) || cardData.seed;
+      if (!rawSeed && !snap) return null;
+      try {
+        const decoded = rawSeed ? decodeShareSeed(rawSeed) : { baseSeed: 'CARD', opts: null };
+        const opts = (snap && snap.opts) || decoded.opts || { pipBalance: true };
+        const board = generateBoard(tplId, opts, decoded.baseSeed || 'CARD');
+        board.templateId = tplId;
+        board.opts = opts;
+        if (snap && Array.isArray(snap.res) && snap.res.length === board.hexes.length) {
+          board.resourceAssignment = [...snap.res];
+          board.numberAssignment = [...snap.num];
+          if (Array.isArray(snap.ports) && snap.ports.length === board.ports.length) {
+            board.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
+          }
+          if (typeof snap.robberHexId === 'number') board.robberHexId = snap.robberHexId;
+        }
+        const prevRot = appState.viewState.rotation;
+        const prevGuide = appState.buildGuideStep;
+        const prevHeat = appState.activeHeatmap;
+        const prevPips = appState.activePipsOverlay;
+        appState.viewState.rotation = 0;
+        appState.buildGuideStep = 0;
+        appState.activeHeatmap = false;
+        appState.activePipsOverlay = false;
+        const rawSvg = renderBoardSVG(board);
+        appState.viewState.rotation = prevRot;
+        appState.buildGuideStep = prevGuide;
+        appState.activeHeatmap = prevHeat;
+        appState.activePipsOverlay = prevPips;
+        return buildStandaloneBoardSvg(rawSvg);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + w - rad, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+      ctx.lineTo(x + w, y + h - rad);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      ctx.lineTo(x + rad, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+    }
+
+    async function exportMatchCardPng(game) {
+      if (typeof document === 'undefined') return false;
+      const data = buildMatchCardData(game);
+      if (!data) return false;
+
+      const W = 1200, H = 675;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+
+      const miniSvg = buildMiniBoardSvgForCard(data);
+      let boardImg = null;
+      if (miniSvg) {
+        boardImg = await new Promise((resolve) => {
+          const blob = new Blob([miniSvg], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+          img.src = url;
+        });
+      }
+
+      // Fondo marino profundo + tarjeta de pergamino interior
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, '#0B2E3B');
+      bgGrad.addColorStop(1, '#124656');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      drawRoundedRectPath(ctx, 26, 26, W - 52, H - 52, 22);
+      const cardGrad = ctx.createLinearGradient(0, 26, 0, H - 26);
+      cardGrad.addColorStop(0, '#F7F0DC');
+      cardGrad.addColorStop(1, '#E8DCBA');
+      ctx.fillStyle = cardGrad;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#C89B3C';
+      ctx.stroke();
+
+      // Banda de cabecera oscura
+      ctx.save();
+      drawRoundedRectPath(ctx, 26, 26, W - 52, 118, 22);
+      ctx.clip();
+      ctx.fillStyle = '#0D3542';
+      ctx.fillRect(26, 26, W - 52, 118);
+      ctx.restore();
+      ctx.fillStyle = '#E0B65A';
+      ctx.fillRect(26, 142, W - 52, 4);
+
+      const vpUnit = getLang() === 'en' ? 'VP' : 'PV';
+      ctx.fillStyle = '#E0B65A';
+      ctx.font = '700 18px Inter, system-ui, sans-serif';
+      ctx.fillText(t('cardTitlePrefix').toUpperCase(), 58, 64);
+
+      ctx.fillStyle = '#FAF6EC';
+      ctx.font = '800 32px Fraunces, Georgia, serif';
+      const headline = data.boardLabel ? `${data.expansionLabel} · ${data.boardLabel}` : data.expansionLabel;
+      ctx.fillText(headline.slice(0, 56), 58, 108);
+
+      const metaRight = [
+        data.date,
+        data.groupName ? `👥 ${data.groupName}` : '',
+        `🎯 ${data.targetVp} ${vpUnit}`,
+        data.diceTotal > 0 ? `🎲 ${data.diceTotal}` : ''
+      ].filter(Boolean).join('  ·  ');
+      ctx.fillStyle = '#C7DCE1';
+      ctx.font = '600 17px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(metaRight, W - 58, 66);
+      ctx.textAlign = 'left';
+
+      // Zona de clasificación (izquierda o ancho completo)
+      const hasMapPanel = Boolean(boardImg);
+      const listX = 56;
+      const listW = hasMapPanel ? 610 : (W - 112);
+      const listTop = 172;
+      const entries = data.entries.slice(0, 8);
+      const rowH = Math.min(58, Math.floor(420 / Math.max(1, entries.length)));
+
+      entries.forEach((e, idx) => {
+        const y = listTop + idx * (rowH + 8);
+        drawRoundedRectPath(ctx, listX, y, listW, rowH, 12);
+        ctx.fillStyle = e.winner ? 'rgba(224, 182, 90, 0.34)' : 'rgba(255, 255, 255, 0.56)';
+        ctx.fill();
+        ctx.lineWidth = e.winner ? 2.2 : 1;
+        ctx.strokeStyle = e.winner ? '#9E6E14' : 'rgba(42, 38, 32, 0.14)';
+        ctx.stroke();
+
+        // Punto de color de ficha
+        ctx.beginPath();
+        ctx.arc(listX + 28, y + rowH / 2, 11, 0, Math.PI * 2);
+        ctx.fillStyle = e.colorHex;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
+        ctx.stroke();
+
+        // Posición y nombre
+        ctx.fillStyle = '#1F1B16';
+        ctx.font = e.winner ? '800 22px Inter, system-ui, sans-serif' : '700 20px Inter, system-ui, sans-serif';
+        const prefix = e.winner ? '🏆 ' : `#${e.rank} `;
+        ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + 52, y + rowH / 2 + 7);
+
+        // Puntos e insignias a la derecha
+        ctx.textAlign = 'right';
+        ctx.fillStyle = e.winner ? '#6E4F12' : '#2A2620';
+        ctx.font = '800 22px Inter, system-ui, sans-serif';
+        const scoreStr = `${e.points} ${vpUnit} (${e.pct}%)`;
+        ctx.fillText(scoreStr, listX + listW - 18, y + rowH / 2 + 7);
+        if (e.tags.length > 0) {
+          ctx.font = '600 15px Inter, system-ui, sans-serif';
+          ctx.fillStyle = '#5B5240';
+          ctx.fillText(e.tags.join(' '), listX + listW - 185, y + rowH / 2 + 6);
+        }
+        ctx.textAlign = 'left';
+      });
+
+      // Panel derecho con miniatura del tablero
+      if (hasMapPanel) {
+        const mapX = 696, mapY = 172, mapW = 448, mapH = 418;
+        drawRoundedRectPath(ctx, mapX, mapY, mapW, mapH, 16);
+        ctx.fillStyle = '#0D3542';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#C89B3C';
+        ctx.stroke();
+
+        const innerPad = 14;
+        const availW = mapW - innerPad * 2;
+        const availH = mapH - innerPad * 2 - (data.seed ? 26 : 0);
+        const scale = Math.min(availW / boardImg.width, availH / boardImg.height);
+        const dw = boardImg.width * scale;
+        const dh = boardImg.height * scale;
+        const dx = mapX + (mapW - dw) / 2;
+        const dy = mapY + innerPad + (availH - dh) / 2;
+        ctx.drawImage(boardImg, dx, dy, dw, dh);
+
+        if (data.seed) {
+          ctx.fillStyle = '#E0B65A';
+          ctx.font = '700 13px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(data.seed.slice(0, 44), mapX + mapW / 2, mapY + mapH - 12);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      // Pie de tarjeta
+      ctx.fillStyle = '#6B604C';
+      ctx.font = '600 13px Inter, system-ui, sans-serif';
+      ctx.fillText(t('cardFooter'), 56, H - 44);
+
+      return new Promise((resolve) => {
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            showToast(t('toastCardError'), 'error', 3500);
+            resolve(false);
+            return;
+          }
+          const filename = `partida-catan-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+          const isTouch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+          if (isTouch && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof File === 'function') {
+            try {
+              const file = new File([blob], filename, { type: 'image/png' });
+              if (navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: headline, files: [file] });
+                resolve(true);
+                return;
+              }
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') {
+                resolve(true);
+                return;
+              }
+            }
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(t('toastCardExported'), 'ok', 2800);
+          resolve(true);
+        }, 'image/png');
+      });
     }
 
     function switchStatsSub(sub) {
@@ -14361,6 +16428,10 @@
       renderBuildGuideBar();
       updateEditToolbarUI();
       syncShortcutsToggleUI();
+      const ttOverlay = typeof document !== 'undefined' ? document.getElementById('tabletopModalOverlay') : null;
+      if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') {
+        renderTabletopModal();
+      }
       if (appState.currentBoard) {
         renderCurrentBoard();
         renderBoardStats(appState.currentBoard);
@@ -14418,6 +16489,20 @@
         renderVariantsModule();
         setupInteractiveControls({ onHexClick: handleBoardHexClick });
         initBoardEditor({ onBoardEdited });
+        initQrModal();
+        initTabletopModal({
+          onHighlightChange: renderDiceStrip,
+          onRegisterNewGame: (playerIds) => registerMatchFromCurrentBoard({ onSwitchStatsSub: switchStatsSub, preselectedPlayerIds: playerIds }),
+          onSavedToExistingGame: () => {
+            updateBackupBadge();
+            const activeSubBtn = typeof document !== 'undefined'
+              ? document.querySelector('#statsSubnav button.active')
+              : null;
+            if (activeSubBtn && (activeSubBtn.dataset.sub === 'history' || activeSubBtn.dataset.sub === 'stats')) {
+              switchStatsSub(activeSubBtn.dataset.sub);
+            }
+          }
+        });
         initMapgenListeners({ onSwitchStatsSub: switchStatsSub });
         initStatsListeners();
         const initialHashSeed = getSeedFromUrlHash();

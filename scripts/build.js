@@ -40,6 +40,8 @@ const MODULE_ORDER = [
   'src/renderer/svg.js',
   'src/storage/persistence.js',
   'src/ui/boardEditor.js',
+  'src/ui/qr.js',
+  'src/ui/tabletop.js',
   'src/ui/mapgen.js',
   'src/ui/stats.js',
   'src/main.js'

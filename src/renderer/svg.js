@@ -103,7 +103,7 @@ function renderMissionTrackOnSide(side, label, icon, color, startT, endT, dots) 
   </g>`;
 }
 
-function renderBoardFrameSVG(board, frame) {
+function renderBoardFrameSVG(board, frame, hc = false, highlightFramePieces = false) {
   if (!frame || !frame.outerVertices.length) return '';
   const outerPath = 'M ' + frame.outerVertices.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z';
   const innerPath = frame.innerPoints.length
@@ -114,25 +114,38 @@ function renderBoardFrameSVG(board, frame) {
   let svg = '';
   // Base del marco con sombra exterior y degradado marino oficial
   svg += `<path d="${ringPath}" fill="url(#grad-frame-sea)" fill-rule="evenodd" filter="url(#frameShadow)"/>`;
-  svg += `<path d="${ringPath}" fill="url(#frameWavePattern)" fill-rule="evenodd" opacity="0.28" pointer-events="none"/>`;
+  svg += `<path d="${ringPath}" fill="url(#frameWavePattern)" fill-rule="evenodd" opacity="${hc ? '0.18' : '0.28'}" pointer-events="none"/>`;
 
   // Costa arenosa impresa en el marco frontal (Catán Básico, 5–6j y Mercaderes y Bárbaros)
   if (frame.coastline && innerPath) {
     svg += `<g clip-path="url(#clip-frame-ring)" pointer-events="none">
-      <path d="${innerPath}" fill="none" stroke="#B7E4F4" stroke-width="20" stroke-linejoin="round" opacity="0.48"/>
-      <path d="${innerPath}" fill="none" stroke="#E8D6A2" stroke-width="11.5" stroke-linejoin="round" opacity="0.95"/>
-      <path d="${innerPath}" fill="none" stroke="#C5A96A" stroke-width="3.2" stroke-linejoin="round" opacity="0.9"/>
+      <path d="${innerPath}" fill="none" stroke="${hc ? '#E6F7FF' : '#B7E4F4'}" stroke-width="${hc ? '21' : '20'}" stroke-linejoin="round" opacity="${hc ? '0.68' : '0.48'}"/>
+      <path d="${innerPath}" fill="none" stroke="${hc ? '#FFF4C2' : '#E8D6A2'}" stroke-width="${hc ? '12.5' : '11.5'}" stroke-linejoin="round" opacity="0.98"/>
+      <path d="${innerPath}" fill="none" stroke="${hc ? '#041521' : '#C5A96A'}" stroke-width="${hc ? '2.6' : '3.2'}" stroke-linejoin="round" opacity="0.92"/>
     </g>`;
   } else if (innerPath) {
     // Borde interior limpio del marco de mar abierto (Navegantes y E&P)
-    svg += `<path d="${innerPath}" fill="none" stroke="#093852" stroke-width="2" stroke-linejoin="round" opacity="0.7" pointer-events="none"/>`;
+    if (hc) {
+      svg += `<path d="${innerPath}" fill="none" stroke="#041521" stroke-width="4" stroke-linejoin="round" opacity="0.92" pointer-events="none"/>`;
+      svg += `<path d="${innerPath}" fill="none" stroke="#F0E442" stroke-width="1.9" stroke-linejoin="round" opacity="0.88" pointer-events="none"/>`;
+    } else {
+      svg += `<path d="${innerPath}" fill="none" stroke="#093852" stroke-width="2" stroke-linejoin="round" opacity="0.7" pointer-events="none"/>`;
+    }
   }
 
-  // Uniones de piezas tipo rompecabezas
+  // Uniones de piezas tipo rompecabezas (resaltadas en Alto Contraste y en Paso 1 de Armar)
   frame.seams.forEach(s => {
     const d = buildPuzzleSeamPath(s.pOut, s.pIn, s.flip);
-    svg += `<path d="${d}" fill="none" stroke="#7AD2F4" stroke-width="2.2" opacity="0.22" stroke-linecap="round" pointer-events="none"/>`;
-    svg += `<path d="${d}" fill="none" stroke="#06293E" stroke-width="1.35" opacity="0.65" stroke-linecap="round" pointer-events="none"/>`;
+    if (hc) {
+      svg += `<path class="frame-seam-hc" d="${d}" fill="none" stroke="#041521" stroke-width="5.2" opacity="0.96" stroke-linecap="round" pointer-events="none"/>`;
+      svg += `<path class="frame-seam-hc" d="${d}" fill="none" stroke="#F0E442" stroke-width="2.4" opacity="0.98" stroke-linecap="round" pointer-events="none"/>`;
+    } else if (highlightFramePieces) {
+      svg += `<path d="${d}" fill="none" stroke="#041521" stroke-width="3.6" opacity="0.85" stroke-linecap="round" pointer-events="none"/>`;
+      svg += `<path d="${d}" fill="none" stroke="#E0B65A" stroke-width="1.6" opacity="0.9" stroke-linecap="round" pointer-events="none"/>`;
+    } else {
+      svg += `<path d="${d}" fill="none" stroke="#7AD2F4" stroke-width="2.2" opacity="0.22" stroke-linecap="round" pointer-events="none"/>`;
+      svg += `<path d="${d}" fill="none" stroke="#06293E" stroke-width="1.35" opacity="0.65" stroke-linecap="round" pointer-events="none"/>`;
+    }
   });
 
   // Pistas de misión integradas en el marco de Exploradores y Piratas
@@ -151,8 +164,16 @@ function renderBoardFrameSVG(board, frame) {
   }
 
   // Bisel y contorno exterior del marco
-  svg += `<path d="${outerPath}" fill="none" stroke="#62C2E8" stroke-width="1.6" opacity="0.35" stroke-linejoin="round" pointer-events="none"/>`;
-  svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="2.8" stroke-linejoin="round" pointer-events="none"/>`;
+  if (hc) {
+    svg += `<path class="frame-outer-hc" d="${outerPath}" fill="none" stroke="#041521" stroke-width="5.4" stroke-linejoin="round" pointer-events="none"/>`;
+    svg += `<path class="frame-outer-hc" d="${outerPath}" fill="none" stroke="#F0E442" stroke-width="2.6" opacity="0.96" stroke-linejoin="round" pointer-events="none"/>`;
+  } else if (highlightFramePieces) {
+    svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="3.2" stroke-linejoin="round" pointer-events="none"/>`;
+    svg += `<path d="${outerPath}" fill="none" stroke="#E0B65A" stroke-width="1.6" opacity="0.72" stroke-linejoin="round" pointer-events="none"/>`;
+  } else {
+    svg += `<path d="${outerPath}" fill="none" stroke="#62C2E8" stroke-width="1.6" opacity="0.35" stroke-linejoin="round" pointer-events="none"/>`;
+    svg += `<path d="${outerPath}" fill="none" stroke="#052130" stroke-width="2.8" stroke-linejoin="round" pointer-events="none"/>`;
+  }
   return svg;
 }
 
@@ -369,7 +390,7 @@ export function renderBoardSVG(board) {
   defs += `<filter id="hexShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/></filter>`;
   defs += `<filter id="glowSelect" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E0B65A" flood-opacity="0.9"/></filter>`;
   defs += '</defs>';
-  const frameSvg = renderBoardFrameSVG(board, frame);
+  const frameSvg = renderBoardFrameSVG(board, frame, hc, guideStep === 1);
 
   // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
   const riverSegmentsByHex = new Map();
@@ -762,8 +783,12 @@ export function renderBoardSVG(board) {
   const heatmapSvg = showHeatmap ? buildHeatmapLayerSvg(board, hc) : '';
   const pipsOverlaySvg = showPips ? buildPipsLayerSvg(board, hc, rot) : '';
 
+  const hasPrintedPorts = Boolean(board.template && board.template.framePortLayout);
   const hexesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
-  const portsLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
+  const portsLayerStyle = hasPrintedPorts
+    ? ((guideStep === 2 || guideStep === 3) ? ' opacity="0.22"' : '')
+    : (guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : ''));
+  const fisheriesLayerStyle = guideStep === 1 ? ' style="display:none"' : ((guideStep === 2 || guideStep === 3) ? ' opacity="0.14"' : '');
   const bridgesLayerStyle = guideStep === 1 ? ' style="display:none"' : '';
   const scenarioLayerStyle = (guideStep === 1 || guideStep === 2) ? ' style="display:none"' : (guideStep === 3 ? ' opacity="0.35"' : '');
   const vpTransform = `translate(${appState.viewState.panX},${appState.viewState.panY}) scale(${appState.viewState.zoom})${rot ? ` rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})` : ''}`;
@@ -778,7 +803,7 @@ ${defs}
   <g id="layer-frame">${frameSvg}</g>
   <g id="layer-water">${waterSvg}</g>
   <g id="layer-ports"${portsLayerStyle}>${portsSvg}</g>
-  <g id="layer-fisheries"${portsLayerStyle}>${fisheriesSvg}</g>
+  <g id="layer-fisheries"${fisheriesLayerStyle}>${fisheriesSvg}</g>
   <g id="layer-hexes"${hexesLayerStyle}>${hexesSvg}</g>
   <g id="layer-bridges"${bridgesLayerStyle}>${bridgesSvg}</g>
   <g id="layer-heatmap" data-built="${showHeatmap ? '1' : '0'}" pointer-events="none" style="display:${showHeatmap ? '' : 'none'}">${heatmapSvg}</g>

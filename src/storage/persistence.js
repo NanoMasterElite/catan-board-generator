@@ -396,6 +396,37 @@ export function migrateGame(g) {
   out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain, out.botaVieja);
   out.entries = Array.isArray(out.entries) ? out.entries.map(migrateEntry) : [];
   out.boardSnapshot = (out.boardSnapshot && typeof out.boardSnapshot === 'object' && !Array.isArray(out.boardSnapshot)) ? out.boardSnapshot : null;
+  if (g.diceLog && typeof g.diceLog === 'object' && g.diceLog.counts && typeof g.diceLog.counts === 'object') {
+    const counts = {};
+    let total = 0;
+    for (let n = 2; n <= 12; n++) {
+      const v = Math.max(0, toInt(g.diceLog.counts[n]));
+      counts[n] = v;
+      total += v;
+    }
+    if (total > 0) {
+      const cleanLog = {
+        mode: ['dice', 'events', 'manual'].includes(g.diceLog.mode) ? g.diceLog.mode : 'manual',
+        total,
+        counts
+      };
+      if (g.diceLog.ckEvents && typeof g.diceLog.ckEvents === 'object') {
+        const ck = {};
+        let hasCk = false;
+        ['barbarian', 'trade', 'science', 'politics'].forEach(k => {
+          const v = Math.max(0, toInt(g.diceLog.ckEvents[k]));
+          ck[k] = v;
+          if (v > 0) hasCk = true;
+        });
+        if (hasCk) cleanLog.ckEvents = ck;
+      }
+      out.diceLog = cleanLog;
+    } else {
+      delete out.diceLog;
+    }
+  } else if ('diceLog' in out) {
+    delete out.diceLog;
+  }
   const prevSchema = toInt(g.schemaVersion);
   out.schemaVersion = prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION;
   return out;

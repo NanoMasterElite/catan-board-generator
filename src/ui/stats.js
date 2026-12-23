@@ -1,12 +1,14 @@
 // ============================================================
 // INTERFAZ DE JUGADORES, GRUPOS, PARTIDAS Y ESTADÍSTICAS
 // ============================================================
-import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed } from '../config/constants.js';
+import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
+import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
+import { renderBoardSVG } from '../renderer/svg.js';
 import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView } from '../storage/persistence.js';
-import { restoreBoardSnapshot } from './mapgen.js';
+import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
+import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget } from './tabletop.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
 
 export function getScenarioScoringContext(boardId, expansion) {
@@ -537,6 +539,16 @@ export function renderNewGameView() {
     </div>
   </div>
   <div id="ngStatsTable"></div>
+  <details class="ng-dice-details" id="ngDiceDetails">
+    <summary>
+      <span>${escapeHtml(t('ngDiceSectionTitle'))}</span>
+      <span class="summary-right"><span class="summary-meta" id="ngDiceSummaryMeta"></span><span>▾</span></span>
+    </summary>
+    <div id="ngDiceAttachWrap" class="ng-dice-attach-wrap" style="display:none">
+      <label class="checkbox-row"><input type="checkbox" id="ngAttachDiceSession" checked> <span id="ngAttachDiceLabel"></span></label>
+    </div>
+    <div id="ngDiceWidgetHost" class="mt-6"></div>
+  </details>
   <div class="form-actions">
     <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
   </div>
@@ -607,6 +619,42 @@ export function renderNewGameView() {
   }
   updateTargetVp(false);
 
+  // Inicializar sección opcional de registro de tiradas con el mismo widget visual del Asistente de Mesa
+  const liveDiceSnap = !editGame ? getTabletopDiceSessionSnapshot() : null;
+  const initialDiceLog = editGame?.diceLog || liveDiceSnap || null;
+  let ngDiceMode = initialDiceLog?.mode || 'manual';
+  let ngDiceCkEvents = initialDiceLog?.ckEvents ? { ...initialDiceLog.ckEvents } : null;
+  const diceDetailsEl = document.getElementById('ngDiceDetails');
+  const attachWrapEl = document.getElementById('ngDiceAttachWrap');
+  const attachCbEl = document.getElementById('ngAttachDiceSession');
+  const attachLblEl = document.getElementById('ngAttachDiceLabel');
+  if (liveDiceSnap && attachWrapEl && attachCbEl && attachLblEl) {
+    attachWrapEl.style.display = 'block';
+    attachCbEl.checked = true;
+    attachLblEl.textContent = t('ngAttachDiceSession', { n: liveDiceSnap.total });
+  }
+  if (initialDiceLog && initialDiceLog.total > 0 && diceDetailsEl) {
+    diceDetailsEl.open = true;
+  }
+  const syncNgDiceSummary = (totOverride = null) => {
+    const total = typeof totOverride === 'number' ? totOverride : (ngDiceWidget ? ngDiceWidget.getTotal() : 0);
+    const attached = !attachCbEl || !attachWrapEl || attachWrapEl.style.display === 'none' || attachCbEl.checked;
+    const metaEl = document.getElementById('ngDiceSummaryMeta');
+    if (metaEl) metaEl.textContent = (attached && total > 0) ? t('ttTotalRolls', { n: total }) : '';
+  };
+  const ngDiceWidget = mountDiceEditorWidget(document.getElementById('ngDiceWidgetHost'), {
+    initialCounts: initialDiceLog?.counts || null,
+    onChange: (_counts, total) => {
+      if (total > 0 && attachCbEl && attachWrapEl && attachWrapEl.style.display !== 'none') {
+        attachCbEl.checked = true;
+      }
+      if (total === 0) ngDiceCkEvents = null;
+      syncNgDiceSummary(total);
+    }
+  });
+  syncNgDiceSummary();
+  attachCbEl?.addEventListener('change', () => syncNgDiceSummary());
+
   if (editGame) {
     document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
       appState.editingGameId = null;
@@ -649,9 +697,13 @@ export function renderNewGameView() {
 
   function getSelectedIds() { return [...pickerEl.querySelectorAll('input:checked')].map(cb => cb.value); }
 
+  const tabletopPlayers = appState.pendingTabletopPlayers;
+  appState.pendingTabletopPlayers = null;
   const initialSelectedIds = editGame
     ? editGame.entries.map(e => e.playerId)
-    : (rematch ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id)) : []);
+    : (rematch
+      ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id))
+      : (Array.isArray(tabletopPlayers) ? tabletopPlayers.filter(id => appState.players.some(p => p.id === id)) : []));
   renderPicker(initialSelectedIds);
   syncNewGameRulesVisibility({ autoFishermen: false });
 
@@ -1517,6 +1569,21 @@ export function renderNewGameView() {
       boardSnapshot = appState.pendingBoardSnapshot;
     }
 
+    const useAttachDice = !attachCbEl || !attachWrapEl || attachWrapEl.style.display === 'none' || attachCbEl.checked;
+    let savedDiceLog = null;
+    if (useAttachDice && ngDiceWidget) {
+      const counts = ngDiceWidget.getCounts();
+      const diceTotal = ngDiceWidget.getTotal();
+      if (diceTotal > 0) {
+        savedDiceLog = {
+          mode: ngDiceMode || 'manual',
+          total: diceTotal,
+          counts,
+          ...(ngDiceCkEvents && Object.values(ngDiceCkEvents).some(v => v > 0) ? { ckEvents: { ...ngDiceCkEvents } } : {})
+        };
+      }
+    }
+
     const record = {
       schemaVersion: SCHEMA_VERSION,
       id: appState.editingGameId || uid(),
@@ -1535,6 +1602,7 @@ export function renderNewGameView() {
       seed,
       targetVp,
       boardSnapshot,
+      ...(savedDiceLog ? { diceLog: savedDiceLog } : {}),
       entries
     };
 
@@ -1555,6 +1623,10 @@ export function renderNewGameView() {
         ? 'Could not save the game. Your draft is preserved — retry or export a backup.'
         : 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.');
       return;
+    }
+
+    if (isNewGame && liveDiceSnap && useAttachDice && savedDiceLog) {
+      resetTabletopDiceSession();
     }
 
     appState.games = nextGames;
@@ -1644,9 +1716,11 @@ export function renderHistoryView() {
       ${g.catanForTwo ? ` <span class="badge badge-amber">${escapeHtml(t('histForTwo'))}</span>` : ''}
       ${g.helpersOfCatan ? ` <span class="badge badge-teal">${escapeHtml(t('histHelpers'))}</span>` : ''}
       <span class="badge badge-blue">🎯 ${g.targetVp || 10} ${vpUnit}</span>
+      ${(g.diceLog && g.diceLog.total > 0) ? ` <span class="badge badge-purple">🎲 ${g.diceLog.total} ${escapeHtml(t('histRollsWord'))}</span>` : ''}
       ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
     </div>
     <div class="inline-actions">
+      <button class="btn-icon btn-icon-sm" data-share-card="${escapeHtml(g.id)}" title="${escapeHtml(t('histShareCardTitle'))}">🖼️</button>
       <button class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
       ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
       <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
@@ -1696,6 +1770,14 @@ export function renderHistoryView() {
         <span>${details}</span>
       </div>`;
   }).join('')}
+  ${(g.diceLog && g.diceLog.total > 0) ? (() => {
+    const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const topNum = nums.reduce((best, n) => ((g.diceLog.counts?.[n] || 0) > (g.diceLog.counts?.[best] || 0) ? n : best), 7);
+    return `<details class="hist-dice-details">
+      <summary>📊 ${escapeHtml(t('histDiceSummary', { n: g.diceLog.total, top: topNum }))}</summary>
+      ${buildDiceDistSvg(g.diceLog.counts, g.diceLog.total)}
+    </details>`;
+  })() : ''}
   </div>
 </div>`;
     }).join('');
@@ -1725,6 +1807,13 @@ export function renderHistoryView() {
     hFilters.expansion = '';
     hFilters.query = '';
     renderHistoryView();
+  });
+
+  el.querySelectorAll('[data-share-card]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const g = appState.games.find(x => x.id === btn.dataset.shareCard);
+      if (g) exportMatchCardPng(g);
+    });
   });
 
   el.querySelectorAll('[data-rematch-game]').forEach(btn => {
@@ -2456,6 +2545,38 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
   return cols;
 }
 
+export function buildGlobalDiceCardHtml(games = []) {
+  const withDice = (games || []).filter(g => g && g.diceLog && g.diceLog.total > 0 && g.diceLog.counts);
+  if (!withDice.length) return '';
+  const counts = { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 };
+  let total = 0;
+  withDice.forEach(g => {
+    for (let n = 2; n <= 12; n++) {
+      const v = Math.max(0, parseInt(g.diceLog.counts[n], 10) || 0);
+      counts[n] += v;
+      total += v;
+    }
+  });
+  if (total <= 0) return '';
+  const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const hotNum = nums.reduce((best, n) => (counts[n] > counts[best] ? n : best), 7);
+  const coldNum = nums.reduce((best, n) => (counts[n] < counts[best] ? n : best), 2);
+  const sevensPct = ((counts[7] / total) * 100).toFixed(1);
+  return `<div class="stats-chart-card stats-chart-card--wide mb-14">
+    <div class="stats-chart-title">${escapeHtml(t('statsDiceTitle'))}</div>
+    <div class="stats-chart-sub">${escapeHtml(t('statsDiceSub', {
+      total,
+      games: withDice.length,
+      hot: hotNum,
+      hotCount: counts[hotNum],
+      cold: coldNum,
+      coldCount: counts[coldNum],
+      sevensPct
+    }))}</div>
+    ${buildDiceDistSvg(counts, total)}
+  </div>`;
+}
+
 export function renderStatsAggView() {
   const el = document.getElementById('sub-stats');
   if (appState.players.length === 0) {
@@ -2574,8 +2695,9 @@ export function renderStatsAggView() {
     const depthGridHtml = (matrixHtml || depthRightHtml)
       ? `<div class="stats-depth-grid">${matrixHtml}${depthRightHtml}</div>`
       : '';
+    const globalDiceHtml = buildGlobalDiceCardHtml(filteredGames);
 
-    el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
+    el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}${globalDiceHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
 <thead><tr>${buildTableHeadRowHtml()}</tr></thead>
 <tbody>${buildTableBodyRowsHtml()}</tbody></table></div>`;
   }
@@ -2656,6 +2778,297 @@ export function updateBackupBadge() {
   if (!btn) return;
   const unsaved = gamesSinceBackup();
   btn.textContent = unsaved > 0 ? `${t('subBackup')} (${unsaved})` : t('subBackup');
+}
+
+export function buildMatchCardData(game) {
+  if (!game) return null;
+  const groupObj = game.groupId ? (appState.groups || []).find(gr => gr.id === game.groupId) : null;
+  const boardLabel = game.boardId
+    ? (tTemplateLabel(BOARD_TEMPLATES[game.boardId] || game.boardId) || game.boardLabel || '')
+    : (game.boardLabel || '');
+  const targetVp = game.targetVp || 10;
+  const sortedEntries = [...(game.entries || [])]
+    .sort((a, b) => (Number(!!b.winner) - Number(!!a.winner)) || ((b.points || 0) - (a.points || 0)))
+    .map((e, idx) => {
+      const pc = getPieceColorMeta(e.pieceColor);
+      const playerObj = (appState.players || []).find(p => p.id === e.playerId);
+      const personalTarget = targetVp + (e.botaVieja ? 1 : 0);
+      const pct = personalTarget > 0 ? Math.round(((e.points || 0) / personalTarget) * 100) : 0;
+      const tags = [];
+      if (e.longestRoad) tags.push('🛣️');
+      if (e.largestArmy) tags.push('⚔️');
+      if (e.portCaptain) tags.push('⚓');
+      if (e.metropolis) tags.push(`🏛️${e.metropolis}`);
+      if (e.merchant) tags.push('💼');
+      if (e.botaVieja) tags.push('👢');
+      return {
+        rank: idx + 1,
+        name: e.name || (playerObj ? playerObj.name : 'Jugador'),
+        points: e.points || 0,
+        pct,
+        winner: !!e.winner,
+        colorHex: pc ? pc.hex : sanitizeColor(playerObj ? playerObj.color : '#8F6A1E'),
+        colorLabel: pc ? `${tColor(pc)} [${tColorAbbr(pc)}]` : '',
+        tags
+      };
+    });
+  return {
+    id: game.id,
+    date: game.date || t('noDate'),
+    expansionLabel: tExpansion(game.expansion || 'Catán Estándar'),
+    boardLabel,
+    groupName: groupObj ? groupObj.name : '',
+    targetVp,
+    seed: game.seed || '',
+    boardId: game.boardId || '',
+    boardSnapshot: game.boardSnapshot || null,
+    diceTotal: (game.diceLog && game.diceLog.total) || 0,
+    entries: sortedEntries
+  };
+}
+
+function buildMiniBoardSvgForCard(cardData) {
+  const snap = cardData.boardSnapshot;
+  const tplId = (snap && snap.templateId) || cardData.boardId;
+  if (!tplId || !BOARD_TEMPLATES[tplId]) return null;
+  const rawSeed = (snap && snap.seed) || cardData.seed;
+  if (!rawSeed && !snap) return null;
+  try {
+    const decoded = rawSeed ? decodeShareSeed(rawSeed) : { baseSeed: 'CARD', opts: null };
+    const opts = (snap && snap.opts) || decoded.opts || { pipBalance: true };
+    const board = generateBoard(tplId, opts, decoded.baseSeed || 'CARD');
+    board.templateId = tplId;
+    board.opts = opts;
+    if (snap && Array.isArray(snap.res) && snap.res.length === board.hexes.length) {
+      board.resourceAssignment = [...snap.res];
+      board.numberAssignment = [...snap.num];
+      if (Array.isArray(snap.ports) && snap.ports.length === board.ports.length) {
+        board.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
+      }
+      if (typeof snap.robberHexId === 'number') board.robberHexId = snap.robberHexId;
+    }
+    const prevRot = appState.viewState.rotation;
+    const prevGuide = appState.buildGuideStep;
+    const prevHeat = appState.activeHeatmap;
+    const prevPips = appState.activePipsOverlay;
+    appState.viewState.rotation = 0;
+    appState.buildGuideStep = 0;
+    appState.activeHeatmap = false;
+    appState.activePipsOverlay = false;
+    const rawSvg = renderBoardSVG(board);
+    appState.viewState.rotation = prevRot;
+    appState.buildGuideStep = prevGuide;
+    appState.activeHeatmap = prevHeat;
+    appState.activePipsOverlay = prevPips;
+    return buildStandaloneBoardSvg(rawSvg);
+  } catch (_) {
+    return null;
+  }
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+export async function exportMatchCardPng(game) {
+  if (typeof document === 'undefined') return false;
+  const data = buildMatchCardData(game);
+  if (!data) return false;
+
+  const W = 1200, H = 675;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+
+  const miniSvg = buildMiniBoardSvgForCard(data);
+  let boardImg = null;
+  if (miniSvg) {
+    boardImg = await new Promise((resolve) => {
+      const blob = new Blob([miniSvg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  // Fondo marino profundo + tarjeta de pergamino interior
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#0B2E3B');
+  bgGrad.addColorStop(1, '#124656');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  drawRoundedRectPath(ctx, 26, 26, W - 52, H - 52, 22);
+  const cardGrad = ctx.createLinearGradient(0, 26, 0, H - 26);
+  cardGrad.addColorStop(0, '#F7F0DC');
+  cardGrad.addColorStop(1, '#E8DCBA');
+  ctx.fillStyle = cardGrad;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#C89B3C';
+  ctx.stroke();
+
+  // Banda de cabecera oscura
+  ctx.save();
+  drawRoundedRectPath(ctx, 26, 26, W - 52, 118, 22);
+  ctx.clip();
+  ctx.fillStyle = '#0D3542';
+  ctx.fillRect(26, 26, W - 52, 118);
+  ctx.restore();
+  ctx.fillStyle = '#E0B65A';
+  ctx.fillRect(26, 142, W - 52, 4);
+
+  const vpUnit = getLang() === 'en' ? 'VP' : 'PV';
+  ctx.fillStyle = '#E0B65A';
+  ctx.font = '700 18px Inter, system-ui, sans-serif';
+  ctx.fillText(t('cardTitlePrefix').toUpperCase(), 58, 64);
+
+  ctx.fillStyle = '#FAF6EC';
+  ctx.font = '800 32px Fraunces, Georgia, serif';
+  const headline = data.boardLabel ? `${data.expansionLabel} · ${data.boardLabel}` : data.expansionLabel;
+  ctx.fillText(headline.slice(0, 56), 58, 108);
+
+  const metaRight = [
+    data.date,
+    data.groupName ? `👥 ${data.groupName}` : '',
+    `🎯 ${data.targetVp} ${vpUnit}`,
+    data.diceTotal > 0 ? `🎲 ${data.diceTotal}` : ''
+  ].filter(Boolean).join('  ·  ');
+  ctx.fillStyle = '#C7DCE1';
+  ctx.font = '600 17px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(metaRight, W - 58, 66);
+  ctx.textAlign = 'left';
+
+  // Zona de clasificación (izquierda o ancho completo)
+  const hasMapPanel = Boolean(boardImg);
+  const listX = 56;
+  const listW = hasMapPanel ? 610 : (W - 112);
+  const listTop = 172;
+  const entries = data.entries.slice(0, 8);
+  const rowH = Math.min(58, Math.floor(420 / Math.max(1, entries.length)));
+
+  entries.forEach((e, idx) => {
+    const y = listTop + idx * (rowH + 8);
+    drawRoundedRectPath(ctx, listX, y, listW, rowH, 12);
+    ctx.fillStyle = e.winner ? 'rgba(224, 182, 90, 0.34)' : 'rgba(255, 255, 255, 0.56)';
+    ctx.fill();
+    ctx.lineWidth = e.winner ? 2.2 : 1;
+    ctx.strokeStyle = e.winner ? '#9E6E14' : 'rgba(42, 38, 32, 0.14)';
+    ctx.stroke();
+
+    // Punto de color de ficha
+    ctx.beginPath();
+    ctx.arc(listX + 28, y + rowH / 2, 11, 0, Math.PI * 2);
+    ctx.fillStyle = e.colorHex;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
+    ctx.stroke();
+
+    // Posición y nombre
+    ctx.fillStyle = '#1F1B16';
+    ctx.font = e.winner ? '800 22px Inter, system-ui, sans-serif' : '700 20px Inter, system-ui, sans-serif';
+    const prefix = e.winner ? '🏆 ' : `#${e.rank} `;
+    ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + 52, y + rowH / 2 + 7);
+
+    // Puntos e insignias a la derecha
+    ctx.textAlign = 'right';
+    ctx.fillStyle = e.winner ? '#6E4F12' : '#2A2620';
+    ctx.font = '800 22px Inter, system-ui, sans-serif';
+    const scoreStr = `${e.points} ${vpUnit} (${e.pct}%)`;
+    ctx.fillText(scoreStr, listX + listW - 18, y + rowH / 2 + 7);
+    if (e.tags.length > 0) {
+      ctx.font = '600 15px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#5B5240';
+      ctx.fillText(e.tags.join(' '), listX + listW - 185, y + rowH / 2 + 6);
+    }
+    ctx.textAlign = 'left';
+  });
+
+  // Panel derecho con miniatura del tablero
+  if (hasMapPanel) {
+    const mapX = 696, mapY = 172, mapW = 448, mapH = 418;
+    drawRoundedRectPath(ctx, mapX, mapY, mapW, mapH, 16);
+    ctx.fillStyle = '#0D3542';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#C89B3C';
+    ctx.stroke();
+
+    const innerPad = 14;
+    const availW = mapW - innerPad * 2;
+    const availH = mapH - innerPad * 2 - (data.seed ? 26 : 0);
+    const scale = Math.min(availW / boardImg.width, availH / boardImg.height);
+    const dw = boardImg.width * scale;
+    const dh = boardImg.height * scale;
+    const dx = mapX + (mapW - dw) / 2;
+    const dy = mapY + innerPad + (availH - dh) / 2;
+    ctx.drawImage(boardImg, dx, dy, dw, dh);
+
+    if (data.seed) {
+      ctx.fillStyle = '#E0B65A';
+      ctx.font = '700 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(data.seed.slice(0, 44), mapX + mapW / 2, mapY + mapH - 12);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  // Pie de tarjeta
+  ctx.fillStyle = '#6B604C';
+  ctx.font = '600 13px Inter, system-ui, sans-serif';
+  ctx.fillText(t('cardFooter'), 56, H - 44);
+
+  return new Promise((resolve) => {
+    canvas.toBlob(async (blob) => {
+      if (!blob) {
+        showToast(t('toastCardError'), 'error', 3500);
+        resolve(false);
+        return;
+      }
+      const filename = `partida-catan-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+      const isTouch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      if (isTouch && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof File === 'function') {
+        try {
+          const file = new File([blob], filename, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: headline, files: [file] });
+            resolve(true);
+            return;
+          }
+        } catch (shareErr) {
+          if (shareErr && shareErr.name === 'AbortError') {
+            resolve(true);
+            return;
+          }
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(t('toastCardExported'), 'ok', 2800);
+      resolve(true);
+    }, 'image/png');
+  });
 }
 
 export function switchStatsSub(sub) {

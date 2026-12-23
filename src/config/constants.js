@@ -249,6 +249,7 @@ export const BASE_NUM_WEIGHTS = {2:1,3:2,4:2,5:2,6:2,8:2,9:2,10:2,11:2,12:1};
 export const EXPANSIONS = [
   { id: 'clasico', label: '🏠 Catán Básico', desc: 'Juego base original' },
   { id: 'navegantes', label: '⛵ Navegantes', desc: 'Escenarios 1–9 (+ combos M&B)' },
+  { id: 'ciudades', label: '⚔️ Ciudades y Caballeros', desc: 'Base + Navegantes + M&B' },
   { id: 'barbaros', label: '🏰 Mercaderes & Bárbaros', desc: '5 Escenarios (+ combos)' },
   { id: 'exploradores', label: '🧭 Exploradores & Piratas', desc: '5 Escenarios de exploración (2–6j)' }
 ];
@@ -386,7 +387,7 @@ export const OPT_CHECKBOXES = {
   optNoSameAdjacent: 'noSameAdjacent', optNoRedAdjacent: 'noRedAdjacent', optNoSameNumber: 'noSameNumberAdjacent',
   optNoSameResourceNumber: 'noSameResourceNumber', optNoTwoTwelveAdjacent: 'noTwoTwelveAdjacent',
   optPipBalance: 'pipBalance', optResourcePipBalance: 'resourcePipBalance', optRandomPorts: 'randomPorts',
-  optCitiesAndKnights: 'citiesAndKnights', optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
+  optEntreAmigos: 'entreAmigos', optHarbormaster: 'harbormaster',
   optEventCards: 'eventCards', optCatanForTwo: 'catanForTwo', optHelpersOfCatan: 'helpersOfCatan'
 };
 

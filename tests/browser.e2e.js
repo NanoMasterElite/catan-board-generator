@@ -867,6 +867,88 @@ async function main() {
     assert.strictEqual(visualAndA11y.heatHasPolys, true, 'Heatmap debe poblar polígonos al activarse');
     assert.strictEqual(visualAndA11y.spanishLeakInEn, false, 'No deben quedar textos en español en toolbar/titles/tirada en modo EN');
 
+    // Verificar sección propia Ciudades y Caballeros + resaltado de piezas del marco en Alto Contraste
+    const ckAndFrameCheck = await cdp.eval(`(() => {
+      const noOldCkCheckbox = !document.getElementById('optCitiesAndKnights');
+      document.querySelector('#expansionSeg button[data-exp="ciudades"]')?.click();
+      const subBtns = [...document.querySelectorAll('#subGroupSeg button[data-ckgroup]')].map(b => b.dataset.ckgroup);
+      const hasCkTrackBase = Boolean(document.querySelector('#catanSvg .ck-barbarian-track'));
+      const hasCkMerchantBase = Boolean(document.querySelector('#catanSvg .ck-merchant-piece'));
+      document.querySelector('#subGroupSeg button[data-ckgroup="navegantes"]')?.click();
+      const navFamilies = document.querySelectorAll('#familySeg button').length;
+      document.querySelector('#subGroupSeg button[data-ckgroup="barbaros"]')?.click();
+      const tbFamilies = document.querySelectorAll('#familySeg button').length;
+      // Seleccionar Ataque de los Bárbaros dentro de CyC + M&B (sin pista bárbara de CyC)
+      const atkBtn = [...document.querySelectorAll('#familySeg button')].find(b => b.textContent.includes('Ataque'));
+      atkBtn?.click();
+      const hasCkTrackAtk = Boolean(document.querySelector('#catanSvg .ck-barbarian-track'));
+      const hasCkMerchantAtk = Boolean(document.querySelector('#catanSvg .ck-merchant-piece'));
+      // Activar Alto Contraste y verificar piezas del marco resaltadas
+      document.getElementById('btnToggleHighContrast')?.click();
+      const hcFrameSeams = document.querySelectorAll('#catanSvg .frame-seam-hc').length;
+      const hcFrameOuter = document.querySelectorAll('#catanSvg .frame-outer-hc').length;
+      document.getElementById('btnToggleHighContrast')?.click();
+      return { noOldCkCheckbox, subBtns, hasCkTrackBase, hasCkMerchantBase, navFamilies, tbFamilies, hasCkTrackAtk, hasCkMerchantAtk, hcFrameSeams, hcFrameOuter };
+    })()`);
+    assert.strictEqual(ckAndFrameCheck.noOldCkCheckbox, true, 'El checkbox redundante #optCitiesAndKnights debe haberse retirado');
+    assert.deepStrictEqual(ckAndFrameCheck.subBtns, ['clasico', 'navegantes', 'barbaros'], 'Ciudades y Caballeros debe ofrecer Base, + Navegantes y + Mercaderes');
+    assert.strictEqual(ckAndFrameCheck.hasCkTrackBase && ckAndFrameCheck.hasCkMerchantBase, true, 'CyC Base debe renderizar pista bárbara y Comerciante');
+    assert.strictEqual(ckAndFrameCheck.navFamilies, 4, 'CyC + Navegantes debe ofrecer solo los 4 escenarios aptos (Rumbo, Desierto, Pueblo Perdido, Maravillas)');
+    assert.strictEqual(ckAndFrameCheck.tbFamilies, 5, 'CyC + Mercaderes debe ofrecer los 5 escenarios base compatibles');
+    assert.strictEqual(ckAndFrameCheck.hasCkTrackAtk, false, 'CyC + Ataque de los Bárbaros no debe mostrar pista bárbara de CyC');
+    assert.strictEqual(ckAndFrameCheck.hasCkMerchantAtk, true, 'CyC + Ataque de los Bárbaros sí debe mostrar el Comerciante');
+    assert.ok(ckAndFrameCheck.hcFrameSeams > 0 && ckAndFrameCheck.hcFrameOuter > 0, 'Alto Contraste debe resaltar uniones y contorno del marco');
+
+    // Verificar V6.4 en navegador real: QR modal, Asistente de Mesa (serpiente + dados/eventos) y botón Tarjeta PNG en Historial
+    const v64Check = await cdp.eval(`(() => {
+      document.getElementById('btnShowQr')?.click();
+      const qrOpen = document.getElementById('qrModalOverlay')?.style.display === 'flex';
+      const qrHasSvg = Boolean(document.querySelector('#qrSvgHost svg.qr-svg path'));
+      document.getElementById('btnCloseQrModal')?.click();
+      const qrClosed = document.getElementById('qrModalOverlay')?.style.display === 'none';
+
+      document.getElementById('btnTabletopTools')?.click();
+      const ttOpen = document.getElementById('tabletopModalOverlay')?.style.display === 'flex';
+      const customInput = document.getElementById('ttCustomNames');
+      if (customInput) {
+        customInput.value = 'Ana, Luis, Carlos';
+        customInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      document.getElementById('btnTtDrawOrder')?.click();
+      const snakePills = document.querySelectorAll('#tabletopModalBody .tt-order-pill').length;
+      document.getElementById('btnTtManualOrder')?.click();
+      const firstBeforeMove = document.querySelector('#tabletopModalBody .tt-order-pill')?.textContent || '';
+      document.querySelector('#tabletopModalBody button[data-tt-move="0:1"]')?.click();
+      const firstAfterMove = document.querySelector('#tabletopModalBody .tt-order-pill')?.textContent || '';
+      document.querySelector('#tabletopTabs button[data-tt-tab="dice"]')?.click();
+      document.querySelector('#ttDiceModeSeg button[data-tt-dmode="manual"]')?.click();
+      document.querySelector('#tabletopModalBody button[data-tt-manual-num="8"]')?.click();
+      document.querySelector('#tabletopModalBody button[data-tt-manual-num="6"]')?.click();
+      document.getElementById('btnTtUndoRoll')?.click();
+      const rolledVal = document.querySelector('#tabletopModalBody .tt-roll-total')?.textContent || '';
+      const hasDistSvg = Boolean(document.querySelector('#tabletopModalBody svg.tt-dist-svg'));
+      const hasTtSaveExisting = Boolean(document.getElementById('ttExistingGameSelect'));
+      // Usar botón directo "Registrar nueva partida" desde Mesa
+      document.getElementById('btnTtRegisterNewGame')?.click();
+      const attachChecked = Boolean(document.getElementById('ngAttachDiceSession')?.checked);
+      const ngHasVisualKeypad = document.querySelectorAll('#ngDiceWidgetHost button[data-wd-num]').length === 11;
+      const ngHasDistSvg = Boolean(document.querySelector('#ngDiceWidgetHost svg.tt-dist-svg'));
+      const ngDice8Badge = document.querySelector('#ngDiceWidgetHost button[data-wd-num="8"] .tt-key-count')?.textContent || '0';
+      document.querySelector('#statsSubnav button[data-sub="history"]')?.click();
+      const hasShareCardBtn = Boolean(document.querySelector('#sub-history button[data-share-card]'));
+      document.querySelector('#topTabs button[data-tab="mapgen"]')?.click();
+      return { qrOpen, qrHasSvg, qrClosed, ttOpen, snakePills, movedOrderOk: firstBeforeMove !== firstAfterMove, rolledVal, hasDistSvg, hasTtSaveExisting, attachChecked, ngHasVisualKeypad, ngHasDistSvg, ngDice8Badge, hasShareCardBtn };
+    })()`);
+    assert.strictEqual(v64Check.qrOpen && v64Check.qrHasSvg && v64Check.qrClosed, true, 'El modal de código QR debe abrir, renderizar SVG válido y cerrarse');
+    assert.strictEqual(v64Check.ttOpen, true, 'El Asistente de Mesa debe abrirse desde la toolbar');
+    assert.strictEqual(v64Check.snakePills, 6, 'El sorteo serpiente de 3 jugadores debe mostrar 6 fichas (3 Ronda 1 + 3 Ronda 2)');
+    assert.strictEqual(v64Check.movedOrderOk, true, 'Reordenar jugadores manualmente debe cambiar el orden de Ronda 1');
+    assert.strictEqual(v64Check.rolledVal, '8', 'Modo manual + deshacer 6 debe dejar 8 como última tirada');
+    assert.strictEqual(v64Check.hasTtSaveExisting, true, 'Desde Mesa debe ofrecer guardar las tiradas en una partida existente');
+    assert.strictEqual(v64Check.attachChecked && v64Check.ngHasVisualKeypad && v64Check.ngHasDistSvg && v64Check.ngDice8Badge === '1', true, 'Registrar Partida debe mostrar el widget visual (teclado + gráfica SVG) con el 8 precargado desde Mesa');
+    assert.strictEqual(v64Check.hasDistSvg, true, 'El Asistente de Mesa debe mostrar la gráfica SVG de distribución');
+    assert.strictEqual(v64Check.hasShareCardBtn, true, 'El Historial debe mostrar el botón 🖼️ para generar Tarjeta PNG');
+
     // Verificar 0 desbordamiento horizontal a 320×568 (incluyendo vista de Estadísticas)
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 320,

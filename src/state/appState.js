@@ -7,6 +7,7 @@ export const appState = {
   currentExpansion: 'clasico',
   currentNavTbGroup: 'base',
   currentTbSubGroup: 'base',
+  currentCkSubGroup: 'clasico',
   currentFamilyIdx: 0,
   currentPlayerCount: '4',
   currentFishermenMode: 'none',
@@ -42,6 +43,7 @@ export const appState = {
   lastBackup: null,            // { date, gameIds }
   pendingBoardSnapshot: null,  // mapa capturado al pulsar "Registrar partida con este mapa"
   pendingRematch: null,        // configuración precargada al pulsar "Revancha" en Historial
+  pendingTabletopPlayers: null,// jugadores elegidos en Asistente de Mesa al registrar partida
   newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
   lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
   statsSortKey: 'gamesPlayed',

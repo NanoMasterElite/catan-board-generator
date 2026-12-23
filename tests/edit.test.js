@@ -620,6 +620,12 @@ const BALANCED = {
   appState.buildGuideStep = 1;
   const step1Svg = renderBoardSVG(bFair);
   assert.ok(step1Svg.includes('id="layer-hexes" style="display:none"'), 'En paso 1 de armado debe ocultarse layer-hexes');
+  assert.ok(step1Svg.includes('<g id="layer-ports">'), 'En tableros con marco impreso (Base) el paso 1 debe mostrar los puertos impresos en el marco');
+  assert.ok(step1Svg.includes('id="layer-fisheries" style="display:none"'), 'En paso 1 los caladeros de pesca sueltos deben seguir ocultos');
+  const bSeaStep1 = generateBoard('rumboNuevasOrillas4', { pipBalance: true }, 'CATAN-61-S1');
+  bSeaStep1.templateId = 'rumboNuevasOrillas4';
+  const seaStep1Svg = renderBoardSVG(bSeaStep1);
+  assert.ok(seaStep1Svg.includes('id="layer-ports" style="display:none"'), 'En Navegantes (puertos independientes) el paso 1 debe ocultar layer-ports');
   appState.buildGuideStep = 0;
 
   appState.highContrast = true;
@@ -632,6 +638,8 @@ const BALANCED = {
   appState.activePipsOverlay = true;
   const hcSvg = renderBoardSVG(bFair);
   assert.ok(hcSvg.includes('#D55E00') || hcSvg.includes('#0072B2'), 'En modo alto contraste el SVG debe usar paleta Okabe-Ito');
+  assert.ok(hcSvg.includes('class="frame-seam-hc"'), 'En modo alto contraste las uniones del marco deben resaltarse');
+  assert.ok(hcSvg.includes('class="frame-outer-hc"'), 'En modo alto contraste el contorno del marco debe resaltarse');
   assert.ok(hcSvg.includes('class="pip-top-halo"'), 'layer-pips debe resaltar los Top 4 vértices con halo');
   appState.activeHeatmap = false;
   appState.activePipsOverlay = false;
@@ -660,6 +668,61 @@ const BALANCED = {
   const svgCkBarb = renderBoardSVG(bCkBarb);
   assert.strictEqual(svgCkBarb.includes('ck-barbarian-track'), false, 'En Ataque de los Bárbaros + CyC NO debe dibujarse la pista bárbara de CyC');
   assert.ok(svgCkBarb.includes('ck-merchant-piece'), 'En Ataque de los Bárbaros + CyC SÍ debe dibujarse el Comerciante');
+
+  // 14. V6.4: Código QR ISO 18004, Asistente de Mesa (serpiente + dados + mazo 37 cartas M&B) y datos de Tarjeta PNG
+  const qrMat = sandbox.generateQrMatrix('https://example.com/#seed=CATAN-61-ABCD:base:3r');
+  assert.ok(qrMat && qrMat.size >= 29 && qrMat.modules.length === qrMat.size, 'generateQrMatrix debe construir matriz cuadrada ISO 18004');
+  // Patrón de búsqueda 7×7 en esquina superior izquierda (borde oscuro, anillo claro, centro 3×3 oscuro)
+  assert.strictEqual(qrMat.modules[0][0], 1, 'QR finder (0,0) debe ser oscuro');
+  assert.strictEqual(qrMat.modules[1][1], 0, 'QR finder (1,1) debe ser claro');
+  assert.strictEqual(qrMat.modules[3][3], 1, 'QR finder (3,3) centro debe ser oscuro');
+  assert.strictEqual(qrMat.modules[qrMat.size - 8][8], 1, 'QR módulo oscuro fijo debe ser 1');
+  const qrSvg = sandbox.renderQrSvg('CATAN-61-ABCD:base:3r');
+  assert.ok(qrSvg.includes('<svg class="qr-svg"') && qrSvg.includes('<path d="M'), 'renderQrSvg debe devolver SVG válido');
+
+  const snake = sandbox.drawSnakeTurnOrder([{ name: 'Ana', color: '#B33A3A' }, { name: 'Luis', color: '#2E5C8A' }, { name: 'Sofía', color: '#3E7A45' }]);
+  assert.strictEqual(snake.round1.length, 3, 'Sorteo serpiente debe incluir los 3 jugadores');
+  assert.deepStrictEqual(Array.from(snake.round2, p => p.name), Array.from(snake.round1, p => p.name).reverse(), 'Ronda 2 debe ser el orden inverso exacto de Ronda 1');
+  const manualOrd = sandbox.setManualTurnOrder([{ name: 'Ana', color: '#B33A3A' }, { name: 'Luis', color: '#2E5C8A' }, { name: 'Sofía', color: '#3E7A45' }]);
+  const movedOrd = sandbox.moveTurnOrderPlayer(manualOrd, 0, 1);
+  assert.deepStrictEqual(Array.from(movedOrd.round1, p => p.name), ['Luis', 'Ana', 'Sofía'], 'moveTurnOrderPlayer debe reordenar Ronda 1');
+  assert.deepStrictEqual(Array.from(movedOrd.round2, p => p.name), ['Sofía', 'Ana', 'Luis'], 'moveTurnOrderPlayer debe sincronizar Ronda 2 invertida');
+
+  const deck = sandbox.buildShuffledEventDeck();
+  assert.strictEqual(deck.length, 37, 'Mazo M&B debe tener 36 cartas numéricas + 1 Año Nuevo = 37');
+  assert.strictEqual(deck[deck.length - 6].isNewYear, true, 'Año Nuevo debe colocarse con exactamente 5 cartas debajo (posición 31 de 0..36)');
+  sandbox.resetTabletopDiceSession();
+  const r1 = sandbox.rollTabletopTurn({ mode: 'dice', includeCkDie: true });
+  assert.ok(r1.total >= 2 && r1.total <= 12 && r1.ckFace, 'Tirada 2d6 + CyC debe devolver suma 2–12 y cara de evento');
+  const r2 = sandbox.rollTabletopTurn({ mode: 'events', includeCkDie: false });
+  assert.ok(r2.total >= 2 && r2.total <= 12 && r2.eventCard, 'Robo de carta M&B debe devolver carta numérica válida');
+  const rMan = sandbox.recordManualRoll(8, 'barbarian');
+  assert.strictEqual(rMan.total, 8, 'recordManualRoll debe registrar el número físico indicado');
+  assert.strictEqual(sandbox.getTabletopDiceSessionSnapshot().total, 3, 'La sesión debe acumular 3 tiradas');
+  sandbox.undoLastTabletopRoll();
+  assert.strictEqual(sandbox.getTabletopDiceSessionSnapshot().total, 2, 'undoLastTabletopRoll debe revertir la última tirada');
+  const distSvg = sandbox.buildDiceDistSvg({ 2: 0, 3: 1, 4: 0, 5: 0, 6: 2, 7: 3, 8: 1, 9: 0, 10: 0, 11: 0, 12: 0 }, 7);
+  assert.ok(distSvg.includes('<polyline ') && distSvg.includes('class="tt-dist-svg"'), 'Gráfica de distribución debe mostrar barras y línea teórica');
+  const globalDiceHtml = sandbox.buildGlobalDiceCardHtml([
+    { id: 'gd1', diceLog: { mode: 'manual', total: 5, counts: { 2: 0, 3: 0, 4: 0, 5: 1, 6: 1, 7: 2, 8: 1, 9: 0, 10: 0, 11: 0, 12: 0 } } }
+  ]);
+  assert.ok(globalDiceHtml.includes('Distribución Acumulada de Dados') && globalDiceHtml.includes('class="tt-dist-svg"'), 'buildGlobalDiceCardHtml debe renderizar tarjeta acumulada');
+  sandbox.resetTabletopDiceSession();
+
+  const cardData = sandbox.buildMatchCardData({
+    id: 'g-card',
+    date: '2026-12-22',
+    expansion: 'Ciudades y Caballeros',
+    boardId: 'base',
+    targetVp: 13,
+    seed: 'CATAN-61-CARD:base:3r',
+    entries: [
+      { playerId: 'p2', name: 'Luis', pieceColor: 'blue', points: 10, winner: false },
+      { playerId: 'p1', name: 'Ana', pieceColor: 'red', points: 13, winner: true, metropolis: 1, merchant: true }
+    ]
+  });
+  assert.strictEqual(cardData.entries[0].name, 'Ana', 'buildMatchCardData debe ordenar al ganador primero');
+  assert.ok(cardData.entries[0].tags.includes('🏛️1') && cardData.entries[0].tags.includes('💼'), 'buildMatchCardData debe incluir insignias CyC');
 }
 
 console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA e i18n (ES/EN) superadas.');
