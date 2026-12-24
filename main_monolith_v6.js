@@ -397,7 +397,7 @@
       const key = idOrHex.trim().toLowerCase();
       return CATAN_PIECE_COLORS.find(c => c.id === key || c.hex.toLowerCase() === key) || null;
     }
-    const SCHEMA_VERSION = 3;
+    const SCHEMA_VERSION = 4;
     const ENTRY_NUM_FIELDS = ['points', 'extraVp', 'settlements', 'cities', 'metropolis', 'campeador', 'entreAmigos', 'foreignIslands',
       'missionVp', 'missionBonuses', 'devCards', 'knights', 'monopolies', 'inventions', 'roadCards', 'vpDev'];
     const ENTRY_BOOL_FIELDS = ['botaVieja', 'merchant', 'imprenta', 'constitucion', 'longestRoad', 'largestArmy', 'portCaptain', 'winner'];
@@ -1255,6 +1255,8 @@
         colDevTotal: 'Dev. Totales',
         colPoints: 'Puntos Totales',
         colWinner: '🏆 Ganador',
+        stepDecAria: 'Disminuir valor',
+        stepIncAria: 'Aumentar valor',
         backupTitle: '💾 Respaldo de datos',
         backupDesc: 'Tus jugadores, grupos y partidas se guardan solo en este navegador. Si se borra la caché o cambias de equipo, se pierden. Exporta un respaldo de vez en cuando y guárdalo en la nube o en tu correo.',
         backupUnsaved: 'Sin respaldar',
@@ -1266,6 +1268,45 @@
         importMerge: '<b>Combinar</b> — añade lo que no exista. Los jugadores con el mismo nombre se unifican.',
         importReplace: '<b>Reemplazar todo</b> — sustituye los datos actuales por los del archivo (se guarda una copia automática antes).',
         btnImportBackup: '📂 Elegir archivo de respaldo…',
+        cloudTitle: '☁️ Sincronización en la Nube (opcional)',
+        cloudDesc: 'Tus datos siempre se guardan localmente primero. Inicia sesión opcionalmente para sincronizar jugadores, grupos y partidas entre PC y celular.',
+        cloudUnconfiguredHint: 'Modo 100 % local activo. Cuando conectes tu proyecto Firebase (plan Spark gratuito) en firebaseClient.js, podrás iniciar sesión aquí para sincronizar entre dispositivos.',
+        cloudStatusLocal: '💾 Solo local',
+        cloudStatusSynced: '☁️ Sincronizado',
+        cloudStatusSyncing: '🔄 Sincronizando…',
+        cloudStatusPending: '⏳ {n} pendientes',
+        cloudStatusError: '⚠️ Error de sync',
+        cloudBtnGoogle: '🔵 Continuar con Google',
+        cloudBtnEmail: '✉️ Entrar con correo',
+        cloudBtnSyncNow: '🔄 Sincronizar ahora',
+        cloudBtnSignOut: 'Cerrar sesión',
+        cloudBtnDeleteAccount: '🗑️ Eliminar cuenta en nube',
+        cloudLastSync: 'Última sincronización',
+        cloudSyncPrefsLabel: 'Sincronizar preferencias (idioma, tema nocturno, alto contraste)',
+        cloudPrivacyLink: 'Política de privacidad',
+        cloudAuthSignInTitle: '✉️ Iniciar sesión con correo',
+        cloudAuthSignUpTitle: '✉️ Crear cuenta con correo',
+        cloudEmailLabel: 'Correo electrónico',
+        cloudPasswordLabel: 'Contraseña (mín. 6 caracteres)',
+        cloudBtnSignInEmail: 'Iniciar sesión',
+        cloudBtnCreateAccount: 'Crear cuenta',
+        cloudSwitchToSignUp: '¿No tienes cuenta? Crear una',
+        cloudSwitchToSignIn: '¿Ya tienes cuenta? Iniciar sesión',
+        cloudForgotPwd: '¿Olvidaste tu contraseña?',
+        cloudErrNeedEmail: 'Escribe primero tu correo electrónico.',
+        cloudErrCredentials: 'Ingresa un correo válido y contraseña de al menos 6 caracteres.',
+        cloudErrGeneric: 'No se pudo completar la autenticación.',
+        cloudToastSignedIn: '✅ Sesión iniciada y datos sincronizados.',
+        cloudToastSynced: '✅ Sincronización completada.',
+        cloudToastOffline: '⏳ Sin conexión: los cambios se subirán automáticamente al volver online.',
+        cloudToastSignedOut: 'Sesión cerrada.',
+        cloudToastResetSent: '✉️ Correo de recuperación enviado.',
+        cloudToastDeleted: '🗑️ Cuenta y datos en la nube eliminados (tu copia local se conserva).',
+        cloudToastAuthErr: '⚠️ Error de cuenta/sincronización: {msg}',
+        cloudSignOutClearPrompt: '¿Deseas LIMPIAR también los datos locales de este dispositivo al cerrar sesión?\n\nPulsa Aceptar para borrar los datos locales (PC compartida) o Cancelar para conservar tu copia local offline.',
+        cloudDeleteConfirm: '⚠️ Esto eliminará permanentemente tu cuenta y todos tus datos almacenados en la nube (tu copia local se conservará). ¿Continuar?',
+        cloudMergeNameCollisionPrompt: 'Se encontraron jugadores con el mismo nombre en local y en la nube ({names}).\n\n¿Deseas unificarlos para evitar duplicados? (Aceptar = Unificar, Cancelar = Mantener separados)',
+        cloudConflictsNote: 'Se guardaron {n} respaldo(s) de conflictos de sincronización en este dispositivo.',
         confirmSure: '¿Seguro?',
         ckHintRec: '✅ Recomendado con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV',
         ckHintSeafarersOther: '⛵ Isla principal apta con C&K (6.ª ed. p. 12) · Ladrón/Pirata en pista bárbara · +2 PV',
@@ -1860,6 +1901,8 @@
         colDevTotal: 'Total Dev.',
         colPoints: 'Total VP',
         colWinner: '🏆 Winner',
+        stepDecAria: 'Decrease value',
+        stepIncAria: 'Increase value',
         backupTitle: '💾 Data Backup',
         backupDesc: 'Your players, groups, and matches are stored locally on this device. Export a JSON backup periodically to keep them safe or transfer them between devices.',
         backupUnsaved: 'Not backed up',
@@ -1871,6 +1914,45 @@
         importMerge: '<b>Merge</b> — adds missing entries. Players with the same name are unified.',
         importReplace: '<b>Replace all</b> — replaces current data with the file (auto-saves a safety copy first).',
         btnImportBackup: '📂 Choose backup file…',
+        cloudTitle: '☁️ Cloud Sync (optional)',
+        cloudDesc: 'Your data is always saved locally first. Optionally sign in to sync players, groups, and matches between PC and mobile.',
+        cloudUnconfiguredHint: '100% local mode active. Once you connect your Firebase project (free Spark plan) in firebaseClient.js, you can sign in here to sync across devices.',
+        cloudStatusLocal: '💾 Local only',
+        cloudStatusSynced: '☁️ Synced',
+        cloudStatusSyncing: '🔄 Syncing…',
+        cloudStatusPending: '⏳ {n} pending',
+        cloudStatusError: '⚠️ Sync error',
+        cloudBtnGoogle: '🔵 Continue with Google',
+        cloudBtnEmail: '✉️ Sign in with Email',
+        cloudBtnSyncNow: '🔄 Sync now',
+        cloudBtnSignOut: 'Sign out',
+        cloudBtnDeleteAccount: '🗑️ Delete cloud account',
+        cloudLastSync: 'Last sync',
+        cloudSyncPrefsLabel: 'Sync preferences (language, dark theme, high contrast)',
+        cloudPrivacyLink: 'Privacy Policy',
+        cloudAuthSignInTitle: '✉️ Sign in with Email',
+        cloudAuthSignUpTitle: '✉️ Create account with Email',
+        cloudEmailLabel: 'Email address',
+        cloudPasswordLabel: 'Password (min. 6 characters)',
+        cloudBtnSignInEmail: 'Sign in',
+        cloudBtnCreateAccount: 'Create account',
+        cloudSwitchToSignUp: "Don't have an account? Create one",
+        cloudSwitchToSignIn: 'Already have an account? Sign in',
+        cloudForgotPwd: 'Forgot password?',
+        cloudErrNeedEmail: 'Enter your email address first.',
+        cloudErrCredentials: 'Enter a valid email and a password of at least 6 characters.',
+        cloudErrGeneric: 'Authentication could not be completed.',
+        cloudToastSignedIn: '✅ Signed in and synced.',
+        cloudToastSynced: '✅ Sync complete.',
+        cloudToastOffline: '⏳ Offline: changes will upload automatically once back online.',
+        cloudToastSignedOut: 'Signed out.',
+        cloudToastResetSent: '✉️ Password reset email sent.',
+        cloudToastDeleted: '🗑️ Cloud account and cloud data deleted (local copy preserved).',
+        cloudToastAuthErr: '⚠️ Account/sync error: {msg}',
+        cloudSignOutClearPrompt: 'Do you also want to CLEAR local data on this device on sign out?\n\nPress OK to clear local data (shared PC) or Cancel to keep your offline copy.',
+        cloudDeleteConfirm: '⚠️ This permanently deletes your cloud account and all cloud data (your local copy stays intact). Continue?',
+        cloudMergeNameCollisionPrompt: 'Players with the same name were found locally and in the cloud ({names}).\n\nMerge them to avoid duplicates? (OK = Merge, Cancel = Keep separate)',
+        cloudConflictsNote: '{n} sync conflict backup(s) were saved on this device.',
         confirmSure: 'Sure?',
         ckHintRec: '✅ Recommended with C&K (6th ed. p. 12) · Robber/Pirate on barbarian track · +2 VP',
         ckHintSeafarersOther: '⛵ Main-island scenario suitable with C&K (6th ed. p. 12) · Robber/Pirate on barbarian track · +2 VP',
@@ -9218,13 +9300,248 @@
     const ENV_MARKER = 1;
     const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
     const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
+    const KEY_TO_SYNC_COL = { catan_players: 'players', catan_groups: 'groups', catan_games: 'games' };
+    const SYNC_OUTBOX_KEY = 'catan_sync_outbox';
+    const TOMBSTONES_KEY = 'catan_tombstones';
+    const DEVICE_ID_LS_KEY = 'catan_device_id';
+    const DEFAULT_LEGACY_UPDATED_AT = '1970-01-01T00:00:01.000Z';
+    const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
     const _keyRevs = new Map();
     const _tabId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    let _deviceId = null;
     let _idbPromise = null;
     let _syncChannel = null;
     let _crossTabSyncInitialized = false;
     let _migrationBackupBlocked = false;
     let _pendingPremigrationBackup = null;
+    let _syncOutbox = [];
+    let _tombstones = { players: {}, groups: {}, games: {} };
+    const _lastSyncedSnapshot = { catan_players: null, catan_groups: null, catan_games: null };
+    const _syncOutboxListeners = new Set();
+
+    function getDeviceId() {
+      if (_deviceId) return _deviceId;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const existing = localStorage.getItem(DEVICE_ID_LS_KEY);
+          if (existing && typeof existing === 'string') {
+            _deviceId = existing;
+            return _deviceId;
+          }
+          _deviceId = 'dev-' + uid();
+          localStorage.setItem(DEVICE_ID_LS_KEY, _deviceId);
+          return _deviceId;
+        }
+      } catch (_) {}
+      _deviceId = 'dev-' + uid();
+      return _deviceId;
+    }
+
+    function _normalizeIsoTimestamp(val, fallback = DEFAULT_LEGACY_UPDATED_AT) {
+      if (typeof val === 'string' && val.length >= 10 && !Number.isNaN(Date.parse(val))) return val;
+      return fallback;
+    }
+
+    function _cloneCollectionMap(list) {
+      const m = new Map();
+      if (!Array.isArray(list)) return m;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        if (it && it.id) m.set(it.id, JSON.parse(JSON.stringify(it)));
+      }
+      return m;
+    }
+
+    function _normalizeTombstonesStore(raw) {
+      const out = { players: {}, groups: {}, games: {} };
+      if (!raw || typeof raw !== 'object') return out;
+      ['players', 'groups', 'games'].forEach(col => {
+        const src = raw[col];
+        if (src && typeof src === 'object') {
+          Object.entries(src).forEach(([id, entry]) => {
+            if (entry && entry.deletedAt) {
+              out[col][id] = {
+                id: entry.id || id,
+                deletedAt: _normalizeIsoTimestamp(entry.deletedAt),
+                updatedAt: _normalizeIsoTimestamp(entry.updatedAt || entry.deletedAt),
+                deviceId: entry.deviceId || null
+              };
+            }
+          });
+        }
+      });
+      return out;
+    }
+
+    function purgeExpiredTombstones(tombstones = _tombstones, nowMs = Date.now()) {
+      const clean = _normalizeTombstonesStore(tombstones);
+      let purged = 0;
+      ['players', 'groups', 'games'].forEach(col => {
+        Object.keys(clean[col]).forEach(id => {
+          const ts = Date.parse(clean[col][id].deletedAt);
+          if (Number.isFinite(ts) && (nowMs - ts) > TOMBSTONE_TTL_MS) {
+            delete clean[col][id];
+            purged++;
+          }
+        });
+      });
+      return { tombstones: clean, purged };
+    }
+
+    function getTombstones() {
+      return JSON.parse(JSON.stringify(_tombstones));
+    }
+
+    function getSyncOutbox() {
+      return _syncOutbox.map(op => ({ ...op }));
+    }
+
+    function onLocalSyncOutboxChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      _syncOutboxListeners.add(listener);
+      return () => _syncOutboxListeners.delete(listener);
+    }
+
+    async function clearOutboxEntries(keys) {
+      const toRemove = new Set(Array.isArray(keys) ? keys : []);
+      if (toRemove.size === 0) return true;
+      const next = _syncOutbox.filter(op => !toRemove.has(op.key));
+      if (next.length === _syncOutbox.length) return true;
+      _syncOutbox = next;
+      return saveKeysAtomic([[SYNC_OUTBOX_KEY, _syncOutbox]], {
+        silent: true,
+        allowDuringMigrationBlock: true,
+        suppressSyncTrack: true
+      });
+    }
+
+    function _prepareSyncEntries(entries, suppressSyncTrack) {
+      if (suppressSyncTrack) {
+        return { writeEntries: entries, pendingOps: [], tombstoneUpdates: [], nextSnapshots: [], stampBack: [] };
+      }
+      const nowIso = new Date().toISOString();
+      const devId = getDeviceId();
+      const writeEntries = [];
+      const pendingOps = [];
+      const tombstoneUpdates = [];
+      const nextSnapshots = [];
+      const stampBack = [];
+
+      for (const [key, val] of entries) {
+        const col = KEY_TO_SYNC_COL[key];
+        if (!col || !Array.isArray(val)) {
+          writeEntries.push([key, val]);
+          continue;
+        }
+        const prevMap = _lastSyncedSnapshot[key];
+        const nextIds = new Set();
+        const stampedList = val.map(orig => {
+          if (!orig || typeof orig !== 'object') return orig;
+          const itemId = orig.id || uid();
+          nextIds.add(itemId);
+          const prevItem = prevMap ? prevMap.get(itemId) : null;
+          const isNew = !prevItem;
+          const changed = !isNew && !_deepEqual(prevItem, orig);
+          const needsStamp = isNew || changed || !orig.updatedAt || toInt(orig.schemaVersion) < SCHEMA_VERSION;
+          if (!needsStamp) return orig;
+          const stamped = {
+            ...orig,
+            id: itemId,
+            updatedAt: (isNew && orig.updatedAt && orig.updatedAt !== DEFAULT_LEGACY_UPDATED_AT) ? orig.updatedAt : nowIso,
+            deletedAt: null,
+            deviceId: devId,
+            schemaVersion: Math.max(toInt(orig.schemaVersion), SCHEMA_VERSION)
+          };
+          stampBack.push([orig, stamped]);
+          if (isNew || changed || !prevMap) {
+            pendingOps.push({
+              key: `${col}:${itemId}`,
+              col,
+              docId: itemId,
+              op: 'upsert',
+              updatedAt: stamped.updatedAt,
+              deviceId: devId
+            });
+          }
+          if (_tombstones[col] && _tombstones[col][itemId]) {
+            tombstoneUpdates.push({ col, id: itemId, entry: null });
+          }
+          return stamped;
+        });
+
+        if (prevMap) {
+          for (const prevId of prevMap.keys()) {
+            if (!nextIds.has(prevId)) {
+              const tomb = { id: prevId, deletedAt: nowIso, updatedAt: nowIso, deviceId: devId };
+              tombstoneUpdates.push({ col, id: prevId, entry: tomb });
+              pendingOps.push({
+                key: `${col}:${prevId}`,
+                col,
+                docId: prevId,
+                op: 'delete',
+                updatedAt: nowIso,
+                deviceId: devId
+              });
+            }
+          }
+        }
+
+        writeEntries.push([key, stampedList]);
+        nextSnapshots.push([key, stampedList]);
+      }
+      return { writeEntries, pendingOps, tombstoneUpdates, nextSnapshots, stampBack };
+    }
+
+    async function _commitSyncTracking({ pendingOps, tombstoneUpdates, nextSnapshots, stampBack }) {
+      for (const [orig, stamped] of stampBack) {
+        orig.id = stamped.id;
+        orig.updatedAt = stamped.updatedAt;
+        orig.deletedAt = stamped.deletedAt;
+        orig.deviceId = stamped.deviceId;
+        orig.schemaVersion = stamped.schemaVersion;
+      }
+      for (const [key, list] of nextSnapshots) {
+        _lastSyncedSnapshot[key] = _cloneCollectionMap(list);
+      }
+      let tombChanged = false;
+      for (const upd of tombstoneUpdates) {
+        if (upd.entry) {
+          _tombstones[upd.col][upd.id] = upd.entry;
+          tombChanged = true;
+        } else if (_tombstones[upd.col][upd.id]) {
+          delete _tombstones[upd.col][upd.id];
+          tombChanged = true;
+        }
+      }
+      let outboxChanged = false;
+      if (pendingOps.length > 0) {
+        const byKey = new Map(_syncOutbox.map(o => [o.key, o]));
+        for (const op of pendingOps) byKey.set(op.key, op);
+        _syncOutbox = [...byKey.values()];
+        outboxChanged = true;
+      }
+      const auxWrites = [];
+      if (tombChanged) {
+        const { tombstones } = purgeExpiredTombstones(_tombstones);
+        _tombstones = tombstones;
+        auxWrites.push([TOMBSTONES_KEY, _tombstones]);
+      }
+      if (outboxChanged) {
+        auxWrites.push([SYNC_OUTBOX_KEY, _syncOutbox]);
+      }
+      if (auxWrites.length > 0) {
+        await saveKeysAtomic(auxWrites, {
+          silent: true,
+          allowDuringMigrationBlock: true,
+          suppressSyncTrack: true
+        });
+      }
+      if (outboxChanged) {
+        _syncOutboxListeners.forEach(fn => {
+          try { fn(getSyncOutbox()); } catch (_) {}
+        });
+      }
+    }
 
     function _getSyncChannel() {
       if (_syncChannel !== null) return _syncChannel;
@@ -9420,7 +9737,7 @@
     }
 
     /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
-    async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false } = {}) {
+    async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false } = {}) {
       try {
         if (_migrationBackupBlocked && !allowDuringMigrationBlock && entries.some(([k]) => CORE_DATA_KEYS.has(k))) {
           let recovered = false;
@@ -9428,7 +9745,7 @@
             const { attemptKey, canonicalKey, payload } = _pendingPremigrationBackup;
             recovered = await saveKeysAtomic(
               [[attemptKey, payload], [canonicalKey, payload]],
-              { silent: true, allowDuringMigrationBlock: true }
+              { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true }
             );
             if (recovered) {
               _migrationBackupBlocked = false;
@@ -9445,7 +9762,8 @@
             return false;
           }
         }
-        const wrapped = entries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
+        const tracked = _prepareSyncEntries(entries, suppressSyncTrack);
+        const wrapped = tracked.writeEntries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
         if (window.storage && window.storage.set) {
           const prevWin = [];
           try {
@@ -9476,6 +9794,7 @@
             }
             throw e;
           }
+          await _commitSyncTracking(tracked);
           _notifyTabs(entries.map(([k]) => k));
           return true;
         }
@@ -9506,6 +9825,7 @@
           if (!idbRes.ok && idbRes.error) {
             console.warn('IndexedDB fallback a localStorage en guardado:', idbRes.error);
           }
+          await _commitSyncTracking(tracked);
           _notifyTabs(entries.map(([k]) => k));
           return true;
         }
@@ -9527,8 +9847,8 @@
     }
 
     /** Guarda un valor en IndexedDB (primario) y espejo en localStorage con sobre de revisión. Devuelve true/false. */
-    async function saveKey(key, val, { silent = false, allowDuringMigrationBlock = false } = {}) {
-      return saveKeysAtomic([[key, val]], { silent, allowDuringMigrationBlock });
+    async function saveKey(key, val, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false } = {}) {
+      return saveKeysAtomic([[key, val]], { silent, allowDuringMigrationBlock, suppressSyncTrack });
     }
 
     /** Escucha cambios de otras pestañas vía BroadcastChannel o evento storage. */
@@ -9623,6 +9943,12 @@
       } else if ('diceLog' in out) {
         delete out.diceLog;
       }
+      const fallbackUpdatedAt = /^\d{4}-\d{2}-\d{2}$/.test(out.date)
+        ? `${out.date}T00:00:00.000Z`
+        : DEFAULT_LEGACY_UPDATED_AT;
+      out.updatedAt = _normalizeIsoTimestamp(g.updatedAt, fallbackUpdatedAt);
+      out.deletedAt = g.deletedAt ? _normalizeIsoTimestamp(g.deletedAt, null) : null;
+      out.deviceId = typeof g.deviceId === 'string' && g.deviceId ? g.deviceId : null;
       const prevSchema = toInt(g.schemaVersion);
       out.schemaVersion = prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION;
       return out;
@@ -9632,12 +9958,32 @@
       if (!p || typeof p !== 'object') return null;
       const rawColor = p.color;
       const cleanColor = (rawColor === '' || rawColor === null || rawColor === undefined) ? '' : sanitizeColor(rawColor);
-      return { ...p, id: p.id || uid(), name: String(p.name || 'Jugador'), color: cleanColor };
+      const prevSchema = toInt(p.schemaVersion);
+      return {
+        ...p,
+        id: p.id || uid(),
+        name: String(p.name || 'Jugador'),
+        color: cleanColor,
+        updatedAt: _normalizeIsoTimestamp(p.updatedAt, DEFAULT_LEGACY_UPDATED_AT),
+        deletedAt: p.deletedAt ? _normalizeIsoTimestamp(p.deletedAt, null) : null,
+        deviceId: typeof p.deviceId === 'string' && p.deviceId ? p.deviceId : null,
+        schemaVersion: prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION
+      };
     }
 
     function migrateGroup(g) {
       if (!g || typeof g !== 'object') return null;
-      return { ...g, id: g.id || uid(), name: String(g.name || 'Grupo'), playerIds: Array.isArray(g.playerIds) ? g.playerIds : [] };
+      const prevSchema = toInt(g.schemaVersion);
+      return {
+        ...g,
+        id: g.id || uid(),
+        name: String(g.name || 'Grupo'),
+        playerIds: Array.isArray(g.playerIds) ? g.playerIds : [],
+        updatedAt: _normalizeIsoTimestamp(g.updatedAt, DEFAULT_LEGACY_UPDATED_AT),
+        deletedAt: g.deletedAt ? _normalizeIsoTimestamp(g.deletedAt, null) : null,
+        deviceId: typeof g.deviceId === 'string' && g.deviceId ? g.deviceId : null,
+        schemaVersion: prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION
+      };
     }
 
     function _deepEqual(a, b) {
@@ -9680,6 +10026,11 @@
       const rawGroups = await loadKey('catan_groups', []);
       const rawGames = await loadKey('catan_games', []);
       appState.lastBackup = await loadKey('catan_last_backup', null);
+      const rawTombstones = await loadKey(TOMBSTONES_KEY, null);
+      const rawOutbox = await loadKey(SYNC_OUTBOX_KEY, []);
+      const { tombstones: cleanTombs, purged } = purgeExpiredTombstones(rawTombstones);
+      _tombstones = cleanTombs;
+      _syncOutbox = Array.isArray(rawOutbox) ? rawOutbox.filter(o => o && o.key && o.col && o.docId) : [];
 
       const p = migrateCollection(rawPlayers, migratePlayer);
       const gr = migrateCollection(rawGroups, migrateGroup);
@@ -9701,7 +10052,7 @@
         if (!backupReady) {
           backupReady = await saveKeysAtomic(
             [[attemptKey, backupPayload], [backupKey, backupPayload]],
-            { silent: true, allowDuringMigrationBlock: true }
+            { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true }
           );
         }
         if (backupReady) {
@@ -9712,7 +10063,7 @@
           if (p.changed) toWrite.push(['catan_players', appState.players]);
           if (gr.changed) toWrite.push(['catan_groups', appState.groups]);
           if (ga.changed) toWrite.push(['catan_games', appState.games]);
-          if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true });
+          if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true, suppressSyncTrack: true });
         } else {
           _migrationBackupBlocked = true;
           _pendingPremigrationBackup = { attemptKey, canonicalKey: backupKey, payload: backupPayload };
@@ -9724,6 +10075,140 @@
         _pendingPremigrationBackup = null;
         appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
       }
+
+      _lastSyncedSnapshot.catan_players = _cloneCollectionMap(appState.players);
+      _lastSyncedSnapshot.catan_groups = _cloneCollectionMap(appState.groups);
+      _lastSyncedSnapshot.catan_games = _cloneCollectionMap(appState.games);
+      if (purged > 0) {
+        await saveKeysAtomic([[TOMBSTONES_KEY, _tombstones]], { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+      }
+    }
+
+    // ---------- Reconciliación Local-First (Schema v4 · LWW + Tombstones) ----------
+    function resolveLwwRecord(localRec, remoteRec) {
+      if (!localRec) return 'remote';
+      if (!remoteRec) return 'local';
+      const locTs = _normalizeIsoTimestamp(localRec.updatedAt, DEFAULT_LEGACY_UPDATED_AT);
+      const remTs = _normalizeIsoTimestamp(remoteRec.updatedAt, DEFAULT_LEGACY_UPDATED_AT);
+      if (remTs > locTs) return 'remote';
+      if (locTs > remTs) return 'local';
+      const locDev = String(localRec.deviceId || '');
+      const remDev = String(remoteRec.deviceId || '');
+      return remDev > locDev ? 'remote' : 'local';
+    }
+
+    function mergeCollectionsForCloud(localState, remoteState, { mergePlayersByName = true } = {}) {
+      const locPlayers = migrateCollection(localState?.players || [], migratePlayer).out;
+      const locGroups = migrateCollection(localState?.groups || [], migrateGroup).out;
+      const locGames = migrateCollection(localState?.games || [], migrateGame).out;
+      const locTombs = _normalizeTombstonesStore(localState?.tombstones);
+
+      const remPlayersAll = (remoteState?.players || []).filter(Boolean);
+      const remGroupsAll = (remoteState?.groups || []).filter(Boolean);
+      const remGamesAll = (remoteState?.games || []).filter(Boolean);
+
+      // Detectar colisiones de nombre entre jugadores activos locales y remotos con distinto id
+      const remPlayerById = new Map(remPlayersAll.map(p => [p.id, p]));
+      const remActiveByName = new Map();
+      remPlayersAll.forEach(p => {
+        if (!p.deletedAt && p.name) remActiveByName.set(p.name.trim().toLowerCase(), p);
+      });
+
+      const playerIdRemap = new Map();
+      const nameCollisions = [];
+      locPlayers.forEach(lp => {
+        if (remPlayerById.has(lp.id)) return;
+        const match = remActiveByName.get(lp.name.trim().toLowerCase());
+        if (match) {
+          nameCollisions.push({ localId: lp.id, remoteId: match.id, name: lp.name });
+          if (mergePlayersByName) playerIdRemap.set(lp.id, match.id);
+        }
+      });
+
+      const remapPid = (pid) => playerIdRemap.get(pid) || pid;
+      const remappedLocPlayers = locPlayers.filter(p => !playerIdRemap.has(p.id));
+      const remappedLocGroups = locGroups.map(g => ({
+        ...g,
+        playerIds: [...new Set((g.playerIds || []).map(remapPid))]
+      }));
+      const remappedLocGames = locGames.map(g => ({
+        ...g,
+        entries: (g.entries || []).map(e => ({ ...e, playerId: remapPid(e.playerId) }))
+      }));
+
+      const outTombs = { players: {}, groups: {}, games: {} };
+      const toUpload = { players: [], groups: [], games: [] };
+      const conflicts = [];
+
+      function reconcile(col, localActiveList, remoteAllList, migrateFn) {
+        const locMap = new Map(localActiveList.map(it => [it.id, it]));
+        const remMap = new Map(remoteAllList.map(it => [it.id, it.deletedAt ? it : migrateFn(it)]));
+        const allIds = new Set([
+          ...locMap.keys(),
+          ...Object.keys(locTombs[col] || {}),
+          ...remMap.keys()
+        ]);
+        const activeOut = [];
+
+        for (const id of allIds) {
+          const locRec = locMap.get(id) || (locTombs[col] && locTombs[col][id]) || null;
+          const remRec = remMap.get(id) || null;
+          if (locRec && !remRec) {
+            if (locRec.deletedAt) outTombs[col][id] = locRec;
+            else activeOut.push(locRec);
+            toUpload[col].push(locRec);
+          } else if (!locRec && remRec) {
+            if (remRec.deletedAt) outTombs[col][id] = { id, deletedAt: remRec.deletedAt, updatedAt: remRec.updatedAt || remRec.deletedAt, deviceId: remRec.deviceId || null };
+            else activeOut.push(remRec);
+          } else if (locRec && remRec) {
+            const winner = resolveLwwRecord(locRec, remRec);
+            const chosen = winner === 'remote' ? remRec : locRec;
+            if (col === 'games' && winner === 'remote' && !locRec.deletedAt && !_deepEqual(locRec, remRec)) {
+              conflicts.push({ id, local: locRec, remote: remRec });
+            }
+            if (chosen.deletedAt) {
+              outTombs[col][id] = { id, deletedAt: chosen.deletedAt, updatedAt: chosen.updatedAt || chosen.deletedAt, deviceId: chosen.deviceId || null };
+            } else {
+              activeOut.push(chosen);
+            }
+            if (winner === 'local' && !_deepEqual(locRec, remRec)) {
+              toUpload[col].push(locRec);
+            }
+          }
+        }
+        return activeOut;
+      }
+
+      const players = reconcile('players', remappedLocPlayers, remPlayersAll, migratePlayer);
+      const groups = reconcile('groups', remappedLocGroups, remGroupsAll, migrateGroup);
+      const games = reconcile('games', remappedLocGames, remGamesAll, migrateGame);
+      const { tombstones } = purgeExpiredTombstones(outTombs);
+
+      return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts };
+    }
+
+    async function applyRemoteSyncSnapshot({ players, groups, games, tombstones }) {
+      const nextPlayers = migrateCollection(players || [], migratePlayer).out;
+      const nextGroups = migrateCollection(groups || [], migrateGroup).out;
+      const nextGames = migrateCollection(games || [], migrateGame).out;
+      const { tombstones: nextTombs } = purgeExpiredTombstones(tombstones || _tombstones);
+
+      const ok = await saveKeysAtomic([
+        ['catan_players', nextPlayers],
+        ['catan_groups', nextGroups],
+        ['catan_games', nextGames],
+        [TOMBSTONES_KEY, nextTombs]
+      ], { silent: true, suppressSyncTrack: true });
+      if (!ok) return false;
+
+      appState.players = nextPlayers;
+      appState.groups = nextGroups;
+      appState.games = nextGames;
+      _tombstones = nextTombs;
+      _lastSyncedSnapshot.catan_players = _cloneCollectionMap(nextPlayers);
+      _lastSyncedSnapshot.catan_groups = _cloneCollectionMap(nextGroups);
+      _lastSyncedSnapshot.catan_games = _cloneCollectionMap(nextGames);
+      return true;
     }
 
 
@@ -9845,6 +10330,12 @@
       return true;
     }
 
+    let _backupCloudRenderer = null;
+
+    function registerBackupCloudRenderer(fn) {
+      _backupCloudRenderer = typeof fn === 'function' ? fn : null;
+    }
+
     function renderBackupView() {
       const el = document.getElementById('sub-backup');
       if (!el) return;
@@ -9854,6 +10345,7 @@
       const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
       const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
       el.innerHTML = `
+        <div id="cloudSyncCardHost"></div>
         <div class="game-card backup-card">
           <h2 class="backup-title">${escapeHtml(t('backupTitle'))}</h2>
           <p class="backup-text">${escapeHtml(t('backupDesc'))}</p>
@@ -9885,6 +10377,882 @@
         await importBackup(file, mode);
         fileInput.value = '';
       });
+      if (_backupCloudRenderer) _backupCloudRenderer();
+    }
+
+    // >>> MODULE: src/storage/firebaseClient.js
+    // ============================================================
+    // ADAPTADOR PEREZOSO DE FIREBASE AUTH + CLOUD FIRESTORE (V7)
+    // Carga el SDK modular solo bajo https/localhost y cuando el usuario activa nube.
+    // ============================================================
+
+    const FIREBASE_SDK_VERSION = '11.4.0';
+
+    // Pega aquí tu objeto firebaseConfig al aprovisionar el proyecto en Firebase Console / CLI.
+    // Esta configuración web es pública por diseño; la seguridad reside en Auth + firestore.rules.
+    const FIREBASE_WEB_CONFIG = null;
+    /*
+    const FIREBASE_WEB_CONFIG = {
+      apiKey: '...',
+      authDomain: 'TU-PROYECTO.firebaseapp.com',
+      projectId: 'TU-PROYECTO',
+      storageBucket: 'TU-PROYECTO.firebasestorage.app',
+      messagingSenderId: '...',
+      appId: '...'
+    };
+    */
+
+    let _firebaseAdapterOverride = null;
+    let _liveAdapterPromise = null;
+
+    function setFirebaseAdapterOverride(adapter) {
+      _firebaseAdapterOverride = adapter || null;
+      if (!adapter) _liveAdapterPromise = null;
+    }
+
+    function isCloudOriginSupported() {
+      if (_firebaseAdapterOverride) return true;
+      if (typeof window === 'undefined' || !window.location) return false;
+      const proto = window.location.protocol;
+      const host = window.location.hostname;
+      return proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
+    }
+
+    function getEffectiveFirebaseConfig() {
+      const fromWin = (typeof window !== 'undefined' && window.CATAN_FIREBASE_CONFIG) ? window.CATAN_FIREBASE_CONFIG : null;
+      const cfg = fromWin || FIREBASE_WEB_CONFIG;
+      if (cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId) return cfg;
+      return null;
+    }
+
+    function isCloudConfigured() {
+      if (_firebaseAdapterOverride) return true;
+      return isCloudOriginSupported() && !!getEffectiveFirebaseConfig();
+    }
+
+    function _mapAuthUser(u) {
+      if (!u) return null;
+      return {
+        uid: u.uid,
+        email: u.email || '',
+        displayName: u.displayName || '',
+        photoURL: u.photoURL || ''
+      };
+    }
+
+    async function getFirebaseAdapter() {
+      if (_firebaseAdapterOverride) return _firebaseAdapterOverride;
+      if (!isCloudConfigured()) {
+        throw new Error('Firebase no está configurado en este entorno.');
+      }
+      if (_liveAdapterPromise) return _liveAdapterPromise;
+
+      _liveAdapterPromise = (async () => {
+        const cfg = getEffectiveFirebaseConfig();
+        const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import(`${base}/firebase-app.js`),
+          import(`${base}/firebase-auth.js`),
+          import(`${base}/firebase-firestore.js`)
+        ]);
+
+        const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(cfg);
+        const auth = authMod.getAuth(app);
+        const db = fsMod.getFirestore(app);
+
+        const useEmulator = typeof window !== 'undefined' && (
+          window.CATAN_USE_EMULATOR ||
+          (window.location && window.location.search && window.location.search.includes('emulator=1'))
+        );
+        if (useEmulator) {
+          try { authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); } catch (_) {}
+          try { fsMod.connectFirestoreEmulator(db, '127.0.0.1', 8080); } catch (_) {}
+        }
+
+        const googleProvider = new authMod.GoogleAuthProvider();
+        googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+        const BATCH_LIMIT = 450;
+
+        async function commitOpsInChunks(uid, ops) {
+          for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+            const chunk = ops.slice(i, i + BATCH_LIMIT);
+            const batch = fsMod.writeBatch(db);
+            for (const op of chunk) {
+              const ref = op.col === '__profile'
+                ? fsMod.doc(db, 'users', uid)
+                : fsMod.doc(db, 'users', uid, op.col, op.docId);
+              if (op.hardDelete) {
+                batch.delete(ref);
+              } else {
+                batch.set(ref, op.data, { merge: false });
+              }
+            }
+            await batch.commit();
+          }
+        }
+
+        return {
+          onAuthStateChanged(cb) {
+            return authMod.onAuthStateChanged(auth, (u) => cb(_mapAuthUser(u)));
+          },
+          async checkRedirectResult() {
+            try {
+              const res = await authMod.getRedirectResult(auth);
+              return res && res.user ? _mapAuthUser(res.user) : null;
+            } catch (_) {
+              return null;
+            }
+          },
+          async signInWithGoogle() {
+            try {
+              const res = await authMod.signInWithPopup(auth, googleProvider);
+              return _mapAuthUser(res.user);
+            } catch (err) {
+              const code = err && err.code;
+              if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+                try { sessionStorage.setItem('catan_auth_redirect_pending', '1'); } catch (_) {}
+                await authMod.signInWithRedirect(auth, googleProvider);
+                return null;
+              }
+              throw err;
+            }
+          },
+          async signInWithEmail(email, password) {
+            const res = await authMod.signInWithEmailAndPassword(auth, email, password);
+            return _mapAuthUser(res.user);
+          },
+          async signUpWithEmail(email, password) {
+            const res = await authMod.createUserWithEmailAndPassword(auth, email, password);
+            return _mapAuthUser(res.user);
+          },
+          async sendPasswordReset(email) {
+            await authMod.sendPasswordResetEmail(auth, email);
+          },
+          async signOut() {
+            await authMod.signOut(auth);
+          },
+          async fetchProfileDoc(uid) {
+            const snap = await fsMod.getDoc(fsMod.doc(db, 'users', uid));
+            return snap.exists() ? snap.data() : null;
+          },
+          async saveProfileDoc(uid, data) {
+            await fsMod.setDoc(fsMod.doc(db, 'users', uid), data, { merge: false });
+          },
+          async fetchCollection(uid, col, sinceIso = null) {
+            const colRef = fsMod.collection(db, 'users', uid, col);
+            const q = sinceIso
+              ? fsMod.query(colRef, fsMod.where('updatedAt', '>', sinceIso), fsMod.orderBy('updatedAt', 'asc'))
+              : colRef;
+            const snap = await fsMod.getDocs(q);
+            const out = [];
+            snap.forEach(docSnap => {
+              const d = docSnap.data();
+              if (d) out.push({ ...d, id: d.id || docSnap.id });
+            });
+            return out;
+          },
+          async batchWriteOps(uid, ops) {
+            if (!Array.isArray(ops) || ops.length === 0) return;
+            await commitOpsInChunks(uid, ops);
+          },
+          async deleteAllUserDocs(uid) {
+            const ops = [];
+            for (const col of ['players', 'groups', 'games']) {
+              const snap = await fsMod.getDocs(fsMod.collection(db, 'users', uid, col));
+              snap.forEach(docSnap => ops.push({ col, docId: docSnap.id, hardDelete: true }));
+            }
+            ops.push({ col: '__profile', docId: uid, hardDelete: true });
+            await commitOpsInChunks(uid, ops);
+          },
+          async deleteAccount() {
+            if (!auth.currentUser) throw new Error('No hay usuario autenticado.');
+            await authMod.deleteUser(auth.currentUser);
+          }
+        };
+      })().catch((err) => {
+        _liveAdapterPromise = null;
+        throw err;
+      });
+
+      return _liveAdapterPromise;
+    }
+
+    // >>> MODULE: src/storage/cloudSync.js
+    // ============================================================
+    // MOTOR DE SINCRONIZACIÓN LOCAL-FIRST (V7 · OUTBOX + DELTA PULL + LWW)
+    // ============================================================
+
+    const CLOUD_ENABLED_KEY = 'catan_cloud_enabled';
+    const SYNC_CURSORS_KEY = 'catan_sync_cursors';
+    const SYNC_PREFS_ENABLED_KEY = 'catan_sync_prefs_enabled';
+    const SYNC_CONFLICTS_KEY = 'catan_sync_conflicts';
+    const PRE_MERGE_BACKUP_KEY = 'catan_autobackup_before_cloud_merge';
+    const CLOCK_SKEW_MARGIN_MS = 5000;
+    const VISIBILITY_PULL_COOLDOWN_MS = 30000;
+
+    const cloudSyncState = {
+      supportedOrigin: false,
+      configured: false,
+      status: 'local',          // 'local' | 'unconfigured' | 'idle' | 'syncing' | 'pending' | 'error'
+      user: null,               // { uid, email, displayName, photoURL } | null
+      lastSyncAt: null,
+      pendingCount: 0,
+      syncPrefs: true,
+      lastError: null,
+      conflicts: []
+    };
+
+    const _cloudListeners = new Set();
+    let _cloudInitDone = false;
+    let _authUnsub = null;
+    let _onDataUpdated = null;
+    let _onPrefsUpdated = null;
+    let _onCollisionPrompt = null;
+    let _pushDebounceTimer = null;
+    let _retryTimer = null;
+    let _retryAttempt = 0;
+    let _syncInFlight = null;
+    let _lastVisibilityPullAt = 0;
+    let _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
+
+    function _emitCloudState() {
+      const snap = getCloudSyncState();
+      _cloudListeners.forEach(fn => {
+        try { fn(snap); } catch (_) {}
+      });
+    }
+
+    function getCloudSyncState() {
+      return {
+        ...cloudSyncState,
+        user: cloudSyncState.user ? { ...cloudSyncState.user } : null,
+        conflicts: cloudSyncState.conflicts.slice()
+      };
+    }
+
+    function onCloudSyncStateChange(fn) {
+      if (typeof fn !== 'function') return () => {};
+      _cloudListeners.add(fn);
+      return () => _cloudListeners.delete(fn);
+    }
+
+    function _isOnline() {
+      if (typeof navigator === 'undefined') return true;
+      return navigator.onLine !== false;
+    }
+
+    function _subtractMarginIso(iso) {
+      if (!iso) return null;
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) return null;
+      return new Date(Math.max(0, ms - CLOCK_SKEW_MARGIN_MS)).toISOString();
+    }
+
+    function _maxUpdatedAt(records, currentCursor) {
+      let maxIso = currentCursor || null;
+      for (const r of records || []) {
+        const ts = r && (r.updatedAt || r.deletedAt);
+        if (ts && (!maxIso || ts > maxIso)) maxIso = ts;
+      }
+      return maxIso;
+    }
+
+    function _sanitizeForFirestore(col, rec) {
+      if (!rec) return null;
+      if (rec.deletedAt) {
+        return {
+          id: rec.id,
+          deletedAt: rec.deletedAt,
+          updatedAt: rec.updatedAt || rec.deletedAt,
+          deviceId: rec.deviceId || getDeviceId(),
+          schemaVersion: SCHEMA_VERSION
+        };
+      }
+      if (col === 'players') {
+        return {
+          id: rec.id,
+          name: String(rec.name || 'Jugador').slice(0, 40),
+          color: String(rec.color || '').slice(0, 16),
+          updatedAt: rec.updatedAt,
+          deletedAt: null,
+          deviceId: rec.deviceId || getDeviceId(),
+          schemaVersion: SCHEMA_VERSION
+        };
+      }
+      if (col === 'groups') {
+        return {
+          id: rec.id,
+          name: String(rec.name || 'Grupo').slice(0, 60),
+          playerIds: Array.isArray(rec.playerIds) ? rec.playerIds.slice(0, 30) : [],
+          updatedAt: rec.updatedAt,
+          deletedAt: null,
+          deviceId: rec.deviceId || getDeviceId(),
+          schemaVersion: SCHEMA_VERSION
+        };
+      }
+      if (col === 'games') {
+        const out = {
+          id: rec.id,
+          date: String(rec.date || '').slice(0, 20),
+          groupId: rec.groupId || null,
+          boardId: rec.boardId || null,
+          boardLabel: rec.boardLabel ? String(rec.boardLabel).slice(0, 120) : null,
+          expansion: String(rec.expansion || 'Catán Estándar').slice(0, 80),
+          seed: rec.seed ? String(rec.seed).slice(0, 160) : null,
+          targetVp: Number.isFinite(rec.targetVp) ? rec.targetVp : 10,
+          portCaptain: !!rec.portCaptain,
+          entreAmigos: !!rec.entreAmigos,
+          botaVieja: !!rec.botaVieja,
+          eventCards: !!rec.eventCards,
+          catanForTwo: !!rec.catanForTwo,
+          helpersOfCatan: !!rec.helpersOfCatan,
+          entries: Array.isArray(rec.entries) ? rec.entries.slice(0, 12) : [],
+          diceLog: rec.diceLog || null,
+          boardSnapshot: rec.boardSnapshot || null,
+          updatedAt: rec.updatedAt,
+          deletedAt: null,
+          deviceId: rec.deviceId || getDeviceId(),
+          schemaVersion: SCHEMA_VERSION
+        };
+        return out;
+      }
+      return rec;
+    }
+
+    function _buildCurrentProfileDoc() {
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+        deviceId: getDeviceId(),
+        prefs: {
+          lang: appState.lang === 'en' ? 'en' : 'es',
+          darkTheme: !!appState.darkTheme,
+          highContrast: !!appState.highContrast,
+          shortcutsEnabled: appState.shortcutsEnabled !== false
+        },
+        recentMaps: Array.isArray(appState.recentMaps) ? appState.recentMaps.slice(0, 12) : []
+      };
+    }
+
+    function _updateStatusFromOutbox() {
+      cloudSyncState.pendingCount = getSyncOutbox().length;
+      if (!cloudSyncState.supportedOrigin || !cloudSyncState.configured) {
+        cloudSyncState.status = cloudSyncState.supportedOrigin ? 'unconfigured' : 'local';
+      } else if (!cloudSyncState.user) {
+        cloudSyncState.status = 'local';
+      } else if (cloudSyncState.pendingCount > 0 && !_isOnline()) {
+        cloudSyncState.status = 'pending';
+      } else if (cloudSyncState.status !== 'syncing' && cloudSyncState.status !== 'error') {
+        cloudSyncState.status = cloudSyncState.pendingCount > 0 ? 'pending' : 'idle';
+      }
+      _emitCloudState();
+    }
+
+    function _schedulePush(delayMs = 1500) {
+      clearTimeout(_pushDebounceTimer);
+      if (!cloudSyncState.user || !_isOnline()) return;
+      _pushDebounceTimer = setTimeout(() => {
+        pushOutboxNow().catch(() => {});
+      }, delayMs);
+    }
+
+    function _scheduleRetry() {
+      clearTimeout(_retryTimer);
+      if (!cloudSyncState.user || !_isOnline()) return;
+      const base = Math.min(60000, 2000 * Math.pow(2, _retryAttempt));
+      const jitter = Math.floor(Math.random() * 600);
+      _retryAttempt = Math.min(6, _retryAttempt + 1);
+      _retryTimer = setTimeout(() => {
+        pushOutboxNow().catch(() => {});
+      }, base + jitter);
+    }
+
+    async function _persistCursors() {
+      await saveKey(SYNC_CURSORS_KEY, _cursors, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+    }
+
+    async function _recordConflicts(newConflicts) {
+      if (!Array.isArray(newConflicts) || newConflicts.length === 0) return;
+      const stamp = new Date().toISOString();
+      const tagged = newConflicts.map(c => ({ ...c, detectedAt: stamp }));
+      cloudSyncState.conflicts = [...tagged, ...cloudSyncState.conflicts].slice(0, 10);
+      await saveKey(SYNC_CONFLICTS_KEY, cloudSyncState.conflicts, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+    }
+
+    async function pushOutboxNow() {
+      if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false, pushed: 0 };
+      if (!_isOnline()) {
+        cloudSyncState.pendingCount = getSyncOutbox().length;
+        cloudSyncState.status = cloudSyncState.pendingCount > 0 ? 'pending' : 'idle';
+        _emitCloudState();
+        return { ok: false, pushed: 0, offline: true };
+      }
+      const outbox = getSyncOutbox();
+      if (outbox.length === 0) {
+        cloudSyncState.pendingCount = 0;
+        cloudSyncState.status = 'idle';
+        _emitCloudState();
+        return { ok: true, pushed: 0 };
+      }
+
+      const uid = cloudSyncState.user.uid;
+      const tombs = getTombstones();
+      const activeMaps = {
+        players: new Map((appState.players || []).map(p => [p.id, p])),
+        groups: new Map((appState.groups || []).map(g => [g.id, g])),
+        games: new Map((appState.games || []).map(g => [g.id, g]))
+      };
+
+      const ops = [];
+      const ackKeys = [];
+      for (const item of outbox) {
+        if (item.op === 'delete') {
+          const tomb = (tombs[item.col] && tombs[item.col][item.docId]) || {
+            id: item.docId,
+            deletedAt: item.updatedAt,
+            updatedAt: item.updatedAt,
+            deviceId: item.deviceId || getDeviceId()
+          };
+          ops.push({ col: item.col, docId: item.docId, data: _sanitizeForFirestore(item.col, tomb) });
+          ackKeys.push(item.key);
+        } else {
+          const rec = activeMaps[item.col]?.get(item.docId);
+          if (rec) {
+            ops.push({ col: item.col, docId: item.docId, data: _sanitizeForFirestore(item.col, rec) });
+          }
+          ackKeys.push(item.key);
+        }
+      }
+
+      cloudSyncState.status = 'syncing';
+      cloudSyncState.lastError = null;
+      _emitCloudState();
+
+      try {
+        const adapter = await getFirebaseAdapter();
+        if (ops.length > 0) {
+          await adapter.batchWriteOps(uid, ops);
+        }
+        await clearOutboxEntries(ackKeys);
+        _retryAttempt = 0;
+        clearTimeout(_retryTimer);
+        const nowIso = new Date().toISOString();
+        _cursors.uid = uid;
+        _cursors.lastSyncAt = nowIso;
+        ops.forEach(op => {
+          if (op.data?.updatedAt && (!_cursors[op.col] || op.data.updatedAt > _cursors[op.col])) {
+            _cursors[op.col] = op.data.updatedAt;
+          }
+        });
+        await _persistCursors();
+        cloudSyncState.lastSyncAt = nowIso;
+        cloudSyncState.pendingCount = getSyncOutbox().length;
+        cloudSyncState.status = cloudSyncState.pendingCount > 0 ? 'pending' : 'idle';
+        _emitCloudState();
+        return { ok: true, pushed: ops.length };
+      } catch (err) {
+        cloudSyncState.lastError = err?.message || String(err);
+        cloudSyncState.status = 'error';
+        cloudSyncState.pendingCount = getSyncOutbox().length;
+        _emitCloudState();
+        _scheduleRetry();
+        return { ok: false, pushed: 0, error: cloudSyncState.lastError };
+      }
+    }
+
+    async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
+      if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
+      const uid = cloudSyncState.user.uid;
+      cloudSyncState.status = 'syncing';
+      cloudSyncState.lastError = null;
+      _emitCloudState();
+
+      try {
+        const adapter = await getFirebaseAdapter();
+
+        // Respaldo preventivo local antes de la primera fusión con la nube
+        await saveKey(PRE_MERGE_BACKUP_KEY, {
+          date: new Date().toISOString(),
+          uid,
+          players: appState.players,
+          groups: appState.groups,
+          games: appState.games,
+          tombstones: getTombstones()
+        }, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+
+        const [remPlayers, remGroups, remGames, remProfile] = await Promise.all([
+          adapter.fetchCollection(uid, 'players', null),
+          adapter.fetchCollection(uid, 'groups', null),
+          adapter.fetchCollection(uid, 'games', null),
+          adapter.fetchProfileDoc(uid).catch(() => null)
+        ]);
+
+        const localSnapshot = {
+          players: appState.players,
+          groups: appState.groups,
+          games: appState.games,
+          tombstones: getTombstones()
+        };
+        const remoteSnapshot = { players: remPlayers, groups: remGroups, games: remGames };
+
+        let chosenMergeByName = mergePlayersByName;
+        const preview = mergeCollectionsForCloud(localSnapshot, remoteSnapshot, { mergePlayersByName: true });
+        if (preview.nameCollisions.length > 0 && typeof _onCollisionPrompt === 'function') {
+          chosenMergeByName = await _onCollisionPrompt(preview.nameCollisions);
+        }
+
+        const merged = chosenMergeByName
+          ? preview
+          : mergeCollectionsForCloud(localSnapshot, remoteSnapshot, { mergePlayersByName: false });
+
+        const applied = await applyRemoteSyncSnapshot(merged);
+        if (!applied) throw new Error('No se pudo aplicar la fusión local.');
+
+        const uploadOps = [];
+        ['players', 'groups', 'games'].forEach(col => {
+          (merged.toUpload[col] || []).forEach(rec => {
+            uploadOps.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+          });
+        });
+        if (uploadOps.length > 0) {
+          await adapter.batchWriteOps(uid, uploadOps);
+        }
+
+        if (cloudSyncState.syncPrefs) {
+          if (remProfile && remProfile.prefs && typeof _onPrefsUpdated === 'function') {
+            _onPrefsUpdated(remProfile.prefs);
+          } else {
+            await adapter.saveProfileDoc(uid, _buildCurrentProfileDoc()).catch(() => {});
+          }
+        }
+
+        const allOutboxKeys = getSyncOutbox().map(o => o.key);
+        if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+        await _recordConflicts(merged.conflicts);
+
+        const nowIso = new Date().toISOString();
+        _cursors = {
+          uid,
+          players: _maxUpdatedAt([...merged.players, ...remPlayers], nowIso),
+          groups: _maxUpdatedAt([...merged.groups, ...remGroups], nowIso),
+          games: _maxUpdatedAt([...merged.games, ...remGames], nowIso),
+          lastSyncAt: nowIso
+        };
+        await _persistCursors();
+
+        cloudSyncState.lastSyncAt = nowIso;
+        cloudSyncState.pendingCount = getSyncOutbox().length;
+        cloudSyncState.status = 'idle';
+        _emitCloudState();
+        if (typeof _onDataUpdated === 'function') _onDataUpdated();
+        return {
+          ok: true,
+          uploaded: uploadOps.length,
+          players: merged.players.length,
+          groups: merged.groups.length,
+          games: merged.games.length,
+          conflicts: merged.conflicts.length
+        };
+      } catch (err) {
+        cloudSyncState.lastError = err?.message || String(err);
+        cloudSyncState.status = 'error';
+        _emitCloudState();
+        return { ok: false, error: cloudSyncState.lastError };
+      }
+    }
+
+    async function pullDeltaNow({ force = false } = {}) {
+      if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return { ok: false, pulled: 0 };
+      const uid = cloudSyncState.user.uid;
+      if (_cursors.uid !== uid || (!_cursors.players && !_cursors.groups && !_cursors.games)) {
+        return runFirstLoginMerge();
+      }
+      if (!force && cloudSyncState.status === 'syncing') return { ok: false, pulled: 0 };
+
+      cloudSyncState.status = 'syncing';
+      cloudSyncState.lastError = null;
+      _emitCloudState();
+
+      try {
+        const adapter = await getFirebaseAdapter();
+        const [remPlayers, remGroups, remGames] = await Promise.all([
+          adapter.fetchCollection(uid, 'players', _subtractMarginIso(_cursors.players)),
+          adapter.fetchCollection(uid, 'groups', _subtractMarginIso(_cursors.groups)),
+          adapter.fetchCollection(uid, 'games', _subtractMarginIso(_cursors.games))
+        ]);
+
+        const pulledCount = remPlayers.length + remGroups.length + remGames.length;
+        if (pulledCount > 0) {
+          const merged = mergeCollectionsForCloud(
+            {
+              players: appState.players,
+              groups: appState.groups,
+              games: appState.games,
+              tombstones: getTombstones()
+            },
+            { players: remPlayers, groups: remGroups, games: remGames },
+            { mergePlayersByName: false }
+          );
+          await applyRemoteSyncSnapshot(merged);
+          await _recordConflicts(merged.conflicts);
+          if (typeof _onDataUpdated === 'function') _onDataUpdated();
+        }
+
+        const nowIso = new Date().toISOString();
+        _cursors = {
+          uid,
+          players: _maxUpdatedAt(remPlayers, _cursors.players || nowIso),
+          groups: _maxUpdatedAt(remGroups, _cursors.groups || nowIso),
+          games: _maxUpdatedAt(remGames, _cursors.games || nowIso),
+          lastSyncAt: nowIso
+        };
+        await _persistCursors();
+
+        cloudSyncState.lastSyncAt = nowIso;
+        cloudSyncState.pendingCount = getSyncOutbox().length;
+        cloudSyncState.status = cloudSyncState.pendingCount > 0 ? 'pending' : 'idle';
+        _emitCloudState();
+        return { ok: true, pulled: pulledCount };
+      } catch (err) {
+        cloudSyncState.lastError = err?.message || String(err);
+        cloudSyncState.status = 'error';
+        _emitCloudState();
+        return { ok: false, pulled: 0, error: cloudSyncState.lastError };
+      }
+    }
+
+    async function syncNow() {
+      if (_syncInFlight) return _syncInFlight;
+      _syncInFlight = (async () => {
+        if (!cloudSyncState.user) return { ok: false };
+        const uid = cloudSyncState.user.uid;
+        if (_cursors.uid !== uid) {
+          return runFirstLoginMerge();
+        }
+        const pushRes = await pushOutboxNow();
+        if (!pushRes.ok && pushRes.offline) return pushRes;
+        const pullRes = await pullDeltaNow({ force: true });
+        return { ok: pushRes.ok && pullRes.ok, pushed: pushRes.pushed || 0, pulled: pullRes.pulled || 0 };
+      })().finally(() => {
+        _syncInFlight = null;
+      });
+      return _syncInFlight;
+    }
+
+    async function syncPreferencesToCloud() {
+      if (!cloudSyncState.user || !cloudSyncState.syncPrefs || !isCloudConfigured() || !_isOnline()) return false;
+      try {
+        const adapter = await getFirebaseAdapter();
+        await adapter.saveProfileDoc(cloudSyncState.user.uid, _buildCurrentProfileDoc());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function setCloudSyncPrefsEnabled(enabled) {
+      cloudSyncState.syncPrefs = !!enabled;
+      await saveKey(SYNC_PREFS_ENABLED_KEY, cloudSyncState.syncPrefs, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+      _emitCloudState();
+      if (cloudSyncState.syncPrefs && cloudSyncState.user) {
+        await syncPreferencesToCloud();
+      }
+    }
+
+    async function _attachFirebaseAuthListener() {
+      if (_authUnsub) return;
+      const adapter = await getFirebaseAdapter();
+      await adapter.checkRedirectResult().catch(() => null);
+      try { sessionStorage.removeItem('catan_auth_redirect_pending'); } catch (_) {}
+      _authUnsub = adapter.onAuthStateChanged(async (user) => {
+        const prevUid = cloudSyncState.user?.uid || null;
+        cloudSyncState.user = user;
+        if (user) {
+          await saveKey(CLOUD_ENABLED_KEY, true, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+          if (prevUid !== user.uid) {
+            await syncNow();
+          } else {
+            _updateStatusFromOutbox();
+          }
+        } else {
+          cloudSyncState.status = isCloudConfigured() ? 'local' : 'unconfigured';
+          _emitCloudState();
+        }
+      });
+    }
+
+    async function signInCloudWithGoogle() {
+      const adapter = await getFirebaseAdapter();
+      await _attachFirebaseAuthListener();
+      const user = await adapter.signInWithGoogle();
+      if (user) {
+        cloudSyncState.user = user;
+        await saveKey(CLOUD_ENABLED_KEY, true, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+        await syncNow();
+      }
+      return user;
+    }
+
+    async function signInCloudWithEmail(email, password, { createAccount = false } = {}) {
+      const adapter = await getFirebaseAdapter();
+      await _attachFirebaseAuthListener();
+      const user = createAccount
+        ? await adapter.signUpWithEmail(email, password)
+        : await adapter.signInWithEmail(email, password);
+      if (user) {
+        cloudSyncState.user = user;
+        await saveKey(CLOUD_ENABLED_KEY, true, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+        await syncNow();
+      }
+      return user;
+    }
+
+    async function sendCloudPasswordReset(email) {
+      const adapter = await getFirebaseAdapter();
+      await adapter.sendPasswordReset(email);
+    }
+
+    async function signOutCloud({ clearLocalData = false } = {}) {
+      clearTimeout(_pushDebounceTimer);
+      clearTimeout(_retryTimer);
+      if (isCloudConfigured()) {
+        try {
+          const adapter = await getFirebaseAdapter();
+          await adapter.signOut();
+        } catch (_) {}
+      }
+      cloudSyncState.user = null;
+      cloudSyncState.lastError = null;
+      cloudSyncState.status = isCloudConfigured() ? 'local' : 'unconfigured';
+      _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
+      await saveKeysAtomic([
+        [CLOUD_ENABLED_KEY, false],
+        [SYNC_CURSORS_KEY, _cursors]
+      ], { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+      const keys = getSyncOutbox().map(o => o.key);
+      if (keys.length) await clearOutboxEntries(keys);
+      if (clearLocalData) {
+        await applyRemoteSyncSnapshot({
+          players: [],
+          groups: [],
+          games: [],
+          tombstones: { players: {}, groups: {}, games: {} }
+        });
+        if (typeof _onDataUpdated === 'function') _onDataUpdated();
+      }
+      cloudSyncState.pendingCount = 0;
+      _emitCloudState();
+      return true;
+    }
+
+    async function deleteCloudAccountAndData() {
+      if (!cloudSyncState.user || !isCloudConfigured()) return false;
+      const uid = cloudSyncState.user.uid;
+      cloudSyncState.status = 'syncing';
+      _emitCloudState();
+      try {
+        const adapter = await getFirebaseAdapter();
+        await adapter.deleteAllUserDocs(uid);
+        await adapter.deleteAccount();
+        await signOutCloud({ clearLocalData: false });
+        return true;
+      } catch (err) {
+        cloudSyncState.lastError = err?.message || String(err);
+        cloudSyncState.status = 'error';
+        _emitCloudState();
+        throw err;
+      }
+    }
+
+    async function initCloudSync({ onDataUpdated = null, onPrefsUpdated = null, onCollisionPrompt = null } = {}) {
+      _onDataUpdated = onDataUpdated;
+      _onPrefsUpdated = onPrefsUpdated;
+      _onCollisionPrompt = onCollisionPrompt;
+
+      cloudSyncState.supportedOrigin = isCloudOriginSupported();
+      cloudSyncState.configured = isCloudConfigured();
+      cloudSyncState.pendingCount = getSyncOutbox().length;
+
+      const savedPrefsFlag = await loadKey(SYNC_PREFS_ENABLED_KEY, true);
+      cloudSyncState.syncPrefs = savedPrefsFlag !== false;
+      const savedCursors = await loadKey(SYNC_CURSORS_KEY, null);
+      if (savedCursors && typeof savedCursors === 'object') {
+        _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, ...savedCursors };
+        cloudSyncState.lastSyncAt = _cursors.lastSyncAt || null;
+      }
+      const savedConflicts = await loadKey(SYNC_CONFLICTS_KEY, []);
+      cloudSyncState.conflicts = Array.isArray(savedConflicts) ? savedConflicts.slice(0, 10) : [];
+
+      if (!_cloudInitDone) {
+        _cloudInitDone = true;
+        onLocalSyncOutboxChange((outbox) => {
+          cloudSyncState.pendingCount = outbox.length;
+          if (cloudSyncState.user) {
+            if (_isOnline()) _schedulePush(1500);
+            else {
+              cloudSyncState.status = 'pending';
+              _emitCloudState();
+            }
+          } else {
+            _emitCloudState();
+          }
+        });
+
+        if (typeof window !== 'undefined') {
+          window.addEventListener('online', () => {
+            if (cloudSyncState.user) syncNow().catch(() => {});
+          });
+          window.addEventListener('offline', () => {
+            _updateStatusFromOutbox();
+          });
+        }
+        if (typeof document !== 'undefined') {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && cloudSyncState.user && _isOnline()) {
+              const now = Date.now();
+              if (now - _lastVisibilityPullAt >= VISIBILITY_PULL_COOLDOWN_MS) {
+                _lastVisibilityPullAt = now;
+                pullDeltaNow().catch(() => {});
+              }
+            }
+          });
+        }
+      }
+
+      _updateStatusFromOutbox();
+
+      if (!cloudSyncState.configured) return;
+
+      const cloudEnabled = await loadKey(CLOUD_ENABLED_KEY, false);
+      let redirectPending = false;
+      try { redirectPending = sessionStorage.getItem('catan_auth_redirect_pending') === '1'; } catch (_) {}
+
+      if (cloudEnabled || redirectPending) {
+        try {
+          await _attachFirebaseAuthListener();
+        } catch (err) {
+          cloudSyncState.lastError = err?.message || String(err);
+          cloudSyncState.status = 'error';
+          _emitCloudState();
+        }
+      }
+    }
+
+    function resetCloudSyncForTesting() {
+      clearTimeout(_pushDebounceTimer);
+      clearTimeout(_retryTimer);
+      if (_authUnsub) { try { _authUnsub(); } catch (_) {} _authUnsub = null; }
+      _cloudInitDone = false;
+      _retryAttempt = 0;
+      _syncInFlight = null;
+      _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
+      cloudSyncState.user = null;
+      cloudSyncState.lastSyncAt = null;
+      cloudSyncState.pendingCount = 0;
+      cloudSyncState.lastError = null;
+      cloudSyncState.conflicts = [];
+      cloudSyncState.status = 'local';
     }
 
     // >>> MODULE: src/ui/boardEditor.js
@@ -14735,7 +16103,11 @@
             <span>${escapeHtml(t('targetVpLabel'))}</span>
             <span id="targetVpBadge" class="vp-inline-badge"></span>
           </label>
-          <input type="number" id="ngTargetVp" min="5" max="30" value="10">
+          <div class="num-stepper num-stepper--wide">
+            <button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${escapeHtml(t('stepDecAria'))}" title="${escapeHtml(t('stepDecAria'))}">▼</button>
+            <input type="number" id="ngTargetVp" inputmode="numeric" min="5" max="30" value="10">
+            <button type="button" class="num-step-btn" data-step-delta="1" aria-label="${escapeHtml(t('stepIncAria'))}" title="${escapeHtml(t('stepIncAria'))}">▲</button>
+          </div>
         </div>
       </div>
 
@@ -15144,6 +16516,27 @@
       };
 
       const tableHostEl = document.getElementById('ngStatsTable');
+      if (!el._stepperBound) {
+        el._stepperBound = true;
+        el.addEventListener('click', (ev) => {
+          const stepBtn = ev.target && ev.target.closest ? ev.target.closest('.num-step-btn[data-step-delta]') : null;
+          if (!stepBtn) return;
+          const stepper = stepBtn.closest('.num-stepper');
+          const input = stepper ? stepper.querySelector('input[type="number"]') : null;
+          if (!input || input.disabled) return;
+          const delta = parseInt(stepBtn.dataset.stepDelta, 10) || 0;
+          const min = input.min !== '' ? parseInt(input.min, 10) : -Infinity;
+          const max = input.max !== '' ? parseInt(input.max, 10) : Infinity;
+          const cur = parseInt(input.value, 10);
+          const base = Number.isFinite(cur) ? cur : (Number.isFinite(min) ? min : 0);
+          const next = Math.max(min, Math.min(max, base + delta));
+          if (String(next) !== String(input.value)) {
+            input.value = String(next);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        });
+      }
       tableHostEl.addEventListener('focusin', (ev) => {
         if (ev.target && ev.target.tagName === 'INPUT' && ev.target.type === 'number' && typeof ev.target.select === 'function') {
           ev.target.select();
@@ -15341,7 +16734,9 @@
 
             if (col.type === 'number') {
               const maxAttr = col.max !== undefined ? ` max="${col.max}"` : '';
-              rowStr += `<td${classAttr}${tdStyle}><input type="number" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}${inStyle}></td>`;
+              const decLbl = escapeHtml(t('stepDecAria'));
+              const incLbl = escapeHtml(t('stepIncAria'));
+              rowStr += `<td${classAttr}${tdStyle}><span class="num-stepper"><button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${decLbl}" title="${decLbl}">▼</button><input type="number" inputmode="numeric" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}${inStyle}><button type="button" class="num-step-btn" data-step-delta="1" aria-label="${incLbl}" title="${incLbl}">▲</button></span></td>`;
             } else if (col.type === 'checkbox') {
               rowStr += `<td${classAttr}${tdStyle}><input type="checkbox" class="${inputClass}" ${val ? 'checked' : ''}${titleAttr}${inStyle}></td>`;
             }
@@ -17504,6 +18899,258 @@
       });
     }
 
+    // >>> MODULE: src/ui/cloudUi.js
+    // ============================================================
+    // INTERFAZ DE CUENTA Y SINCRONIZACIÓN LOCAL-FIRST EN LA NUBE (V7)
+    // ============================================================
+
+    let _cloudUiInitialized = false;
+    let _cloudPrevFocus = null;
+    let _authMode = 'signin'; // 'signin' | 'signup'
+
+    function _formatCloudStatusBadge(state) {
+      if (state.status === 'syncing') return { cls: 'cloud-badge is-syncing', text: t('cloudStatusSyncing') };
+      if (state.status === 'error') return { cls: 'cloud-badge is-error', text: t('cloudStatusError') };
+      if (state.status === 'pending') return { cls: 'cloud-badge is-pending', text: t('cloudStatusPending', { n: state.pendingCount }) };
+      if (state.user) return { cls: 'cloud-badge is-ok', text: t('cloudStatusSynced') };
+      if (state.status === 'unconfigured') return { cls: 'cloud-badge is-local', text: t('cloudStatusLocal') };
+      return { cls: 'cloud-badge is-local', text: t('cloudStatusLocal') };
+    }
+
+    function closeCloudAuthModal() {
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('cloudAuthModalOverlay');
+      if (!overlay) return;
+      overlay.style.display = 'none';
+      if (_cloudPrevFocus && typeof _cloudPrevFocus.focus === 'function') {
+        try { _cloudPrevFocus.focus({ preventScroll: true }); } catch (_) {}
+      }
+      _cloudPrevFocus = null;
+    }
+
+    function openCloudAuthModal(mode = 'signin') {
+      if (typeof document === 'undefined') return;
+      const overlay = document.getElementById('cloudAuthModalOverlay');
+      if (!overlay) return;
+      _authMode = mode === 'signup' ? 'signup' : 'signin';
+      _cloudPrevFocus = document.activeElement;
+      _syncAuthModalCopy();
+      overlay.style.display = 'flex';
+      const emailIn = document.getElementById('cloudEmailInput');
+      if (emailIn) emailIn.focus({ preventScroll: true });
+    }
+
+    function _syncAuthModalCopy() {
+      const titleEl = document.getElementById('cloudAuthTitle');
+      const submitBtn = document.getElementById('btnCloudEmailSubmit');
+      const toggleBtn = document.getElementById('btnCloudToggleAuthMode');
+      const errEl = document.getElementById('cloudAuthError');
+      if (titleEl) titleEl.textContent = _authMode === 'signup' ? t('cloudAuthSignUpTitle') : t('cloudAuthSignInTitle');
+      if (submitBtn) submitBtn.textContent = _authMode === 'signup' ? t('cloudBtnCreateAccount') : t('cloudBtnSignInEmail');
+      if (toggleBtn) toggleBtn.textContent = _authMode === 'signup' ? t('cloudSwitchToSignIn') : t('cloudSwitchToSignUp');
+      if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+    }
+
+    function _showAuthError(msg) {
+      const errEl = document.getElementById('cloudAuthError');
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.style.display = 'block';
+    }
+
+    function renderCloudSyncCard() {
+      if (typeof document === 'undefined') return;
+      const host = document.getElementById('cloudSyncCardHost');
+      if (!host) return;
+      const state = getCloudSyncState();
+
+      // En modo archivo local (file://), ocultar completamente para mantener 0 ruido offline
+      if (!state.supportedOrigin) {
+        host.innerHTML = '';
+        return;
+      }
+
+      const badge = _formatCloudStatusBadge(state);
+      const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
+      const lastSyncTxt = state.lastSyncAt ? new Date(state.lastSyncAt).toLocaleString(locale) : t('backupNever');
+
+      if (!state.configured) {
+        host.innerHTML = `
+          <div class="game-card backup-card cloud-card">
+            <div class="cloud-card-head">
+              <h2 class="backup-title">${escapeHtml(t('cloudTitle'))}</h2>
+              <span class="${badge.cls}" aria-live="polite">${escapeHtml(badge.text)}</span>
+            </div>
+            <p class="backup-text">${escapeHtml(t('cloudUnconfiguredHint'))}</p>
+            <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+          </div>`;
+        return;
+      }
+
+      if (!state.user) {
+        host.innerHTML = `
+          <div class="game-card backup-card cloud-card">
+            <div class="cloud-card-head">
+              <h2 class="backup-title">${escapeHtml(t('cloudTitle'))}</h2>
+              <span class="${badge.cls}" aria-live="polite">${escapeHtml(badge.text)}</span>
+            </div>
+            <p class="backup-text">${escapeHtml(t('cloudDesc'))}</p>
+            <div class="cloud-actions">
+              <button type="button" class="btn btn-primary" id="btnCloudGoogle">${escapeHtml(t('cloudBtnGoogle'))}</button>
+              <button type="button" class="btn btn-secondary" id="btnCloudEmail">${escapeHtml(t('cloudBtnEmail'))}</button>
+            </div>
+            <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+          </div>`;
+
+        document.getElementById('btnCloudGoogle')?.addEventListener('click', async () => {
+          try {
+            await signInCloudWithGoogle();
+            showToast(t('cloudToastSignedIn'), 'ok', 3500);
+          } catch (err) {
+            showToast(t('cloudToastAuthErr', { msg: err?.message || '' }), 'error', 6000);
+          }
+        });
+        document.getElementById('btnCloudEmail')?.addEventListener('click', () => openCloudAuthModal('signin'));
+        return;
+      }
+
+      const userLabel = state.user.displayName || state.user.email || state.user.uid;
+      const userSub = state.user.displayName && state.user.email ? ` (${state.user.email})` : '';
+      const errLine = state.lastError
+        ? `<p class="cloud-err-note" role="alert">${escapeHtml(state.lastError)}</p>`
+        : '';
+      const conflictLine = state.conflicts.length > 0
+        ? `<p class="cloud-meta-note">${escapeHtml(t('cloudConflictsNote', { n: state.conflicts.length }))}</p>`
+        : '';
+
+      host.innerHTML = `
+        <div class="game-card backup-card cloud-card">
+          <div class="cloud-card-head">
+            <h2 class="backup-title">${escapeHtml(t('cloudTitle'))}</h2>
+            <span class="${badge.cls}" aria-live="polite">${escapeHtml(badge.text)}</span>
+          </div>
+          <p class="backup-text">
+            <b>${escapeHtml(userLabel)}</b>${escapeHtml(userSub)}<br>
+            ${escapeHtml(t('cloudLastSync'))}: <b>${escapeHtml(lastSyncTxt)}</b>
+            ${state.pendingCount > 0 ? ` · ${escapeHtml(t('cloudStatusPending', { n: state.pendingCount }))}` : ''}
+          </p>
+          ${errLine}
+          ${conflictLine}
+          <label class="checkbox-row cloud-prefs-toggle">
+            <input type="checkbox" id="cbCloudSyncPrefs" ${state.syncPrefs ? 'checked' : ''}>
+            <span>${escapeHtml(t('cloudSyncPrefsLabel'))}</span>
+          </label>
+          <div class="cloud-actions">
+            <button type="button" class="btn btn-primary" id="btnCloudSyncNow" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnSyncNow'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnCloudSignOut">${escapeHtml(t('cloudBtnSignOut'))}</button>
+            <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
+          </div>
+          <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+        </div>`;
+
+      document.getElementById('cbCloudSyncPrefs')?.addEventListener('change', (ev) => {
+        setCloudSyncPrefsEnabled(!!ev.target.checked);
+      });
+      document.getElementById('btnCloudSyncNow')?.addEventListener('click', async () => {
+        const res = await syncNow();
+        if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 2800);
+        else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+      });
+      document.getElementById('btnCloudSignOut')?.addEventListener('click', async () => {
+        const clearLocal = typeof confirm === 'function' ? confirm(t('cloudSignOutClearPrompt')) : false;
+        await signOutCloud({ clearLocalData: clearLocal });
+        showToast(t('cloudToastSignedOut'), 'info', 3000);
+      });
+      document.getElementById('btnCloudDeleteAccount')?.addEventListener('click', async () => {
+        if (typeof confirm === 'function' && !confirm(t('cloudDeleteConfirm'))) return;
+        try {
+          await deleteCloudAccountAndData();
+          showToast(t('cloudToastDeleted'), 'ok', 4500);
+        } catch (err) {
+          showToast(t('cloudToastAuthErr', { msg: err?.message || '' }), 'error', 6500);
+        }
+      });
+    }
+
+    async function initCloudUi({ onRefreshViews = null, onApplyPrefs = null } = {}) {
+      registerBackupCloudRenderer(renderCloudSyncCard);
+
+      if (!_cloudUiInitialized && typeof document !== 'undefined') {
+        _cloudUiInitialized = true;
+        const overlay = document.getElementById('cloudAuthModalOverlay');
+        if (overlay) {
+          document.getElementById('btnCloseCloudAuthModal')?.addEventListener('click', closeCloudAuthModal);
+          overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeCloudAuthModal();
+          });
+          overlay.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              closeCloudAuthModal();
+              return;
+            }
+            if (overlay.style.display && overlay.style.display !== 'none') {
+              handleModalFocusTrap(overlay, e);
+            }
+          });
+          document.getElementById('btnCloudToggleAuthMode')?.addEventListener('click', () => {
+            _authMode = _authMode === 'signin' ? 'signup' : 'signin';
+            _syncAuthModalCopy();
+          });
+          document.getElementById('btnCloudForgotPwd')?.addEventListener('click', async () => {
+            const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+            if (!email) { _showAuthError(t('cloudErrNeedEmail')); return; }
+            try {
+              await sendCloudPasswordReset(email);
+              showToast(t('cloudToastResetSent'), 'ok', 4500);
+            } catch (err) {
+              _showAuthError(err?.message || t('cloudErrGeneric'));
+            }
+          });
+          document.getElementById('cloudAuthForm')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+            const pwd = document.getElementById('cloudPasswordInput')?.value || '';
+            if (!email || pwd.length < 6) {
+              _showAuthError(t('cloudErrCredentials'));
+              return;
+            }
+            const submitBtn = document.getElementById('btnCloudEmailSubmit');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+              await signInCloudWithEmail(email, pwd, { createAccount: _authMode === 'signup' });
+              closeCloudAuthModal();
+              showToast(t('cloudToastSignedIn'), 'ok', 3500);
+            } catch (err) {
+              _showAuthError(err?.message || t('cloudErrGeneric'));
+            } finally {
+              if (submitBtn) submitBtn.disabled = false;
+            }
+          });
+        }
+
+        onCloudSyncStateChange(() => {
+          renderCloudSyncCard();
+        });
+      }
+
+      await initCloudSync({
+        onDataUpdated: () => {
+          if (typeof onRefreshViews === 'function') onRefreshViews();
+          renderCloudSyncCard();
+        },
+        onPrefsUpdated: (prefs) => {
+          if (typeof onApplyPrefs === 'function') onApplyPrefs(prefs);
+        },
+        onCollisionPrompt: async (collisions) => {
+          if (typeof confirm !== 'function') return true;
+          const names = collisions.map(c => c.name).slice(0, 5).join(', ');
+          return confirm(t('cloudMergeNameCollisionPrompt', { names }));
+        }
+      });
+      renderCloudSyncCard();
+    }
+
     // >>> MODULE: src/main.js
     // ============================================================
     // PUNTO DE ENTRADA Y AUTODIAGNÓSTICO
@@ -17717,7 +19364,7 @@
           if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
         });
         await loadAllData();
-        initCrossTabSync(() => {
+        const refreshActiveStatsSub = () => {
           const activeSubBtn = typeof document !== 'undefined'
             ? document.querySelector('#statsSubnav button.active')
             : null;
@@ -17726,6 +19373,31 @@
             switchStatsSub(activeSubBtn.dataset.sub);
           }
           updateBackupBadge();
+        };
+        initCrossTabSync(refreshActiveStatsSub);
+        await initCloudUi({
+          onRefreshViews: refreshActiveStatsSub,
+          onApplyPrefs: (prefs) => {
+            if (!prefs || typeof prefs !== 'object') return;
+            let langChanged = false;
+            if ((prefs.lang === 'es' || prefs.lang === 'en') && prefs.lang !== appState.lang) {
+              setLang(prefs.lang);
+              saveKey('catan_lang', prefs.lang, { silent: true });
+              langChanged = true;
+            }
+            if (typeof prefs.darkTheme === 'boolean' && prefs.darkTheme !== appState.darkTheme) {
+              applyDarkTheme(prefs.darkTheme, { persist: true, silent: true });
+            }
+            if (typeof prefs.highContrast === 'boolean' && prefs.highContrast !== appState.highContrast) {
+              applyHighContrast(prefs.highContrast, { persist: true, silent: true });
+            }
+            if (typeof prefs.shortcutsEnabled === 'boolean') {
+              appState.shortcutsEnabled = prefs.shortcutsEnabled;
+              saveKey('catan_shortcuts_enabled', prefs.shortcutsEnabled, { silent: true });
+              syncShortcutsToggleUI();
+            }
+            if (langChanged) refreshAllLanguageUI();
+          }
         });
         const initialSub = appState.games.length > 0
           ? 'stats'

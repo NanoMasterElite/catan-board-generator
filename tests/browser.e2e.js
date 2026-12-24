@@ -1003,8 +1003,22 @@ async function main() {
       document.getElementById('btnNgTimerExtend')?.click();
       const ngClockExt = document.getElementById('ngTimerReadout')?.textContent || '';
       document.getElementById('btnNgTimerReset')?.click();
+      // Verificar flechas táctiles (▲ / ▼) en Meta PV y tabla de captura
+      const vpBefore = document.getElementById('ngTargetVp')?.value || '';
+      document.querySelector('#ngTargetVp')?.closest('.num-stepper')?.querySelector('button[data-step-delta="1"]')?.click();
+      const vpAfterInc = document.getElementById('ngTargetVp')?.value || '';
+      document.querySelector('#ngTargetVp')?.closest('.num-stepper')?.querySelector('button[data-step-delta="-1"]')?.click();
+      const vpAfterDec = document.getElementById('ngTargetVp')?.value || '';
+      const firstPickerCb = document.querySelector('#ngPlayerPicker input[type="checkbox"]');
+      if (firstPickerCb && !firstPickerCb.checked) firstPickerCb.click();
+      const cityInput = document.querySelector('#ngStatsTable .ng-cities');
+      const settInput = document.querySelector('#ngStatsTable .ng-settlements');
+      const settBeforeCity = settInput ? settInput.value : '';
+      cityInput?.closest('.num-stepper')?.querySelector('button[data-step-delta="1"]')?.click();
+      const cityAfterInc = cityInput ? cityInput.value : '';
+      const settAfterCity = settInput ? settInput.value : '';
       document.querySelector('#topTabs button[data-tab="mapgen"]')?.click();
-      return { clockInit, clock60, clock90, runningLabel, playerBefore, playerAfter, clockReset, ngClockInit, ngClockExt };
+      return { clockInit, clock60, clock90, runningLabel, playerBefore, playerAfter, clockReset, ngClockInit, ngClockExt, vpBefore, vpAfterInc, vpAfterDec, settBeforeCity, cityAfterInc, settAfterCity };
     })()`);
     assert.strictEqual(v66Check.clock60, '01:00', 'El preset de 60 s debe mostrar 01:00');
     assert.strictEqual(v66Check.clock90, '01:30', '+30 s sobre 01:00 debe mostrar 01:30');
@@ -1013,6 +1027,10 @@ async function main() {
     assert.strictEqual(v66Check.clockReset, '01:00', 'Reiniciar debe restaurar la duración configurada (01:00)');
     assert.strictEqual(v66Check.ngClockInit, '01:00', 'El temporizador en Registrar Partida debe heredar 01:00 sincronizado desde 🎲 Mesa');
     assert.strictEqual(v66Check.ngClockExt, '01:30', '+30 s desde Registrar Partida debe actualizar a 01:30');
+    assert.strictEqual(Number(v66Check.vpAfterInc), Number(v66Check.vpBefore) + 1, 'Botón táctil ▲ en Meta PV debe incrementar en 1');
+    assert.strictEqual(v66Check.vpAfterDec, v66Check.vpBefore, 'Botón táctil ▼ en Meta PV debe decrementar de vuelta');
+    assert.strictEqual(v66Check.cityAfterInc, '1', 'Botón táctil ▲ en Ciudades debe subir a 1');
+    assert.strictEqual(Number(v66Check.settAfterCity), Math.max(0, Number(v66Check.settBeforeCity) - 1), 'Subir Ciudad con botón táctil ▲ debe auto-descontar 1 Poblado');
 
     // Verificar 0 desbordamiento horizontal a 320×568 (incluyendo vista de Estadísticas)
     await cdp.send('Emulation.setDeviceMetricsOverride', {

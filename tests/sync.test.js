@@ -1,0 +1,301 @@
+#!/usr/bin/env node
+/**
+ * Pruebas de sincronización Local-First V7 (2 dispositivos, First-Login Merge,
+ * cola offline + tombstones, delta pull, fallos transitorios, cierre de sesión,
+ * borrado de cuenta en nube y verificación estática de firestore.rules).
+ */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const ROOT = path.resolve(__dirname, '..');
+const code = fs.readFileSync(path.join(ROOT, 'main_monolith_v6.js'), 'utf8');
+
+function createCloudBackend() {
+  const users = new Map(); // uid -> { profile, players: Map, groups: Map, games: Map }
+  let failNextBatch = false;
+  let accountDeleted = false;
+  let fetchCalls = 0;
+
+  function ensureUser(uid) {
+    if (!users.has(uid)) {
+      users.set(uid, { profile: null, players: new Map(), groups: new Map(), games: new Map() });
+    }
+    return users.get(uid);
+  }
+
+  function createAdapterForDevice(initialUser = null) {
+    let currentUser = initialUser;
+    const listeners = new Set();
+    const notify = () => listeners.forEach(fn => fn(currentUser));
+    return {
+      onAuthStateChanged(cb) {
+        listeners.add(cb);
+        cb(currentUser);
+        return () => listeners.delete(cb);
+      },
+      async checkRedirectResult() { return null; },
+      async signInWithGoogle() {
+        currentUser = { uid: 'uid-test-1', email: 'catan@example.test', displayName: 'Jugador Nube', photoURL: '' };
+        notify();
+        return currentUser;
+      },
+      async signInWithEmail(email) {
+        currentUser = { uid: 'uid-test-1', email, displayName: '', photoURL: '' };
+        notify();
+        return currentUser;
+      },
+      async signUpWithEmail(email) {
+        currentUser = { uid: 'uid-test-1', email, displayName: '', photoURL: '' };
+        notify();
+        return currentUser;
+      },
+      async sendPasswordReset() {},
+      async signOut() {
+        currentUser = null;
+        notify();
+      },
+      async fetchProfileDoc(uid) {
+        fetchCalls++;
+        const u = ensureUser(uid);
+        return u.profile ? JSON.parse(JSON.stringify(u.profile)) : null;
+      },
+      async saveProfileDoc(uid, data) {
+        ensureUser(uid).profile = JSON.parse(JSON.stringify(data));
+      },
+      async fetchCollection(uid, col, sinceIso = null) {
+        fetchCalls++;
+        const store = ensureUser(uid)[col];
+        const out = [];
+        for (const doc of store.values()) {
+          if (!sinceIso || (doc.updatedAt && doc.updatedAt > sinceIso)) {
+            out.push(JSON.parse(JSON.stringify(doc)));
+          }
+        }
+        out.sort((a, b) => String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')));
+        return out;
+      },
+      async batchWriteOps(uid, ops) {
+        if (failNextBatch) {
+          failNextBatch = false;
+          throw new Error('Simulated Firestore transient outage');
+        }
+        const u = ensureUser(uid);
+        for (const op of ops) {
+          if (op.col === '__profile') {
+            u.profile = op.hardDelete ? null : JSON.parse(JSON.stringify(op.data));
+          } else if (op.hardDelete) {
+            u[op.col].delete(op.docId);
+          } else {
+            u[op.col].set(op.docId, JSON.parse(JSON.stringify(op.data)));
+          }
+        }
+      },
+      async deleteAllUserDocs(uid) {
+        const u = ensureUser(uid);
+        u.profile = null;
+        u.players.clear();
+        u.groups.clear();
+        u.games.clear();
+      },
+      async deleteAccount() {
+        accountDeleted = true;
+        currentUser = null;
+      }
+    };
+  }
+
+  return {
+    users,
+    ensureUser,
+    createAdapterForDevice,
+    setFailNextBatch(v) { failNextBatch = v; },
+    isAccountDeleted() { return accountDeleted; },
+    getFetchCalls() { return fetchCalls; }
+  };
+}
+
+function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.github.io', online = true } = {}) {
+  const ls = new Map();
+  const nav = { onLine: online };
+  const winListeners = new Map();
+
+  const sandbox = {
+    console, Set, Map, Math, JSON, Object, Array, Number, String, Boolean, Date, RegExp, Error, Promise,
+    setTimeout, clearTimeout,
+    localStorage: {
+      getItem(k) { return ls.has(k) ? ls.get(k) : null; },
+      setItem(k, v) { ls.set(k, String(v)); },
+      removeItem(k) { ls.delete(k); }
+    },
+    sessionStorage: {
+      _m: new Map(),
+      getItem(k) { return this._m.get(k) ?? null; },
+      setItem(k, v) { this._m.set(k, String(v)); },
+      removeItem(k) { this._m.delete(k); }
+    },
+    navigator: nav,
+    window: {
+      location: { protocol, hostname, search: '', hash: '' },
+      addEventListener(ev, fn) {
+        if (!winListeners.has(ev)) winListeners.set(ev, []);
+        winListeners.get(ev).push(fn);
+      }
+    },
+    document: {
+      visibilityState: 'visible',
+      getElementById() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+      documentElement: { style: {} },
+      body: { classList: { toggle() {} } }
+    }
+  };
+  sandbox.globalThis = sandbox;
+
+  const modified = code
+    .replace('const appState =', 'globalThis.appState =')
+    .replace('const cloudSyncState =', 'globalThis.cloudSyncState =');
+  const initIdx = modified.indexOf('(async function init() {');
+  vm.runInContext(modified.slice(0, initIdx), vm.createContext(sandbox));
+  return { sandbox, ls, nav };
+}
+
+(async function run() {
+  // 1. En file:// el origen no soporta nube y no hace llamadas de red
+  {
+    const devFile = createDeviceSandbox({ protocol: 'file:', hostname: '' });
+    assert.strictEqual(devFile.sandbox.isCloudOriginSupported(), false, 'file:// no debe habilitar sincronización en la nube');
+    assert.strictEqual(devFile.sandbox.isCloudConfigured(), false, 'file:// no debe considerarse configurado');
+    await devFile.sandbox.loadAllData();
+    await devFile.sandbox.initCloudSync();
+    assert.strictEqual(devFile.sandbox.getCloudSyncState().status, 'local');
+  }
+
+  // 2. Sin iniciar sesión (catan_cloud_enabled=false), initCloudSync hace 0 llamadas de red
+  const cloud = createCloudBackend();
+  {
+    const devIdle = createDeviceSandbox();
+    devIdle.sandbox.setFirebaseAdapterOverride(cloud.createAdapterForDevice(null));
+    await devIdle.sandbox.loadAllData();
+    await devIdle.sandbox.initCloudSync();
+    assert.strictEqual(cloud.getFetchCalls(), 0, 'Sin sesión activa no debe consultar Firestore');
+    assert.strictEqual(devIdle.sandbox.getCloudSyncState().status, 'local');
+  }
+
+  // 3. First-Login Merge (PC) + sincronización offline/online + Delta Pull (Móvil)
+  const cloudUser = cloud.ensureUser('uid-test-1');
+  cloudUser.players.set('rem-ana', {
+    id: 'rem-ana', name: 'Ana', color: '#E03C31',
+    updatedAt: '2026-12-20T10:00:00.000Z', deletedAt: null, deviceId: 'dev-cloud', schemaVersion: 4
+  });
+  cloudUser.games.set('gm-rem', {
+    id: 'gm-rem', date: '2026-12-20', expansion: 'Catán Estándar', targetVp: 10,
+    entries: [{ playerId: 'rem-ana', name: 'Ana', points: 10, winner: true }],
+    updatedAt: '2026-12-20T10:05:00.000Z', deletedAt: null, deviceId: 'dev-cloud', schemaVersion: 4
+  });
+
+  const devA = createDeviceSandbox();
+  devA.sandbox.setFirebaseAdapterOverride(cloud.createAdapterForDevice(null));
+  await devA.sandbox.loadAllData();
+  await devA.sandbox.saveKeysAtomic([
+    ['catan_players', [
+      { id: 'loc-ana', name: 'ana', color: '#2E75B6' },
+      { id: 'loc-luis', name: 'Luis', color: '#2E75B6' }
+    ]],
+    ['catan_groups', [{ id: 'gr-1', name: 'Grupo PC', playerIds: ['loc-ana', 'loc-luis'] }]],
+    ['catan_games', [{ id: 'gm-loc', date: '2026-12-21', expansion: 'Catán Estándar', targetVp: 10, entries: [{ playerId: 'loc-ana', name: 'Ana', points: 10, winner: true }] }]]
+  ], { silent: true });
+  devA.sandbox.appState.players = await devA.sandbox.loadKey('catan_players', []);
+  devA.sandbox.appState.groups = await devA.sandbox.loadKey('catan_groups', []);
+  devA.sandbox.appState.games = await devA.sandbox.loadKey('catan_games', []);
+
+  await devA.sandbox.initCloudSync();
+  await devA.sandbox.signInCloudWithGoogle();
+
+  // Verificar fusión inicial en PC y subida a la nube
+  assert.strictEqual(devA.sandbox.appState.players.length, 2, 'PC debe quedar con Ana unificada + Luis');
+  assert.ok(devA.sandbox.appState.players.some(p => p.id === 'rem-ana'), 'loc-ana debe unificarse con rem-ana');
+  assert.strictEqual(devA.sandbox.appState.games.length, 2, 'PC debe tener gm-rem y gm-loc');
+  assert.strictEqual(devA.sandbox.appState.groups[0].playerIds.includes('rem-ana'), true, 'Grupo debe remapear loc-ana -> rem-ana');
+  assert.ok(cloudUser.games.has('gm-loc'), 'gm-loc debe haberse subido a Firestore');
+  assert.ok(cloudUser.players.has('loc-luis'), 'loc-luis debe haberse subido a Firestore');
+  assert.ok(await devA.sandbox.loadKey('catan_autobackup_before_cloud_merge', null), 'Debe existir respaldo local previo al merge');
+
+  // 4. Dispositivo B (Móvil) inicia sesión y recibe todo
+  const devB = createDeviceSandbox();
+  devB.sandbox.setFirebaseAdapterOverride(cloud.createAdapterForDevice(null));
+  await devB.sandbox.loadAllData();
+  await devB.sandbox.initCloudSync();
+  await devB.sandbox.signInCloudWithGoogle();
+  assert.strictEqual(devB.sandbox.appState.players.length, 2, 'Móvil debe recibir los 2 jugadores');
+  assert.strictEqual(devB.sandbox.appState.games.length, 2, 'Móvil debe recibir las 2 partidas');
+
+  // 5. PC se desconecta (offline), crea una partida nueva y borra a Luis (tombstone)
+  devA.nav.onLine = false;
+  const nextPlayersA = devA.sandbox.appState.players.filter(p => p.id !== 'loc-luis');
+  const nextGamesA = [...devA.sandbox.appState.games, {
+    id: 'gm-offline', date: '2026-12-23', expansion: 'Navegantes', targetVp: 12,
+    entries: [{ playerId: 'rem-ana', name: 'Ana', points: 12, winner: true }]
+  }];
+  assert.strictEqual(await devA.sandbox.saveKeysAtomic([
+    ['catan_players', nextPlayersA],
+    ['catan_games', nextGamesA]
+  ], { silent: true }), true);
+  devA.sandbox.appState.players = nextPlayersA;
+  devA.sandbox.appState.games = nextGamesA;
+  assert.ok(devA.sandbox.getSyncOutbox().length >= 2, 'Cambios offline deben quedar en outbox');
+
+  // Fallo transitorio al reconectar -> error pero conserva outbox
+  devA.nav.onLine = true;
+  cloud.setFailNextBatch(true);
+  const failedPush = await devA.sandbox.pushOutboxNow();
+  assert.strictEqual(failedPush.ok, false);
+  assert.strictEqual(devA.sandbox.getCloudSyncState().status, 'error');
+  assert.ok(devA.sandbox.getSyncOutbox().length >= 2, 'El outbox no debe perderse tras error transitorio');
+
+  // Reintento exitoso -> sube a Firestore y vacía outbox
+  const okPush = await devA.sandbox.pushOutboxNow();
+  assert.strictEqual(okPush.ok, true);
+  assert.strictEqual(devA.sandbox.getSyncOutbox().length, 0);
+  assert.strictEqual(cloudUser.players.get('loc-luis')?.deletedAt != null, true, 'El tombstone de Luis debe subirse a Firestore');
+  assert.ok(cloudUser.games.has('gm-offline'), 'La partida offline debe subirse a Firestore');
+
+  // 6. Móvil hace Delta Pull -> recibe gm-offline y propaga borrado de Luis sin bucle en outbox
+  const pullRes = await devB.sandbox.pullDeltaNow({ force: true });
+  assert.strictEqual(pullRes.ok, true);
+  assert.ok(devB.sandbox.appState.games.some(g => g.id === 'gm-offline'), 'Móvil debe recibir gm-offline vía delta pull');
+  assert.strictEqual(devB.sandbox.appState.players.some(p => p.id === 'loc-luis'), false, 'Móvil debe eliminar a Luis por tombstone');
+  assert.strictEqual(devB.sandbox.getSyncOutbox().length, 0, 'Delta pull no debe encolar cambios en outbox');
+
+  // 7. Cierre de sesión conservando vs. limpiando datos locales
+  await devB.sandbox.signOutCloud({ clearLocalData: false });
+  assert.strictEqual(devB.sandbox.appState.games.length, 3, 'Sign out sin limpiar debe conservar copia local');
+  await devB.sandbox.signOutCloud({ clearLocalData: true });
+  assert.strictEqual(devB.sandbox.appState.games.length, 0, 'Sign out con limpieza debe vaciar copia local');
+
+  // 8. Eliminación completa de cuenta y documentos en nube conservando copia local en PC
+  await devA.sandbox.deleteCloudAccountAndData();
+  assert.strictEqual(cloud.isAccountDeleted(), true, 'Debe invocar deleteAccount');
+  assert.strictEqual(cloudUser.players.size, 0, 'Debe borrar jugadores en nube');
+  assert.strictEqual(cloudUser.games.size, 0, 'Debe borrar partidas en nube');
+  assert.strictEqual(devA.sandbox.appState.games.length, 3, 'La copia local de PC debe permanecer intacta tras borrar cuenta en nube');
+
+  // 9. Verificación estática de firestore.rules y privacy.html
+  const rulesPath = path.join(ROOT, 'firestore.rules');
+  assert.ok(fs.existsSync(rulesPath), 'Debe existir firestore.rules');
+  const rulesRaw = fs.readFileSync(rulesPath, 'utf8');
+  assert.ok(rulesRaw.includes("rules_version = '2'"), 'firestore.rules debe declarar rules_version 2');
+  assert.ok(rulesRaw.includes('request.auth != null') && /request\.auth\.uid\s*==\s*(uid|userId)/.test(rulesRaw), 'firestore.rules debe exigir propietario autenticado');
+  assert.ok(rulesRaw.includes('hasOnly('), 'firestore.rules debe validar listas blancas de campos con hasOnly');
+  assert.ok(fs.existsSync(path.join(ROOT, 'privacy.html')), 'Debe existir privacy.html');
+
+  devA.sandbox.resetCloudSyncForTesting();
+  devB.sandbox.resetCloudSyncForTesting();
+  console.log('✅ Pruebas de sincronización Local-First V7 (2 dispositivos, merge, offline/tombstones, borrado de cuenta y reglas) superadas.');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

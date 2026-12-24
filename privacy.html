@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidad — Generador de Mapas de Catán</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #FAF6EC;
+      --card: #FFFFFF;
+      --ink: #2A2620;
+      --soft: #5E5548;
+      --accent: #123E4C;
+      --border: rgba(42, 38, 32, .14);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0A2A35;
+        --card: #12313E;
+        --ink: #F2ECDC;
+        --soft: #B5C5CD;
+        --accent: #F0C667;
+        --border: rgba(255, 255, 255, .14);
+      }
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      padding: 24px 16px 48px;
+    }
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 24px;
+    }
+    h1, h2 { color: var(--accent); margin-top: 1.4em; }
+    h1 { margin-top: 0; font-size: 1.7rem; }
+    h2 { font-size: 1.15rem; }
+    p, li { color: var(--ink); }
+    .meta { color: var(--soft); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Política de Privacidad / Privacy Policy</h1>
+    <p class="meta">Última actualización / Last updated: 2026-12-23 · Generador de Mapas de Catán (herramienta complementaria no oficial)</p>
+
+    <h2>1. Modo 100 % Local (sin cuenta)</h2>
+    <p>La aplicación puede usarse completamente sin cuenta ni conexión a internet. En ese modo todos los jugadores, grupos, partidas y preferencias se almacenan únicamente en el almacenamiento local de tu navegador (IndexedDB y localStorage) y no se transmite ningún dato a servidores externos.</p>
+
+    <h2>2. Sincronización Opcional en la Nube (Firebase)</h2>
+    <p>Si decides iniciar sesión voluntariamente mediante Google o Correo/Contraseña (Firebase Authentication), sincronizamos exclusivamente tus datos de partida en Cloud Firestore bajo tu identificador privado (<code>users/{uid}</code>):</p>
+    <ul>
+      <li>Identificador de cuenta y correo electrónico proporcionado por Firebase Auth.</li>
+      <li>Jugadores, grupos, historial de partidas, registros de dados, instantáneas de tableros y preferencias de interfaz (si habilitas sincronizar preferencias).</li>
+    </ul>
+    <p>No recopilamos analítica de terceros, no mostramos publicidad, ni vendemos ni compartimos tus datos con terceros.</p>
+
+    <h2>3. Exportación y Eliminación de Datos</h2>
+    <p>Puedes exportar una copia completa en formato JSON en cualquier momento desde <strong>💾 Respaldo y Nube</strong>. También puedes eliminar permanentemente tu cuenta y todos tus documentos almacenados en la nube en un solo paso mediante el botón <strong>🗑️ Eliminar cuenta y datos en la nube</strong> dentro de la aplicación.</p>
+
+    <h2>4. Aviso de Marca Registrada</h2>
+    <p>Esta aplicación es una herramienta complementaria no oficial creada por fans y no está afiliada ni respaldada por CATAN GmbH ni Asmodee.</p>
+
+    <p><a href="./index.html">← Volver a la aplicación</a></p>
+  </main>
+</body>
+</html>

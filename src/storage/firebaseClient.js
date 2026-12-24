@@ -1,0 +1,196 @@
+// ============================================================
+// ADAPTADOR PEREZOSO DE FIREBASE AUTH + CLOUD FIRESTORE (V7)
+// Carga el SDK modular solo bajo https/localhost y cuando el usuario activa nube.
+// ============================================================
+
+const FIREBASE_SDK_VERSION = '11.4.0';
+
+// Pega aquí tu objeto firebaseConfig al aprovisionar el proyecto en Firebase Console / CLI.
+// Esta configuración web es pública por diseño; la seguridad reside en Auth + firestore.rules.
+export const FIREBASE_WEB_CONFIG = null;
+/*
+export const FIREBASE_WEB_CONFIG = {
+  apiKey: '...',
+  authDomain: 'TU-PROYECTO.firebaseapp.com',
+  projectId: 'TU-PROYECTO',
+  storageBucket: 'TU-PROYECTO.firebasestorage.app',
+  messagingSenderId: '...',
+  appId: '...'
+};
+*/
+
+let _firebaseAdapterOverride = null;
+let _liveAdapterPromise = null;
+
+export function setFirebaseAdapterOverride(adapter) {
+  _firebaseAdapterOverride = adapter || null;
+  if (!adapter) _liveAdapterPromise = null;
+}
+
+export function isCloudOriginSupported() {
+  if (_firebaseAdapterOverride) return true;
+  if (typeof window === 'undefined' || !window.location) return false;
+  const proto = window.location.protocol;
+  const host = window.location.hostname;
+  return proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
+}
+
+export function getEffectiveFirebaseConfig() {
+  const fromWin = (typeof window !== 'undefined' && window.CATAN_FIREBASE_CONFIG) ? window.CATAN_FIREBASE_CONFIG : null;
+  const cfg = fromWin || FIREBASE_WEB_CONFIG;
+  if (cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId) return cfg;
+  return null;
+}
+
+export function isCloudConfigured() {
+  if (_firebaseAdapterOverride) return true;
+  return isCloudOriginSupported() && !!getEffectiveFirebaseConfig();
+}
+
+function _mapAuthUser(u) {
+  if (!u) return null;
+  return {
+    uid: u.uid,
+    email: u.email || '',
+    displayName: u.displayName || '',
+    photoURL: u.photoURL || ''
+  };
+}
+
+export async function getFirebaseAdapter() {
+  if (_firebaseAdapterOverride) return _firebaseAdapterOverride;
+  if (!isCloudConfigured()) {
+    throw new Error('Firebase no está configurado en este entorno.');
+  }
+  if (_liveAdapterPromise) return _liveAdapterPromise;
+
+  _liveAdapterPromise = (async () => {
+    const cfg = getEffectiveFirebaseConfig();
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+    const [appMod, authMod, fsMod] = await Promise.all([
+      import(`${base}/firebase-app.js`),
+      import(`${base}/firebase-auth.js`),
+      import(`${base}/firebase-firestore.js`)
+    ]);
+
+    const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(cfg);
+    const auth = authMod.getAuth(app);
+    const db = fsMod.getFirestore(app);
+
+    const useEmulator = typeof window !== 'undefined' && (
+      window.CATAN_USE_EMULATOR ||
+      (window.location && window.location.search && window.location.search.includes('emulator=1'))
+    );
+    if (useEmulator) {
+      try { authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); } catch (_) {}
+      try { fsMod.connectFirestoreEmulator(db, '127.0.0.1', 8080); } catch (_) {}
+    }
+
+    const googleProvider = new authMod.GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+    const BATCH_LIMIT = 450;
+
+    async function commitOpsInChunks(uid, ops) {
+      for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+        const chunk = ops.slice(i, i + BATCH_LIMIT);
+        const batch = fsMod.writeBatch(db);
+        for (const op of chunk) {
+          const ref = op.col === '__profile'
+            ? fsMod.doc(db, 'users', uid)
+            : fsMod.doc(db, 'users', uid, op.col, op.docId);
+          if (op.hardDelete) {
+            batch.delete(ref);
+          } else {
+            batch.set(ref, op.data, { merge: false });
+          }
+        }
+        await batch.commit();
+      }
+    }
+
+    return {
+      onAuthStateChanged(cb) {
+        return authMod.onAuthStateChanged(auth, (u) => cb(_mapAuthUser(u)));
+      },
+      async checkRedirectResult() {
+        try {
+          const res = await authMod.getRedirectResult(auth);
+          return res && res.user ? _mapAuthUser(res.user) : null;
+        } catch (_) {
+          return null;
+        }
+      },
+      async signInWithGoogle() {
+        try {
+          const res = await authMod.signInWithPopup(auth, googleProvider);
+          return _mapAuthUser(res.user);
+        } catch (err) {
+          const code = err && err.code;
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+            try { sessionStorage.setItem('catan_auth_redirect_pending', '1'); } catch (_) {}
+            await authMod.signInWithRedirect(auth, googleProvider);
+            return null;
+          }
+          throw err;
+        }
+      },
+      async signInWithEmail(email, password) {
+        const res = await authMod.signInWithEmailAndPassword(auth, email, password);
+        return _mapAuthUser(res.user);
+      },
+      async signUpWithEmail(email, password) {
+        const res = await authMod.createUserWithEmailAndPassword(auth, email, password);
+        return _mapAuthUser(res.user);
+      },
+      async sendPasswordReset(email) {
+        await authMod.sendPasswordResetEmail(auth, email);
+      },
+      async signOut() {
+        await authMod.signOut(auth);
+      },
+      async fetchProfileDoc(uid) {
+        const snap = await fsMod.getDoc(fsMod.doc(db, 'users', uid));
+        return snap.exists() ? snap.data() : null;
+      },
+      async saveProfileDoc(uid, data) {
+        await fsMod.setDoc(fsMod.doc(db, 'users', uid), data, { merge: false });
+      },
+      async fetchCollection(uid, col, sinceIso = null) {
+        const colRef = fsMod.collection(db, 'users', uid, col);
+        const q = sinceIso
+          ? fsMod.query(colRef, fsMod.where('updatedAt', '>', sinceIso), fsMod.orderBy('updatedAt', 'asc'))
+          : colRef;
+        const snap = await fsMod.getDocs(q);
+        const out = [];
+        snap.forEach(docSnap => {
+          const d = docSnap.data();
+          if (d) out.push({ ...d, id: d.id || docSnap.id });
+        });
+        return out;
+      },
+      async batchWriteOps(uid, ops) {
+        if (!Array.isArray(ops) || ops.length === 0) return;
+        await commitOpsInChunks(uid, ops);
+      },
+      async deleteAllUserDocs(uid) {
+        const ops = [];
+        for (const col of ['players', 'groups', 'games']) {
+          const snap = await fsMod.getDocs(fsMod.collection(db, 'users', uid, col));
+          snap.forEach(docSnap => ops.push({ col, docId: docSnap.id, hardDelete: true }));
+        }
+        ops.push({ col: '__profile', docId: uid, hardDelete: true });
+        await commitOpsInChunks(uid, ops);
+      },
+      async deleteAccount() {
+        if (!auth.currentUser) throw new Error('No hay usuario autenticado.');
+        await authMod.deleteUser(auth.currentUser);
+      }
+    };
+  })().catch((err) => {
+    _liveAdapterPromise = null;
+    throw err;
+  });
+
+  return _liveAdapterPromise;
+}

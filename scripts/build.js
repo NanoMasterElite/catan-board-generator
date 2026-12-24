@@ -40,11 +40,14 @@ const MODULE_ORDER = [
   'src/engine/solver.js',
   'src/renderer/svg.js',
   'src/storage/persistence.js',
+  'src/storage/firebaseClient.js',
+  'src/storage/cloudSync.js',
   'src/ui/boardEditor.js',
   'src/ui/qr.js',
   'src/ui/tabletop.js',
   'src/ui/mapgen.js',
   'src/ui/stats.js',
+  'src/ui/cloudUi.js',
   'src/main.js'
 ];
 

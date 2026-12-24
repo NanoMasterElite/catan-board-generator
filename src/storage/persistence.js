@@ -101,13 +101,248 @@ const IDB_STORE = 'kv';
 const ENV_MARKER = 1;
 const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
 const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
+const KEY_TO_SYNC_COL = { catan_players: 'players', catan_groups: 'groups', catan_games: 'games' };
+const SYNC_OUTBOX_KEY = 'catan_sync_outbox';
+const TOMBSTONES_KEY = 'catan_tombstones';
+const DEVICE_ID_LS_KEY = 'catan_device_id';
+const DEFAULT_LEGACY_UPDATED_AT = '1970-01-01T00:00:01.000Z';
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const _keyRevs = new Map();
 const _tabId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+let _deviceId = null;
 let _idbPromise = null;
 let _syncChannel = null;
 let _crossTabSyncInitialized = false;
 let _migrationBackupBlocked = false;
 let _pendingPremigrationBackup = null;
+let _syncOutbox = [];
+let _tombstones = { players: {}, groups: {}, games: {} };
+const _lastSyncedSnapshot = { catan_players: null, catan_groups: null, catan_games: null };
+const _syncOutboxListeners = new Set();
+
+export function getDeviceId() {
+  if (_deviceId) return _deviceId;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const existing = localStorage.getItem(DEVICE_ID_LS_KEY);
+      if (existing && typeof existing === 'string') {
+        _deviceId = existing;
+        return _deviceId;
+      }
+      _deviceId = 'dev-' + uid();
+      localStorage.setItem(DEVICE_ID_LS_KEY, _deviceId);
+      return _deviceId;
+    }
+  } catch (_) {}
+  _deviceId = 'dev-' + uid();
+  return _deviceId;
+}
+
+function _normalizeIsoTimestamp(val, fallback = DEFAULT_LEGACY_UPDATED_AT) {
+  if (typeof val === 'string' && val.length >= 10 && !Number.isNaN(Date.parse(val))) return val;
+  return fallback;
+}
+
+function _cloneCollectionMap(list) {
+  const m = new Map();
+  if (!Array.isArray(list)) return m;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (it && it.id) m.set(it.id, JSON.parse(JSON.stringify(it)));
+  }
+  return m;
+}
+
+function _normalizeTombstonesStore(raw) {
+  const out = { players: {}, groups: {}, games: {} };
+  if (!raw || typeof raw !== 'object') return out;
+  ['players', 'groups', 'games'].forEach(col => {
+    const src = raw[col];
+    if (src && typeof src === 'object') {
+      Object.entries(src).forEach(([id, entry]) => {
+        if (entry && entry.deletedAt) {
+          out[col][id] = {
+            id: entry.id || id,
+            deletedAt: _normalizeIsoTimestamp(entry.deletedAt),
+            updatedAt: _normalizeIsoTimestamp(entry.updatedAt || entry.deletedAt),
+            deviceId: entry.deviceId || null
+          };
+        }
+      });
+    }
+  });
+  return out;
+}
+
+export function purgeExpiredTombstones(tombstones = _tombstones, nowMs = Date.now()) {
+  const clean = _normalizeTombstonesStore(tombstones);
+  let purged = 0;
+  ['players', 'groups', 'games'].forEach(col => {
+    Object.keys(clean[col]).forEach(id => {
+      const ts = Date.parse(clean[col][id].deletedAt);
+      if (Number.isFinite(ts) && (nowMs - ts) > TOMBSTONE_TTL_MS) {
+        delete clean[col][id];
+        purged++;
+      }
+    });
+  });
+  return { tombstones: clean, purged };
+}
+
+export function getTombstones() {
+  return JSON.parse(JSON.stringify(_tombstones));
+}
+
+export function getSyncOutbox() {
+  return _syncOutbox.map(op => ({ ...op }));
+}
+
+export function onLocalSyncOutboxChange(listener) {
+  if (typeof listener !== 'function') return () => {};
+  _syncOutboxListeners.add(listener);
+  return () => _syncOutboxListeners.delete(listener);
+}
+
+export async function clearOutboxEntries(keys) {
+  const toRemove = new Set(Array.isArray(keys) ? keys : []);
+  if (toRemove.size === 0) return true;
+  const next = _syncOutbox.filter(op => !toRemove.has(op.key));
+  if (next.length === _syncOutbox.length) return true;
+  _syncOutbox = next;
+  return saveKeysAtomic([[SYNC_OUTBOX_KEY, _syncOutbox]], {
+    silent: true,
+    allowDuringMigrationBlock: true,
+    suppressSyncTrack: true
+  });
+}
+
+function _prepareSyncEntries(entries, suppressSyncTrack) {
+  if (suppressSyncTrack) {
+    return { writeEntries: entries, pendingOps: [], tombstoneUpdates: [], nextSnapshots: [], stampBack: [] };
+  }
+  const nowIso = new Date().toISOString();
+  const devId = getDeviceId();
+  const writeEntries = [];
+  const pendingOps = [];
+  const tombstoneUpdates = [];
+  const nextSnapshots = [];
+  const stampBack = [];
+
+  for (const [key, val] of entries) {
+    const col = KEY_TO_SYNC_COL[key];
+    if (!col || !Array.isArray(val)) {
+      writeEntries.push([key, val]);
+      continue;
+    }
+    const prevMap = _lastSyncedSnapshot[key];
+    const nextIds = new Set();
+    const stampedList = val.map(orig => {
+      if (!orig || typeof orig !== 'object') return orig;
+      const itemId = orig.id || uid();
+      nextIds.add(itemId);
+      const prevItem = prevMap ? prevMap.get(itemId) : null;
+      const isNew = !prevItem;
+      const changed = !isNew && !_deepEqual(prevItem, orig);
+      const needsStamp = isNew || changed || !orig.updatedAt || toInt(orig.schemaVersion) < SCHEMA_VERSION;
+      if (!needsStamp) return orig;
+      const stamped = {
+        ...orig,
+        id: itemId,
+        updatedAt: (isNew && orig.updatedAt && orig.updatedAt !== DEFAULT_LEGACY_UPDATED_AT) ? orig.updatedAt : nowIso,
+        deletedAt: null,
+        deviceId: devId,
+        schemaVersion: Math.max(toInt(orig.schemaVersion), SCHEMA_VERSION)
+      };
+      stampBack.push([orig, stamped]);
+      if (isNew || changed || !prevMap) {
+        pendingOps.push({
+          key: `${col}:${itemId}`,
+          col,
+          docId: itemId,
+          op: 'upsert',
+          updatedAt: stamped.updatedAt,
+          deviceId: devId
+        });
+      }
+      if (_tombstones[col] && _tombstones[col][itemId]) {
+        tombstoneUpdates.push({ col, id: itemId, entry: null });
+      }
+      return stamped;
+    });
+
+    if (prevMap) {
+      for (const prevId of prevMap.keys()) {
+        if (!nextIds.has(prevId)) {
+          const tomb = { id: prevId, deletedAt: nowIso, updatedAt: nowIso, deviceId: devId };
+          tombstoneUpdates.push({ col, id: prevId, entry: tomb });
+          pendingOps.push({
+            key: `${col}:${prevId}`,
+            col,
+            docId: prevId,
+            op: 'delete',
+            updatedAt: nowIso,
+            deviceId: devId
+          });
+        }
+      }
+    }
+
+    writeEntries.push([key, stampedList]);
+    nextSnapshots.push([key, stampedList]);
+  }
+  return { writeEntries, pendingOps, tombstoneUpdates, nextSnapshots, stampBack };
+}
+
+async function _commitSyncTracking({ pendingOps, tombstoneUpdates, nextSnapshots, stampBack }) {
+  for (const [orig, stamped] of stampBack) {
+    orig.id = stamped.id;
+    orig.updatedAt = stamped.updatedAt;
+    orig.deletedAt = stamped.deletedAt;
+    orig.deviceId = stamped.deviceId;
+    orig.schemaVersion = stamped.schemaVersion;
+  }
+  for (const [key, list] of nextSnapshots) {
+    _lastSyncedSnapshot[key] = _cloneCollectionMap(list);
+  }
+  let tombChanged = false;
+  for (const upd of tombstoneUpdates) {
+    if (upd.entry) {
+      _tombstones[upd.col][upd.id] = upd.entry;
+      tombChanged = true;
+    } else if (_tombstones[upd.col][upd.id]) {
+      delete _tombstones[upd.col][upd.id];
+      tombChanged = true;
+    }
+  }
+  let outboxChanged = false;
+  if (pendingOps.length > 0) {
+    const byKey = new Map(_syncOutbox.map(o => [o.key, o]));
+    for (const op of pendingOps) byKey.set(op.key, op);
+    _syncOutbox = [...byKey.values()];
+    outboxChanged = true;
+  }
+  const auxWrites = [];
+  if (tombChanged) {
+    const { tombstones } = purgeExpiredTombstones(_tombstones);
+    _tombstones = tombstones;
+    auxWrites.push([TOMBSTONES_KEY, _tombstones]);
+  }
+  if (outboxChanged) {
+    auxWrites.push([SYNC_OUTBOX_KEY, _syncOutbox]);
+  }
+  if (auxWrites.length > 0) {
+    await saveKeysAtomic(auxWrites, {
+      silent: true,
+      allowDuringMigrationBlock: true,
+      suppressSyncTrack: true
+    });
+  }
+  if (outboxChanged) {
+    _syncOutboxListeners.forEach(fn => {
+      try { fn(getSyncOutbox()); } catch (_) {}
+    });
+  }
+}
 
 function _getSyncChannel() {
   if (_syncChannel !== null) return _syncChannel;
@@ -303,7 +538,7 @@ export async function loadKey(key, fallback) {
 }
 
 /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
-export async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false } = {}) {
+export async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false } = {}) {
   try {
     if (_migrationBackupBlocked && !allowDuringMigrationBlock && entries.some(([k]) => CORE_DATA_KEYS.has(k))) {
       let recovered = false;
@@ -311,7 +546,7 @@ export async function saveKeysAtomic(entries, { silent = false, allowDuringMigra
         const { attemptKey, canonicalKey, payload } = _pendingPremigrationBackup;
         recovered = await saveKeysAtomic(
           [[attemptKey, payload], [canonicalKey, payload]],
-          { silent: true, allowDuringMigrationBlock: true }
+          { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true }
         );
         if (recovered) {
           _migrationBackupBlocked = false;
@@ -328,7 +563,8 @@ export async function saveKeysAtomic(entries, { silent = false, allowDuringMigra
         return false;
       }
     }
-    const wrapped = entries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
+    const tracked = _prepareSyncEntries(entries, suppressSyncTrack);
+    const wrapped = tracked.writeEntries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
     if (window.storage && window.storage.set) {
       const prevWin = [];
       try {
@@ -359,6 +595,7 @@ export async function saveKeysAtomic(entries, { silent = false, allowDuringMigra
         }
         throw e;
       }
+      await _commitSyncTracking(tracked);
       _notifyTabs(entries.map(([k]) => k));
       return true;
     }
@@ -389,6 +626,7 @@ export async function saveKeysAtomic(entries, { silent = false, allowDuringMigra
       if (!idbRes.ok && idbRes.error) {
         console.warn('IndexedDB fallback a localStorage en guardado:', idbRes.error);
       }
+      await _commitSyncTracking(tracked);
       _notifyTabs(entries.map(([k]) => k));
       return true;
     }
@@ -410,8 +648,8 @@ export async function saveKeysAtomic(entries, { silent = false, allowDuringMigra
 }
 
 /** Guarda un valor en IndexedDB (primario) y espejo en localStorage con sobre de revisión. Devuelve true/false. */
-export async function saveKey(key, val, { silent = false, allowDuringMigrationBlock = false } = {}) {
-  return saveKeysAtomic([[key, val]], { silent, allowDuringMigrationBlock });
+export async function saveKey(key, val, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false } = {}) {
+  return saveKeysAtomic([[key, val]], { silent, allowDuringMigrationBlock, suppressSyncTrack });
 }
 
 /** Escucha cambios de otras pestañas vía BroadcastChannel o evento storage. */
@@ -506,6 +744,12 @@ export function migrateGame(g) {
   } else if ('diceLog' in out) {
     delete out.diceLog;
   }
+  const fallbackUpdatedAt = /^\d{4}-\d{2}-\d{2}$/.test(out.date)
+    ? `${out.date}T00:00:00.000Z`
+    : DEFAULT_LEGACY_UPDATED_AT;
+  out.updatedAt = _normalizeIsoTimestamp(g.updatedAt, fallbackUpdatedAt);
+  out.deletedAt = g.deletedAt ? _normalizeIsoTimestamp(g.deletedAt, null) : null;
+  out.deviceId = typeof g.deviceId === 'string' && g.deviceId ? g.deviceId : null;
   const prevSchema = toInt(g.schemaVersion);
   out.schemaVersion = prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION;
   return out;
@@ -515,12 +759,32 @@ export function migratePlayer(p) {
   if (!p || typeof p !== 'object') return null;
   const rawColor = p.color;
   const cleanColor = (rawColor === '' || rawColor === null || rawColor === undefined) ? '' : sanitizeColor(rawColor);
-  return { ...p, id: p.id || uid(), name: String(p.name || 'Jugador'), color: cleanColor };
+  const prevSchema = toInt(p.schemaVersion);
+  return {
+    ...p,
+    id: p.id || uid(),
+    name: String(p.name || 'Jugador'),
+    color: cleanColor,
+    updatedAt: _normalizeIsoTimestamp(p.updatedAt, DEFAULT_LEGACY_UPDATED_AT),
+    deletedAt: p.deletedAt ? _normalizeIsoTimestamp(p.deletedAt, null) : null,
+    deviceId: typeof p.deviceId === 'string' && p.deviceId ? p.deviceId : null,
+    schemaVersion: prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION
+  };
 }
 
 export function migrateGroup(g) {
   if (!g || typeof g !== 'object') return null;
-  return { ...g, id: g.id || uid(), name: String(g.name || 'Grupo'), playerIds: Array.isArray(g.playerIds) ? g.playerIds : [] };
+  const prevSchema = toInt(g.schemaVersion);
+  return {
+    ...g,
+    id: g.id || uid(),
+    name: String(g.name || 'Grupo'),
+    playerIds: Array.isArray(g.playerIds) ? g.playerIds : [],
+    updatedAt: _normalizeIsoTimestamp(g.updatedAt, DEFAULT_LEGACY_UPDATED_AT),
+    deletedAt: g.deletedAt ? _normalizeIsoTimestamp(g.deletedAt, null) : null,
+    deviceId: typeof g.deviceId === 'string' && g.deviceId ? g.deviceId : null,
+    schemaVersion: prevSchema > SCHEMA_VERSION ? prevSchema : SCHEMA_VERSION
+  };
 }
 
 function _deepEqual(a, b) {
@@ -563,6 +827,11 @@ export async function loadAllData() {
   const rawGroups = await loadKey('catan_groups', []);
   const rawGames = await loadKey('catan_games', []);
   appState.lastBackup = await loadKey('catan_last_backup', null);
+  const rawTombstones = await loadKey(TOMBSTONES_KEY, null);
+  const rawOutbox = await loadKey(SYNC_OUTBOX_KEY, []);
+  const { tombstones: cleanTombs, purged } = purgeExpiredTombstones(rawTombstones);
+  _tombstones = cleanTombs;
+  _syncOutbox = Array.isArray(rawOutbox) ? rawOutbox.filter(o => o && o.key && o.col && o.docId) : [];
 
   const p = migrateCollection(rawPlayers, migratePlayer);
   const gr = migrateCollection(rawGroups, migrateGroup);
@@ -584,7 +853,7 @@ export async function loadAllData() {
     if (!backupReady) {
       backupReady = await saveKeysAtomic(
         [[attemptKey, backupPayload], [backupKey, backupPayload]],
-        { silent: true, allowDuringMigrationBlock: true }
+        { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true }
       );
     }
     if (backupReady) {
@@ -595,7 +864,7 @@ export async function loadAllData() {
       if (p.changed) toWrite.push(['catan_players', appState.players]);
       if (gr.changed) toWrite.push(['catan_groups', appState.groups]);
       if (ga.changed) toWrite.push(['catan_games', appState.games]);
-      if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true });
+      if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true, suppressSyncTrack: true });
     } else {
       _migrationBackupBlocked = true;
       _pendingPremigrationBackup = { attemptKey, canonicalKey: backupKey, payload: backupPayload };
@@ -607,6 +876,140 @@ export async function loadAllData() {
     _pendingPremigrationBackup = null;
     appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
   }
+
+  _lastSyncedSnapshot.catan_players = _cloneCollectionMap(appState.players);
+  _lastSyncedSnapshot.catan_groups = _cloneCollectionMap(appState.groups);
+  _lastSyncedSnapshot.catan_games = _cloneCollectionMap(appState.games);
+  if (purged > 0) {
+    await saveKeysAtomic([[TOMBSTONES_KEY, _tombstones]], { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+  }
+}
+
+// ---------- Reconciliación Local-First (Schema v4 · LWW + Tombstones) ----------
+export function resolveLwwRecord(localRec, remoteRec) {
+  if (!localRec) return 'remote';
+  if (!remoteRec) return 'local';
+  const locTs = _normalizeIsoTimestamp(localRec.updatedAt, DEFAULT_LEGACY_UPDATED_AT);
+  const remTs = _normalizeIsoTimestamp(remoteRec.updatedAt, DEFAULT_LEGACY_UPDATED_AT);
+  if (remTs > locTs) return 'remote';
+  if (locTs > remTs) return 'local';
+  const locDev = String(localRec.deviceId || '');
+  const remDev = String(remoteRec.deviceId || '');
+  return remDev > locDev ? 'remote' : 'local';
+}
+
+export function mergeCollectionsForCloud(localState, remoteState, { mergePlayersByName = true } = {}) {
+  const locPlayers = migrateCollection(localState?.players || [], migratePlayer).out;
+  const locGroups = migrateCollection(localState?.groups || [], migrateGroup).out;
+  const locGames = migrateCollection(localState?.games || [], migrateGame).out;
+  const locTombs = _normalizeTombstonesStore(localState?.tombstones);
+
+  const remPlayersAll = (remoteState?.players || []).filter(Boolean);
+  const remGroupsAll = (remoteState?.groups || []).filter(Boolean);
+  const remGamesAll = (remoteState?.games || []).filter(Boolean);
+
+  // Detectar colisiones de nombre entre jugadores activos locales y remotos con distinto id
+  const remPlayerById = new Map(remPlayersAll.map(p => [p.id, p]));
+  const remActiveByName = new Map();
+  remPlayersAll.forEach(p => {
+    if (!p.deletedAt && p.name) remActiveByName.set(p.name.trim().toLowerCase(), p);
+  });
+
+  const playerIdRemap = new Map();
+  const nameCollisions = [];
+  locPlayers.forEach(lp => {
+    if (remPlayerById.has(lp.id)) return;
+    const match = remActiveByName.get(lp.name.trim().toLowerCase());
+    if (match) {
+      nameCollisions.push({ localId: lp.id, remoteId: match.id, name: lp.name });
+      if (mergePlayersByName) playerIdRemap.set(lp.id, match.id);
+    }
+  });
+
+  const remapPid = (pid) => playerIdRemap.get(pid) || pid;
+  const remappedLocPlayers = locPlayers.filter(p => !playerIdRemap.has(p.id));
+  const remappedLocGroups = locGroups.map(g => ({
+    ...g,
+    playerIds: [...new Set((g.playerIds || []).map(remapPid))]
+  }));
+  const remappedLocGames = locGames.map(g => ({
+    ...g,
+    entries: (g.entries || []).map(e => ({ ...e, playerId: remapPid(e.playerId) }))
+  }));
+
+  const outTombs = { players: {}, groups: {}, games: {} };
+  const toUpload = { players: [], groups: [], games: [] };
+  const conflicts = [];
+
+  function reconcile(col, localActiveList, remoteAllList, migrateFn) {
+    const locMap = new Map(localActiveList.map(it => [it.id, it]));
+    const remMap = new Map(remoteAllList.map(it => [it.id, it.deletedAt ? it : migrateFn(it)]));
+    const allIds = new Set([
+      ...locMap.keys(),
+      ...Object.keys(locTombs[col] || {}),
+      ...remMap.keys()
+    ]);
+    const activeOut = [];
+
+    for (const id of allIds) {
+      const locRec = locMap.get(id) || (locTombs[col] && locTombs[col][id]) || null;
+      const remRec = remMap.get(id) || null;
+      if (locRec && !remRec) {
+        if (locRec.deletedAt) outTombs[col][id] = locRec;
+        else activeOut.push(locRec);
+        toUpload[col].push(locRec);
+      } else if (!locRec && remRec) {
+        if (remRec.deletedAt) outTombs[col][id] = { id, deletedAt: remRec.deletedAt, updatedAt: remRec.updatedAt || remRec.deletedAt, deviceId: remRec.deviceId || null };
+        else activeOut.push(remRec);
+      } else if (locRec && remRec) {
+        const winner = resolveLwwRecord(locRec, remRec);
+        const chosen = winner === 'remote' ? remRec : locRec;
+        if (col === 'games' && winner === 'remote' && !locRec.deletedAt && !_deepEqual(locRec, remRec)) {
+          conflicts.push({ id, local: locRec, remote: remRec });
+        }
+        if (chosen.deletedAt) {
+          outTombs[col][id] = { id, deletedAt: chosen.deletedAt, updatedAt: chosen.updatedAt || chosen.deletedAt, deviceId: chosen.deviceId || null };
+        } else {
+          activeOut.push(chosen);
+        }
+        if (winner === 'local' && !_deepEqual(locRec, remRec)) {
+          toUpload[col].push(locRec);
+        }
+      }
+    }
+    return activeOut;
+  }
+
+  const players = reconcile('players', remappedLocPlayers, remPlayersAll, migratePlayer);
+  const groups = reconcile('groups', remappedLocGroups, remGroupsAll, migrateGroup);
+  const games = reconcile('games', remappedLocGames, remGamesAll, migrateGame);
+  const { tombstones } = purgeExpiredTombstones(outTombs);
+
+  return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts };
+}
+
+export async function applyRemoteSyncSnapshot({ players, groups, games, tombstones }) {
+  const nextPlayers = migrateCollection(players || [], migratePlayer).out;
+  const nextGroups = migrateCollection(groups || [], migrateGroup).out;
+  const nextGames = migrateCollection(games || [], migrateGame).out;
+  const { tombstones: nextTombs } = purgeExpiredTombstones(tombstones || _tombstones);
+
+  const ok = await saveKeysAtomic([
+    ['catan_players', nextPlayers],
+    ['catan_groups', nextGroups],
+    ['catan_games', nextGames],
+    [TOMBSTONES_KEY, nextTombs]
+  ], { silent: true, suppressSyncTrack: true });
+  if (!ok) return false;
+
+  appState.players = nextPlayers;
+  appState.groups = nextGroups;
+  appState.games = nextGames;
+  _tombstones = nextTombs;
+  _lastSyncedSnapshot.catan_players = _cloneCollectionMap(nextPlayers);
+  _lastSyncedSnapshot.catan_groups = _cloneCollectionMap(nextGroups);
+  _lastSyncedSnapshot.catan_games = _cloneCollectionMap(nextGames);
+  return true;
 }
 
 
@@ -728,6 +1131,12 @@ export async function importBackup(file, mode) {
   return true;
 }
 
+let _backupCloudRenderer = null;
+
+export function registerBackupCloudRenderer(fn) {
+  _backupCloudRenderer = typeof fn === 'function' ? fn : null;
+}
+
 export function renderBackupView() {
   const el = document.getElementById('sub-backup');
   if (!el) return;
@@ -737,6 +1146,7 @@ export function renderBackupView() {
   const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
   const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
   el.innerHTML = `
+    <div id="cloudSyncCardHost"></div>
     <div class="game-card backup-card">
       <h2 class="backup-title">${escapeHtml(t('backupTitle'))}</h2>
       <p class="backup-text">${escapeHtml(t('backupDesc'))}</p>
@@ -768,4 +1178,5 @@ export function renderBackupView() {
     await importBackup(file, mode);
     fileInput.value = '';
   });
+  if (_backupCloudRenderer) _backupCloudRenderer();
 }

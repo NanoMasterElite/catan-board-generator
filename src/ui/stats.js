@@ -525,7 +525,11 @@ export function renderNewGameView() {
         <span>${escapeHtml(t('targetVpLabel'))}</span>
         <span id="targetVpBadge" class="vp-inline-badge"></span>
       </label>
-      <input type="number" id="ngTargetVp" min="5" max="30" value="10">
+      <div class="num-stepper num-stepper--wide">
+        <button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${escapeHtml(t('stepDecAria'))}" title="${escapeHtml(t('stepDecAria'))}">▼</button>
+        <input type="number" id="ngTargetVp" inputmode="numeric" min="5" max="30" value="10">
+        <button type="button" class="num-step-btn" data-step-delta="1" aria-label="${escapeHtml(t('stepIncAria'))}" title="${escapeHtml(t('stepIncAria'))}">▲</button>
+      </div>
     </div>
   </div>
 
@@ -934,6 +938,27 @@ export function renderNewGameView() {
   };
 
   const tableHostEl = document.getElementById('ngStatsTable');
+  if (!el._stepperBound) {
+    el._stepperBound = true;
+    el.addEventListener('click', (ev) => {
+      const stepBtn = ev.target && ev.target.closest ? ev.target.closest('.num-step-btn[data-step-delta]') : null;
+      if (!stepBtn) return;
+      const stepper = stepBtn.closest('.num-stepper');
+      const input = stepper ? stepper.querySelector('input[type="number"]') : null;
+      if (!input || input.disabled) return;
+      const delta = parseInt(stepBtn.dataset.stepDelta, 10) || 0;
+      const min = input.min !== '' ? parseInt(input.min, 10) : -Infinity;
+      const max = input.max !== '' ? parseInt(input.max, 10) : Infinity;
+      const cur = parseInt(input.value, 10);
+      const base = Number.isFinite(cur) ? cur : (Number.isFinite(min) ? min : 0);
+      const next = Math.max(min, Math.min(max, base + delta));
+      if (String(next) !== String(input.value)) {
+        input.value = String(next);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  }
   tableHostEl.addEventListener('focusin', (ev) => {
     if (ev.target && ev.target.tagName === 'INPUT' && ev.target.type === 'number' && typeof ev.target.select === 'function') {
       ev.target.select();
@@ -1131,7 +1156,9 @@ export function renderNewGameView() {
 
         if (col.type === 'number') {
           const maxAttr = col.max !== undefined ? ` max="${col.max}"` : '';
-          rowStr += `<td${classAttr}${tdStyle}><input type="number" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}${inStyle}></td>`;
+          const decLbl = escapeHtml(t('stepDecAria'));
+          const incLbl = escapeHtml(t('stepIncAria'));
+          rowStr += `<td${classAttr}${tdStyle}><span class="num-stepper"><button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${decLbl}" title="${decLbl}">▼</button><input type="number" inputmode="numeric" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}${inStyle}><button type="button" class="num-step-btn" data-step-delta="1" aria-label="${incLbl}" title="${incLbl}">▲</button></span></td>`;
         } else if (col.type === 'checkbox') {
           rowStr += `<td${classAttr}${tdStyle}><input type="checkbox" class="${inputClass}" ${val ? 'checked' : ''}${titleAttr}${inStyle}></td>`;
         }

@@ -1521,6 +1521,100 @@
       box-sizing: border-box;
     }
 
+    .num-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      vertical-align: middle;
+    }
+
+    .num-stepper input[type=number] {
+      width: 36px;
+      min-width: 34px;
+      padding: 4px 2px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+    }
+
+    .num-stepper input[type=number]::-webkit-outer-spin-button,
+    .num-stepper input[type=number]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .num-stepper--wide {
+      display: flex;
+      width: 100%;
+      gap: 6px;
+    }
+
+    .num-stepper--wide input[type=number] {
+      flex: 1 1 auto;
+      width: auto;
+      padding: 7px 8px;
+      font-size: 14px;
+    }
+
+    .num-step-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid rgba(42, 38, 32, .22);
+      background: rgba(255, 255, 255, .75);
+      color: var(--ink);
+      font-size: 10px;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      flex-shrink: 0;
+      transition: background-color .12s, border-color .12s;
+    }
+
+    .num-stepper--wide .num-step-btn {
+      width: 38px;
+      height: 36px;
+      font-size: 12px;
+    }
+
+    .num-step-btn:hover {
+      background: rgba(240, 198, 103, .28);
+      border-color: var(--brass-dark);
+    }
+
+    .num-step-btn:active {
+      transform: scale(0.94);
+    }
+
+    @media (max-width: 640px), (pointer: coarse) {
+      .num-step-btn {
+        width: 30px;
+        height: 34px;
+        font-size: 11px;
+      }
+      .num-stepper input[type=number] {
+        width: 38px;
+        height: 34px;
+        font-size: 13px;
+      }
+    }
+
+    body.dark-theme .num-step-btn {
+      background: rgba(255, 255, 255, .08);
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, .2);
+    }
+
+    body.dark-theme .num-step-btn:hover {
+      background: rgba(240, 198, 103, .22);
+      border-color: var(--brass-light);
+    }
+
     .data-table input[type=checkbox] {
       width: 16px;
       height: 16px;
@@ -1640,6 +1734,93 @@
     .backup-card {
       margin-bottom: 14px;
     }
+    .cloud-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .cloud-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(42, 38, 32, .1);
+      color: var(--ink);
+    }
+    .cloud-badge.is-ok { background: rgba(27, 107, 90, .18); color: #124E41; }
+    .cloud-badge.is-syncing { background: rgba(143, 106, 30, .18); color: var(--brass-dark); }
+    .cloud-badge.is-pending { background: rgba(196, 122, 18, .2); color: #8A4F04; }
+    .cloud-badge.is-error { background: rgba(180, 55, 40, .18); color: #9E2B1F; }
+    .cloud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .cloud-prefs-toggle {
+      font-size: 12.5px;
+      margin: 6px 0 4px;
+    }
+    .cloud-danger-btn {
+      color: #9E2B1F;
+      border-color: rgba(180, 55, 40, .35);
+    }
+    .cloud-err-note {
+      font-size: 12px;
+      color: #9E2B1F;
+      background: rgba(180, 55, 40, .1);
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin: 6px 0;
+    }
+    .cloud-meta-note {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin: 4px 0;
+    }
+    .cloud-privacy-link {
+      font-size: 12px;
+      margin: 10px 0 0;
+    }
+    .cloud-privacy-link a {
+      color: var(--ink-soft);
+      text-decoration: underline;
+    }
+    .cloud-auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cloud-auth-links {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .cloud-link-btn {
+      background: none;
+      border: none;
+      padding: 4px 0;
+      color: var(--brass-dark);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    body.dark-theme .cloud-badge { background: rgba(255, 255, 255, .12); color: var(--ink); }
+    body.dark-theme .cloud-badge.is-ok { background: rgba(52, 211, 153, .2); color: #6EE7B7; }
+    body.dark-theme .cloud-badge.is-syncing { background: rgba(240, 198, 103, .2); color: var(--brass-light); }
+    body.dark-theme .cloud-badge.is-pending { background: rgba(232, 168, 56, .22); color: #F6CA65; }
+    body.dark-theme .cloud-badge.is-error,
+    body.dark-theme .cloud-err-note { background: rgba(248, 113, 113, .18); color: #FCA5A5; }
+    body.dark-theme .cloud-danger-btn { color: #FCA5A5; border-color: rgba(248, 113, 113, .4); }
+    body.dark-theme .cloud-link-btn { color: var(--brass-light); }
 
     .backup-title {
       margin: 0 0 8px;
@@ -4098,6 +4279,31 @@
         <button type="button" role="tab" aria-selected="false" data-tt-tab="timer" data-i18n="ttTabTimer">⏱️ Temporizador</button>
       </div>
       <div id="tabletopModalBody"></div>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="cloudAuthModalOverlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="cloudAuthTitle">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <h3 id="cloudAuthTitle" data-i18n="cloudAuthSignInTitle">✉️ Iniciar sesión con correo</h3>
+        <button type="button" class="btn-icon" id="btnCloseCloudAuthModal" data-i18n-title="editCloseTitle" title="Cerrar (Esc)">✕</button>
+      </div>
+      <form id="cloudAuthForm" class="cloud-auth-form">
+        <div>
+          <label for="cloudEmailInput" data-i18n="cloudEmailLabel">Correo electrónico</label>
+          <input type="email" id="cloudEmailInput" autocomplete="email" required>
+        </div>
+        <div>
+          <label for="cloudPasswordInput" data-i18n="cloudPasswordLabel">Contraseña (mín. 6 caracteres)</label>
+          <input type="password" id="cloudPasswordInput" autocomplete="current-password" minlength="6" required>
+        </div>
+        <div id="cloudAuthError" class="cloud-err-note" role="alert" style="display:none"></div>
+        <button type="submit" class="btn btn-primary" id="btnCloudEmailSubmit" data-i18n="cloudBtnSignInEmail">Iniciar sesión</button>
+        <div class="cloud-auth-links">
+          <button type="button" class="cloud-link-btn" id="btnCloudToggleAuthMode" data-i18n="cloudSwitchToSignUp">¿No tienes cuenta? Crear una</button>
+          <button type="button" class="cloud-link-btn" id="btnCloudForgotPwd" data-i18n="cloudForgotPwd">¿Olvidaste tu contraseña?</button>
+        </div>
+      </form>
     </div>
   </div>
 

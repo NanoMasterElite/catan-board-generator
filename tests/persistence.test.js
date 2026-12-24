@@ -120,6 +120,16 @@ function createHarness() {
     .replace('async function saveKeysAtomic(', 'globalThis.saveKeysAtomic = async function(')
     .replace('function migrateGame(', 'globalThis.migrateGame = function(')
     .replace('function migratePlayer(', 'globalThis.migratePlayer = function(')
+    .replace('function migrateGroup(', 'globalThis.migrateGroup = function(')
+    .replace('function migrateCollection(', 'globalThis.migrateCollection = function(')
+    .replace('function getDeviceId(', 'globalThis.getDeviceId = function(')
+    .replace('function getSyncOutbox(', 'globalThis.getSyncOutbox = function(')
+    .replace('async function clearOutboxEntries(', 'globalThis.clearOutboxEntries = async function(')
+    .replace('function getTombstones(', 'globalThis.getTombstones = function(')
+    .replace('function purgeExpiredTombstones(', 'globalThis.purgeExpiredTombstones = function(')
+    .replace('function resolveLwwRecord(', 'globalThis.resolveLwwRecord = function(')
+    .replace('function mergeCollectionsForCloud(', 'globalThis.mergeCollectionsForCloud = function(')
+    .replace('async function applyRemoteSyncSnapshot(', 'globalThis.applyRemoteSyncSnapshot = async function(')
     .replace('async function importBackup(', 'globalThis.importBackup = async function(')
     .replace('function generateBoard(', 'globalThis.generateBoard = function(')
     .replace('function evaluateBoardRules(', 'globalThis.evaluateBoardRules = function(')
@@ -310,6 +320,105 @@ function createHarness() {
       bBase.hexes, bBase.resourceAssignment, badLayout, Math.random, { portPlacementMode: 'random' }
     );
     assert.strictEqual(guarded, null, 'assignPrintedFramePorts debe devolver null si faltan piezas base/ext en el layout');
+  }
+
+  // 8. V7 Fase 7.0: Schema v4 (updatedAt/deletedAt/deviceId), tombstones, outbox persistente y reconciliación LWW
+  {
+    const hSync = createHarness();
+    const s = hSync.sandbox;
+    assert.strictEqual(s.SCHEMA_VERSION, 4, 'SCHEMA_VERSION debe ser 4 en V7 Fase 7.0');
+
+    // 8a. Migración v3 -> v4 idempotente y determinista
+    const m1 = s.migrateCollection([{ id: 'p1', name: 'Ana', color: '#E03C31' }], s.migratePlayer);
+    assert.strictEqual(m1.changed, true, 'Jugador legado v3 debe migrar a v4');
+    assert.strictEqual(m1.out[0].schemaVersion, 4);
+    assert.strictEqual(m1.out[0].deletedAt, null);
+    assert.ok(m1.out[0].updatedAt, 'Debe asignar updatedAt determinista');
+    const m2 = s.migrateCollection(m1.out, s.migratePlayer);
+    assert.strictEqual(m2.changed, false, 'Re-migrar un registro v4 no debe marcar changed');
+
+    // 8b. Outbox automático + tombstones al crear/editar/borrar + clearOutboxEntries
+    await s.loadAllData();
+    assert.strictEqual(s.getSyncOutbox().length, 0, 'Outbox inicial debe estar vacío');
+    const pA = { id: 'pA', name: 'Ana', color: '#E03C31' };
+    const pB = { id: 'pB', name: 'Luis', color: '#2E75B6' };
+    assert.strictEqual(await s.saveKey('catan_players', [pA, pB], { silent: true }), true);
+    assert.ok(pA.updatedAt && pA.deviceId === s.getDeviceId(), 'saveKey debe sellar updatedAt y deviceId en los registros');
+    assert.strictEqual(s.getSyncOutbox().filter(o => o.op === 'upsert').length, 2, 'Crear 2 jugadores debe encolar 2 upserts');
+
+    // Borrar pB debe crear tombstone y reemplazar operación en outbox por delete
+    assert.strictEqual(await s.saveKey('catan_players', [pA], { silent: true }), true);
+    const tombs = s.getTombstones();
+    assert.ok(tombs.players.pB && tombs.players.pB.deletedAt, 'Borrar pB debe registrar tombstone en catan_tombstones');
+    const opB = s.getSyncOutbox().find(o => o.key === 'players:pB');
+    assert.strictEqual(opB && opB.op, 'delete', 'Outbox debe reflejar op=delete para pB');
+
+    await s.clearOutboxEntries(['players:pA', 'players:pB']);
+    assert.strictEqual(s.getSyncOutbox().length, 0, 'clearOutboxEntries debe limpiar entradas confirmadas');
+
+    // 8c. Purga de tombstones > 90 días
+    const nowMs = Date.parse('2026-12-23T12:00:00.000Z');
+    const { tombstones: purgedTombs, purged } = s.purgeExpiredTombstones({
+      players: {
+        oldP: { id: 'oldP', deletedAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
+        freshP: { id: 'freshP', deletedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' }
+      },
+      groups: {},
+      games: {}
+    }, nowMs);
+    assert.strictEqual(purged, 1, 'Debe purgar exactamente 1 tombstone con > 90 días');
+    assert.ok(!purgedTombs.players.oldP && purgedTombs.players.freshP, 'Debe conservar el tombstone reciente');
+
+    // 8d. LWW determinista + desempate por deviceId
+    assert.strictEqual(s.resolveLwwRecord(
+      { updatedAt: '2026-12-23T10:00:00.000Z', deviceId: 'dev-a' },
+      { updatedAt: '2026-12-23T11:00:00.000Z', deviceId: 'dev-a' }
+    ), 'remote');
+    assert.strictEqual(s.resolveLwwRecord(
+      { updatedAt: '2026-12-23T10:00:00.000Z', deviceId: 'dev-a' },
+      { updatedAt: '2026-12-23T10:00:00.000Z', deviceId: 'dev-b' }
+    ), 'remote', 'En empate exacto de updatedAt, deviceId mayor debe ganar de forma determinista');
+
+    // 8e. First-Login Merge: fusión por nombre con remapeo + tombstone remoto gana + edición local más nueva revive + conflicto
+    const merged = s.mergeCollectionsForCloud(
+      {
+        players: [
+          { id: 'loc-ana', name: 'Ana', color: '#E03C31', updatedAt: '2026-12-20T10:00:00.000Z', deviceId: 'dev-1' },
+          { id: 'p-del', name: 'BorradoRemoto', color: '', updatedAt: '2026-12-20T10:00:00.000Z', deviceId: 'dev-1' },
+          { id: 'p-rev', name: 'RevividoLocal', color: '', updatedAt: '2026-12-22T10:00:00.000Z', deviceId: 'dev-1' }
+        ],
+        groups: [{ id: 'gr1', name: 'Mesa', playerIds: ['loc-ana'], updatedAt: '2026-12-20T10:00:00.000Z', deviceId: 'dev-1' }],
+        games: [
+          { id: 'gm-loc', date: '2026-12-20', entries: [{ playerId: 'loc-ana', name: 'Ana', points: 10, winner: true }], updatedAt: '2026-12-20T10:00:00.000Z', deviceId: 'dev-1' },
+          { id: 'gm-conf', date: '2026-12-21', entries: [{ playerId: 'loc-ana', name: 'Ana', points: 9, winner: false }], updatedAt: '2026-12-21T10:00:00.000Z', deviceId: 'dev-1' }
+        ],
+        tombstones: { players: {}, groups: {}, games: {} }
+      },
+      {
+        players: [
+          { id: 'rem-ana', name: 'ana', color: '#2E75B6', updatedAt: '2026-12-21T10:00:00.000Z', deletedAt: null, deviceId: 'dev-2' },
+          { id: 'p-del', deletedAt: '2026-12-21T12:00:00.000Z', updatedAt: '2026-12-21T12:00:00.000Z', deviceId: 'dev-2' },
+          { id: 'p-rev', deletedAt: '2026-12-21T12:00:00.000Z', updatedAt: '2026-12-21T12:00:00.000Z', deviceId: 'dev-2' }
+        ],
+        groups: [],
+        games: [
+          { id: 'gm-conf', date: '2026-12-21', entries: [{ playerId: 'rem-ana', name: 'Ana', points: 10, winner: true }], updatedAt: '2026-12-22T12:00:00.000Z', deletedAt: null, deviceId: 'dev-2' }
+        ]
+      },
+      { mergePlayersByName: true }
+    );
+    assert.strictEqual(merged.nameCollisions.length, 1, 'Debe detectar colisión de nombre Ana');
+    assert.ok(merged.players.some(p => p.id === 'rem-ana') && !merged.players.some(p => p.id === 'loc-ana'), 'Debe unificar loc-ana en rem-ana');
+    assert.strictEqual(merged.groups[0].playerIds[0], 'rem-ana', 'Debe remapear playerId en grupos');
+    assert.strictEqual(merged.games.find(g => g.id === 'gm-loc').entries[0].playerId, 'rem-ana', 'Debe remapear playerId en partidas');
+    assert.ok(!merged.players.some(p => p.id === 'p-del') && merged.tombstones.players['p-del'], 'Tombstone remoto más nuevo debe eliminar p-del');
+    assert.ok(merged.players.some(p => p.id === 'p-rev') && merged.toUpload.players.some(p => p.id === 'p-rev'), 'Edición local más nueva debe prevalecer sobre tombstone remoto y subirse');
+    assert.strictEqual(merged.conflicts.length, 1, 'Debe registrar conflicto en gm-conf cuando gana la versión remota');
+
+    // 8f. applyRemoteSyncSnapshot NO debe volver a encolar cambios en outbox
+    assert.strictEqual(await s.applyRemoteSyncSnapshot(merged), true);
+    assert.strictEqual(s.getSyncOutbox().length, 0, 'applyRemoteSyncSnapshot no debe generar bucle en outbox');
+    assert.strictEqual(s.appState.players.some(p => p.id === 'rem-ana'), true);
   }
 
   console.log('✅ Pruebas de persistencia, fallos inyectados, migraciones y rendimiento del solver superadas.');

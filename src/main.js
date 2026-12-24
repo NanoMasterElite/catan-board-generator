@@ -37,6 +37,7 @@ import {
   initMapgenListeners
 } from './ui/mapgen.js';
 import { switchStatsSub, initStatsListeners, updateBackupBadge, captureNewGameDraft } from './ui/stats.js';
+import { initCloudUi } from './ui/cloudUi.js';
 
 export async function runSelftest() {
   console.log('--- RUNNING SELFTEST ---');
@@ -246,7 +247,7 @@ export function initLanguageSwitcher() {
       if (nextHashSeed) applySeedInput(nextHashSeed, { fromUrl: true });
     });
     await loadAllData();
-    initCrossTabSync(() => {
+    const refreshActiveStatsSub = () => {
       const activeSubBtn = typeof document !== 'undefined'
         ? document.querySelector('#statsSubnav button.active')
         : null;
@@ -255,6 +256,31 @@ export function initLanguageSwitcher() {
         switchStatsSub(activeSubBtn.dataset.sub);
       }
       updateBackupBadge();
+    };
+    initCrossTabSync(refreshActiveStatsSub);
+    await initCloudUi({
+      onRefreshViews: refreshActiveStatsSub,
+      onApplyPrefs: (prefs) => {
+        if (!prefs || typeof prefs !== 'object') return;
+        let langChanged = false;
+        if ((prefs.lang === 'es' || prefs.lang === 'en') && prefs.lang !== appState.lang) {
+          setLang(prefs.lang);
+          saveKey('catan_lang', prefs.lang, { silent: true });
+          langChanged = true;
+        }
+        if (typeof prefs.darkTheme === 'boolean' && prefs.darkTheme !== appState.darkTheme) {
+          applyDarkTheme(prefs.darkTheme, { persist: true, silent: true });
+        }
+        if (typeof prefs.highContrast === 'boolean' && prefs.highContrast !== appState.highContrast) {
+          applyHighContrast(prefs.highContrast, { persist: true, silent: true });
+        }
+        if (typeof prefs.shortcutsEnabled === 'boolean') {
+          appState.shortcutsEnabled = prefs.shortcutsEnabled;
+          saveKey('catan_shortcuts_enabled', prefs.shortcutsEnabled, { silent: true });
+          syncShortcutsToggleUI();
+        }
+        if (langChanged) refreshAllLanguageUI();
+      }
     });
     const initialSub = appState.games.length > 0
       ? 'stats'

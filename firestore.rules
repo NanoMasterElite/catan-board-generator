@@ -1,0 +1,392 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Catan Board Generator V7 Local-First Sync)
+// ===============================================================
+//
+// All user data is strictly isolated under /users/{uid}. No collection is
+// publicly readable or writable. Owners may read, create, update, and
+// delete their own documents (including full account deletion for
+// GDPR / Google Play compliance).
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - schemaVersion: int (required, 1..10) - sync schema version
+//   - updatedAt: string (required, length 10..40) - ISO 8601 timestamp
+//   - deviceId: string | null (optional, length <= 64) - originating device ID
+//   - prefs: map | null (optional) - user UI preferences with allowed keys:
+//       - lang: string ('es' | 'en')
+//       - darkTheme: bool
+//       - highContrast: bool
+//       - shortcutsEnabled: bool
+//       - timerDurationSec: int (15..600)
+//       - timerSound: bool
+//   - recentMaps: list | null (optional, size <= 12) - recent map snapshots
+//
+// Collection: users/{uid}/players
+// Document ID: {playerId} (string, length 1..64; must equal data.id, immutable)
+// Shape A (Active, deletedAt == null):
+//   - id: string (required, == playerId, length 1..64, immutable)
+//   - name: string (required, length 1..40)
+//   - color: string (required, length 0..16)
+//   - updatedAt: string (required, length 10..40)
+//   - deletedAt: null (required)
+//   - deviceId: string | null (optional, length <= 64)
+//   - schemaVersion: int (required, 1..10)
+// Shape B (Tombstone, deletedAt is string):
+//   - id: string (required, == playerId, length 1..64, immutable)
+//   - deletedAt: string (required, length 10..40)
+//   - updatedAt: string (required, length 10..40)
+//   - deviceId: string | null (optional, length <= 64)
+//   - schemaVersion: int (optional, 1..10)
+//
+// Collection: users/{uid}/groups
+// Document ID: {groupId} (string, length 1..64; must equal data.id, immutable)
+// Shape A (Active, deletedAt == null):
+//   - id: string (required, == groupId, length 1..64, immutable)
+//   - name: string (required, length 1..60)
+//   - playerIds: list (required, size <= 30)
+//   - updatedAt: string (required, length 10..40)
+//   - deletedAt: null (required)
+//   - deviceId: string | null (optional, length <= 64)
+//   - schemaVersion: int (required, 1..10)
+// Shape B (Tombstone, deletedAt is string):
+//   - Same tombstone schema as players (id == groupId)
+//
+// Collection: users/{uid}/games
+// Document ID: {gameId} (string, length 1..64; must equal data.id, immutable)
+// Shape A (Active, deletedAt == null):
+//   - id: string (required, == gameId, length 1..64, immutable)
+//   - date: string (required, length 0..20)
+//   - groupId: string | null (optional, length <= 64)
+//   - boardId: string | null (optional, length <= 64)
+//   - boardLabel: string | null (optional, length <= 120)
+//   - expansion: string (required, length 1..80)
+//   - seed: string | null (optional, length <= 160)
+//   - targetVp: int (required, 1..40)
+//   - portCaptain: bool (optional)
+//   - entreAmigos: bool (optional)
+//   - botaVieja: bool (optional)
+//   - eventCards: bool (optional)
+//   - catanForTwo: bool (optional)
+//   - helpersOfCatan: bool (optional)
+//   - entries: list (required, size <= 12)
+//   - diceLog: map | null (optional, <= 16 keys)
+//   - boardSnapshot: map | null (optional, <= 24 keys)
+//   - updatedAt: string (required, length 10..40)
+//   - deletedAt: null (required)
+//   - deviceId: string | null (optional, length <= 64)
+//   - schemaVersion: int (required, 1..10)
+// Shape B (Tombstone, deletedAt is string):
+//   - Same tombstone schema as players (id == gameId)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data)
+        || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data)
+        || ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function isStringBetween(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isIntBetween(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || isStringBetween(data[field], minLen, maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalNullableMap(data, field, maxKeys) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is map && data[field].size() <= maxKeys);
+    }
+
+    function isValidSchemaVersion(val) {
+      return isIntBetween(val, 1, 10);
+    }
+
+    function isOptionalSchemaVersion(data) {
+      return !('schemaVersion' in data) || isValidSchemaVersion(data.schemaVersion);
+    }
+
+    function isValidTimestampString(val) {
+      return isStringBetween(val, 10, 40);
+    }
+
+    function isValidDocId(val, docId) {
+      return isStringBetween(val, 1, 64) && val == docId;
+    }
+
+    function isImmutableId(docId) {
+      return 'id' in request.resource.data
+        && request.resource.data.id == docId
+        && (!('id' in resource.data) || request.resource.data.id == resource.data.id);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on BOTH create and update)
+    // ===============================================================
+
+    function isValidPrefs(prefs) {
+      return prefs is map
+        && hasOnlyAllowedFields(prefs, [
+          'lang',
+          'darkTheme',
+          'highContrast',
+          'shortcutsEnabled',
+          'timerDurationSec',
+          'timerSound'
+        ])
+        && (!('lang' in prefs) || (prefs.lang is string && prefs.lang in ['es', 'en']))
+        && isOptionalBool(prefs, 'darkTheme')
+        && isOptionalBool(prefs, 'highContrast')
+        && isOptionalBool(prefs, 'shortcutsEnabled')
+        && (!('timerDurationSec' in prefs) || isIntBetween(prefs.timerDurationSec, 15, 600))
+        && isOptionalBool(prefs, 'timerSound');
+    }
+
+    function isValidUserDoc(data) {
+      return hasOnlyAllowedFields(data, [
+          'schemaVersion',
+          'updatedAt',
+          'deviceId',
+          'prefs',
+          'recentMaps'
+        ])
+        && hasRequiredFields(data, ['schemaVersion', 'updatedAt'])
+        && isValidSchemaVersion(data.schemaVersion)
+        && isValidTimestampString(data.updatedAt)
+        && isOptionalNullableString(data, 'deviceId', 0, 64)
+        && (!('prefs' in data) || data.prefs == null || isValidPrefs(data.prefs))
+        && (!('recentMaps' in data) || data.recentMaps == null || isValidList(data.recentMaps, 12));
+    }
+
+    function isValidTombstone(data, docId) {
+      return hasOnlyAllowedFields(data, [
+          'id',
+          'deletedAt',
+          'updatedAt',
+          'deviceId',
+          'schemaVersion'
+        ])
+        && hasRequiredFields(data, ['id', 'deletedAt', 'updatedAt'])
+        && isValidDocId(data.id, docId)
+        && isValidTimestampString(data.deletedAt)
+        && isValidTimestampString(data.updatedAt)
+        && isOptionalNullableString(data, 'deviceId', 0, 64)
+        && isOptionalSchemaVersion(data);
+    }
+
+    function isValidActivePlayer(data, playerId) {
+      return hasOnlyAllowedFields(data, [
+          'id',
+          'name',
+          'color',
+          'updatedAt',
+          'deletedAt',
+          'deviceId',
+          'schemaVersion'
+        ])
+        && hasRequiredFields(data, [
+          'id',
+          'name',
+          'color',
+          'updatedAt',
+          'deletedAt',
+          'schemaVersion'
+        ])
+        && isValidDocId(data.id, playerId)
+        && isStringBetween(data.name, 1, 40)
+        && isStringBetween(data.color, 0, 16)
+        && isValidTimestampString(data.updatedAt)
+        && data.deletedAt == null
+        && isOptionalNullableString(data, 'deviceId', 0, 64)
+        && isValidSchemaVersion(data.schemaVersion);
+    }
+
+    function isValidPlayerDoc(data, playerId) {
+      return isValidActivePlayer(data, playerId)
+        || isValidTombstone(data, playerId);
+    }
+
+    function isValidActiveGroup(data, groupId) {
+      return hasOnlyAllowedFields(data, [
+          'id',
+          'name',
+          'playerIds',
+          'updatedAt',
+          'deletedAt',
+          'deviceId',
+          'schemaVersion'
+        ])
+        && hasRequiredFields(data, [
+          'id',
+          'name',
+          'playerIds',
+          'updatedAt',
+          'deletedAt',
+          'schemaVersion'
+        ])
+        && isValidDocId(data.id, groupId)
+        && isStringBetween(data.name, 1, 60)
+        && isValidList(data.playerIds, 30)
+        && isValidTimestampString(data.updatedAt)
+        && data.deletedAt == null
+        && isOptionalNullableString(data, 'deviceId', 0, 64)
+        && isValidSchemaVersion(data.schemaVersion);
+    }
+
+    function isValidGroupDoc(data, groupId) {
+      return isValidActiveGroup(data, groupId)
+        || isValidTombstone(data, groupId);
+    }
+
+    function isValidActiveGame(data, gameId) {
+      return hasOnlyAllowedFields(data, [
+          'id',
+          'date',
+          'groupId',
+          'boardId',
+          'boardLabel',
+          'expansion',
+          'seed',
+          'targetVp',
+          'portCaptain',
+          'entreAmigos',
+          'botaVieja',
+          'eventCards',
+          'catanForTwo',
+          'helpersOfCatan',
+          'entries',
+          'diceLog',
+          'boardSnapshot',
+          'updatedAt',
+          'deletedAt',
+          'deviceId',
+          'schemaVersion'
+        ])
+        && hasRequiredFields(data, [
+          'id',
+          'date',
+          'expansion',
+          'targetVp',
+          'entries',
+          'updatedAt',
+          'deletedAt',
+          'schemaVersion'
+        ])
+        && isValidDocId(data.id, gameId)
+        && isStringBetween(data.date, 0, 20)
+        && isStringBetween(data.expansion, 1, 80)
+        && isIntBetween(data.targetVp, 1, 40)
+        && isValidList(data.entries, 12)
+        && isValidTimestampString(data.updatedAt)
+        && data.deletedAt == null
+        && isValidSchemaVersion(data.schemaVersion)
+        && isOptionalNullableString(data, 'groupId', 0, 64)
+        && isOptionalNullableString(data, 'boardId', 0, 64)
+        && isOptionalNullableString(data, 'boardLabel', 0, 120)
+        && isOptionalNullableString(data, 'seed', 0, 160)
+        && isOptionalBool(data, 'portCaptain')
+        && isOptionalBool(data, 'entreAmigos')
+        && isOptionalBool(data, 'botaVieja')
+        && isOptionalBool(data, 'eventCards')
+        && isOptionalBool(data, 'catanForTwo')
+        && isOptionalBool(data, 'helpersOfCatan')
+        && isOptionalNullableMap(data, 'diceLog', 16)
+        && isOptionalNullableMap(data, 'boardSnapshot', 24)
+        && isOptionalNullableString(data, 'deviceId', 0, 64);
+    }
+
+    function isValidGameDoc(data, gameId) {
+      return isValidActiveGame(data, gameId)
+        || isValidTombstone(data, gameId);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && uidUnchanged() && isValidUserDoc(request.resource.data);
+      allow update: if isOwner(uid) && uidNotModified() && isValidUserDoc(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      match /players/{playerId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidPlayerDoc(request.resource.data, playerId);
+        allow update: if isOwner(uid)
+          && isImmutableId(playerId)
+          && isValidPlayerDoc(request.resource.data, playerId);
+        allow delete: if isOwner(uid);
+      }
+
+      match /groups/{groupId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidGroupDoc(request.resource.data, groupId);
+        allow update: if isOwner(uid)
+          && isImmutableId(groupId)
+          && isValidGroupDoc(request.resource.data, groupId);
+        allow delete: if isOwner(uid);
+      }
+
+      match /games/{gameId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidGameDoc(request.resource.data, gameId);
+        allow update: if isOwner(uid)
+          && isImmutableId(gameId)
+          && isValidGameDoc(request.resource.data, gameId);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Global default deny for any unmatched path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
