@@ -2,12 +2,13 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
-## [2026-12-24] - V7.0-prep: Controles Táctiles (▲/▼) en Registro y Base Local-First en la Nube (`Schema v4`)
+## [2026-12-24] - V7.0: Sincronización Multi-Dispositivo Local-First (Firebase Auth + Cloud Firestore) y Controles Táctiles (`Schema v4`)
+- **Sincronización Local-First activa con Firebase Spark (`catan-board-gensync` — `src/storage/firebaseClient.js`, `src/storage/cloudSync.js`, `src/ui/cloudUi.js`, `firestore.rules`, `.firebaserc`, `firebase.json`, `privacy.html`):**
+  - Conectado el proyecto Firebase `catan-board-gensync` (Authentication con **Google** + **Correo/Contraseña**, dominio autorizado `nanomasterelite.github.io`, Cloud Firestore `nam5` en modo producción con reglas `firestore.rules` endurecidas por propietario `uid` y `hasOnly`).
+  - Carga perezosa del SDK modular v11.4.0 solo bajo `https:`/`localhost` y cuando el usuario activa sincronización (0 peticiones de red en `file://`, `dist/` standalone o uso 100 % local).
+  - Migración automática `Schema v3 → v4` con `updatedAt`, `deletedAt` (tombstones con purga a 90 días), `deviceId`, cola offline persistente (`catan_sync_outbox`), First-Login Merge con respaldo previo y unificación de jugadores por nombre, delta pull, cierre de sesión (conservar o limpiar copia local), eliminación completa de cuenta/datos en nube y nueva 8.ª suite `tests/sync.test.js` (**8/8 suites en verde**).
 - **Controles táctiles `▼`/`▲` en *Registrar Partida* (`src/ui/stats.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`, `tests/browser.e2e.js`):**
-  - Envoltorio táctil `.num-stepper` en **Meta de PV (`#ngTargetVp`)** y en **todas las columnas numéricas** de la tabla de captura (poblados, ciudades, metrópolis, cartas de desarrollo, misiones E&P, extra PV, etc.), con `touch-action: manipulation` (sin zoom accidental al tocar rápido), objetivos táctiles ampliados en móvil, tema claro/oscuro, clamping automático de límites físicos (incl. auto-descuento `ciudades → poblados` y `metrópolis → ciudades`) y verificación E2E en Chrome real.
-- **Base Local-First V7 lista para Firebase Spark (`Schema v4` — `src/config/constants.js`, `src/storage/persistence.js`, `src/storage/firebaseClient.js`, `src/storage/cloudSync.js`, `src/ui/cloudUi.js`, `firestore.rules`, `firebase.json`, `firestore.indexes.json`, `privacy.html`, `tests/sync.test.js`):**
-  - Migración automática `Schema v3 → v4` con `updatedAt`, `deletedAt` (tombstones con purga a 90 días), `deviceId`, cola offline persistente (`catan_sync_outbox`) y reconciliación LWW / First-Login Merge.
-  - Adaptador perezoso de Firebase Auth + Firestore (`0` peticiones en `file://` o sin sesión), UI en `💾 Respaldo` con modal de correo accesible, política de privacidad (`privacy.html`), reglas endurecidas `firestore.rules` y nueva 8.ª suite `tests/sync.test.js` (**8/8 suites en verde**).
+  - Envoltorio táctil `.num-stepper` en **Meta de PV (`#ngTargetVp`)** y en **todas las columnas numéricas** de la tabla de captura (poblados, ciudades, metrópolis, desarrollo, misiones E&P, extra PV, etc.), con `touch-action: manipulation`, objetivos táctiles ampliados en móvil, tema claro/oscuro, clamping automático de límites físicos y verificación E2E en Chrome real.
 
 ## [2026-12-23] - V6.6: Temporizador Opcional por Turno en Mesa y Endurecimiento Integral Post-Auditoría (`v62`)
 - **Temporizador opcional por turno en `🎲 Asistente de Mesa` y en `Registrar Partida` (`src/ui/tabletop.js`, `src/ui/stats.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`):**

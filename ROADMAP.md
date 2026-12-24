@@ -4,7 +4,7 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 
 ---
 
-## Estado Actual (Base V6.6 / Motor `v62` · Schema `v3`)
+## Estado Actual (Base V7.0 / Motor `v62` · Schema `v4`)
 
 - **Motor y plantillas:** 76 plantillas exactas de 6.ª edición (Catán Básico, Navegantes 1–9 + 27 combinaciones oficiales con M&B, sección propia `⚔️ Ciudades y Caballeros` con sus ramas compatibles oficiales Base/Navegantes/M&B, Mercaderes y Bárbaros 1–5 + 6 combinaciones internas, Exploradores y Piratas 1–5 y Los Ayudantes de Catán), marcos físicos exactos, losetas de río estrictamente rectas, solver bitmask MRV + forward checking + orden determinista independiente de motor JS, **Fairness Score `0–100`** (incluyendo pips de **Lagos +6** y **Caladeros costeros** en `🎯 Pips` y Top 4, evitando además que un caladero comparta número con sus terrenos adyacentes), **reglas caseras opcionales** (`Desierto al centro`, `Tope ≤ 12 pips/vértice`, `Sin puerto 2:1 junto a su recurso`, bits 18–20 retrocompatibles) y 79 huellas deterministas `v62`.
 - **Edición, mesa e interacción:** Render SVG por capas con marco cacheado y capas perezosas (`Heatmap`/`Pips`), pan/zoom `requestAnimationFrame` con indicador `%`, **rotación `60°` con contra-rotación**, **Modo Armado por Pasos** (con puertos impresos desde el Paso 1 en marco físico y fila por fila), **Asistente de Mesa** (orden serpiente `1→N→1` aleatorio/manual, lanzador de dados / mazo de 37 Cartas de Evento M&B / modo manual físico con widget visual compartido y **Temporizador opcional por turno** integrado con los jugadores), **resaltador instantáneo por recurso y por tirada (`2–12`)**, **Wake Lock**, **Tema Nocturno completo (`🌙 Oscuro`)**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* con uniones del marco resaltadas), edición manual con modal accesible (trampa de foco unificada en los 3 modales), Deshacer/Rehacer (40 pasos), semillas `#seed=...` + **Código QR en SVG** + Web Share en móvil, historial reciente (12 mapas), guía 5.ª/6.ª Ed., exportación PNG proporcional/SVG/impresión y **Tarjeta PNG de resultado de partida**.
@@ -46,8 +46,8 @@ Documento de referencia con el análisis de próximos pasos para evolucionar el 
 - [x] **Código QR en SVG** para el enlace `#seed=...` (ISO/IEC 18004 puro sin dependencias, escaneo instantáneo en la mesa).
 - [x] **Tarjeta PNG de resultado de partida** (1200×675 con podio, colores, PV, insignias y miniatura del mapa lista para WhatsApp/Telegram).
 
-### 1.4 Sincronización Multi-dispositivo (Cuentas Local-First)
-- [ ] **Sincronización opcional con cuenta (Firebase Auth + Firestore, plan Spark gratuito):** permite usar la app 100 % offline sin cuenta como hoy, o iniciar sesión con Google/correo para sincronizar jugadores, grupos y partidas entre PC y celular automáticamente (fusionando registros locales existentes sin duplicados).
+### 1.4 Sincronización Multi-dispositivo (Cuentas Local-First) ✅ *(Completado en V7.0 — 2026-12-24)*
+- [x] **Sincronización opcional con cuenta (Firebase Auth + Firestore, plan Spark gratuito):** permite usar la app 100 % offline sin cuenta como hoy (0 red en `file://`), o iniciar sesión con Google/correo para sincronizar jugadores, grupos, partidas y preferencias entre PC y celular automáticamente (Schema `v4`, tombstones, cola offline persistente, First-Login Merge sin duplicados, `firestore.rules` por `uid` y eliminación completa de cuenta).
 
 ---
 
@@ -87,4 +87,5 @@ La base actual en Vanilla JS + SVG (~872 KB sin minificar / ~190 KB gzip, 0 depe
 8. ~~**V6.5 · Reglas Caseras Opcionales + Tema Nocturno Completo + Mejoras de Pescadores (`v62`)**~~ ✅ *(completado: `Desierto al centro`, `Tope ≤ 12 pips/vértice`, `Sin puerto 2:1 junto a su recurso` en bits 18–20 retrocompatibles, toggle persistido `🌙 Oscuro` con gráficas SVG adaptables y `@media print` en claro, pips de lagos `+6` y caladeros en `🎯 Pips`/Top 4/Fairness y caladeros sin número repetido junto a terrenos adyacentes)*.
 9. ~~**V6.6 · Temporizador opcional por turno y endurecimiento integral**~~ ✅ *(completado: pestaña `⏱️ Temporizador` en `🎲 Mesa` con presets `60/90/120/180 s`, rotación de jugadores y aviso suave Web Audio, más las 4 tandas de auditoría en persistencia, motor, rendimiento y pruebas estrictas)*.
 10. **V6.7 *(opcional)* · Extensiones 5–6j en combinaciones Navegantes + M&B** *(sujeto a publicación de reglamentos oficiales 5–6j)*.
-11. **V7 · Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)** y **empaquetado Capacitor (Android APK/AAB primero)** si se decide distribuir en tiendas con nombre neutro.
+11. ~~**V7.0 · Sincronización con cuenta (PC ↔ móvil, Local-First con Firebase)**~~ ✅ *(completado: Firebase Auth Google/Correo + Cloud Firestore `nam5` con `firestore.rules`, Schema `v4`, tombstones, outbox offline, fusión inicial sin duplicados, `privacy.html` y controles táctiles `▼`/`▲` en registro)*.
+12. **V7.5 · Empaquetado Capacitor (Android APK/AAB primero)** si se decide distribuir en tiendas con nombre neutro.

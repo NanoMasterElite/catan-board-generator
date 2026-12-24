@@ -10388,19 +10388,16 @@
 
     const FIREBASE_SDK_VERSION = '11.4.0';
 
-    // Pega aquí tu objeto firebaseConfig al aprovisionar el proyecto en Firebase Console / CLI.
-    // Esta configuración web es pública por diseño; la seguridad reside en Auth + firestore.rules.
-    const FIREBASE_WEB_CONFIG = null;
-    /*
+    // Configuración web pública del proyecto Firebase (plan Spark gratuito).
+    // La seguridad real reside en Firebase Auth + firestore.rules + restricción HTTP Referrer.
     const FIREBASE_WEB_CONFIG = {
-      apiKey: '...',
-      authDomain: 'TU-PROYECTO.firebaseapp.com',
-      projectId: 'TU-PROYECTO',
-      storageBucket: 'TU-PROYECTO.firebasestorage.app',
-      messagingSenderId: '...',
-      appId: '...'
+      apiKey: 'AIzaSyAbI3mq_xazr4omryU7eLvP5U4kRwt0U3c',
+      authDomain: 'catan-board-gensync.firebaseapp.com',
+      projectId: 'catan-board-gensync',
+      storageBucket: 'catan-board-gensync.firebasestorage.app',
+      messagingSenderId: '399542430218',
+      appId: '1:399542430218:web:15a439664ab30c8770cdf3'
     };
-    */
 
     let _firebaseAdapterOverride = null;
     let _liveAdapterPromise = null;
