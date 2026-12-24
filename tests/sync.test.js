@@ -334,6 +334,16 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(replaceRes.ok, true, 'replaceLocalWithCloud debe reemplazar la copia local desde la nube');
   assert.ok(devB.sandbox.appState.games.some(g => g.id === 'gm-imported-old'), 'Móvil debe recibir gm-imported-old tras replaceLocalWithCloud');
 
+  // Reconciliación adaptativa automática (24h cuando <= 100 docs, 7d cuando > 100 docs)
+  const nowCheck = Date.now();
+  assert.strictEqual(devA.sandbox.shouldRunAdaptiveFullReconcile(nowCheck), false, 'Recién reconciliado no debe repetir fullReconcile inmediato');
+  assert.strictEqual(devA.sandbox.shouldRunAdaptiveFullReconcile(nowCheck + 25 * 3600 * 1000), true, 'Con <=100 docs debe habilitar fullReconcile pasadas 24h');
+  const savedGamesA = devA.sandbox.appState.games;
+  devA.sandbox.appState.games = Array.from({ length: 105 }, (_, i) => ({ id: `dummy-${i}` }));
+  assert.strictEqual(devA.sandbox.shouldRunAdaptiveFullReconcile(nowCheck + 25 * 3600 * 1000), false, 'Con >100 docs no debe hacer fullReconcile a las 25h (modo ahorro 7 días)');
+  assert.strictEqual(devA.sandbox.shouldRunAdaptiveFullReconcile(nowCheck + 8 * 24 * 3600 * 1000), true, 'Con >100 docs debe hacer fullReconcile pasados 7 días');
+  devA.sandbox.appState.games = savedGamesA;
+
   // 8. Cierre de sesión conservando vs. limpiando datos locales
   await devB.sandbox.signOutCloud({ clearLocalData: false });
   assert.strictEqual(devB.sandbox.appState.games.length, replaceRes.games, 'Sign out sin limpiar debe conservar copia local');

@@ -10706,6 +10706,9 @@
     const PRE_MERGE_BACKUP_KEY = 'catan_autobackup_before_cloud_merge';
     const CLOCK_SKEW_MARGIN_MS = 5000;
     const VISIBILITY_PULL_COOLDOWN_MS = 30000;
+    const FULL_RECONCILE_DOC_THRESHOLD = 100;
+    const FULL_RECONCILE_SMALL_INTERVAL_MS = 24 * 60 * 60 * 1000;
+    const FULL_RECONCILE_LARGE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
     const cloudSyncState = {
       supportedOrigin: false,
@@ -10732,7 +10735,17 @@
     let _retryAttempt = 0;
     let _syncInFlight = null;
     let _lastVisibilityPullAt = 0;
-    let _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
+    let _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
+
+    function shouldRunAdaptiveFullReconcile(nowMs = Date.now()) {
+      const totalDocs = (appState.players?.length || 0) + (appState.groups?.length || 0) + (appState.games?.length || 0);
+      const intervalMs = totalDocs > FULL_RECONCILE_DOC_THRESHOLD
+        ? FULL_RECONCILE_LARGE_INTERVAL_MS
+        : FULL_RECONCILE_SMALL_INTERVAL_MS;
+      const lastMs = _cursors.lastFullReconcileAt ? Date.parse(_cursors.lastFullReconcileAt) : NaN;
+      if (!Number.isFinite(lastMs)) return true;
+      return (nowMs - lastMs) >= intervalMs;
+    }
 
     function _emitCloudState() {
       const snap = getCloudSyncState();
@@ -11106,22 +11119,25 @@
         await _recordConflicts(merged.conflicts);
 
         const nowIso = new Date().toISOString();
+        const mergedCounts = {
+          players: merged.players.length,
+          groups: merged.groups.length,
+          games: merged.games.length
+        };
         _cursors = {
           uid,
           players: _maxUpdatedAt([...merged.players, ...remPlayers], nowIso),
           groups: _maxUpdatedAt([...merged.groups, ...remGroups], nowIso),
           games: _maxUpdatedAt([...merged.games, ...remGames], nowIso),
-          lastSyncAt: nowIso
+          lastSyncAt: nowIso,
+          lastFullReconcileAt: nowIso,
+          cloudCounts: mergedCounts
         };
         await _persistCursors();
 
         cloudSyncState.lastSyncAt = nowIso;
         cloudSyncState.pendingCount = getSyncOutbox().length;
-        cloudSyncState.cloudCounts = {
-          players: merged.players.length,
-          groups: merged.groups.length,
-          games: merged.games.length
-        };
+        cloudSyncState.cloudCounts = { ...mergedCounts };
         cloudSyncState.status = 'idle';
         _emitCloudState();
         if (typeof _onDataUpdated === 'function') _onDataUpdated();
@@ -11202,7 +11218,9 @@
           players: _maxUpdatedAt(remPlayers, _cursors.players || nowIso),
           groups: _maxUpdatedAt(remGroups, _cursors.groups || nowIso),
           games: _maxUpdatedAt(remGames, _cursors.games || nowIso),
-          lastSyncAt: nowIso
+          lastSyncAt: nowIso,
+          lastFullReconcileAt: fullReconcile ? nowIso : (_cursors.lastFullReconcileAt || null),
+          cloudCounts: cloudSyncState.cloudCounts ? { ...cloudSyncState.cloudCounts } : (_cursors.cloudCounts || null)
         };
         await _persistCursors();
 
@@ -11313,7 +11331,15 @@
           groups: remGroups.filter(r => r && !r.deletedAt).length,
           games: remGames.filter(r => r && !r.deletedAt).length
         };
-        _cursors = { uid, players: nowIso, groups: nowIso, games: nowIso, lastSyncAt: nowIso };
+        _cursors = {
+          uid,
+          players: nowIso,
+          groups: nowIso,
+          games: nowIso,
+          lastSyncAt: nowIso,
+          lastFullReconcileAt: nowIso,
+          cloudCounts: { ...cloudSyncState.cloudCounts }
+        };
         await _persistCursors();
         cloudSyncState.lastSyncAt = nowIso;
         cloudSyncState.pendingCount = getSyncOutbox().length;
@@ -11381,19 +11407,22 @@
         if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
 
         const nowIso = new Date().toISOString();
+        const replacedCounts = {
+          players: pSplit.active.length,
+          groups: gSplit.active.length,
+          games: mSplit.active.length
+        };
         _cursors = {
           uid,
           players: _maxUpdatedAt(remPlayers, nowIso),
           groups: _maxUpdatedAt(remGroups, nowIso),
           games: _maxUpdatedAt(remGames, nowIso),
-          lastSyncAt: nowIso
+          lastSyncAt: nowIso,
+          lastFullReconcileAt: nowIso,
+          cloudCounts: replacedCounts
         };
         await _persistCursors();
-        cloudSyncState.cloudCounts = {
-          players: pSplit.active.length,
-          groups: gSplit.active.length,
-          games: mSplit.active.length
-        };
+        cloudSyncState.cloudCounts = { ...replacedCounts };
         cloudSyncState.lastSyncAt = nowIso;
         cloudSyncState.pendingCount = 0;
         cloudSyncState.status = 'idle';
@@ -11447,7 +11476,7 @@
         if (user) {
           await saveKey(CLOUD_ENABLED_KEY, true, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
           if (prevUid !== user.uid) {
-            await syncNow({ fullReconcile: true });
+            await syncNow({ fullReconcile: shouldRunAdaptiveFullReconcile() });
           } else {
             _updateStatusFromOutbox();
           }
@@ -11502,7 +11531,7 @@
       cloudSyncState.lastError = null;
       cloudSyncState.cloudCounts = null;
       cloudSyncState.status = isCloudConfigured() ? 'local' : 'unconfigured';
-      _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
+      _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
       await saveKeysAtomic([
         [CLOUD_ENABLED_KEY, false],
         [SYNC_CURSORS_KEY, _cursors]
@@ -11555,8 +11584,11 @@
       cloudSyncState.syncPrefs = savedPrefsFlag !== false;
       const savedCursors = await loadKey(SYNC_CURSORS_KEY, null);
       if (savedCursors && typeof savedCursors === 'object') {
-        _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, ...savedCursors };
+        _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null, ...savedCursors };
         cloudSyncState.lastSyncAt = _cursors.lastSyncAt || null;
+        if (_cursors.cloudCounts && typeof _cursors.cloudCounts === 'object') {
+          cloudSyncState.cloudCounts = { ..._cursors.cloudCounts };
+        }
       }
       const savedConflicts = await loadKey(SYNC_CONFLICTS_KEY, []);
       cloudSyncState.conflicts = Array.isArray(savedConflicts) ? savedConflicts.slice(0, 10) : [];
@@ -11624,7 +11656,7 @@
       _cloudInitDone = false;
       _retryAttempt = 0;
       _syncInFlight = null;
-      _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
+      _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
       cloudSyncState.user = null;
       cloudSyncState.lastSyncAt = null;
       cloudSyncState.pendingCount = 0;
