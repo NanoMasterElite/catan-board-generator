@@ -3901,6 +3901,430 @@
       }
     }
 
+    /* V7.2: Controles de modo en Registrar Partida + Vista de Tarjetas móvil */
+    .ng-mode-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .ng-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .ng-player-card {
+      background: #FFFDF8;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ng-player-card.target-reached {
+      border-color: #2e7d32;
+      box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.16);
+    }
+
+    .ng-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(196, 178, 138, 0.45);
+    }
+
+    .ng-card-player {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      min-width: 0;
+    }
+
+    .ng-card-score {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ng-card-winner {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(200, 155, 60, 0.14);
+    }
+
+    .ng-card-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ng-card-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ng-card-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(244, 236, 216, 0.48);
+    }
+
+    .ng-card-field--ro {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ng-card-field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ng-card-ro-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .ng-card-field .num-stepper {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .ng-card-field .num-stepper input[type="number"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 34px;
+      text-align: center;
+    }
+
+    .ng-card-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(196, 178, 138, 0.5);
+    }
+
+    .ng-card-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #FFFDF8;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* V7.2: Perfil de Jugador en Estadísticas */
+    .stats-player-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: 0;
+      padding: 2px 4px;
+      margin: -2px -4px;
+      font: inherit;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      border-radius: 6px;
+      text-align: left;
+      text-decoration: underline dotted rgba(140, 108, 44, 0.55);
+      text-underline-offset: 3px;
+    }
+
+    .stats-player-link:hover,
+    .stats-player-link:focus-visible {
+      background: rgba(200, 155, 60, 0.16);
+      color: var(--terracotta);
+    }
+
+    .profile-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .profile-kpi {
+      background: rgba(244, 236, 216, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .profile-kpi-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .profile-kpi-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .profile-meta-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .profile-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(244, 236, 216, 0.35);
+      font-size: 12.5px;
+    }
+
+    .profile-meta-lbl {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .profile-meta-val {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .profile-sub {
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .profile-recent-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .profile-recent-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .profile-recent-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(196, 178, 138, 0.45);
+      font-size: 12px;
+    }
+
+    .profile-recent-item.is-win {
+      border-color: rgba(46, 125, 50, 0.45);
+      background: rgba(46, 125, 50, 0.08);
+    }
+
+    .profile-recent-date {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .profile-recent-exp {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-recent-pts {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .profile-recent-empty {
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 8px 0;
+    }
+
+    /* V7.2: Modo Pantalla Completa / Foco del Tablero */
+    body.board-focus-mode {
+      padding: 8px 10px 10px;
+      overflow: hidden;
+    }
+
+    body.board-focus-mode .page {
+      max-width: none;
+    }
+
+    body.board-focus-mode header,
+    body.board-focus-mode #topTabs,
+    body.board-focus-mode #view-mapgen > .layout > .panel,
+    body.board-focus-mode #legend,
+    body.board-focus-mode footer {
+      display: none !important;
+    }
+
+    body.board-focus-mode #view-mapgen > .layout {
+      display: block;
+      margin: 0;
+    }
+
+    body.board-focus-mode .board-col {
+      position: static;
+      width: 100%;
+    }
+
+    body.board-focus-mode .board-wrap {
+      padding: 8px;
+    }
+
+    body.board-focus-mode .svg-viewport {
+      height: calc(100vh - 132px);
+      height: calc(100dvh - 132px);
+      min-height: 320px;
+    }
+
+    body.board-focus-mode .dice-strip {
+      margin-top: 6px;
+    }
+
+    /* V7.2: Visor de conflictos de sincronización */
+    .cloud-conflicts-box {
+      margin: 10px 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(196, 135, 36, 0.55);
+      background: rgba(244, 206, 120, 0.16);
+      font-size: 12.5px;
+    }
+
+    .cloud-conflicts-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .cloud-conflicts-list {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cloud-conflict-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 8px;
+      border-radius: 8px;
+      background: rgba(255, 253, 248, 0.8);
+      border: 1px solid rgba(196, 178, 138, 0.5);
+    }
+
+    .cloud-conflict-diff {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .cloud-conflict-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Tema oscuro V7.2 */
+    body.dark-theme .ng-player-card,
+    body.dark-theme .ng-card-check {
+      background: #232A36;
+      border-color: #3B4657;
+    }
+
+    body.dark-theme .ng-card-field,
+    body.dark-theme .profile-kpi,
+    body.dark-theme .profile-meta-row {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: #3B4657;
+    }
+
+    body.dark-theme .profile-recent-item {
+      border-color: #3B4657;
+    }
+
+    body.dark-theme .cloud-conflict-item {
+      background: rgba(35, 42, 54, 0.85);
+      border-color: #3B4657;
+    }
+
+    body.dark-theme .stats-player-link {
+      color: var(--ink);
+    }
+
+    @media (max-width:480px) {
+      .ng-cards-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .profile-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     @media (max-width:600px) {
       .backup-stats {
         grid-template-columns: repeat(2, 1fr);
@@ -4216,6 +4640,7 @@
                 <button type="button" class="tb-btn" id="btnBuildGuide" aria-pressed="false" data-i18n="tbBuildGuide" data-i18n-title="tbBuildGuideTitle" title="Modo armado físico paso a paso en mesa">🧩 Armar</button>
                 <button type="button" class="tb-btn" id="btnTabletopTools" data-i18n="tbTabletop" data-i18n-title="tbTabletopTitle" title="Asistente de mesa: sorteo serpiente de turnos, dados y cartas de evento">🎲 Mesa</button>
                 <button type="button" class="tb-btn" id="btnWakeLock" aria-pressed="false" data-i18n="tbWakeLock" data-i18n-title="tbWakeLockTitle" title="Mantener la pantalla encendida mientras armas el tablero">☀️ Pantalla</button>
+                <button type="button" class="tb-btn" id="btnBoardFullscreen" aria-pressed="false" data-i18n="tbFocus" data-i18n-title="tbFocusTitle" title="Pantalla completa / foco del tablero (F · Esc)">⛶ Foco</button>
                 <button type="button" class="tb-btn" id="btnToggleEdit" aria-pressed="false" data-i18n="tbEdit" data-i18n-title="tbEditTitle" title="Modo edición (E · Esc)">✏️ Editar</button>
                 <button type="button" class="tb-btn" id="btnUndoEdit" data-i18n-title="undoEmptyTitle" title="Deshacer edición (Ctrl+Z)" disabled>↶</button>
                 <button type="button" class="tb-btn" id="btnRedoEdit" data-i18n-title="redoEmptyTitle" title="Rehacer edición (Ctrl+Y)" disabled>↷</button>
@@ -4331,6 +4756,16 @@
           <button type="button" class="cloud-link-btn" id="btnCloudForgotPwd" data-i18n="cloudForgotPwd">¿Olvidaste tu contraseña?</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="playerProfileModalOverlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="playerProfileTitle">
+    <div class="dialog-card dialog-card--wide">
+      <div class="dialog-head">
+        <h3 id="playerProfileTitle"></h3>
+        <button type="button" class="btn-icon" id="btnClosePlayerProfileModal" data-i18n-title="editCloseTitle" title="Cerrar (Esc)">✕</button>
+      </div>
+      <div id="playerProfileBody"></div>
     </div>
   </div>
 

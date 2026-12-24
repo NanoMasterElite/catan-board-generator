@@ -2,6 +2,21 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-24] - V7.2: UX Móvil y Mesa (Tarjetas, Modo Foco, Perfil de Jugador, Vibración/Atajos, SWR y Visor de Conflictos)
+- **Vista de Tarjetas en móvil para *Registrar Partida* (`src/ui/stats.js`, `src/state/appState.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`):**
+  - Añadido selector **`📋 Tabla / 🃏 Tarjetas`** (`#ngLayoutModeSeg`) junto a `⚡ Rápida / 📊 Detallada`, activado automáticamente en Tarjetas en pantallas `≤ 640 px` (0 scroll horizontal desde 320 px) y reutilizando exactamente la misma lógica de validación, límites físicos, auto-descuento, borrador y controles táctiles `.num-stepper`.
+- **Modo Pantalla Completa / Foco del Tablero (`src/ui/mapgen.js`, `src/main.js`, `Generador CATAN V6.html`):**
+  - Nuevo botón **`⛶ Foco`** (`#btnBoardFullscreen`) en la barra del tablero y atajo **`F`** (salida con **`Esc`** o `fullscreenchange`), activando `body.board-focus-mode` (con soporte opcional para la Fullscreen API nativa) para dedicar el 100 % de la pantalla al mapa, barra compacta y tira de dados `2–12`.
+- **Vibración suave y atajos de teclado en `🎲 Mesa` (`src/ui/tabletop.js`):**
+  - Integrado `navigator.vibrate(120)` en el aviso de 15 s y `[180, 90, 220]` al expirar el reloj (respetando el interruptor de aviso/sonido).
+  - Añadidos atajos dentro del modal de Mesa: **`Espacio`** para lanzar dados/cartas (en pestaña *Dados*) o iniciar/pausar el reloj (en *Temporizador*), y **`N`** para pasar al siguiente turno.
+- **Perfil individual de Jugador en *Estadísticas* (`src/ui/stats.js`, `Generador CATAN V6.html`):**
+  - Los nombres en la tabla de *Estadísticas* ahora abren un modal accesible (`#playerProfileModalOverlay`) con `computePlayerProfile()`: KPIs, **racha actual / mejor racha**, **mejor expansión**, color favorito/ganador, **némesis**, **rival favorable** y **últimas 6 partidas**.
+- **Arranque instantáneo PWA (Stale-While-Revalidate) y Visor de Conflictos de Sync (`sw.js`, `src/storage/cloudSync.js`, `src/ui/cloudUi.js`):**
+  - `sw.js` sirve HTML/JS/manifest con estrategia **Stale-While-Revalidate** para arranque instantáneo desde caché local mientras actualiza en segundo plano.
+  - Añadidos `restoreSyncConflictLocal()` y `dismissSyncConflict()` junto a un bloque desplegable interactivo en *💾 Respaldo* para revisar conflictos de sincronización y restaurar la versión local con un clic.
+  - Ampliadas las pruebas unitarias y E2E en Chrome real (`tests/edit.test.js`, `tests/sync.test.js`, `tests/browser.e2e.js`) — **8/8 suites en verde** y **79/79 huellas `v62`** intactas.
+
 ## [2026-12-24] - V7.1: Auto-Sync de Preferencias, Indicadores de Nube, Aviso SW Interactivo y E2E Offline Real
 - **Pulido de sincronización y PWA (`src/storage/cloudSync.js`, `src/ui/cloudUi.js`, `src/ui/mapgen.js`, `src/ui/tabletop.js`, `src/main.js`, `Generador CATAN V6.html`):**
   - Añadido `schedulePrefsSync()` (debounce 1.5 s) que propaga automáticamente a `users/{uid}.prefs` cambios de idioma, tema nocturno, alto contraste, atajos y configuración del temporizador (`timerDurationSec`, `timerSound`), con `applyTimerPrefsFromCloud()` al recibir preferencias remotas.

@@ -808,6 +808,37 @@ const BALANCED = {
   const nxt2 = sandbox.nextTabletopTurn(t0 + 93000);
   assert.strictEqual(nxt2.playerIdx, 0, 'nextTabletopTurn debe rotar cíclicamente al primer jugador');
   sandbox.resetTabletopTimer();
+
+  // 18. V7.2: Perfil individual de jugador (rachas, mejor expansión, némesis y rival favorable)
+  const profPlayers = [
+    { id: 'pA', name: 'Ana', color: '#E03C31' },
+    { id: 'pB', name: 'Luis', color: '#2E75B6' },
+    { id: 'pC', name: 'Sofía', color: '#3B9C52' }
+  ];
+  const profGames = [
+    { id: 'g1', date: '2026-01-01', expansion: 'Catán Estándar', targetVp: 10, entries: [
+      { playerId: 'pA', points: 10, winner: true }, { playerId: 'pB', points: 8, winner: false }
+    ] },
+    { id: 'g2', date: '2026-01-05', expansion: 'Catán Estándar', targetVp: 10, entries: [
+      { playerId: 'pA', points: 10, winner: true }, { playerId: 'pB', points: 7, winner: false }
+    ] },
+    { id: 'g3', date: '2026-01-10', expansion: 'Navegantes', targetVp: 12, entries: [
+      { playerId: 'pA', points: 9, winner: false }, { playerId: 'pC', points: 12, winner: true }
+    ] },
+    { id: 'g4', date: '2026-01-15', expansion: 'Navegantes', targetVp: 12, entries: [
+      { playerId: 'pA', points: 10, winner: false }, { playerId: 'pC', points: 12, winner: true }
+    ] },
+    { id: 'g5', date: '2026-01-20', expansion: 'Catán Estándar', targetVp: 10, entries: [
+      { playerId: 'pA', points: 10, winner: true }, { playerId: 'pB', points: 9, winner: false }, { playerId: 'pC', points: 8, winner: false }
+    ] }
+  ];
+  const profA = sandbox.computePlayerProfile('pA', profGames, profPlayers);
+  assert.strictEqual(profA.bestWinStreak, 2, 'Mejor racha de victorias de Ana debe ser 2');
+  assert.strictEqual(profA.currentWinStreak, 1, 'Racha actual de victorias de Ana debe ser 1');
+  assert.strictEqual(profA.bestExpansion?.expansion, 'Catán Estándar', 'Mejor expansión de Ana debe ser Catán Estándar');
+  assert.strictEqual(profA.nemesis?.id, 'pC', 'Némesis de Ana debe ser Sofía (2 victorias contra Ana)');
+  assert.strictEqual(profA.favoriteRival?.id, 'pB', 'Rival favorable de Ana debe ser Luis (3 victorias de Ana)');
+  assert.strictEqual(profA.recentGames[0].id, 'g5', 'recentGames debe ordenar más reciente primero');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA e i18n (ES/EN) superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA, V7.2 e i18n (ES/EN) superadas.');

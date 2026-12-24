@@ -34,6 +34,7 @@ import {
   doGenerate,
   onBoardEdited,
   syncShortcutsToggleUI,
+  syncBoardFocusUI,
   registerMatchFromCurrentBoard,
   initMapgenListeners
 } from './ui/mapgen.js';
@@ -174,6 +175,7 @@ export function refreshAllLanguageUI() {
   renderBuildGuideBar();
   updateEditToolbarUI();
   syncShortcutsToggleUI();
+  syncBoardFocusUI();
   applyDarkTheme(appState.darkTheme, { persist: false, silent: true });
   const ttOverlay = typeof document !== 'undefined' ? document.getElementById('tabletopModalOverlay') : null;
   if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') {

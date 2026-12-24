@@ -17,7 +17,9 @@ import {
   sendCloudPasswordReset,
   signOutCloud,
   setCloudSyncPrefsEnabled,
-  deleteCloudAccountAndData
+  deleteCloudAccountAndData,
+  restoreSyncConflictLocal,
+  dismissSyncConflict
 } from '../storage/cloudSync.js';
 import { t, getLang } from '../i18n/i18n.js';
 
@@ -172,7 +174,32 @@ export function renderCloudSyncCard() {
     ? `<p class="cloud-err-note" role="alert">${escapeHtml(state.lastError)}</p>`
     : '';
   const conflictLine = state.conflicts.length > 0
-    ? `<p class="cloud-meta-note">${escapeHtml(t('cloudConflictsNote', { n: state.conflicts.length }))}</p>`
+    ? `<details class="cloud-conflicts-box">
+        <summary>${escapeHtml(t('cloudConflictsNote', { n: state.conflicts.length }))}</summary>
+        <ul class="cloud-conflicts-list">
+          ${state.conflicts.map((c, idx) => {
+            const loc = c && c.local ? c.local : {};
+            const rem = c && c.remote ? c.remote : {};
+            const dateStr = loc.date || rem.date || t('noDate');
+            const expStr = loc.expansion || rem.expansion || '';
+            const locPts = Array.isArray(loc.entries) ? loc.entries.map(e => `${e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
+            const remPts = Array.isArray(rem.entries) ? rem.entries.map(e => `${e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
+            return `<li class="cloud-conflict-item">
+              <div class="cloud-conflict-meta">
+                <strong>${escapeHtml(dateStr)}</strong>${expStr ? ` · ${escapeHtml(expStr)}` : ''}
+                <div class="cloud-conflict-diff">
+                  <span>${escapeHtml(t('cloudConflictLocalLabel'))}: ${escapeHtml(locPts || '—')}</span>
+                  <span>${escapeHtml(t('cloudConflictRemoteLabel'))}: ${escapeHtml(remPts || '—')}</span>
+                </div>
+              </div>
+              <div class="cloud-conflict-actions">
+                <button type="button" class="btn-small-primary" data-restore-conflict="${idx}">${escapeHtml(t('cloudConflictRestoreBtn'))}</button>
+                <button type="button" class="btn-icon" data-dismiss-conflict="${idx}" title="${escapeHtml(t('cloudConflictDismissBtn'))}" aria-label="${escapeHtml(t('cloudConflictDismissBtn'))}">✕</button>
+              </div>
+            </li>`;
+          }).join('')}
+        </ul>
+      </details>`
     : '';
 
   host.innerHTML = `
@@ -202,6 +229,19 @@ export function renderCloudSyncCard() {
 
   document.getElementById('cbCloudSyncPrefs')?.addEventListener('change', (ev) => {
     setCloudSyncPrefsEnabled(!!ev.target.checked);
+  });
+  host.querySelectorAll('button[data-restore-conflict]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = parseInt(btn.dataset.restoreConflict, 10);
+      const res = await restoreSyncConflictLocal(idx);
+      if (res && res.ok) showToast(t('cloudConflictRestoredToast'), 'ok', 3500);
+    });
+  });
+  host.querySelectorAll('button[data-dismiss-conflict]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = parseInt(btn.dataset.dismissConflict, 10);
+      await dismissSyncConflict(idx);
+    });
   });
   document.getElementById('btnCloudSyncNow')?.addEventListener('click', async () => {
     const res = await syncNow();

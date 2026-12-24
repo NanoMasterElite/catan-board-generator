@@ -1032,7 +1032,50 @@ async function main() {
     assert.strictEqual(v66Check.cityAfterInc, '1', 'Botón táctil ▲ en Ciudades debe subir a 1');
     assert.strictEqual(Number(v66Check.settAfterCity), Math.max(0, Number(v66Check.settBeforeCity) - 1), 'Subir Ciudad con botón táctil ▲ debe auto-descontar 1 Poblado');
 
-    // Verificar 0 desbordamiento horizontal a 320×568 (incluyendo vista de Estadísticas)
+    // === 7.5. V7.2: Modo Foco del tablero, atajos en Mesa, Perfil de Jugador y Tarjetas en móvil ===
+    const focusOn = await cdp.eval(`(() => {
+      document.getElementById('btnBoardFullscreen')?.click();
+      return document.body.classList.contains('board-focus-mode');
+    })()`);
+    assert.strictEqual(focusOn, true, 'Botón ⛶ Foco debe activar body.board-focus-mode');
+    await cdp.pressKey('Escape', { code: 'Escape' });
+    const focusOff = await cdp.eval(`!document.body.classList.contains('board-focus-mode')`);
+    assert.strictEqual(focusOff, true, 'Escape debe salir de body.board-focus-mode');
+
+    // Atajos Space y N dentro de 🎲 Mesa (Temporizador)
+    await cdp.eval(`(() => {
+      document.getElementById('btnTabletopTools')?.click();
+      document.querySelector('#tabletopTabs button[data-tt-tab="timer"]')?.click();
+      document.getElementById('btnTtTimerReset')?.click();
+    })()`);
+    await cdp.pressKey(' ', { code: 'Space' });
+    const ttSpaceRunning = await cdp.eval(`document.getElementById('btnTtTimerToggle')?.textContent || ''`);
+    assert.ok(ttSpaceRunning.includes('Pausar') || ttSpaceRunning.includes('Pause'), 'Space en pestaña Temporizador de Mesa debe iniciar el reloj');
+    await cdp.pressKey('n', { code: 'KeyN' });
+    const ttAfterN = await cdp.eval(`document.querySelector('.tt-timer-turn-badge')?.textContent || ''`);
+    assert.ok(ttAfterN.length > 0, 'Tecla N en Temporizador de Mesa debe avanzar al siguiente turno');
+    await cdp.pressKey('Escape', { code: 'Escape' });
+
+    // Perfil individual de jugador desde Estadísticas
+    await cdp.eval(`(() => {
+      document.querySelector('#topTabs button[data-tab="stats"]')?.click();
+      document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
+    })()`);
+    await waitFor(cdp, `document.querySelectorAll('#sub-stats button.stats-player-link').length > 0`);
+    const profileCheck = await cdp.eval(`(() => {
+      document.querySelector('#sub-stats button.stats-player-link')?.click();
+      const overlay = document.getElementById('playerProfileModalOverlay');
+      const title = document.getElementById('playerProfileTitle')?.textContent || '';
+      const kpis = document.querySelectorAll('#playerProfileBody .profile-kpi').length;
+      return { open: Boolean(overlay && overlay.style.display === 'flex'), title, kpis };
+    })()`);
+    assert.strictEqual(profileCheck.open, true, 'Clic en el nombre del jugador en Estadísticas debe abrir el modal de perfil');
+    assert.strictEqual(profileCheck.kpis, 6, 'El perfil de jugador debe mostrar los 6 indicadores KPI');
+    await cdp.pressKey('Escape', { code: 'Escape' });
+    const profileClosed = await cdp.eval(`document.getElementById('playerProfileModalOverlay')?.style.display === 'none'`);
+    assert.strictEqual(profileClosed, true, 'Escape debe cerrar el modal de perfil de jugador');
+
+    // Verificar 0 desbordamiento horizontal a 320×568 (Estadísticas + Registrar Partida en Tarjetas)
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 320,
       height: 568,
@@ -1046,6 +1089,17 @@ async function main() {
     await new Promise(r => setTimeout(r, 150));
     const overflow320 = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
     assert.ok(overflow320 <= 2, `Desbordamiento horizontal en 320px (Estadísticas): ${overflow320}px`);
+
+    const cardsMobileCheck = await cdp.eval(`(() => {
+      document.querySelector('#statsSubnav button[data-sub="newgame"]')?.click();
+      const firstCb = document.querySelector('#ngPlayerPicker input[type="checkbox"]');
+      if (firstCb && !firstCb.checked) firstCb.click();
+      const cardCount = document.querySelectorAll('#ngStatsTable .ng-player-card').length;
+      const overflowNg = document.documentElement.scrollWidth - window.innerWidth;
+      return { cardCount, overflowNg };
+    })()`);
+    assert.ok(cardsMobileCheck.cardCount >= 1, 'En móvil 320px Registrar Partida debe activar automáticamente la vista de Tarjetas');
+    assert.ok(cardsMobileCheck.overflowNg <= 2, `Desbordamiento horizontal en 320px (Tarjetas Registrar Partida): ${cardsMobileCheck.overflowNg}px`);
 
     // Verificar ciclo offline real con Service Worker activo (V7.1)
     await cdp.send('Network.enable');

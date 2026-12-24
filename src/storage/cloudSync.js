@@ -231,6 +231,49 @@ async function _recordConflicts(newConflicts) {
   await saveKey(SYNC_CONFLICTS_KEY, cloudSyncState.conflicts, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
 }
 
+export async function restoreSyncConflictLocal(conflictIndex) {
+  const idx = Number(conflictIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= cloudSyncState.conflicts.length) {
+    return { ok: false };
+  }
+  const conflict = cloudSyncState.conflicts[idx];
+  const localRec = conflict && conflict.local;
+  if (!localRec || !localRec.id) return { ok: false };
+
+  const restored = {
+    ...localRec,
+    deletedAt: null,
+    updatedAt: new Date().toISOString(),
+    deviceId: getDeviceId()
+  };
+  const existing = Array.isArray(appState.games) ? appState.games : [];
+  const hasIdx = existing.findIndex(g => g && g.id === restored.id);
+  const nextGames = hasIdx >= 0
+    ? existing.map((g, i) => (i === hasIdx ? restored : g))
+    : [...existing, restored];
+
+  const ok = await saveKey('catan_games', nextGames);
+  if (!ok) return { ok: false };
+  appState.games = nextGames;
+
+  cloudSyncState.conflicts = cloudSyncState.conflicts.filter((_, i) => i !== idx);
+  await saveKey(SYNC_CONFLICTS_KEY, cloudSyncState.conflicts, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+  _updateStatusFromOutbox();
+  if (typeof _onDataUpdated === 'function') _onDataUpdated();
+  return { ok: true, id: restored.id };
+}
+
+export async function dismissSyncConflict(conflictIndex) {
+  const idx = Number(conflictIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= cloudSyncState.conflicts.length) {
+    return false;
+  }
+  cloudSyncState.conflicts = cloudSyncState.conflicts.filter((_, i) => i !== idx);
+  await saveKey(SYNC_CONFLICTS_KEY, cloudSyncState.conflicts, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+  _emitCloudState();
+  return true;
+}
+
 export async function pushOutboxNow() {
   if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false, pushed: 0 };
   if (!_isOnline()) {

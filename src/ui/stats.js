@@ -6,7 +6,7 @@ import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
-import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView } from '../storage/persistence.js';
+import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap } from '../storage/persistence.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
 import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget, mountTurnTimerWidget, getTabletopTimerSnapshot } from './tabletop.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
@@ -565,6 +565,14 @@ export function renderNewGameView() {
       <span class="edit-banner-title">${escapeHtml(t('rematchBanner'))}</span>
     </div>` : '');
 
+  function getEffectiveNewGameLayout() {
+    if (appState.newGameLayoutMode === 'cards' || appState.newGameLayoutMode === 'table') {
+      return appState.newGameLayoutMode;
+    }
+    return (typeof window !== 'undefined' && window.innerWidth <= 640) ? 'cards' : 'table';
+  }
+  const initialLayoutMode = getEffectiveNewGameLayout();
+
   el.innerHTML = `
 <div class="panel panel-wide">
   ${editBanner}
@@ -623,9 +631,15 @@ export function renderNewGameView() {
   </details>` : ''}
   <div class="section-title section-title-row mt-16">
     <span>${escapeHtml(t('statsByPlayerTitle'))}</span>
-    <div class="seg seg-compact" id="ngCaptureModeSeg" role="group" aria-label="${escapeHtml(t('captureModeAria'))}">
-      <button type="button" data-qmode="quick" class="${appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureQuick'))}</button>
-      <button type="button" data-qmode="full" class="${!appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureDetailed'))}</button>
+    <div class="ng-mode-controls">
+      <div class="seg seg-compact" id="ngLayoutModeSeg" role="group" aria-label="${escapeHtml(t('layoutModeAria'))}">
+        <button type="button" data-lmode="table" class="${initialLayoutMode === 'table' ? 'active' : ''}">${escapeHtml(t('layoutTable'))}</button>
+        <button type="button" data-lmode="cards" class="${initialLayoutMode === 'cards' ? 'active' : ''}">${escapeHtml(t('layoutCards'))}</button>
+      </div>
+      <div class="seg seg-compact" id="ngCaptureModeSeg" role="group" aria-label="${escapeHtml(t('captureModeAria'))}">
+        <button type="button" data-qmode="quick" class="${appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureQuick'))}</button>
+        <button type="button" data-qmode="full" class="${!appState.newGameQuickMode ? 'active' : ''}">${escapeHtml(t('captureDetailed'))}</button>
+      </div>
     </div>
   </div>
   <div id="ngStatsTable"></div>
@@ -866,6 +880,16 @@ export function renderNewGameView() {
     if (e.key === 'Enter') { e.preventDefault(); submitQuickPlayer(); }
   });
 
+  document.getElementById('ngLayoutModeSeg')?.querySelectorAll('button[data-lmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.newGameLayoutMode = btn.dataset.lmode === 'cards' ? 'cards' : 'table';
+      document.querySelectorAll('#ngLayoutModeSeg button[data-lmode]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderStatsTable();
+    });
+  });
+
   document.getElementById('ngCaptureModeSeg')?.querySelectorAll('button[data-qmode]').forEach(btn => {
     btn.addEventListener('click', () => {
       appState.newGameQuickMode = btn.dataset.qmode === 'quick';
@@ -924,7 +948,7 @@ export function renderNewGameView() {
   function captureCurrentTableDraft() {
     const tableEl = document.getElementById('ngStatsTable');
     if (!tableEl) return;
-    tableEl.querySelectorAll('tr[data-player-row]').forEach(row => {
+    tableEl.querySelectorAll('[data-player-row]').forEach(row => {
       const pid = row.dataset.playerRow;
       if (!pid) return;
       draftByPlayerId[pid] = readNewGameRowDraft(row, draftByPlayerId[pid] || {});
@@ -996,7 +1020,7 @@ export function renderNewGameView() {
       if (ev.target.classList.contains('ng-piececolor')) {
         syncPieceColorUi();
       } else if (ev.target.classList.contains('ng-winner')) {
-        const row = ev.target.closest('tr[data-player-row]');
+        const row = ev.target.closest('[data-player-row]');
         const pid = row ? row.dataset.playerRow : null;
         if (ev.target.checked) {
           tableHostEl.querySelectorAll('.ng-winner').forEach(other => {
@@ -1147,56 +1171,129 @@ export function renderNewGameView() {
 
     const activeColumns = COLUMNS.filter(c => !c.when || c.when());
 
-    const theadHtml = '<tr>' + activeColumns.map(col => {
-      if (col.renderTh) return col.renderTh(col);
-      const isCentered = col.type === 'checkbox' || col.tdStyle?.includes('center');
-      const alignClass = isCentered ? ' text-center' : '';
-      const classAttr = col.className ? ` class="${col.className}${alignClass}"` : (alignClass ? ` class="${alignClass.trim()}"` : '');
-      const centerStyle = isCentered ? 'text-align:center;' : '';
-      const combinedStyle = [col.style, centerStyle].filter(Boolean).join(' ');
-      const styleAttr = combinedStyle ? ` style="${combinedStyle}"` : '';
-      const titleAttr = col.title ? ` title="${escapeHtml(col.title)}"` : '';
-      return `<th${classAttr}${styleAttr}${titleAttr}>${col.label}</th>`;
-    }).join('') + '</tr>';
+    const layoutMode = getEffectiveNewGameLayout();
+    const decLbl = escapeHtml(t('stepDecAria'));
+    const incLbl = escapeHtml(t('stepIncAria'));
 
-    const rowsHtml = ids.map(id => {
-      const p = appState.players.find(pl => pl.id === id);
-      const eData = draftByPlayerId[id] || (editGame ? editGame.entries.find(e => e.playerId === id) : null);
-      
-      let rowStr = `<tr data-player-row="${escapeHtml(id)}">`;
-      activeColumns.forEach(col => {
-        if (col.renderTd) {
-          rowStr += col.renderTd(p, id, eData);
-          return;
+    if (layoutMode === 'cards') {
+      const cardsHtml = ids.map(id => {
+        const p = appState.players.find(pl => pl.id === id);
+        const eData = draftByPlayerId[id] || (editGame ? editGame.entries.find(e => e.playerId === id) : null);
+
+        let chosen = '';
+        if (eData && eData.pieceColor !== undefined) {
+          chosen = eData.pieceColor || '';
+        } else {
+          const pref = getPieceColorMeta(p.color)?.id || '';
+          if (pref && !usedPreselectedColors.has(pref)) {
+            chosen = pref;
+            usedPreselectedColors.add(pref);
+          }
         }
-        const val = col.valueGetter ? col.valueGetter(eData) : (eData && eData[col.key] !== undefined && eData[col.key] !== null ? eData[col.key] : col.def);
-        const inputClass = col.inputClass || `ng-${col.key.toLowerCase()}`;
+        const chosenMeta = getPieceColorMeta(chosen);
+        const dotClass = chosenMeta ? 'color-dot piece-color-dot' : 'color-dot piece-color-dot piece-color-dot--empty';
+        const dotStyle = chosenMeta ? ` style="background:${chosenMeta.hex}"` : '';
+        const colorOptsHtml = `<option value="">${escapeHtml(t('noColorOpt'))}</option>` + CATAN_PIECE_COLORS.map(c =>
+          `<option value="${c.id}" ${c.id === chosen ? 'selected' : ''}>${escapeHtml(tColor(c))}</option>`
+        ).join('');
+        const pts = eData ? (eData.points || 0) : 0;
+        const isWin = !!(eData && eData.winner);
+
+        const numFieldsHtml = [];
+        const checkFieldsHtml = [];
+        activeColumns.forEach(col => {
+          if (col.key === 'player' || col.key === 'pieceColor' || col.key === 'points' || col.key === 'goalPct' || col.key === 'winner') return;
+          if (col.key === 'devCards') {
+            const tot = eData ? ((eData.knights || 0) + (eData.monopolies || 0) + (eData.inventions || 0) + (eData.roadCards || 0) + (eData.vpDev || 0) || (eData.devCards || 0)) : 0;
+            numFieldsHtml.push(`<div class="ng-card-field ng-card-field--ro"><span class="ng-card-field-label">${col.label}</span><span class="ng-devcards-val ng-card-ro-val">${tot}</span><input type="hidden" class="ng-devcards" value="${tot}"></div>`);
+            return;
+          }
+          const val = col.valueGetter ? col.valueGetter(eData) : (eData && eData[col.key] !== undefined && eData[col.key] !== null ? eData[col.key] : col.def);
+          const inputClass = col.inputClass || `ng-${col.key.toLowerCase()}`;
+          const titleAttr = col.title ? ` title="${escapeHtml(col.title)}"` : '';
+          if (col.type === 'number') {
+            const maxAttr = col.max !== undefined ? ` max="${col.max}"` : '';
+            numFieldsHtml.push(`<div class="ng-card-field"${titleAttr}><span class="ng-card-field-label">${col.label}</span><span class="num-stepper"><button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${decLbl}" title="${decLbl}">▼</button><input type="number" inputmode="numeric" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}><button type="button" class="num-step-btn" data-step-delta="1" aria-label="${incLbl}" title="${incLbl}">▲</button></span></div>`);
+          } else if (col.type === 'checkbox') {
+            checkFieldsHtml.push(`<label class="ng-card-check"${titleAttr}><input type="checkbox" class="${inputClass}" ${val ? 'checked' : ''}><span>${col.label}</span></label>`);
+          }
+        });
+
+        return `<div class="ng-player-card" data-player-row="${escapeHtml(id)}">
+          <div class="ng-card-head">
+            <div class="ng-card-player">
+              <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
+              <strong>${escapeHtml(p.name)}</strong>
+            </div>
+            <div class="ng-card-score">
+              <span class="ng-points-badge">${pts}</span>
+              <input type="hidden" class="ng-points" value="${pts}">
+              <span class="ng-goal-pct">0%</span>
+              <label class="ng-card-winner" title="${escapeHtml(t('colWinner'))}">
+                <input type="checkbox" class="ng-winner" ${isWin ? 'checked' : ''}>
+                <span>🏆</span>
+              </label>
+            </div>
+          </div>
+          <div class="ng-card-color-row">
+            <span class="ng-card-field-label">${escapeHtml(t('colColor'))}</span>
+            <div class="piece-color-cell"><span class="${dotClass}"${dotStyle}></span><select class="ng-piececolor" aria-label="${escapeHtml(p.name)}">${colorOptsHtml}</select></div>
+          </div>
+          <div class="ng-card-fields">${numFieldsHtml.join('')}</div>
+          ${checkFieldsHtml.length ? `<div class="ng-card-checks">${checkFieldsHtml.join('')}</div>` : ''}
+        </div>`;
+      }).join('');
+      tableEl.innerHTML = `<div class="ng-cards-grid">${cardsHtml}</div>`;
+    } else {
+      const theadHtml = '<tr>' + activeColumns.map(col => {
+        if (col.renderTh) return col.renderTh(col);
         const isCentered = col.type === 'checkbox' || col.tdStyle?.includes('center');
         const alignClass = isCentered ? ' text-center' : '';
-        const combinedClass = [col.className, alignClass.trim()].filter(Boolean).join(' ');
-        const classAttr = combinedClass ? ` class="${combinedClass}"` : '';
-        const combinedStyle = [col.style, col.tdStyle].filter(Boolean).join('; ');
-        const tdStyle = combinedStyle ? ` style="${combinedStyle}"` : '';
-        const inStyle = col.inputStyle ? ` style="${col.inputStyle}"` : '';
-        const titleAttr = col.title ? ` title="${col.title}"` : '';
+        const classAttr = col.className ? ` class="${col.className}${alignClass}"` : (alignClass ? ` class="${alignClass.trim()}"` : '');
+        const centerStyle = isCentered ? 'text-align:center;' : '';
+        const combinedStyle = [col.style, centerStyle].filter(Boolean).join(' ');
+        const styleAttr = combinedStyle ? ` style="${combinedStyle}"` : '';
+        const titleAttr = col.title ? ` title="${escapeHtml(col.title)}"` : '';
+        return `<th${classAttr}${styleAttr}${titleAttr}>${col.label}</th>`;
+      }).join('') + '</tr>';
 
-        if (col.type === 'number') {
-          const maxAttr = col.max !== undefined ? ` max="${col.max}"` : '';
-          const decLbl = escapeHtml(t('stepDecAria'));
-          const incLbl = escapeHtml(t('stepIncAria'));
-          rowStr += `<td${classAttr}${tdStyle}><span class="num-stepper"><button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${decLbl}" title="${decLbl}">▼</button><input type="number" inputmode="numeric" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}${inStyle}><button type="button" class="num-step-btn" data-step-delta="1" aria-label="${incLbl}" title="${incLbl}">▲</button></span></td>`;
-        } else if (col.type === 'checkbox') {
-          rowStr += `<td${classAttr}${tdStyle}><input type="checkbox" class="${inputClass}" ${val ? 'checked' : ''}${titleAttr}${inStyle}></td>`;
-        }
-      });
-      rowStr += '</tr>';
-      return rowStr;
-    }).join('');
+      const rowsHtml = ids.map(id => {
+        const p = appState.players.find(pl => pl.id === id);
+        const eData = draftByPlayerId[id] || (editGame ? editGame.entries.find(e => e.playerId === id) : null);
 
-    tableEl.innerHTML = `<div class="stats-table-wrap"><table class="data-table">
-      <thead>${theadHtml}</thead>
-      <tbody>${rowsHtml}</tbody>
-    </table></div>`;
+        let rowStr = `<tr data-player-row="${escapeHtml(id)}">`;
+        activeColumns.forEach(col => {
+          if (col.renderTd) {
+            rowStr += col.renderTd(p, id, eData);
+            return;
+          }
+          const val = col.valueGetter ? col.valueGetter(eData) : (eData && eData[col.key] !== undefined && eData[col.key] !== null ? eData[col.key] : col.def);
+          const inputClass = col.inputClass || `ng-${col.key.toLowerCase()}`;
+          const isCentered = col.type === 'checkbox' || col.tdStyle?.includes('center');
+          const alignClass = isCentered ? ' text-center' : '';
+          const combinedClass = [col.className, alignClass.trim()].filter(Boolean).join(' ');
+          const classAttr = combinedClass ? ` class="${combinedClass}"` : '';
+          const combinedStyle = [col.style, col.tdStyle].filter(Boolean).join('; ');
+          const tdStyle = combinedStyle ? ` style="${combinedStyle}"` : '';
+          const inStyle = col.inputStyle ? ` style="${col.inputStyle}"` : '';
+          const titleAttr = col.title ? ` title="${col.title}"` : '';
+
+          if (col.type === 'number') {
+            const maxAttr = col.max !== undefined ? ` max="${col.max}"` : '';
+            rowStr += `<td${classAttr}${tdStyle}><span class="num-stepper"><button type="button" class="num-step-btn" data-step-delta="-1" aria-label="${decLbl}" title="${decLbl}">▼</button><input type="number" inputmode="numeric" min="${col.min || 0}"${maxAttr} class="${inputClass}" value="${val}"${titleAttr}${inStyle}><button type="button" class="num-step-btn" data-step-delta="1" aria-label="${incLbl}" title="${incLbl}">▲</button></span></td>`;
+          } else if (col.type === 'checkbox') {
+            rowStr += `<td${classAttr}${tdStyle}><input type="checkbox" class="${inputClass}" ${val ? 'checked' : ''}${titleAttr}${inStyle}></td>`;
+          }
+        });
+        rowStr += '</tr>';
+        return rowStr;
+      }).join('');
+
+      tableEl.innerHTML = `<div class="stats-table-wrap"><table class="data-table">
+        <thead>${theadHtml}</thead>
+        <tbody>${rowsHtml}</tbody>
+      </table></div>`;
+    }
 
     const clampInt = (v, min, max) => {
       const n = parseInt(v, 10);
@@ -1205,7 +1302,7 @@ export function renderNewGameView() {
     };
 
     const syncDynamicStructureMaxes = () => {
-      const rows = [...tableEl.querySelectorAll('tr[data-player-row]')];
+      const rows = [...tableEl.querySelectorAll('[data-player-row]')];
       // Tope global de 3 metrópolis por partida y 4 piezas de ciudad (ciudades + metrópolis) por jugador en CyC
       if (isCyC) {
         const metInputs = rows.map(r => r.querySelector('.ng-metropolis')).filter(Boolean);
@@ -1253,7 +1350,7 @@ export function renderNewGameView() {
       input._prevVal = clampInt(input.value, 0, 4);
       input.addEventListener('input', (e) => {
         if (e.target.value === '') return;
-        const row = e.target.closest('tr');
+        const row = e.target.closest('[data-player-row]');
         const curMet = (isCyC && row) ? (parseInt(row.querySelector('.ng-metropolis')?.value, 10) || 0) : 0;
         const maxAllowedCities = isCyC ? Math.max(0, 4 - curMet) : 4;
         const newCities = clampInt(e.target.value, 0, maxAllowedCities);
@@ -1278,7 +1375,7 @@ export function renderNewGameView() {
         input._prevVal = clampInt(input.value, 0, 3);
         input.addEventListener('input', (e) => {
           if (e.target.value === '') return;
-          const row = e.target.closest('tr');
+          const row = e.target.closest('[data-player-row]');
           const allMet = [...tableEl.querySelectorAll('.ng-metropolis')];
           const otherMet = allMet.reduce((acc, el) => el === e.target ? acc : acc + (parseInt(el.value, 10) || 0), 0);
           const maxForPlayer = Math.min(3, Math.max(0, 3 - otherMet));
@@ -1349,7 +1446,7 @@ export function renderNewGameView() {
     if (!isCyC) {
       tableEl.querySelectorAll('.ng-knights, .ng-monopolies, .ng-inventions, .ng-roadcards, .ng-vpdev').forEach(input => {
         input.addEventListener('input', (e) => {
-          const row = e.target.closest('tr');
+          const row = e.target.closest('[data-player-row]');
           if (row) {
             const k = parseInt(row.querySelector('.ng-knights')?.value, 10) || 0;
             const m = parseInt(row.querySelector('.ng-monopolies')?.value, 10) || 0;
@@ -2661,7 +2758,7 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
   const showBotaVieja = !isEpOnly && hasBotaVieja;
 
   const cols = [
-    { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>` },
+    { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><button type="button" class="stats-player-link" data-open-player-profile="${escapeHtml(p.id)}" title="${escapeHtml(t('profileOpenTitle', { name: p.name }))}"><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span><span>${escapeHtml(p.name)}</span></button></td>` },
     { key: 'favoriteColor', label: t('colFavColor'), sortable: false,
       render: (p, s) => {
         const fav = s.favoriteColor;
@@ -2976,6 +3073,188 @@ export function renderStatsAggView() {
     nextBtn?.focus?.({ preventScroll: true });
     if (statsWrap) statsWrap.scrollLeft = prevScrollLeft;
   });
+  statsTbody?.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-open-player-profile]');
+    if (!btn || !statsTbody.contains(btn)) return;
+    openPlayerProfileModal(btn.dataset.openPlayerProfile, filteredGames);
+  });
+}
+
+let _profilePrevFocus = null;
+
+export function computePlayerProfile(playerId, gamesSource = null, allPlayers = null) {
+  const playersList = Array.isArray(allPlayers) ? allPlayers : (appState.players || []);
+  const player = playersList.find(p => p.id === playerId) || null;
+  const source = Array.isArray(gamesSource) ? gamesSource : (appState.games || []);
+  const played = source
+    .filter(g => Array.isArray(g.entries) && g.entries.some(e => e.playerId === playerId))
+    .slice()
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id || '').localeCompare(String(b.id || '')));
+
+  const stats = computePlayerStats(playerId, played);
+
+  let bestWinStreak = 0;
+  let runningStreak = 0;
+  const expMap = new Map();
+  const rivalMap = new Map();
+
+  played.forEach(g => {
+    const mine = g.entries.find(e => e.playerId === playerId);
+    if (!mine) return;
+    if (mine.winner) {
+      runningStreak++;
+      if (runningStreak > bestWinStreak) bestWinStreak = runningStreak;
+    } else {
+      runningStreak = 0;
+    }
+
+    const expKey = g.expansion || 'Catán Estándar';
+    if (!expMap.has(expKey)) expMap.set(expKey, { expansion: expKey, games: 0, wins: 0, totalPoints: 0 });
+    const ex = expMap.get(expKey);
+    ex.games++;
+    if (mine.winner) ex.wins++;
+    ex.totalPoints += (mine.points || 0);
+
+    g.entries.forEach(other => {
+      if (!other || other.playerId === playerId) return;
+      if (!rivalMap.has(other.playerId)) {
+        const op = playersList.find(pl => pl.id === other.playerId);
+        rivalMap.set(other.playerId, {
+          id: other.playerId,
+          name: op ? op.name : (other.playerName || '?'),
+          color: op ? op.color : '',
+          games: 0,
+          playerWins: 0,
+          rivalWins: 0
+        });
+      }
+      const r = rivalMap.get(other.playerId);
+      r.games++;
+      if (mine.winner) r.playerWins++;
+      if (other.winner) r.rivalWins++;
+    });
+  });
+
+  const currentWinStreak = runningStreak;
+  const byExpansion = [...expMap.values()].map(ex => ({
+    ...ex,
+    winPct: ex.games > 0 ? (ex.wins / ex.games) * 100 : 0,
+    avgPoints: ex.games > 0 ? ex.totalPoints / ex.games : 0
+  })).sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.games - a.games));
+
+  const bestExpansion = byExpansion.find(ex => ex.wins > 0) || byExpansion[0] || null;
+  const rivals = [...rivalMap.values()];
+  const nemesis = rivals
+    .filter(r => r.rivalWins > 0)
+    .sort((a, b) => (b.rivalWins - a.rivalWins) || ((b.rivalWins / b.games) - (a.rivalWins / a.games)) || (b.games - a.games))[0] || null;
+  const favoriteRival = rivals
+    .filter(r => r.playerWins > 0)
+    .sort((a, b) => (b.playerWins - a.playerWins) || ((b.playerWins / b.games) - (a.playerWins / a.games)) || (b.games - a.games))[0] || null;
+
+  const recentGames = played.slice(-6).reverse().map(g => {
+    const mine = g.entries.find(e => e.playerId === playerId);
+    return {
+      id: g.id,
+      date: g.date || '',
+      expansion: g.expansion || 'Catán Estándar',
+      points: mine ? (mine.points || 0) : 0,
+      targetVp: (g.targetVp || 10) + (mine && mine.botaVieja ? 1 : 0),
+      winner: !!(mine && mine.winner),
+      pieceColor: mine ? (mine.pieceColor || '') : ''
+    };
+  });
+
+  return {
+    player,
+    stats,
+    currentWinStreak,
+    bestWinStreak,
+    bestExpansion,
+    byExpansion,
+    nemesis,
+    favoriteRival,
+    recentGames
+  };
+}
+
+export function closePlayerProfileModal() {
+  if (typeof document === 'undefined') return;
+  const overlay = document.getElementById('playerProfileModalOverlay');
+  if (!overlay) return;
+  overlay.style.display = 'none';
+  if (_profilePrevFocus && typeof _profilePrevFocus.focus === 'function') {
+    try { _profilePrevFocus.focus({ preventScroll: true }); } catch (_) {}
+  }
+  _profilePrevFocus = null;
+}
+
+export function openPlayerProfileModal(playerId, gamesSource = null) {
+  if (typeof document === 'undefined') return;
+  const overlay = document.getElementById('playerProfileModalOverlay');
+  const titleEl = document.getElementById('playerProfileTitle');
+  const bodyEl = document.getElementById('playerProfileBody');
+  if (!overlay || !bodyEl) return;
+
+  const profile = computePlayerProfile(playerId, gamesSource, appState.players);
+  if (!profile.player) return;
+
+  _profilePrevFocus = document.activeElement;
+  if (titleEl) {
+    titleEl.innerHTML = `<span class="color-dot" style="background:${sanitizeColor(profile.player.color)}"></span>${escapeHtml(profile.player.name)}`;
+  }
+
+  const s = profile.stats;
+  const favMeta = s.favoriteColor;
+  const bestMeta = s.bestColor;
+  const colorSummary = favMeta
+    ? `<span class="color-dot" style="background:${favMeta.hex}"></span>${escapeHtml(tColor(favMeta))} (${favMeta.games})`
+      + (bestMeta ? ` · ★ ${escapeHtml(tColor(bestMeta))} (${bestMeta.winPct.toFixed(0)}%)` : '')
+    : '—';
+
+  const bestExpHtml = profile.bestExpansion
+    ? `<strong>${escapeHtml(tExpansion(profile.bestExpansion.expansion))}</strong> <span class="profile-sub">(${profile.bestExpansion.wins}/${profile.bestExpansion.games} · ${profile.bestExpansion.winPct.toFixed(0)}%)</span>`
+    : '—';
+  const nemesisHtml = profile.nemesis
+    ? `<span class="color-dot" style="background:${sanitizeColor(profile.nemesis.color)}"></span><strong>${escapeHtml(profile.nemesis.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.nemesis.rivalWins, g: profile.nemesis.games })})</span>`
+    : '—';
+  const favRivalHtml = profile.favoriteRival
+    ? `<span class="color-dot" style="background:${sanitizeColor(profile.favoriteRival.color)}"></span><strong>${escapeHtml(profile.favoriteRival.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.favoriteRival.playerWins, g: profile.favoriteRival.games })})</span>`
+    : '—';
+
+  const recentHtml = profile.recentGames.length
+    ? profile.recentGames.map(g => {
+      const pc = getPieceColorMeta(g.pieceColor);
+      const pcDot = pc ? `<span class="color-dot" style="background:${pc.hex}" title="${escapeHtml(tColor(pc))}"></span>` : '';
+      return `<li class="profile-recent-item${g.winner ? ' is-win' : ''}">
+        <span class="profile-recent-date">${escapeHtml(g.date || t('noDate'))}</span>
+        <span class="profile-recent-exp">${pcDot}${escapeHtml(tExpansion(g.expansion))}</span>
+        <span class="profile-recent-pts">${g.winner ? '🏆 ' : ''}${g.points}/${g.targetVp}</span>
+      </li>`;
+    }).join('')
+    : `<li class="profile-recent-empty">${escapeHtml(t('profileNoGames'))}</li>`;
+
+  bodyEl.innerHTML = `
+    <div class="profile-kpi-grid">
+      <div class="profile-kpi"><span class="profile-kpi-val">${s.gamesPlayed}</span><span class="profile-kpi-lbl">${escapeHtml(t('colGames'))}</span></div>
+      <div class="profile-kpi"><span class="profile-kpi-val">${s.wins}</span><span class="profile-kpi-lbl">${escapeHtml(t('colWins'))}</span></div>
+      <div class="profile-kpi"><span class="profile-kpi-val">${s.winPct.toFixed(0)}%</span><span class="profile-kpi-lbl">${escapeHtml(t('colWinPct'))}</span></div>
+      <div class="profile-kpi"><span class="profile-kpi-val">${s.avgPoints.toFixed(1)}</span><span class="profile-kpi-lbl">${escapeHtml(t('colAvgPts'))}</span></div>
+      <div class="profile-kpi"><span class="profile-kpi-val">${s.goalPct.toFixed(0)}%</span><span class="profile-kpi-lbl">${escapeHtml(t('colGoalPct'))}</span></div>
+      <div class="profile-kpi"><span class="profile-kpi-val">🔥 ${profile.currentWinStreak} / ${profile.bestWinStreak}</span><span class="profile-kpi-lbl">${escapeHtml(t('profileStreakLabel'))}</span></div>
+    </div>
+    <div class="profile-meta-list">
+      <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileBestExpLabel'))}</span><span class="profile-meta-val">${bestExpHtml}</span></div>
+      <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('colFavColor'))}</span><span class="profile-meta-val">${colorSummary}</span></div>
+      <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileNemesisLabel'))}</span><span class="profile-meta-val">${nemesisHtml}</span></div>
+      <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileFavRivalLabel'))}</span><span class="profile-meta-val">${favRivalHtml}</span></div>
+    </div>
+    <div class="profile-recent-section">
+      <div class="profile-recent-title">${escapeHtml(t('profileRecentTitle'))}</div>
+      <ul class="profile-recent-list">${recentHtml}</ul>
+    </div>`;
+
+  overlay.style.display = 'flex';
+  document.getElementById('btnClosePlayerProfileModal')?.focus?.({ preventScroll: true });
 }
 
 export function updateBackupBadge() {
@@ -3325,4 +3604,22 @@ export function initStatsListeners() {
     tabs[nextIdx].focus();
     tabs[nextIdx].click();
   });
+
+  const profileOverlay = document.getElementById('playerProfileModalOverlay');
+  if (profileOverlay) {
+    document.getElementById('btnClosePlayerProfileModal')?.addEventListener('click', closePlayerProfileModal);
+    profileOverlay.addEventListener('click', (e) => {
+      if (e.target === profileOverlay) closePlayerProfileModal();
+    });
+    profileOverlay.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePlayerProfileModal();
+        return;
+      }
+      if (profileOverlay.style.display && profileOverlay.style.display !== 'none') {
+        handleModalFocusTrap(profileOverlay, e);
+      }
+    });
+  }
 }

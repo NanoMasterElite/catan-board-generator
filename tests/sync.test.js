@@ -276,6 +276,36 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(cloudUser.profile?.prefs?.timerDurationSec, 120, 'users/{uid}.prefs debe incluir timerDurationSec');
   assert.strictEqual(cloudUser.profile?.prefs?.timerSound, false, 'users/{uid}.prefs debe incluir timerSound');
 
+  // 7.5. Visor y restauración de conflictos de sincronización (V7.2)
+  const conflictGameId = 'gm-conflict-v72';
+  const nowBase = Date.now();
+  const localConflictGame = {
+    id: conflictGameId, date: '2026-12-24', expansion: 'Catán Estándar', targetVp: 10,
+    updatedAt: new Date(nowBase + 10000).toISOString(),
+    entries: [{ playerId: 'rem-ana', playerName: 'Ana', points: 10, winner: true }]
+  };
+  const remoteConflictGame = {
+    id: conflictGameId, date: '2026-12-24', expansion: 'Catán Estándar', targetVp: 10,
+    updatedAt: new Date(nowBase + 30000).toISOString(),
+    entries: [{ playerId: 'rem-ana', playerName: 'Ana', points: 8, winner: false }]
+  };
+  devA.sandbox.appState.games = [...devA.sandbox.appState.games, localConflictGame];
+  cloudUser.games.set(conflictGameId, remoteConflictGame);
+  const conflictPull = await devA.sandbox.pullDeltaNow({ force: true });
+  assert.strictEqual(conflictPull.ok, true);
+  assert.ok(devA.sandbox.getCloudSyncState().conflicts.length >= 1, 'Conflicto remote-wins debe registrarse en cloudSyncState.conflicts');
+  assert.strictEqual(devA.sandbox.appState.games.find(g => g.id === conflictGameId)?.entries[0]?.points, 8, 'Inicialmente gana la versión remota más nueva');
+  const restoreRes = await devA.sandbox.restoreSyncConflictLocal(0);
+  assert.strictEqual(restoreRes.ok, true, 'restoreSyncConflictLocal debe restaurar la versión local del conflicto');
+  assert.strictEqual(devA.sandbox.appState.games.find(g => g.id === conflictGameId)?.entries[0]?.points, 10, 'La partida restaurada debe recuperar los 10 puntos locales');
+  assert.strictEqual(devA.sandbox.getCloudSyncState().conflicts.length, 0, 'Al restaurar el conflicto debe retirarse de la lista');
+  // Probar dismissSyncConflict
+  cloudUser.games.set(conflictGameId, { ...remoteConflictGame, updatedAt: new Date(nowBase + 90000).toISOString() });
+  await devA.sandbox.pullDeltaNow({ force: true });
+  assert.strictEqual(devA.sandbox.getCloudSyncState().conflicts.length, 1);
+  assert.strictEqual(await devA.sandbox.dismissSyncConflict(0), true, 'dismissSyncConflict debe descartar el aviso');
+  assert.strictEqual(devA.sandbox.getCloudSyncState().conflicts.length, 0);
+
   // 8. Cierre de sesión conservando vs. limpiando datos locales
   await devB.sandbox.signOutCloud({ clearLocalData: false });
   assert.strictEqual(devB.sandbox.appState.games.length, 3, 'Sign out sin limpiar debe conservar copia local');
@@ -287,7 +317,7 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(cloud.isAccountDeleted(), true, 'Debe invocar deleteAccount');
   assert.strictEqual(cloudUser.players.size, 0, 'Debe borrar jugadores en nube');
   assert.strictEqual(cloudUser.games.size, 0, 'Debe borrar partidas en nube');
-  assert.strictEqual(devA.sandbox.appState.games.length, 3, 'La copia local de PC debe permanecer intacta tras borrar cuenta en nube');
+  assert.strictEqual(devA.sandbox.appState.games.length, 4, 'La copia local de PC debe permanecer intacta tras borrar cuenta en nube');
 
   // 9. Verificación estática de firestore.rules y privacy.html
   const rulesPath = path.join(ROOT, 'firestore.rules');

@@ -1371,6 +1371,37 @@ export async function toggleWakeLock() {
   showToast(t('toastWakeLockOn'), 'ok', 2800);
 }
 
+export function syncBoardFocusUI() {
+  if (typeof document === 'undefined') return;
+  const active = !!appState.boardFocusMode;
+  document.body?.classList.toggle('board-focus-mode', active);
+  const btn = document.getElementById('btnBoardFullscreen');
+  if (btn) {
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.textContent = active ? t('tbFocusExit') : t('tbFocus');
+    btn.title = active ? t('tbFocusExitTitle') : t('tbFocusTitle');
+  }
+}
+
+export function toggleBoardFocusMode(force = null, { useNativeFullscreen = true } = {}) {
+  const next = typeof force === 'boolean' ? force : !appState.boardFocusMode;
+  appState.boardFocusMode = next;
+  syncBoardFocusUI();
+  if (typeof document !== 'undefined' && useNativeFullscreen) {
+    try {
+      if (next && !document.fullscreenElement && typeof document.documentElement?.requestFullscreen === 'function') {
+        const res = document.documentElement.requestFullscreen();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } else if (!next && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+        const res = document.exitFullscreen();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  }
+  return next;
+}
+
 export function doGenerate(customSeed, { skipHistory = false } = {}) {
   const opts = getOpts();
   const tplId = currentTemplateId();
@@ -1875,7 +1906,15 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
   document.getElementById('btnWakeLock')?.addEventListener('click', () => {
     toggleWakeLock();
   });
+  document.getElementById('btnBoardFullscreen')?.addEventListener('click', () => {
+    toggleBoardFocusMode();
+  });
   if (typeof document !== 'undefined') {
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && appState.boardFocusMode) {
+        toggleBoardFocusMode(false, { useNativeFullscreen: false });
+      }
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && appState.wakeLockActive) {
         requestScreenWakeLock();
@@ -1895,13 +1934,11 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     }
   });
 
-  // Atajos de teclado del generador y capas (G, H, P, R, C, E, +, -, 0)
+  // Atajos de teclado del generador y capas (G, H, P, R, C, E, F, +, -, 0, Esc)
   window.addEventListener('keydown', (e) => {
-    if (appState.shortcutsEnabled === false) return;
     if (e.repeat) return;
     const mapgenView = document.getElementById('view-mapgen');
     if (mapgenView && mapgenView.style.display === 'none') return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const editModal = document.getElementById('editModal');
     if (editModal && editModal.style.display === 'block') return;
@@ -1909,6 +1946,19 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     if (qrOverlay && qrOverlay.style.display && qrOverlay.style.display !== 'none') return;
     const ttOverlay = document.getElementById('tabletopModalOverlay');
     if (ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none') return;
+    const cloudOverlay = document.getElementById('cloudAuthModalOverlay');
+    if (cloudOverlay && cloudOverlay.style.display && cloudOverlay.style.display !== 'none') return;
+    const profileOverlay = document.getElementById('playerProfileModalOverlay');
+    if (profileOverlay && profileOverlay.style.display && profileOverlay.style.display !== 'none') return;
+
+    if (e.key === 'Escape' && appState.boardFocusMode && !appState.activeEditMode && !appState.swapHexId) {
+      e.preventDefault();
+      toggleBoardFocusMode(false);
+      return;
+    }
+
+    if (appState.shortcutsEnabled === false) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)) return;
@@ -1935,6 +1985,9 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     } else if (k === 'e') {
       e.preventDefault();
       document.getElementById('btnToggleEdit')?.click();
+    } else if (k === 'f') {
+      e.preventDefault();
+      toggleBoardFocusMode();
     } else if (k === '+' || k === '=') {
       e.preventDefault();
       document.getElementById('btnZoomIn')?.click();

@@ -174,7 +174,13 @@ function restoreTimerPrefs() {
 }
 
 function playTimerChime(kind = 'warn') {
-  if (!tabletopState.timerSound || typeof window === 'undefined') return;
+  if (!tabletopState.timerSound) return;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(kind === 'done' ? [180, 90, 220] : 120);
+    }
+  } catch (_) {}
+  if (typeof window === 'undefined') return;
   const AudioCtor = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtor) return;
   try {
@@ -1427,6 +1433,38 @@ export function initTabletopModal({ onHighlightChange = null, onRegisterNewGame 
     }
     if (overlay.style.display && overlay.style.display !== 'none') {
       handleModalFocusTrap(overlay, e);
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const target = e.target;
+      const tag = (target && target.tagName) ? target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(target && target.isContentEditable)) return;
+
+      const isSpace = e.key === ' ' || e.code === 'Space';
+      const keyLow = e.key ? e.key.toLowerCase() : '';
+      const isNeutralButton = tag !== 'BUTTON'
+        || target.id === 'btnCloseTabletopModal'
+        || !!target.closest?.('#tabletopTabs')
+        || target.id === 'btnTtRoll'
+        || target.hasAttribute?.('data-timer-toggle');
+
+      if (isSpace && isNeutralButton) {
+        if (tabletopState.activeTab === 'timer') {
+          e.preventDefault();
+          toggleTabletopTimer();
+          return;
+        }
+        if (tabletopState.activeTab === 'dice' && (tabletopState.diceMode === 'dice' || tabletopState.diceMode === 'events')) {
+          e.preventDefault();
+          const ckActive = !!(appState.currentBoard && appState.currentBoard.template && appState.currentBoard.template.isCK);
+          const rec = rollTabletopTurn({ mode: tabletopState.diceMode, includeCkDie: ckActive });
+          syncBoardHighlightForNumber(rec.total);
+          renderTabletopModal();
+          return;
+        }
+      } else if (keyLow === 'n' && tabletopState.activeTab === 'timer') {
+        e.preventDefault();
+        nextTabletopTurn();
+        renderTabletopModal();
+      }
     }
   });
   document.querySelectorAll('#tabletopTabs button[data-tt-tab]').forEach(btn => {

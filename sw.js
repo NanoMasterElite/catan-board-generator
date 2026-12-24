@@ -1,5 +1,5 @@
 // Service Worker — Generador de Mapas de Catán (V6 PWA Offline)
-const CACHE_NAME = 'catan-pwa-v6-62-21b06d3f';
+const CACHE_NAME = 'catan-pwa-v6-62-089105cf';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -62,26 +62,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML, JS y manifest: Network-First con respaldo inmediato offline desde caché activa
+  // HTML, JS y manifest: Stale-While-Revalidate (arranque instantáneo + actualización en segundo plano)
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.ok) {
-          const clone = res.clone();
-          event.waitUntil(
-            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {})
-          );
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.open(CACHE_NAME).then((cache) =>
-          cache.match(req).then((cached) => {
-            if (cached) return cached;
-            if (req.mode === 'navigate') return cache.match('./index.html');
-            return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        const networkPromise = fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
           })
-        )
-      )
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        return networkPromise.then((res) => {
+          if (res) return res;
+          if (req.mode === 'navigate') return cache.match('./index.html');
+          return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
+        });
+      })
+    )
   );
 });
