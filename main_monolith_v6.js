@@ -8130,6 +8130,23 @@
     }
 
     const DARK_LABEL_TERRAINS = new Set(['wood', 'brick', 'ore', 'gold', 'swamp', 'castle', 'fog', 'fogParrot', 'fogGoose', 'council']);
+    let _cachedStaticSvgDefs = null;
+
+    function getStaticSvgDefs() {
+      if (_cachedStaticSvgDefs !== null) return _cachedStaticSvgDefs;
+      let s = '';
+      Object.keys(HEX_FILL_HEX).forEach(res => {
+        s += `<radialGradient id="grad-${res}" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="${HEX_FILL_LIGHT[res]}"/><stop offset="100%" stop-color="${HEX_FILL_HEX[res]}"/></radialGradient>`;
+      });
+      s += `<linearGradient id="grad-frame-sea" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#1E82B5"/><stop offset="50%" stop-color="#146797"/><stop offset="100%" stop-color="#0E4E76"/></linearGradient>`;
+      s += `<pattern id="frameWavePattern" width="44" height="22" patternUnits="userSpaceOnUse"><path d="M 0 11 Q 11 6 22 11 T 44 11" fill="none" stroke="#8AD8F8" stroke-width="1.1" opacity="0.55"/></pattern>`;
+      s += `<radialGradient id="grad-token" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#FBF3DC"/><stop offset="100%" stop-color="#E7D6A8"/></radialGradient>`;
+      s += `<filter id="frameShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.48"/></filter>`;
+      s += `<filter id="hexShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/></filter>`;
+      s += `<filter id="glowSelect" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E0B65A" flood-opacity="0.9"/></filter>`;
+      _cachedStaticSvgDefs = s;
+      return s;
+    }
 
     function getCachedBoardFrame(board) {
       const variantKey = board.selectedVariant?.variantName || '';
@@ -8346,20 +8363,10 @@
         ? 'M ' + frame.innerPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ') + ' Z'
         : '';
 
-      let defs = '<defs>';
-      Object.keys(HEX_FILL_HEX).forEach(res => {
-        defs += `<radialGradient id="grad-${res}" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="${HEX_FILL_LIGHT[res]}"/><stop offset="100%" stop-color="${HEX_FILL_HEX[res]}"/></radialGradient>`;
-      });
-      defs += `<linearGradient id="grad-frame-sea" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#1E82B5"/><stop offset="50%" stop-color="#146797"/><stop offset="100%" stop-color="#0E4E76"/></linearGradient>`;
-      defs += `<pattern id="frameWavePattern" width="44" height="22" patternUnits="userSpaceOnUse"><path d="M 0 11 Q 11 6 22 11 T 44 11" fill="none" stroke="#8AD8F8" stroke-width="1.1" opacity="0.55"/></pattern>`;
-      if (frameOuterPath && frameInnerPath) {
-        defs += `<clipPath id="clip-frame-ring"><path d="${frameOuterPath} ${frameInnerPath}" clip-rule="evenodd"/></clipPath>`;
-      }
-      defs += `<radialGradient id="grad-token" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#FBF3DC"/><stop offset="100%" stop-color="#E7D6A8"/></radialGradient>`;
-      defs += `<filter id="frameShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.48"/></filter>`;
-      defs += `<filter id="hexShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/></filter>`;
-      defs += `<filter id="glowSelect" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#E0B65A" flood-opacity="0.9"/></filter>`;
-      defs += '</defs>';
+      const clipDef = (frameOuterPath && frameInnerPath)
+        ? `<clipPath id="clip-frame-ring"><path d="${frameOuterPath} ${frameInnerPath}" clip-rule="evenodd"/></clipPath>`
+        : '';
+      const defs = `<defs>${getStaticSvgDefs()}${clipDef}</defs>`;
       const frameSvg = renderBoardFrameSVG(board, frame, hc, guideStep === 1);
 
       // Precalcular segmentos de río y sitios de puente para Los Ríos de Catán
@@ -8456,7 +8463,7 @@
         const numMatch = hlNum === null || tokenNums.includes(hlNum);
         const resMatch = !appState.highlightedTerrain || appState.highlightedTerrain === res;
         const isDimmed = !resMatch || !numMatch || isRowDimmed;
-        const filterAttr = (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'filter="url(#glowSelect)"' : 'filter="url(#hexShadow)"';
+        const filterAttr = (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'filter="url(#glowSelect)"' : '';
         const opacityAttr = isDimmed ? 'opacity="0.22"' : (guideStep === 4 ? 'opacity="0.55"' : 'opacity="1"');
 
         const baseStroke = hc ? '#FFFFFF' : '#1c1712';
@@ -9192,7 +9199,11 @@
         const isDimmed = !resMatch || !numMatch || isRowDimmed;
         const isSelected = appState.selectedHexId === hid || appState.swapHexId === hid;
         el.setAttribute('opacity', isDimmed ? '0.22' : (guideStep === 4 ? '0.55' : '1'));
-        el.setAttribute('filter', (isSelected || isRowActive || (hlNum !== null && numMatch)) ? 'url(#glowSelect)' : 'url(#hexShadow)');
+        if (isSelected || isRowActive || (hlNum !== null && numMatch)) {
+          el.setAttribute('filter', 'url(#glowSelect)');
+        } else {
+          el.removeAttribute('filter');
+        }
       });
 
       svg.querySelectorAll('.hex-water[data-hex-id]').forEach(el => {
@@ -12297,6 +12308,7 @@
     let _onRegisterNewGame = null;
     let _onSavedToExistingGame = null;
     let _ttTimerInterval = null;
+    let _ttHiddenTimeout = null;
     let _ttAudioCtx = null;
     let _ngTimerPlayersFn = null;
 
@@ -12397,6 +12409,32 @@
       if (_ttTimerInterval !== null) {
         clearInterval(_ttTimerInterval);
         _ttTimerInterval = null;
+      }
+      if (_ttHiddenTimeout !== null) {
+        clearTimeout(_ttHiddenTimeout);
+        _ttHiddenTimeout = null;
+      }
+    }
+
+    function scheduleTimerTickLoop() {
+      stopTimerInterval();
+      if (!tabletopState.timerRunning || !tabletopState.timerEndAt) return;
+      const isHidden = typeof document !== 'undefined' && document.hidden === true;
+      if (isHidden) {
+        // En segundo plano: 0 % CPU en repintado; solo 1 despertador exacto para aviso 15s o fin
+        const rem = Math.max(0, tabletopState.timerEndAt - Date.now());
+        const warnMs = Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2)) * 1000;
+        const waitMs = (!tabletopState.timerWarned15 && rem > warnMs) ? Math.max(50, rem - warnMs) : Math.max(50, rem);
+        if (typeof setTimeout === 'function') {
+          _ttHiddenTimeout = setTimeout(() => {
+            tickTabletopTimer(Date.now());
+            if (tabletopState.timerRunning) scheduleTimerTickLoop();
+          }, waitMs);
+        }
+        return;
+      }
+      if (typeof setInterval === 'function') {
+        _ttTimerInterval = setInterval(() => tickTabletopTimer(Date.now()), 200);
       }
     }
 
@@ -12506,10 +12544,7 @@
       }
       tabletopState.timerRunning = true;
       tabletopState.timerEndAt = nowMs + tabletopState.timerRemainingMs;
-      stopTimerInterval();
-      if (typeof setInterval === 'function') {
-        _ttTimerInterval = setInterval(() => tickTabletopTimer(Date.now()), 200);
-      }
+      scheduleTimerTickLoop();
       updateTimerDisplayDom();
       return true;
     }
@@ -13567,6 +13602,15 @@
       const overlay = document.getElementById('tabletopModalOverlay');
       if (!overlay) return;
       _tabletopModalInitialized = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!tabletopState.timerRunning) return;
+        if (document.hidden) {
+          scheduleTimerTickLoop();
+        } else {
+          tickTabletopTimer(Date.now());
+          if (tabletopState.timerRunning) scheduleTimerTickLoop();
+        }
+      });
       document.getElementById('btnCloseTabletopModal')?.addEventListener('click', closeTabletopModal);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeTabletopModal();

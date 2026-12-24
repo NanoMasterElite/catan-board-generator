@@ -112,6 +112,7 @@ let _onHighlightChange = null;
 let _onRegisterNewGame = null;
 let _onSavedToExistingGame = null;
 let _ttTimerInterval = null;
+let _ttHiddenTimeout = null;
 let _ttAudioCtx = null;
 let _ngTimerPlayersFn = null;
 
@@ -212,6 +213,32 @@ function stopTimerInterval() {
   if (_ttTimerInterval !== null) {
     clearInterval(_ttTimerInterval);
     _ttTimerInterval = null;
+  }
+  if (_ttHiddenTimeout !== null) {
+    clearTimeout(_ttHiddenTimeout);
+    _ttHiddenTimeout = null;
+  }
+}
+
+function scheduleTimerTickLoop() {
+  stopTimerInterval();
+  if (!tabletopState.timerRunning || !tabletopState.timerEndAt) return;
+  const isHidden = typeof document !== 'undefined' && document.hidden === true;
+  if (isHidden) {
+    // En segundo plano: 0 % CPU en repintado; solo 1 despertador exacto para aviso 15s o fin
+    const rem = Math.max(0, tabletopState.timerEndAt - Date.now());
+    const warnMs = Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2)) * 1000;
+    const waitMs = (!tabletopState.timerWarned15 && rem > warnMs) ? Math.max(50, rem - warnMs) : Math.max(50, rem);
+    if (typeof setTimeout === 'function') {
+      _ttHiddenTimeout = setTimeout(() => {
+        tickTabletopTimer(Date.now());
+        if (tabletopState.timerRunning) scheduleTimerTickLoop();
+      }, waitMs);
+    }
+    return;
+  }
+  if (typeof setInterval === 'function') {
+    _ttTimerInterval = setInterval(() => tickTabletopTimer(Date.now()), 200);
   }
 }
 
@@ -321,10 +348,7 @@ export function startTabletopTimer(nowMs = Date.now()) {
   }
   tabletopState.timerRunning = true;
   tabletopState.timerEndAt = nowMs + tabletopState.timerRemainingMs;
-  stopTimerInterval();
-  if (typeof setInterval === 'function') {
-    _ttTimerInterval = setInterval(() => tickTabletopTimer(Date.now()), 200);
-  }
+  scheduleTimerTickLoop();
   updateTimerDisplayDom();
   return true;
 }
@@ -1382,6 +1406,15 @@ export function initTabletopModal({ onHighlightChange = null, onRegisterNewGame 
   const overlay = document.getElementById('tabletopModalOverlay');
   if (!overlay) return;
   _tabletopModalInitialized = true;
+  document.addEventListener('visibilitychange', () => {
+    if (!tabletopState.timerRunning) return;
+    if (document.hidden) {
+      scheduleTimerTickLoop();
+    } else {
+      tickTabletopTimer(Date.now());
+      if (tabletopState.timerRunning) scheduleTimerTickLoop();
+    }
+  });
   document.getElementById('btnCloseTabletopModal')?.addEventListener('click', closeTabletopModal);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closeTabletopModal();
