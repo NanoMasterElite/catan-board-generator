@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML_FILE = path.join(ROOT, 'Generador CATAN V6.html');
@@ -65,7 +66,27 @@ function indentBlock(text, spaces = '    ') {
     .join('\n');
 }
 
+function verifyNoOrphanModules() {
+  const listed = new Set(MODULE_ORDER.map(rel => rel.replace(/\\/g, '/')));
+  const found = [];
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.js')) {
+        found.push(path.relative(ROOT, full).replace(/\\/g, '/'));
+      }
+    }
+  }
+  walk(path.join(ROOT, 'src'));
+  const orphans = found.filter(rel => !listed.has(rel));
+  if (orphans.length > 0) {
+    throw new Error(`Módulos en src/ no listados en MODULE_ORDER: ${orphans.join(', ')}`);
+  }
+}
+
 function buildBundle() {
+  verifyNoOrphanModules();
   const sections = [
     '    // ============================================================',
     '    // ARCHIVO AUTOGENERADO POR scripts/build.js — NO EDITAR DIRECTAMENTE',
@@ -101,6 +122,11 @@ function verifyAnchors(bundle) {
       throw new Error(`Verificación de ancla fallida en el bundle: ${label}`);
     }
   }
+  try {
+    new vm.Script(bundle, { filename: 'main_monolith_v6.js' });
+  } catch (err) {
+    throw new Error(`Error de sintaxis o colisión top-level en el bundle: ${err.message}`);
+  }
 }
 
 const bundle = buildBundle();
@@ -113,30 +139,43 @@ if (!genVerMatch) {
 }
 const genVer = genVerMatch[1];
 
-const PRECACHE_ASSET_PATHS = [
-  'manifest.json',
-  'icons/icon.svg',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png',
-  'fonts/fraunces-latin.woff2',
-  'fonts/fraunces-latin-ext.woff2',
-  'fonts/inter-latin.woff2',
-  'fonts/inter-latin-ext.woff2'
+const PRECACHE_URLS = [
+  './',
+  './index.html',
+  './main_monolith_v6.js',
+  './manifest.json',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './fonts/fraunces-latin.woff2',
+  './fonts/fraunces-latin-ext.woff2',
+  './fonts/inter-latin.woff2',
+  './fonts/inter-latin-ext.woff2'
 ];
+const GENERATED_PRECACHE = new Set(['./', './index.html', './main_monolith_v6.js']);
 const hasher = crypto.createHash('sha256').update(bundle).update('\n').update(htmlSource);
-for (const relAsset of PRECACHE_ASSET_PATHS) {
+for (const url of PRECACHE_URLS) {
+  if (GENERATED_PRECACHE.has(url)) continue;
+  const relAsset = url.replace(/^\.\//, '');
   const absAsset = path.join(ROOT, relAsset);
-  if (fs.existsSync(absAsset)) {
-    hasher.update('\n' + relAsset + '\n').update(fs.readFileSync(absAsset));
+  if (!fs.existsSync(absAsset)) {
+    throw new Error(`Asset faltante en PRECACHE_URLS: ${relAsset}`);
   }
+  hasher.update('\n' + relAsset + '\n').update(fs.readFileSync(absAsset));
 }
 const buildHash = hasher.digest('hex').slice(0, 8);
 const expectedCacheName = `catan-pwa-v6-${genVer}-${buildHash}`;
 
 function computeUpdatedSw(swRaw) {
-  return swRaw.replace(/const CACHE_NAME = 'catan-pwa-[^']+';/, `const CACHE_NAME = '${expectedCacheName}';`);
+  const precacheBlock = `const PRECACHE_URLS = [\n${PRECACHE_URLS.map(u => `  '${u}'`).join(',\n')}\n];`;
+  let out = swRaw.replace(/const CACHE_NAME = 'catan-pwa-[^']+';/, `const CACHE_NAME = '${expectedCacheName}';`);
+  if (!/const PRECACHE_URLS = \[[\s\S]*?\];/.test(out)) {
+    throw new Error('No se encontró `const PRECACHE_URLS = [...];` en sw.js');
+  }
+  out = out.replace(/const PRECACHE_URLS = \[[\s\S]*?\];/, precacheBlock);
+  return out;
 }
 
 if (process.argv.includes('--check')) {
@@ -154,7 +193,7 @@ if (process.argv.includes('--check')) {
     const swCurrent = fs.readFileSync(SW_FILE, 'utf8').replace(/\r\n/g, '\n');
     const swExpected = computeUpdatedSw(swCurrent);
     if (swCurrent !== swExpected) {
-      console.error(`❌ sw.js CACHE_NAME desactualizado (esperado: ${expectedCacheName}). Ejecuta: node scripts/build.js`);
+      console.error(`❌ sw.js está desactualizado (CACHE_NAME o PRECACHE_URLS; esperado: ${expectedCacheName}). Ejecuta: node scripts/build.js`);
       process.exit(1);
     }
   }

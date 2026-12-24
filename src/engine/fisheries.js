@@ -2,7 +2,7 @@
 // MOTOR DE CALADEROS DE PESCA (LOS PESCADORES DE CATÁN)
 // ============================================================
 import { shuffle } from '../config/constants.js';
-import { roundPt, buildBoundaryLoops } from './geometry.js';
+import { roundPt, edgeKeyOf, buildBoundaryLoops } from './geometry.js';
 
 // Físicamente, cada loseta de caladero tiene forma de "V" (chevron) que encaja
 // ÚNICAMENTE en una muesca costera entre 2 hexágonos adyacentes (nunca en puntas de 1 hex).
@@ -70,12 +70,7 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
   const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
   const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
   const boundaryLoops = buildBoundaryLoops(allLandHexes);
-
-  const edgeKey = e => {
-    const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-  };
-  const portEdgeKeys = new Set(ports.map(p => edgeKey(p)));
+  const portEdgeKeys = new Set(ports.map(p => edgeKeyOf(p)));
   const portBadges = ports.map(p => {
     const pd = typeof p.badgeDist === 'number' ? p.badgeDist : 34;
     return { x: p.x + p.outX * pd, y: p.y + p.outY * pd };
@@ -127,13 +122,13 @@ export function assignFisheries(hexes, resourceAssignment, playerCount, rng, por
 
       // Rechazar si comparte arista, vértice interior V o espacio visual con algún puerto existente
       // (compartir un vértice exterior outerP1/outerP2 con un puerto SÍ es legal, como en el marco oficial)
-      if (portEdgeKeys.has(edgeKey(e1)) || portEdgeKeys.has(edgeKey(e2))) continue;
+      if (portEdgeKeys.has(edgeKeyOf(e1)) || portEdgeKeys.has(edgeKeyOf(e2))) continue;
       if (ports.some(p => Math.hypot(p.p1.x - V.x, p.p1.y - V.y) < 2 || Math.hypot(p.p2.x - V.x, p.p2.y - V.y) < 2)) continue;
       if (portBadges.some(pb => Math.hypot(pb.x - fx, pb.y - fy) < 34)) continue;
 
       const spot = {
         e1, e2, V, outerP1, outerP2, outX, outY, fx, fy,
-        ek1: edgeKey(e1), ek2: edgeKey(e2),
+        ek1: edgeKeyOf(e1), ek2: edgeKeyOf(e2),
         vKeys: [roundPt(outerP1), roundPt(V), roundPt(outerP2)],
         hId1: e1.hexIds[0],
         hId2: e2.hexIds[0],

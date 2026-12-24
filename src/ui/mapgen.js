@@ -1048,6 +1048,13 @@ export function renderBoardStats(board) {
   if (portsShortfall > 0) {
     warningsHtml += ` <span class="badge low">${t('statsPortsShort', { actual: board.ports.length, expected: expectedPorts })}</span>`;
   }
+  if (board.fisheryDeficit > 0) {
+    const expectedFish = (board.fisheries ? board.fisheries.length : 0) + board.fisheryDeficit;
+    const label = appState.lang === 'en'
+      ? `Fisheries: ${board.fisheries.length}/${expectedFish}`
+      : `Caladeros: ${board.fisheries.length}/${expectedFish}`;
+    warningsHtml += ` <span class="badge low">${label}</span>`;
+  }
   if (board.ports && board.ports._relaxLevel > 0) {
     warningsHtml += ` <span class="badge mid">${t('statsPortsRelaxed')}</span>`;
   }
@@ -1755,7 +1762,11 @@ export function registerMatchFromCurrentBoard({ onSwitchStatsSub = null, presele
   }
 }
 
+let _mapgenListenersInitialized = false;
+
 export function initMapgenListeners({ onSwitchStatsSub } = {}) {
+  if (_mapgenListenersInitialized) return;
+  _mapgenListenersInitialized = true;
   const triggerRandomGenerate = () => {
     const newSeed = generateRandomSeed();
     doGenerate(newSeed);

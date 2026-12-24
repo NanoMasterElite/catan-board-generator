@@ -19,6 +19,11 @@ export function axialToPixel(q, r) { return { x: HEX_WIDTH * (q + r / 2), y: ROW
 export function hexCorner(cx, cy, i) { const a = (60 * i - 30) * Math.PI / 180; return { x: cx + SIZE * Math.cos(a), y: cy + SIZE * Math.sin(a) }; }
 export function hexCorners(h) { return [0, 1, 2, 3, 4, 5].map(i => hexCorner(h.x, h.y, i)); }
 export function roundPt(p) { return Math.round(p.x * 10) / 10 + ',' + Math.round(p.y * 10) / 10; }
+export function edgeKey(p1, p2) {
+  const k1 = roundPt(p1), k2 = roundPt(p2);
+  return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+}
+export function edgeKeyOf(e) { return edgeKey(e.p1, e.p2); }
 
 export function buildAdjacency(hexes) {
   const n = hexes.length;
@@ -67,8 +72,7 @@ export function buildBoundaryLoops(hexes) {
     const corners = hexCorners(h);
     for (let i = 0; i < 6; i++) {
       const p1 = corners[i], p2 = corners[(i + 1) % 6];
-      const k1 = roundPt(p1), k2 = roundPt(p2);
-      const key = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+      const key = edgeKey(p1, p2);
       if (!edgeMap.has(key)) edgeMap.set(key, { count: 0, p1, p2, hexIds: [] });
       const e = edgeMap.get(key); e.count++; e.hexIds.push(h.id);
     }
@@ -287,7 +291,7 @@ export function buildTemplateHexes(template, rng = Math.random, templates = null
       cells = buildHexes(template.rows);
     }
     const hexes = cells.map((c, id) => ({ id, ...axialToPixel(c.q, c.r), q: c.q, r: c.r }));
-    const fixedHexes = template.fixedHexes || {};
+    const fixedHexes = template.fixedHexes ? { ...template.fixedHexes } : {};
     if (template.fixedEndsWater && template.rows) {
       const maxLen = Math.max(...template.rows);
       let currentId = 0;

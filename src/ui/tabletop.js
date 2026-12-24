@@ -3,11 +3,14 @@
 // ============================================================
 import { appState } from '../state/appState.js';
 import { shuffle, CATAN_PIECE_COLORS } from '../config/constants.js';
-import { escapeHtml, sanitizeColor, showToast, saveKey } from '../storage/persistence.js';
+import { escapeHtml, sanitizeColor, showToast, saveKey, handleModalFocusTrap } from '../storage/persistence.js';
 import { applyBoardHighlights, renderCurrentBoard } from '../renderer/svg.js';
 import { t, getLang, tExpansion, tTemplateLabel } from '../i18n/i18n.js';
 
 const DICE_SESSION_LS_KEY = 'catan_dice_session';
+const TIMER_PREFS_LS_KEY = 'catan_timer_prefs';
+const TIMER_PRESETS_SEC = [60, 90, 120, 180];
+const TIMER_WARN_SEC = 15;
 
 // Distribución exacta de 36 cartas numéricas del mazo de Cartas de Evento (M&B 6.ª ed.) + Año Nuevo (5.ª desde el fondo)
 const TB_EVENT_DECK_SPEC = [
@@ -77,7 +80,7 @@ function emptyCkEvents() {
 }
 
 const tabletopState = {
-  activeTab: 'turn',        // 'turn' | 'dice'
+  activeTab: 'turn',        // 'turn' | 'dice' | 'timer'
   selectedPlayerIds: [],
   customNamesText: '',
   lastOrder: null,          // { round1: [{ name, color }], round2: [...] }
@@ -90,13 +93,361 @@ const tabletopState = {
   history: [],              // hasta 120 lanzamientos para soportar deshacer completo
   lastRoll: null,
   eventDeck: [],
-  barbarianPos: 0           // 0..7 en pista bárbara CyC
+  barbarianPos: 0,          // 0..7 en pista bárbara CyC
+  // Temporizador opcional por turno (V6.6)
+  timerDurationSec: 90,
+  timerRemainingMs: 90000,
+  timerRunning: false,
+  timerEndAt: null,
+  timerSound: true,
+  timerWarned15: false,
+  timerExpired: false,
+  timerPlayerIdx: 0,
+  timerTurnCount: 1
 };
 
 let _ttPrevFocus = null;
 let _onHighlightChange = null;
 let _onRegisterNewGame = null;
 let _onSavedToExistingGame = null;
+let _ttTimerInterval = null;
+let _ttAudioCtx = null;
+let _ngTimerPlayersFn = null;
+
+function getActiveTimerRoster() {
+  if (tabletopState.lastOrder?.round1?.length > 0) return tabletopState.lastOrder.round1;
+  if (typeof _ngTimerPlayersFn === 'function') {
+    const list = _ngTimerPlayersFn() || [];
+    if (list.length > 0) return list;
+  }
+  return [];
+}
+
+function persistTimerPrefs() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(TIMER_PREFS_LS_KEY, JSON.stringify({
+      durationSec: tabletopState.timerDurationSec,
+      sound: tabletopState.timerSound
+    }));
+  } catch (_) {}
+}
+
+function restoreTimerPrefs() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem(TIMER_PREFS_LS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+    const dur = parseInt(parsed.durationSec, 10);
+    if (Number.isFinite(dur) && dur >= 15 && dur <= 600) {
+      tabletopState.timerDurationSec = dur;
+      tabletopState.timerRemainingMs = dur * 1000;
+    }
+    if (typeof parsed.sound === 'boolean') {
+      tabletopState.timerSound = parsed.sound;
+    }
+  } catch (_) {}
+}
+
+function playTimerChime(kind = 'warn') {
+  if (!tabletopState.timerSound || typeof window === 'undefined') return;
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) return;
+  try {
+    if (!_ttAudioCtx) _ttAudioCtx = new AudioCtor();
+    if (_ttAudioCtx.state === 'suspended' && typeof _ttAudioCtx.resume === 'function') {
+      _ttAudioCtx.resume().catch(() => {});
+    }
+    const now = _ttAudioCtx.currentTime;
+    const notes = kind === 'done'
+      ? [{ f: 523.25, t: 0, d: 0.16 }, { f: 392.0, t: 0.18, d: 0.28 }]
+      : [{ f: 659.25, t: 0, d: 0.11 }];
+    notes.forEach(({ f, t: off, d }) => {
+      const osc = _ttAudioCtx.createOscillator();
+      const gain = _ttAudioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + off);
+      gain.gain.setValueAtTime(0.001, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + off + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + off + d);
+      osc.connect(gain);
+      gain.connect(_ttAudioCtx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + d + 0.02);
+    });
+  } catch (_) {}
+}
+
+export function formatTimerClock(ms) {
+  const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function stopTimerInterval() {
+  if (_ttTimerInterval !== null) {
+    clearInterval(_ttTimerInterval);
+    _ttTimerInterval = null;
+  }
+}
+
+function updateTimerDisplayDom() {
+  if (typeof document === 'undefined') return;
+  const clockStr = formatTimerClock(tabletopState.timerRemainingMs);
+  const totalMs = Math.max(1000, tabletopState.timerDurationSec * 1000);
+  const pct = Math.max(0, Math.min(100, (tabletopState.timerRemainingMs / totalMs) * 100));
+  const remSec = Math.ceil(tabletopState.timerRemainingMs / 1000);
+  const isExpired = tabletopState.timerExpired || tabletopState.timerRemainingMs <= 0;
+  const isWarn = !isExpired && remSec > 0 && remSec <= Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+  const statusStr = isExpired
+    ? t('ttTimerTimeUp')
+    : (isWarn ? t('ttTimerWarningSoon') : (tabletopState.timerRunning ? t('ttTimerRunning') : t('ttTimerReady')));
+  const toggleStr = tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart');
+
+  const tabBtn = document.querySelector('#tabletopTabs button[data-tt-tab="timer"]');
+  if (tabBtn) {
+    tabBtn.textContent = tabletopState.timerRunning
+      ? `${t('ttTabTimer')} · ${clockStr}`
+      : (isExpired ? `${t('ttTabTimer')} · 00:00` : t('ttTabTimer'));
+  }
+
+  document.querySelectorAll('[data-timer-readout]').forEach(el => { el.textContent = clockStr; });
+  document.querySelectorAll('[data-timer-fill]').forEach(el => { el.style.width = `${pct.toFixed(1)}%`; });
+  document.querySelectorAll('[data-timer-stage]').forEach(el => {
+    el.classList.toggle('is-warn', isWarn);
+    el.classList.toggle('is-expired', isExpired);
+    el.classList.toggle('is-running', tabletopState.timerRunning && !isExpired);
+  });
+  document.querySelectorAll('[data-timer-status]').forEach(el => { el.textContent = statusStr; });
+  document.querySelectorAll('[data-timer-toggle]').forEach(el => { el.textContent = toggleStr; });
+  document.querySelectorAll('[data-timer-preset]').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.timerPreset, 10) === tabletopState.timerDurationSec);
+  });
+
+  const roster = getActiveTimerRoster();
+  if (roster.length > 0 && tabletopState.timerPlayerIdx >= roster.length) {
+    tabletopState.timerPlayerIdx = 0;
+  }
+  const activePlayer = roster.length > 0 ? roster[tabletopState.timerPlayerIdx] : null;
+  const nextPlayer = roster.length > 1 ? roster[(tabletopState.timerPlayerIdx + 1) % roster.length] : null;
+
+  const ngSummaryMeta = document.getElementById('ngTimerSummaryMeta');
+  if (ngSummaryMeta) {
+    const parts = [];
+    if (tabletopState.timerRunning || isExpired || tabletopState.timerRemainingMs !== tabletopState.timerDurationSec * 1000) {
+      parts.push(clockStr);
+    }
+    if (activePlayer) parts.push(activePlayer.name);
+    ngSummaryMeta.textContent = parts.join(' · ');
+  }
+  const ngPlayerSlot = document.getElementById('ngTimerPlayerSlot');
+  if (ngPlayerSlot) {
+    if (activePlayer) {
+      ngPlayerSlot.innerHTML = `<span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>`
+        + `<span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>`
+        + `<strong>${escapeHtml(activePlayer.name)}</strong>`
+        + (nextPlayer ? `<span class="tt-timer-next-hint">→ ${escapeHtml(nextPlayer.name)}</span>` : '');
+    } else {
+      ngPlayerSlot.innerHTML = `<span class="tt-timer-next-hint">${escapeHtml(t('ngTimerSelectPlayersHint'))}</span>`;
+    }
+  }
+}
+
+export function setTabletopTimerDuration(seconds) {
+  const clamped = Math.max(15, Math.min(600, Math.round(Number(seconds) || 90)));
+  stopTimerInterval();
+  tabletopState.timerDurationSec = clamped;
+  tabletopState.timerRemainingMs = clamped * 1000;
+  tabletopState.timerRunning = false;
+  tabletopState.timerEndAt = null;
+  tabletopState.timerWarned15 = false;
+  tabletopState.timerExpired = false;
+  persistTimerPrefs();
+  updateTimerDisplayDom();
+  return clamped;
+}
+
+export function tickTabletopTimer(nowMs = Date.now()) {
+  if (!tabletopState.timerRunning || !tabletopState.timerEndAt) return tabletopState.timerRemainingMs;
+  const rem = Math.max(0, tabletopState.timerEndAt - nowMs);
+  tabletopState.timerRemainingMs = rem;
+  const warnThresholdSec = Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+  if (rem > 0 && Math.ceil(rem / 1000) <= warnThresholdSec && !tabletopState.timerWarned15) {
+    tabletopState.timerWarned15 = true;
+    playTimerChime('warn');
+  }
+  if (rem <= 0) {
+    stopTimerInterval();
+    tabletopState.timerRunning = false;
+    tabletopState.timerEndAt = null;
+    if (!tabletopState.timerExpired) {
+      tabletopState.timerExpired = true;
+      playTimerChime('done');
+    }
+  }
+  updateTimerDisplayDom();
+  return rem;
+}
+
+export function startTabletopTimer(nowMs = Date.now()) {
+  if (tabletopState.timerRemainingMs <= 0 || tabletopState.timerExpired) {
+    tabletopState.timerRemainingMs = tabletopState.timerDurationSec * 1000;
+    tabletopState.timerWarned15 = false;
+    tabletopState.timerExpired = false;
+  }
+  tabletopState.timerRunning = true;
+  tabletopState.timerEndAt = nowMs + tabletopState.timerRemainingMs;
+  stopTimerInterval();
+  if (typeof setInterval === 'function') {
+    _ttTimerInterval = setInterval(() => tickTabletopTimer(Date.now()), 200);
+  }
+  updateTimerDisplayDom();
+  return true;
+}
+
+export function pauseTabletopTimer(nowMs = Date.now()) {
+  if (tabletopState.timerRunning && tabletopState.timerEndAt) {
+    tabletopState.timerRemainingMs = Math.max(0, tabletopState.timerEndAt - nowMs);
+  }
+  stopTimerInterval();
+  tabletopState.timerRunning = false;
+  tabletopState.timerEndAt = null;
+  updateTimerDisplayDom();
+  return tabletopState.timerRemainingMs;
+}
+
+export function toggleTabletopTimer(nowMs = Date.now()) {
+  if (tabletopState.timerRunning) {
+    pauseTabletopTimer(nowMs);
+    return false;
+  }
+  return startTabletopTimer(nowMs);
+}
+
+export function resetTabletopTimer() {
+  stopTimerInterval();
+  tabletopState.timerRunning = false;
+  tabletopState.timerEndAt = null;
+  tabletopState.timerRemainingMs = tabletopState.timerDurationSec * 1000;
+  tabletopState.timerWarned15 = false;
+  tabletopState.timerExpired = false;
+  updateTimerDisplayDom();
+  return tabletopState.timerRemainingMs;
+}
+
+export function extendTabletopTimer(extraSeconds = 30, nowMs = Date.now()) {
+  const addMs = Math.max(5, Math.round(Number(extraSeconds) || 30)) * 1000;
+  if (tabletopState.timerRunning && tabletopState.timerEndAt) {
+    tabletopState.timerRemainingMs = Math.max(0, tabletopState.timerEndAt - nowMs) + addMs;
+    tabletopState.timerEndAt = nowMs + tabletopState.timerRemainingMs;
+  } else {
+    tabletopState.timerRemainingMs = Math.max(0, tabletopState.timerRemainingMs) + addMs;
+  }
+  tabletopState.timerExpired = false;
+  if (Math.ceil(tabletopState.timerRemainingMs / 1000) > TIMER_WARN_SEC) {
+    tabletopState.timerWarned15 = false;
+  }
+  updateTimerDisplayDom();
+  return tabletopState.timerRemainingMs;
+}
+
+export function nextTabletopTurn(nowMs = Date.now()) {
+  const wasRunning = tabletopState.timerRunning;
+  const order = getActiveTimerRoster();
+  if (order.length > 0) {
+    tabletopState.timerPlayerIdx = (tabletopState.timerPlayerIdx + 1) % order.length;
+  } else {
+    tabletopState.timerPlayerIdx = 0;
+  }
+  tabletopState.timerTurnCount = (tabletopState.timerTurnCount || 1) + 1;
+  resetTabletopTimer();
+  if (wasRunning) startTabletopTimer(nowMs);
+  return {
+    playerIdx: tabletopState.timerPlayerIdx,
+    turnCount: tabletopState.timerTurnCount,
+    player: order[tabletopState.timerPlayerIdx] || null
+  };
+}
+
+/** Monta un temporizador compacto en Registrar Partida sincronizado 1:1 con 🎲 Mesa. */
+export function mountTurnTimerWidget(hostEl, { getFallbackPlayers = null } = {}) {
+  _ngTimerPlayersFn = typeof getFallbackPlayers === 'function' ? getFallbackPlayers : null;
+  if (!hostEl) return null;
+
+  const presetBtnsHtml = TIMER_PRESETS_SEC.map(sec =>
+    `<button type="button" data-timer-preset="${sec}" class="${tabletopState.timerDurationSec === sec ? 'active' : ''}">${sec}s</button>`
+  ).join('');
+
+  hostEl.innerHTML = `
+    <div class="ng-timer-wrap" data-timer-stage>
+      <div class="ng-timer-top">
+        <div class="ng-timer-player" id="ngTimerPlayerSlot"></div>
+        <div class="ng-timer-clock-group">
+          <span class="ng-timer-clock" id="ngTimerReadout" data-timer-readout role="timer" aria-live="off">${formatTimerClock(tabletopState.timerRemainingMs)}</span>
+          <span class="ng-timer-status" data-timer-status aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="tt-timer-bar" aria-hidden="true">
+        <div class="tt-timer-bar-fill" data-timer-fill style="width:100%"></div>
+      </div>
+      <div class="ng-timer-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btnNgTimerToggle" data-timer-toggle>${escapeHtml(tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart'))}</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnNgTimerNext">${escapeHtml(t('ttTimerNextTurn'))}</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnNgTimerExtend">+30 s</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnNgTimerReset" title="${escapeHtml(t('ttTimerReset'))}">↺</button>
+        <div class="seg seg-compact ng-timer-presets" role="group" aria-label="${escapeHtml(t('ttTimerDurationLabel'))}">
+          ${presetBtnsHtml}
+        </div>
+        <label class="ng-timer-sound-toggle" title="${escapeHtml(t('ttTimerSoundOpt'))}">
+          <input type="checkbox" id="ngTimerSoundCb" ${tabletopState.timerSound ? 'checked' : ''}>
+          <span>🔔</span>
+        </label>
+      </div>
+    </div>`;
+
+  document.getElementById('btnNgTimerToggle')?.addEventListener('click', () => {
+    toggleTabletopTimer(Date.now());
+  });
+  document.getElementById('btnNgTimerNext')?.addEventListener('click', () => {
+    nextTabletopTurn(Date.now());
+  });
+  document.getElementById('btnNgTimerExtend')?.addEventListener('click', () => {
+    extendTabletopTimer(30, Date.now());
+  });
+  document.getElementById('btnNgTimerReset')?.addEventListener('click', () => {
+    resetTabletopTimer();
+  });
+  hostEl.querySelectorAll('button[data-timer-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setTabletopTimerDuration(parseInt(btn.dataset.timerPreset, 10));
+    });
+  });
+  document.getElementById('ngTimerSoundCb')?.addEventListener('change', (ev) => {
+    tabletopState.timerSound = !!ev.target.checked;
+    persistTimerPrefs();
+  });
+
+  updateTimerDisplayDom();
+  return {
+    refreshRoster: () => updateTimerDisplayDom()
+  };
+}
+
+export function getTabletopTimerSnapshot() {
+  return {
+    durationSec: tabletopState.timerDurationSec,
+    remainingMs: tabletopState.timerRemainingMs,
+    running: tabletopState.timerRunning,
+    sound: tabletopState.timerSound,
+    playerIdx: tabletopState.timerPlayerIdx,
+    turnCount: tabletopState.timerTurnCount,
+    warned15: tabletopState.timerWarned15,
+    expired: tabletopState.timerExpired
+  };
+}
 
 function persistDiceSession() {
   try {
@@ -629,6 +980,8 @@ export function renderTabletopModal() {
         return;
       }
       tabletopState.lastOrder = drawSnakeTurnOrder(list);
+      tabletopState.timerPlayerIdx = 0;
+      tabletopState.timerTurnCount = 1;
       renderTabletopModal();
     });
     document.getElementById('btnTtManualOrder')?.addEventListener('click', () => {
@@ -638,6 +991,8 @@ export function renderTabletopModal() {
         return;
       }
       tabletopState.lastOrder = setManualTurnOrder(list);
+      tabletopState.timerPlayerIdx = 0;
+      tabletopState.timerTurnCount = 1;
       renderTabletopModal();
     });
     body.querySelectorAll('button[data-tt-move]').forEach(btn => {
@@ -659,6 +1014,114 @@ export function renderTabletopModal() {
         showToast(txt, 'info', 5000);
       }
     });
+    return;
+  }
+
+  // Tab 3: Temporizador opcional por turno (V6.6)
+  if (tabletopState.activeTab === 'timer') {
+    const order = tabletopState.lastOrder?.round1 || [];
+    if (order.length > 0 && tabletopState.timerPlayerIdx >= order.length) {
+      tabletopState.timerPlayerIdx = 0;
+    }
+    const activePlayer = order.length > 0 ? order[tabletopState.timerPlayerIdx] : null;
+    const nextPlayer = order.length > 1 ? order[(tabletopState.timerPlayerIdx + 1) % order.length] : null;
+    const clockStr = formatTimerClock(tabletopState.timerRemainingMs);
+    const totalMs = Math.max(1000, tabletopState.timerDurationSec * 1000);
+    const pct = Math.max(0, Math.min(100, (tabletopState.timerRemainingMs / totalMs) * 100));
+    const remSec = Math.ceil(tabletopState.timerRemainingMs / 1000);
+    const isExpired = tabletopState.timerExpired || tabletopState.timerRemainingMs <= 0;
+    const isWarn = !isExpired && remSec > 0 && remSec <= Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+    const stageCls = `tt-timer-stage${isExpired ? ' is-expired' : (isWarn ? ' is-warn' : '')}${tabletopState.timerRunning && !isExpired ? ' is-running' : ''}`;
+    const statusText = isExpired
+      ? t('ttTimerTimeUp')
+      : (isWarn ? t('ttTimerWarningSoon') : (tabletopState.timerRunning ? t('ttTimerRunning') : t('ttTimerReady')));
+
+    const playerBannerHtml = activePlayer
+      ? `<div class="tt-timer-player-bar">
+          <div class="tt-timer-player-now">
+            <span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>
+            <span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>
+            <strong>${escapeHtml(activePlayer.name)}</strong>
+          </div>
+          ${nextPlayer ? `<span class="tt-timer-next-hint">${escapeHtml(t('ttTimerNextUp', { name: nextPlayer.name }))}</span>` : ''}
+        </div>`
+      : `<div class="tt-timer-player-bar tt-timer-player-bar--empty">
+          <span>${escapeHtml(t('ttTimerNoOrderHint'))}</span>
+          <button type="button" class="btn-small-secondary" id="btnTtTimerGoOrder">${escapeHtml(t('ttTabTurn'))}</button>
+        </div>`;
+
+    const presetBtnsHtml = TIMER_PRESETS_SEC.map(sec =>
+      `<button type="button" data-tt-preset="${sec}" data-timer-preset="${sec}" class="${tabletopState.timerDurationSec === sec ? 'active' : ''}">${sec} s</button>`
+    ).join('');
+
+    body.innerHTML = `
+      ${playerBannerHtml}
+      <div class="${stageCls}" id="ttTimerStage" data-timer-stage>
+        <div class="tt-timer-clock" id="ttTimerReadout" data-timer-readout role="timer" aria-live="off">${clockStr}</div>
+        <div class="tt-timer-bar" aria-hidden="true">
+          <div class="tt-timer-bar-fill" id="ttTimerProgressFill" data-timer-fill style="width:${pct.toFixed(1)}%"></div>
+        </div>
+        <div class="tt-timer-status" id="ttTimerStatus" data-timer-status aria-live="polite">${escapeHtml(statusText)}</div>
+      </div>
+      <div class="tt-timer-controls">
+        <button type="button" class="btn btn-primary" id="btnTtTimerToggle" data-timer-toggle>${escapeHtml(tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart'))}</button>
+        <button type="button" class="btn btn-secondary" id="btnTtTimerNext">${escapeHtml(t('ttTimerNextTurn'))}</button>
+        <button type="button" class="btn btn-secondary" id="btnTtTimerExtend">+30 s</button>
+        <button type="button" class="btn btn-secondary" id="btnTtTimerReset" title="${escapeHtml(t('ttTimerReset'))}">↺</button>
+      </div>
+      <div class="tt-timer-config">
+        <div class="tt-timer-presets-row">
+          <span class="tt-timer-cfg-label">${escapeHtml(t('ttTimerDurationLabel'))}</span>
+          <div class="seg seg-compact" id="ttTimerPresetSeg" role="group" aria-label="${escapeHtml(t('ttTimerDurationLabel'))}">
+            ${presetBtnsHtml}
+          </div>
+          <label class="tt-timer-custom-label">
+            <span>${escapeHtml(t('ttTimerCustomLabel'))}</span>
+            <input type="number" id="ttTimerCustomSec" min="15" max="600" step="5" value="${tabletopState.timerDurationSec}">
+          </label>
+        </div>
+        <label class="checkbox-row tt-timer-sound-row">
+          <input type="checkbox" id="ttTimerSoundCb" ${tabletopState.timerSound ? 'checked' : ''}>
+          <span>${escapeHtml(t('ttTimerSoundOpt'))}</span>
+        </label>
+      </div>`;
+
+    document.getElementById('btnTtTimerGoOrder')?.addEventListener('click', () => {
+      tabletopState.activeTab = 'turn';
+      renderTabletopModal();
+    });
+    document.getElementById('btnTtTimerToggle')?.addEventListener('click', () => {
+      toggleTabletopTimer(Date.now());
+      updateTimerDisplayDom();
+    });
+    document.getElementById('btnTtTimerNext')?.addEventListener('click', () => {
+      nextTabletopTurn(Date.now());
+      renderTabletopModal();
+    });
+    document.getElementById('btnTtTimerExtend')?.addEventListener('click', () => {
+      extendTabletopTimer(30, Date.now());
+    });
+    document.getElementById('btnTtTimerReset')?.addEventListener('click', () => {
+      resetTabletopTimer();
+    });
+    body.querySelectorAll('#ttTimerPresetSeg button[data-tt-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setTabletopTimerDuration(parseInt(btn.dataset.ttPreset, 10));
+        renderTabletopModal();
+      });
+    });
+    document.getElementById('ttTimerCustomSec')?.addEventListener('change', (ev) => {
+      const val = parseInt(ev.target.value, 10);
+      if (Number.isFinite(val)) {
+        setTabletopTimerDuration(val);
+        renderTabletopModal();
+      }
+    });
+    document.getElementById('ttTimerSoundCb')?.addEventListener('change', (ev) => {
+      tabletopState.timerSound = !!ev.target.checked;
+      persistTimerPrefs();
+    });
+    updateTimerDisplayDom();
     return;
   }
 
@@ -885,14 +1348,19 @@ export function openTabletopModal(initialTab = null) {
   if (closeBtn) closeBtn.focus({ preventScroll: true });
 }
 
+let _tabletopModalInitialized = false;
+
 export function initTabletopModal({ onHighlightChange = null, onRegisterNewGame = null, onSavedToExistingGame = null } = {}) {
   _onHighlightChange = onHighlightChange;
   _onRegisterNewGame = onRegisterNewGame;
   _onSavedToExistingGame = onSavedToExistingGame;
   restoreDiceSession();
+  restoreTimerPrefs();
+  if (_tabletopModalInitialized) return;
   if (typeof document === 'undefined') return;
   const overlay = document.getElementById('tabletopModalOverlay');
   if (!overlay) return;
+  _tabletopModalInitialized = true;
   document.getElementById('btnCloseTabletopModal')?.addEventListener('click', closeTabletopModal);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closeTabletopModal();
@@ -901,6 +1369,10 @@ export function initTabletopModal({ onHighlightChange = null, onRegisterNewGame 
     if (e.key === 'Escape') {
       e.preventDefault();
       closeTabletopModal();
+      return;
+    }
+    if (overlay.style.display && overlay.style.display !== 'none') {
+      handleModalFocusTrap(overlay, e);
     }
   });
   document.querySelectorAll('#tabletopTabs button[data-tt-tab]').forEach(btn => {

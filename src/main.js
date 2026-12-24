@@ -36,7 +36,7 @@ import {
   registerMatchFromCurrentBoard,
   initMapgenListeners
 } from './ui/mapgen.js';
-import { switchStatsSub, initStatsListeners, updateBackupBadge } from './ui/stats.js';
+import { switchStatsSub, initStatsListeners, updateBackupBadge, captureNewGameDraft } from './ui/stats.js';
 
 export async function runSelftest() {
   console.log('--- RUNNING SELFTEST ---');
@@ -67,8 +67,13 @@ export async function runSelftest() {
   console.table(results);
 }
 
+let _pwaSupportInitialized = false;
+let _languageSwitcherInitialized = false;
+
 export function initPwaSupport() {
+  if (_pwaSupportInitialized) return;
   if (typeof window === 'undefined' || !window.location) return;
+  _pwaSupportInitialized = true;
   const proto = window.location.protocol;
   const host = window.location.hostname;
   const isPwaOrigin = proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
@@ -164,13 +169,16 @@ export function refreshAllLanguageUI() {
     ? document.querySelector('#statsSubnav button.active')
     : null;
   if (activeSubBtn && activeSubBtn.dataset.sub) {
+    if (activeSubBtn.dataset.sub === 'newgame') captureNewGameDraft();
     switchStatsSub(activeSubBtn.dataset.sub);
   }
   updateBackupBadge();
 }
 
 export function initLanguageSwitcher() {
+  if (_languageSwitcherInitialized) return;
   if (typeof document === 'undefined') return;
+  _languageSwitcherInitialized = true;
   document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.lang;
@@ -243,6 +251,7 @@ export function initLanguageSwitcher() {
         ? document.querySelector('#statsSubnav button.active')
         : null;
       if (activeSubBtn && activeSubBtn.dataset.sub) {
+        if (activeSubBtn.dataset.sub === 'newgame') captureNewGameDraft();
         switchStatsSub(activeSubBtn.dataset.sub);
       }
       updateBackupBadge();

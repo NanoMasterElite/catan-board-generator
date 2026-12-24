@@ -180,7 +180,8 @@ function renderBoardFrameSVG(board, frame, hc = false, highlightFramePieces = fa
 const DARK_LABEL_TERRAINS = new Set(['wood', 'brick', 'ore', 'gold', 'swamp', 'castle', 'fog', 'fogParrot', 'fogGoose', 'council']);
 
 function getCachedBoardFrame(board) {
-  const key = `${board.template?.id || ''}:${board.hexes?.length || 0}:${board.variantName || ''}`;
+  const variantKey = board.selectedVariant?.variantName || '';
+  const key = `${board.template?.id || ''}:${board.hexes?.length || 0}:${variantKey}`;
   if (board._cachedFrame && board._cachedFrameKey === key) return board._cachedFrame;
   const frame = computeBoardFrame(board.hexes, board.template);
   board._cachedFrame = frame;
@@ -834,8 +835,13 @@ ${defs}
 
 export function clampZoom(z) { return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)); }
 
+let _interactiveControlsInitialized = false;
+
 export function setupInteractiveControls({ onHexClick } = {}) {
+  if (_interactiveControlsInitialized) return;
   const viewport = document.getElementById('svgViewport');
+  if (!viewport) return;
+  _interactiveControlsInitialized = true;
   const tooltip = document.getElementById('hexTooltip');
 
   function clientToSvgPoint(clientX, clientY) {
@@ -1122,9 +1128,9 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     zoomAtClientPoint(appState.viewState.zoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
-  document.getElementById('btnZoomIn').addEventListener('click', () => zoomAtViewportCenter(1.18));
-  document.getElementById('btnZoomOut').addEventListener('click', () => zoomAtViewportCenter(0.85));
-  document.getElementById('btnResetView').addEventListener('click', () => {
+  document.getElementById('btnZoomIn')?.addEventListener('click', () => zoomAtViewportCenter(1.18));
+  document.getElementById('btnZoomOut')?.addEventListener('click', () => zoomAtViewportCenter(0.85));
+  document.getElementById('btnResetView')?.addEventListener('click', () => {
     const hadRot = !!(appState.viewState.rotation || 0);
     appState.viewState.zoom = 1;
     appState.viewState.panX = 0;
@@ -1134,7 +1140,7 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     else updateViewportTransform();
   });
 
-  document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
+  document.getElementById('btnToggleHeatmap')?.addEventListener('click', (e) => {
     appState.activeHeatmap = !appState.activeHeatmap;
     e.currentTarget.classList.toggle('active', appState.activeHeatmap);
     e.currentTarget.setAttribute('aria-pressed', appState.activeHeatmap ? 'true' : 'false');
@@ -1152,7 +1158,7 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     }
   });
 
-  document.getElementById('btnTogglePips').addEventListener('click', (e) => {
+  document.getElementById('btnTogglePips')?.addEventListener('click', (e) => {
     appState.activePipsOverlay = !appState.activePipsOverlay;
     e.currentTarget.classList.toggle('active', appState.activePipsOverlay);
     e.currentTarget.setAttribute('aria-pressed', appState.activePipsOverlay ? 'true' : 'false');

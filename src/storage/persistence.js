@@ -9,6 +9,29 @@ import { t, getLang } from '../i18n/i18n.js';
 
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+/** Trampa de foco Tab/Shift+Tab reutilizable para diálogos modales accesibles. */
+export function handleModalFocusTrap(container, e) {
+  if (!container || !e || e.key !== 'Tab') return false;
+  const focusables = [...container.querySelectorAll(
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter(el => el.style.display !== 'none' && el.offsetParent !== null);
+  if (focusables.length === 0) return false;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey) {
+    if (document.activeElement === first || !container.contains(document.activeElement)) {
+      e.preventDefault();
+      last.focus({ preventScroll: true });
+      return true;
+    }
+  } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus({ preventScroll: true });
+    return true;
+  }
+  return false;
+}
+
 export function wireConfirmDelete(btn, onConfirm, confirmLabel = null) {
   let armed = false;
   let timer = null;
@@ -77,10 +100,14 @@ const IDB_NAME = 'catan_board_gen_db';
 const IDB_STORE = 'kv';
 const ENV_MARKER = 1;
 const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
+const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
 const _keyRevs = new Map();
 const _tabId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 let _idbPromise = null;
 let _syncChannel = null;
+let _crossTabSyncInitialized = false;
+let _migrationBackupBlocked = false;
+let _pendingPremigrationBackup = null;
 
 function _getSyncChannel() {
   if (_syncChannel !== null) return _syncChannel;
@@ -276,13 +303,63 @@ export async function loadKey(key, fallback) {
 }
 
 /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
-export async function saveKeysAtomic(entries, { silent = false } = {}) {
+export async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false } = {}) {
   try {
+    if (_migrationBackupBlocked && !allowDuringMigrationBlock && entries.some(([k]) => CORE_DATA_KEYS.has(k))) {
+      let recovered = false;
+      if (_pendingPremigrationBackup) {
+        const { attemptKey, canonicalKey, payload } = _pendingPremigrationBackup;
+        recovered = await saveKeysAtomic(
+          [[attemptKey, payload], [canonicalKey, payload]],
+          { silent: true, allowDuringMigrationBlock: true }
+        );
+        if (recovered) {
+          _migrationBackupBlocked = false;
+          _pendingPremigrationBackup = null;
+        }
+      }
+      if (!recovered) {
+        console.warn('Guardado bloqueado: falta confirmar la copia de seguridad premigración.');
+        if (!silent) {
+          showToast(getLang() === 'en'
+            ? '⚠️ Pre-migration backup could not be confirmed; saving is paused to protect your data. Export a backup from 💾 Backup.'
+            : '⚠️ No se pudo confirmar el respaldo premigración; se pausó el guardado para proteger tus datos. Exporta un respaldo desde 💾 Respaldo.', 'error', 10000);
+        }
+        return false;
+      }
+    }
     const wrapped = entries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
     if (window.storage && window.storage.set) {
-      for (const [key, env] of wrapped) {
-        await window.storage.set(key, JSON.stringify(env), false);
+      const prevWin = [];
+      try {
+        for (const [key, env] of wrapped) {
+          let prevRaw = null;
+          if (typeof window.storage.get === 'function') {
+            try {
+              const cur = await window.storage.get(key, false);
+              prevRaw = cur && cur.value !== undefined ? cur.value : null;
+            } catch (_) {
+              prevRaw = null;
+            }
+          }
+          prevWin.push([key, prevRaw]);
+          await window.storage.set(key, JSON.stringify(env), false);
+        }
+      } catch (e) {
+        for (let i = prevWin.length - 1; i >= 0; i--) {
+          const [k, oldRaw] = prevWin[i];
+          try {
+            if (oldRaw === null) {
+              if (typeof window.storage.delete === 'function') await window.storage.delete(k, false);
+              else if (typeof window.storage.remove === 'function') await window.storage.remove(k, false);
+            } else {
+              await window.storage.set(k, oldRaw, false);
+            }
+          } catch (_) {}
+        }
+        throw e;
       }
+      _notifyTabs(entries.map(([k]) => k));
       return true;
     }
     const idbRes = await idbSetMany(wrapped);
@@ -333,13 +410,15 @@ export async function saveKeysAtomic(entries, { silent = false } = {}) {
 }
 
 /** Guarda un valor en IndexedDB (primario) y espejo en localStorage con sobre de revisión. Devuelve true/false. */
-export async function saveKey(key, val, { silent = false } = {}) {
-  return saveKeysAtomic([[key, val]], { silent });
+export async function saveKey(key, val, { silent = false, allowDuringMigrationBlock = false } = {}) {
+  return saveKeysAtomic([[key, val]], { silent, allowDuringMigrationBlock });
 }
 
 /** Escucha cambios de otras pestañas vía BroadcastChannel o evento storage. */
 export function initCrossTabSync(onExternalUpdate) {
+  if (_crossTabSyncInitialized) return;
   if (typeof window === 'undefined' || typeof onExternalUpdate !== 'function') return;
+  _crossTabSyncInitialized = true;
   const DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games', 'catan_last_backup']);
   let timer = null;
   const scheduleReload = () => {
@@ -444,6 +523,28 @@ export function migrateGroup(g) {
   return { ...g, id: g.id || uid(), name: String(g.name || 'Grupo'), playerIds: Array.isArray(g.playerIds) ? g.playerIds : [] };
 }
 
+function _deepEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const aArr = Array.isArray(a);
+  if (aArr !== Array.isArray(b)) return false;
+  if (aArr) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!_deepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const k = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !_deepEqual(a[k], b[k])) return false;
+  }
+  return true;
+}
+
 export function migrateCollection(list, fn) {
   const src = Array.isArray(list) ? list : [];
   let changed = !Array.isArray(list);
@@ -451,7 +552,7 @@ export function migrateCollection(list, fn) {
   src.forEach(item => {
     const m = fn(item);
     if (!m) { changed = true; return; }
-    if (JSON.stringify(m) !== JSON.stringify(item)) changed = true;
+    if (!_deepEqual(m, item)) changed = true;
     out.push(m);
   });
   return { out, changed };
@@ -466,31 +567,45 @@ export async function loadAllData() {
   const p = migrateCollection(rawPlayers, migratePlayer);
   const gr = migrateCollection(rawGroups, migrateGroup);
   const ga = migrateCollection(rawGames, migrateGame);
-  appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
 
   if (p.changed || gr.changed || ga.changed) {
-    // Copia de seguridad versionada por migración; si no se persiste, no sobrescribir datos originales.
+    // Copia de seguridad versionada por migración; si no se persiste, bloquear guardados destructivos hasta confirmarla.
     const backupKey = `catan_premigration_backup_v${SCHEMA_VERSION}`;
     const existingSafety = await loadKey(backupKey, null);
     let backupReady = !!existingSafety;
+    const backupPayload = {
+      date: new Date().toISOString(),
+      targetSchema: SCHEMA_VERSION,
+      players: rawPlayers,
+      groups: rawGroups,
+      games: rawGames
+    };
+    const attemptKey = `${backupKey}_${uid()}`;
     if (!backupReady) {
-      backupReady = await saveKey(backupKey, {
-        date: new Date().toISOString(),
-        targetSchema: SCHEMA_VERSION,
-        players: rawPlayers,
-        groups: rawGroups,
-        games: rawGames
-      }, { silent: true });
+      backupReady = await saveKeysAtomic(
+        [[attemptKey, backupPayload], [backupKey, backupPayload]],
+        { silent: true, allowDuringMigrationBlock: true }
+      );
     }
     if (backupReady) {
+      _migrationBackupBlocked = false;
+      _pendingPremigrationBackup = null;
+      appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
       const toWrite = [];
       if (p.changed) toWrite.push(['catan_players', appState.players]);
       if (gr.changed) toWrite.push(['catan_groups', appState.groups]);
       if (ga.changed) toWrite.push(['catan_games', appState.games]);
       if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true });
     } else {
-      console.warn('Migración diferida: no se pudo guardar la copia de seguridad premigración.');
+      _migrationBackupBlocked = true;
+      _pendingPremigrationBackup = { attemptKey, canonicalKey: backupKey, payload: backupPayload };
+      appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
+      console.warn('Migración diferida: no se pudo guardar la copia de seguridad premigración. Los guardados permanecerán bloqueados hasta confirmar respaldo.');
     }
+  } else {
+    _migrationBackupBlocked = false;
+    _pendingPremigrationBackup = null;
+    appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
   }
 }
 

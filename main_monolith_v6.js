@@ -472,6 +472,7 @@
       pendingBoardSnapshot: null,  // mapa capturado al pulsar "Registrar partida con este mapa"
       pendingRematch: null,        // configuración precargada al pulsar "Revancha" en Historial
       pendingTabletopPlayers: null,// jugadores elegidos en Asistente de Mesa al registrar partida
+      newGameDraft: null,          // borrador preservado ante cambio de idioma o sincronización entre pestañas
       newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
       lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
       statsSortKey: 'gamesPlayed',
@@ -868,10 +869,25 @@
         qrHintFile: 'En modo archivo local el QR contiene la semilla exacta (cárgala en "Semilla de Mapa"). En GitHub Pages abre el mapa directo.',
         qrTooLongErr: '⚠️ La URL es demasiado larga para codificarla en QR.',
         tbTabletop: '🎲 Mesa',
-        tbTabletopTitle: 'Asistente de mesa: sorteo serpiente de turnos, dados y cartas de evento',
+        tbTabletopTitle: 'Asistente de mesa: sorteo serpiente de turnos, dados, cartas de evento y temporizador',
         ttModalTitle: '🎲 Asistente de Mesa',
         ttTabTurn: '🐍 Orden de turno',
         ttTabDice: '🎲 Dados y Eventos',
+        ttTabTimer: '⏱️ Temporizador',
+        ttTimerStart: '▶️ Iniciar',
+        ttTimerPause: '⏸️ Pausar',
+        ttTimerReset: 'Reiniciar temporizador',
+        ttTimerNextTurn: '⏭️ Siguiente turno',
+        ttTimerDurationLabel: 'Duración:',
+        ttTimerCustomLabel: 'Seg.:',
+        ttTimerSoundOpt: '🔔 Aviso sonoro suave (últimos 15 s y al terminar)',
+        ttTimerReady: 'Listo para iniciar el turno.',
+        ttTimerRunning: 'Turno en curso…',
+        ttTimerWarningSoon: '⏳ Quedan menos de 15 segundos',
+        ttTimerTimeUp: '🔔 ¡Tiempo cumplido!',
+        ttTimerTurnNum: 'Turno #{n}',
+        ttTimerNextUp: 'Siguiente: {name}',
+        ttTimerNoOrderHint: 'Opcional: sortea o define jugadores en Orden de turno para seguir el turno activo.',
         ttPickGroup: 'Cargar grupo',
         ttPickGroupNone: '— Elegir jugadores —',
         ttCustomNamesOpt: 'O escribe nombres separados por coma (si no usas la lista):',
@@ -909,6 +925,8 @@
         ttDistLegend: 'Barras = real · línea = esperada',
         ttDistAria: 'Distribución de tiradas de 2 a 12',
         ngDiceSectionTitle: '🎲 Tiradas de dados de la partida (opcional)',
+        ngTimerSectionTitle: '⏱️ Temporizador por turno (opcional)',
+        ngTimerSelectPlayersHint: 'Selecciona jugadores arriba para seguir el turno activo.',
         ngAttachDiceSession: 'Adjuntar las {n} tiradas registradas en el Asistente de Mesa',
         ngDiceNumAria: 'Cantidad de veces que salió el {n}',
         ngDiceTotalLabel: 'Total: {n} tiradas',
@@ -1456,10 +1474,25 @@
         qrHintFile: 'In local file mode the QR encodes the exact seed (paste it in "Board Seed"). On GitHub Pages it opens the map directly.',
         qrTooLongErr: '⚠️ Payload is too long to encode as a QR code.',
         tbTabletop: '🎲 Table',
-        tbTabletopTitle: 'Tabletop assistant: snake turn-order draw, dice roller & event deck',
+        tbTabletopTitle: 'Tabletop assistant: snake turn-order draw, dice roller, event deck & turn timer',
         ttModalTitle: '🎲 Tabletop Assistant',
         ttTabTurn: '🐍 Turn Order',
         ttTabDice: '🎲 Dice & Events',
+        ttTabTimer: '⏱️ Turn Timer',
+        ttTimerStart: '▶️ Start',
+        ttTimerPause: '⏸️ Pause',
+        ttTimerReset: 'Reset timer',
+        ttTimerNextTurn: '⏭️ Next turn',
+        ttTimerDurationLabel: 'Duration:',
+        ttTimerCustomLabel: 'Sec:',
+        ttTimerSoundOpt: '🔔 Gentle sound alert (last 15s & time up)',
+        ttTimerReady: 'Ready to start the turn.',
+        ttTimerRunning: 'Turn in progress…',
+        ttTimerWarningSoon: '⏳ Less than 15 seconds left',
+        ttTimerTimeUp: '🔔 Time is up!',
+        ttTimerTurnNum: 'Turn #{n}',
+        ttTimerNextUp: 'Up next: {name}',
+        ttTimerNoOrderHint: 'Optional: set players in Turn Order to track the active player automatically.',
         ttPickGroup: 'Load group',
         ttPickGroupNone: '— Pick players —',
         ttCustomNamesOpt: 'Or type comma-separated names (if not using the list):',
@@ -1497,6 +1530,8 @@
         ttDistLegend: 'Bars = actual · line = expected',
         ttDistAria: 'Dice roll distribution from 2 to 12',
         ngDiceSectionTitle: '🎲 Match dice rolls (optional)',
+        ngTimerSectionTitle: '⏱️ Turn timer (optional)',
+        ngTimerSelectPlayersHint: 'Select players above to track the active turn.',
         ngAttachDiceSession: 'Attach the {n} rolls logged in the Tabletop Assistant',
         ngDiceNumAria: 'Number of times {n} was rolled',
         ngDiceTotalLabel: 'Total: {n} rolls',
@@ -2111,6 +2146,11 @@
     function hexCorner(cx, cy, i) { const a = (60 * i - 30) * Math.PI / 180; return { x: cx + SIZE * Math.cos(a), y: cy + SIZE * Math.sin(a) }; }
     function hexCorners(h) { return [0, 1, 2, 3, 4, 5].map(i => hexCorner(h.x, h.y, i)); }
     function roundPt(p) { return Math.round(p.x * 10) / 10 + ',' + Math.round(p.y * 10) / 10; }
+    function edgeKey(p1, p2) {
+      const k1 = roundPt(p1), k2 = roundPt(p2);
+      return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+    }
+    function edgeKeyOf(e) { return edgeKey(e.p1, e.p2); }
 
     function buildAdjacency(hexes) {
       const n = hexes.length;
@@ -2159,8 +2199,7 @@
         const corners = hexCorners(h);
         for (let i = 0; i < 6; i++) {
           const p1 = corners[i], p2 = corners[(i + 1) % 6];
-          const k1 = roundPt(p1), k2 = roundPt(p2);
-          const key = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+          const key = edgeKey(p1, p2);
           if (!edgeMap.has(key)) edgeMap.set(key, { count: 0, p1, p2, hexIds: [] });
           const e = edgeMap.get(key); e.count++; e.hexIds.push(h.id);
         }
@@ -2379,7 +2418,7 @@
           cells = buildHexes(template.rows);
         }
         const hexes = cells.map((c, id) => ({ id, ...axialToPixel(c.q, c.r), q: c.q, r: c.r }));
-        const fixedHexes = template.fixedHexes || {};
+        const fixedHexes = template.fixedHexes ? { ...template.fixedHexes } : {};
         if (template.fixedEndsWater && template.rows) {
           const maxLen = Math.max(...template.rows);
           let currentId = 0;
@@ -5388,10 +5427,6 @@
       if (boundaryLoops.length !== 1) return null;
 
       const loop = boundaryLoops[0];
-      const edgeKey = (p1, p2) => {
-        const k1 = roundPt(p1), k2 = roundPt(p2);
-        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-      };
 
       // Orientar el bucle costero en sentido horario (área con signo > 0 en coordenadas SVG donde +y apunta abajo)
       const orderedVerts = [];
@@ -5437,9 +5472,15 @@
       const shufflePieces = opts.portPlacementMode === 'random';
       let chosenPieces = null;
 
+      const baseSlotsNeeded = frameLayout.slots.filter(k => k === 'base').length;
+      const extSlotsNeeded = frameLayout.slots.length - baseSlotsNeeded;
       if (!shufflePieces) {
-        chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+        chosenPieces = (frameLayout.fixedOrder || []).map(id => pieceById.get(id)).filter(Boolean);
+        if (chosenPieces.length !== frameLayout.slots.length) return null;
       } else {
+        if ((frameLayout.basePieces || []).length < baseSlotsNeeded || (frameLayout.extPieces || []).length < extSlotsNeeded) {
+          return null;
+        }
         // Montaje variable oficial 6.ª ed.: baraja las piezas físicas completas del marco
         // (6 piezas base entre sí, y extensiones pequeñas entre sí), garantizando 0 vértices compartidos entre puertos.
         const wantNoMatch = !!opts.noMatchingPort;
@@ -5450,6 +5491,7 @@
           const extPool = shuffle(frameLayout.extPieces || [], rng);
           let bi = 0, ei = 0;
           const cand = frameLayout.slots.map(kind => (kind === 'base' ? basePool[bi++] : extPool[ei++]));
+          if (cand.some(p => !p || !Array.isArray(p.ports))) return null;
 
           // Comprobar que ningún puerto de una pieza quede inmediatamente adyacente (mismo vértice) a otro
           let edgeOffset = 0;
@@ -5495,14 +5537,16 @@
         }
         if (!chosenPieces && bestCand) chosenPieces = bestCand;
         if (!chosenPieces) {
-          chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+          chosenPieces = (frameLayout.fixedOrder || []).map(id => pieceById.get(id)).filter(Boolean);
         }
+        if (chosenPieces.length !== frameLayout.slots.length) return null;
       }
 
       const ports = [];
       let cursor = 0;
       for (let s = 0; s < chosenPieces.length; s++) {
         const piece = chosenPieces[s];
+        if (!piece || !Array.isArray(piece.ports)) return null;
         const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
         for (const pSpec of piece.ports) {
           const e = rotatedEdges[cursor + pSpec.offset];
@@ -5536,12 +5580,8 @@
       if (!Array.isArray(officialPortsDef) || officialPortsDef.length === 0) return null;
       const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
       const boundaryLoops = buildBoundaryLoops(allLandHexes);
-      const edgeKey = (p1, p2) => {
-        const k1 = roundPt(p1), k2 = roundPt(p2);
-        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-      };
       const coastalEdgeKeys = new Set();
-      boundaryLoops.forEach(loop => loop.forEach(e => coastalEdgeKeys.add(edgeKey(e.p1, e.p2))));
+      boundaryLoops.forEach(loop => loop.forEach(e => coastalEdgeKeys.add(edgeKeyOf(e))));
 
       const hexByRc = new Map();
       hexes.forEach(h => { if (h._rc) hexByRc.set(`${h._rc[0]},${h._rc[1]}`, h); });
@@ -5612,11 +5652,6 @@
       const totalPorts = Object.values(portCounts).reduce((a, b) => a + b, 0);
       if (totalPorts <= 0) return [];
 
-      const edgeKey = e => {
-        const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-      };
-
       // Construir el contorno usando TODA la tierra/desierto/niebla (no solo `allowed`),
       // así jamás se colocan puertos en aristas internas colindantes con desiertos u otras regiones.
       const boundaryLoops = buildBoundaryLoops(allLandHexes);
@@ -5661,7 +5696,7 @@
         const kv1 = roundPt(edge.p1), kv2 = roundPt(edge.p2);
         if (usedVertices.has(kv1) || usedVertices.has(kv2)) return false;
         if (blockedVertexKeys.has(kv1) || blockedVertexKeys.has(kv2)) return false;
-        if (blockedEdgeKeys.has(edgeKey(edge))) return false;
+        if (blockedEdgeKeys.has(edgeKeyOf(edge))) return false;
 
         const mx = (edge.p1.x + edge.p2.x) / 2;
         const my = (edge.p1.y + edge.p2.y) / 2;
@@ -5983,12 +6018,7 @@
       const allowed = allowedHexIds ? new Set(allowedHexIds) : null;
       const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
       const boundaryLoops = buildBoundaryLoops(allLandHexes);
-
-      const edgeKey = e => {
-        const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-        return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-      };
-      const portEdgeKeys = new Set(ports.map(p => edgeKey(p)));
+      const portEdgeKeys = new Set(ports.map(p => edgeKeyOf(p)));
       const portBadges = ports.map(p => {
         const pd = typeof p.badgeDist === 'number' ? p.badgeDist : 34;
         return { x: p.x + p.outX * pd, y: p.y + p.outY * pd };
@@ -6040,13 +6070,13 @@
 
           // Rechazar si comparte arista, vértice interior V o espacio visual con algún puerto existente
           // (compartir un vértice exterior outerP1/outerP2 con un puerto SÍ es legal, como en el marco oficial)
-          if (portEdgeKeys.has(edgeKey(e1)) || portEdgeKeys.has(edgeKey(e2))) continue;
+          if (portEdgeKeys.has(edgeKeyOf(e1)) || portEdgeKeys.has(edgeKeyOf(e2))) continue;
           if (ports.some(p => Math.hypot(p.p1.x - V.x, p.p1.y - V.y) < 2 || Math.hypot(p.p2.x - V.x, p.p2.y - V.y) < 2)) continue;
           if (portBadges.some(pb => Math.hypot(pb.x - fx, pb.y - fy) < 34)) continue;
 
           const spot = {
             e1, e2, V, outerP1, outerP2, outX, outY, fx, fy,
-            ek1: edgeKey(e1), ek2: edgeKey(e2),
+            ek1: edgeKeyOf(e1), ek2: edgeKeyOf(e2),
             vKeys: [roundPt(outerP1), roundPt(V), roundPt(outerP2)],
             hId1: e1.hexIds[0],
             hId2: e2.hexIds[0],
@@ -6247,8 +6277,11 @@
       if (template && template.dualTwoTwelve && n === 12) return [2, 12];
       return typeof n === 'number' && Number.isFinite(n) ? [n] : [];
     }
-    function tokenHasNum(n, target) {
-      if (typeof n === 'number') return n === target;
+    function tokenHasNum(n, target, template = null) {
+      if (typeof n === 'number') {
+        if (n === target) return true;
+        return !!(template && template.dualTwoTwelve && n === 12 && target === 2);
+      }
       if (typeof n === 'string' && n.includes('/')) return n.split('/').some(p => Number(p) === target);
       return false;
     }
@@ -6407,7 +6440,9 @@
         if (result) return result;
       }
       if (guideRegion) return null;
-      const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false, _deadlineMs: 0 }, rng, stepBudget * 2, priorAssignments);
+      const fallbackDeadline = deadlineMs > 0 ? Math.max(deadlineMs, performance.now() + 80) : 0;
+      const fallback = assignResourcesRegionOnce(hexIds, adjacency, resourceCounts, fixedHexes, { ...opts, noSameAdjacent: false, _deadlineMs: fallbackDeadline }, rng, stepBudget * 2, priorAssignments);
+      if (fallback && fallback._deadline) return null;
       if (fallback) fallback._relaxed = true;
       return fallback;
     }
@@ -6475,8 +6510,8 @@
         counts[t] = numberCounts[num] || 0;
         if (counts[t] > 0) availCountMask |= (1 << t);
         if (isRedNumber(num)) redMask |= (1 << t);
-        if (tokenHasNum(num, 2)) has2Mask |= (1 << t);
-        if (tokenHasNum(num, 12)) has12Mask |= (1 << t);
+        if (tokenHasNum(num, 2, opts._template)) has2Mask |= (1 << t);
+        if (tokenHasNum(num, 12, opts._template)) has12Mask |= (1 << t);
       }
 
       // Mapear recursos presentes a índices enteros 0..R-1
@@ -6535,8 +6570,8 @@
               if (pti !== undefined) priorBlocked |= (1 << pti);
             }
             if (noTwoTwelveAdjacent) {
-              if (tokenHasNum(pn, 2)) priorBlocked |= has12Mask;
-              if (tokenHasNum(pn, 12)) priorBlocked |= has2Mask;
+              if (tokenHasNum(pn, 2, opts._template)) priorBlocked |= has12Mask;
+              if (tokenHasNum(pn, 12, opts._template)) priorBlocked |= has2Mask;
             }
           }
         }
@@ -6746,7 +6781,9 @@
           if (result) return result;
         }
       }
-      const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false, _deadlineMs: 0 }, rng, stepBudget * 2, priorNumbers);
+      const fallbackDeadline = deadlineMs > 0 ? Math.max(deadlineMs, performance.now() + 80) : 0;
+      const fallback = assignNumbersRegionOnce(hexIds, adjacency, resourceAssignment, numberCounts, { ...opts, noSameNumberAdjacent: false, noSameResourceNumber: false, _deadlineMs: fallbackDeadline }, rng, stepBudget * 2, priorNumbers);
+      if (fallback && fallback._deadline) return null;
       if (fallback) fallback._relaxed = true;
       return fallback;
     }
@@ -6943,12 +6980,15 @@
       };
 
       const allowRedGoldHexes = new Set();
-      if (template && Array.isArray(template.regionGroups2) && board.regionHexIds) {
-        template.regionGroups2.forEach(rg => {
+      const rgEvalSource = (board.selectedVariant && board.selectedVariant.regionGroups2) || (template && template.regionGroups2);
+      if (Array.isArray(rgEvalSource) && board.regionHexIds) {
+        rgEvalSource.forEach(rg => {
           if (rg.allowRedOnGold && board.regionHexIds[rg.region]) {
             board.regionHexIds[rg.region].forEach(id => allowRedGoldHexes.add(id));
           }
         });
+      } else if (template && template.allowRedOnGold) {
+        hexes.forEach(h => allowRedGoldHexes.add(h.id));
       }
 
       const checkRedAdj = opts.noRedAdjacent !== false;
@@ -6986,7 +7026,7 @@
               buckets.sameNumber.hexSet.add(i);
               buckets.sameNumber.hexSet.add(j);
             }
-            if (checkTwoTwelve && ((tokenHasNum(n1, 2) && tokenHasNum(n2, 12)) || (tokenHasNum(n1, 12) && tokenHasNum(n2, 2)))) {
+            if (checkTwoTwelve && ((tokenHasNum(n1, 2, template) && tokenHasNum(n2, 12, template)) || (tokenHasNum(n1, 12, template) && tokenHasNum(n2, 2, template)))) {
               buckets.twoTwelve.count++;
               buckets.twoTwelve.hexSet.add(i);
               buckets.twoTwelve.hexSet.add(j);
@@ -7040,7 +7080,7 @@
           if (!f || typeof f.num !== 'number' || !Array.isArray(f.hexIds)) return;
           f.hexIds.forEach(hId => {
             const n = numberAssignment[hId];
-            if (n !== null && n !== undefined && (tokenHasNum(n, f.num) || (template && template.dualTwoTwelve && n === 12 && f.num === 2))) {
+            if (n !== null && n !== undefined && tokenHasNum(n, f.num, template)) {
               buckets.fisherySameNum.count++;
               buckets.fisherySameNum.hexSet.add(hId);
             }
@@ -7098,7 +7138,7 @@
       if (deserts.length) return deserts[0].id;
       const swamps = board.hexes.filter(h => board.resourceAssignment[h.id] === 'swamp');
       if (swamps.length) return swamps[0].id;
-      const twelve = board.hexes.find(h => board.numberAssignment[h.id] === 12);
+      const twelve = board.hexes.find(h => tokenHasNum(board.numberAssignment[h.id], 12, board.template));
       return twelve ? twelve.id : null;
     }
 
@@ -7595,18 +7635,14 @@
           if (!wantFisheries) {
             ports = assignPorts(hexes, best.resourceAssignment, template.ports, portAllowedIds, rng, portOpts);
           } else {
-            const edgeKeyFn = e => {
-              const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-              return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-            };
             // Estrategia 1 (reglamento oficial): reservar primero las muescas "V" de caladeros y colocar todos los puertos alrededor
             const f1 = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, [], fisheryAllowedIds, fisheryOpts);
             const blockedEdges = new Set();
             const blockedVertices = new Set();
             const blockedBadges = [];
             f1.forEach(f => {
-              if (f.e1) blockedEdges.add(edgeKeyFn(f.e1));
-              if (f.e2) blockedEdges.add(edgeKeyFn(f.e2));
+              if (f.e1) blockedEdges.add(edgeKeyOf(f.e1));
+              if (f.e2) blockedEdges.add(edgeKeyOf(f.e2));
               if (f.v) blockedVertices.add(roundPt(f.v));
               if (typeof f.fx === 'number') blockedBadges.push({ x: f.fx, y: f.fy });
             });
@@ -7629,10 +7665,15 @@
           fisheries = assignFisheries(hexes, best.resourceAssignment, template.playerCount, rng, [], fisheryAllowedIds, fisheryOpts);
         }
 
-        // 3. Verificación de déficit de puertos
+        // 3. Verificación de déficit de puertos y caladeros
         const portDeficit = Math.max(0, expectedPorts - ports.length);
         if (portDeficit > 0) {
           console.warn(`[generateBoard] ${template.id}: faltan ${portDeficit} de ${expectedPorts} puertos (colocados: ${ports.length}, semilla: ${currentSeed}).`);
+        }
+        const expectedFisheries = wantFisheries ? (template.playerCount === '6' ? 8 : 6) : 0;
+        const fisheryDeficit = Math.max(0, expectedFisheries - fisheries.length);
+        if (fisheryDeficit > 0) {
+          console.warn(`[generateBoard] ${template.id}: faltan ${fisheryDeficit} de ${expectedFisheries} caladeros (colocados: ${fisheries.length}, semilla: ${currentSeed}).`);
         }
 
         const verticesMap = new Map();
@@ -7654,9 +7695,9 @@
           for (let i = 0; i < 6; i++) {
             const p1 = corners[i], p2 = corners[(i + 1) % 6];
             const k1 = roundPt(p1), k2 = roundPt(p2);
-            const edgeKey = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-            if (!edgesMap.has(edgeKey)) {
-               edgesMap.set(edgeKey, { 
+            const ek = edgeKey(p1, p2);
+            if (!edgesMap.has(ek)) {
+               edgesMap.set(ek, { 
                  id: 'e' + edgesMap.size, 
                  v1: verticesMap.get(k1).id, 
                  v2: verticesMap.get(k2).id, 
@@ -7665,7 +7706,7 @@
                  hexes: [] 
                });
             }
-            const e = edgesMap.get(edgeKey);
+            const e = edgesMap.get(ek);
             if (!e.hexes.includes(h.id)) e.hexes.push(h.id);
             h.edges.push(e.id);
           }
@@ -7677,8 +7718,14 @@
         if ((fishermenMode === 'full' || fishermenMode === 'lakes_only') && !canPlaceInteriorDesert) {
           boardWarnings.push(template.dataWarning || 'Lagos costeros por diseño del template (islotes)');
         }
+        if (portDeficit > 0) {
+          boardWarnings.push(`Déficit de puertos: ${ports.length}/${expectedPorts}`);
+        }
+        if (fisheryDeficit > 0) {
+          boardWarnings.push(`Déficit de caladeros: ${fisheries.length}/${expectedFisheries}`);
+        }
 
-        finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings, forbidMidHexIds: forbidMidHexIds || [], pirateHexCoord: pirateHexCoord || null, robberHexCoord: robberHexCoord || null, rivers: resolvedRiverPaths || riverPaths || template.rivers || null };
+        finalResult = { template, hexes, adjacency, resourceAssignment: best.resourceAssignment, numberAssignment: best.numberAssignment, ports, portDeficit, fisheries, fisheryDeficit, pipScore: bestScore, regionHexIds, seed: currentSeed, selectedVariant, vertices, edges, relaxed: best.relaxed, warnings: boardWarnings, forbidMidHexIds: forbidMidHexIds || [], pirateHexCoord: pirateHexCoord || null, robberHexCoord: robberHexCoord || null, rivers: resolvedRiverPaths || riverPaths || template.rivers || null };
         break;
       }
 
@@ -7967,7 +8014,8 @@
     const DARK_LABEL_TERRAINS = new Set(['wood', 'brick', 'ore', 'gold', 'swamp', 'castle', 'fog', 'fogParrot', 'fogGoose', 'council']);
 
     function getCachedBoardFrame(board) {
-      const key = `${board.template?.id || ''}:${board.hexes?.length || 0}:${board.variantName || ''}`;
+      const variantKey = board.selectedVariant?.variantName || '';
+      const key = `${board.template?.id || ''}:${board.hexes?.length || 0}:${variantKey}`;
       if (board._cachedFrame && board._cachedFrameKey === key) return board._cachedFrame;
       const frame = computeBoardFrame(board.hexes, board.template);
       board._cachedFrame = frame;
@@ -8621,8 +8669,13 @@
 
     function clampZoom(z) { return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)); }
 
+    let _interactiveControlsInitialized = false;
+
     function setupInteractiveControls({ onHexClick } = {}) {
+      if (_interactiveControlsInitialized) return;
       const viewport = document.getElementById('svgViewport');
+      if (!viewport) return;
+      _interactiveControlsInitialized = true;
       const tooltip = document.getElementById('hexTooltip');
 
       function clientToSvgPoint(clientX, clientY) {
@@ -8909,9 +8962,9 @@
         zoomAtClientPoint(appState.viewState.zoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
       }
 
-      document.getElementById('btnZoomIn').addEventListener('click', () => zoomAtViewportCenter(1.18));
-      document.getElementById('btnZoomOut').addEventListener('click', () => zoomAtViewportCenter(0.85));
-      document.getElementById('btnResetView').addEventListener('click', () => {
+      document.getElementById('btnZoomIn')?.addEventListener('click', () => zoomAtViewportCenter(1.18));
+      document.getElementById('btnZoomOut')?.addEventListener('click', () => zoomAtViewportCenter(0.85));
+      document.getElementById('btnResetView')?.addEventListener('click', () => {
         const hadRot = !!(appState.viewState.rotation || 0);
         appState.viewState.zoom = 1;
         appState.viewState.panX = 0;
@@ -8921,7 +8974,7 @@
         else updateViewportTransform();
       });
 
-      document.getElementById('btnToggleHeatmap').addEventListener('click', (e) => {
+      document.getElementById('btnToggleHeatmap')?.addEventListener('click', (e) => {
         appState.activeHeatmap = !appState.activeHeatmap;
         e.currentTarget.classList.toggle('active', appState.activeHeatmap);
         e.currentTarget.setAttribute('aria-pressed', appState.activeHeatmap ? 'true' : 'false');
@@ -8939,7 +8992,7 @@
         }
       });
 
-      document.getElementById('btnTogglePips').addEventListener('click', (e) => {
+      document.getElementById('btnTogglePips')?.addEventListener('click', (e) => {
         appState.activePipsOverlay = !appState.activePipsOverlay;
         e.currentTarget.classList.toggle('active', appState.activePipsOverlay);
         e.currentTarget.setAttribute('aria-pressed', appState.activePipsOverlay ? 'true' : 'false');
@@ -9073,6 +9126,29 @@
 
     function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+    /** Trampa de foco Tab/Shift+Tab reutilizable para diálogos modales accesibles. */
+    function handleModalFocusTrap(container, e) {
+      if (!container || !e || e.key !== 'Tab') return false;
+      const focusables = [...container.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )].filter(el => el.style.display !== 'none' && el.offsetParent !== null);
+      if (focusables.length === 0) return false;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !container.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus({ preventScroll: true });
+          return true;
+        }
+      } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+        return true;
+      }
+      return false;
+    }
+
     function wireConfirmDelete(btn, onConfirm, confirmLabel = null) {
       let armed = false;
       let timer = null;
@@ -9141,10 +9217,14 @@
     const IDB_STORE = 'kv';
     const ENV_MARKER = 1;
     const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
+    const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
     const _keyRevs = new Map();
     const _tabId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     let _idbPromise = null;
     let _syncChannel = null;
+    let _crossTabSyncInitialized = false;
+    let _migrationBackupBlocked = false;
+    let _pendingPremigrationBackup = null;
 
     function _getSyncChannel() {
       if (_syncChannel !== null) return _syncChannel;
@@ -9340,13 +9420,63 @@
     }
 
     /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
-    async function saveKeysAtomic(entries, { silent = false } = {}) {
+    async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false } = {}) {
       try {
+        if (_migrationBackupBlocked && !allowDuringMigrationBlock && entries.some(([k]) => CORE_DATA_KEYS.has(k))) {
+          let recovered = false;
+          if (_pendingPremigrationBackup) {
+            const { attemptKey, canonicalKey, payload } = _pendingPremigrationBackup;
+            recovered = await saveKeysAtomic(
+              [[attemptKey, payload], [canonicalKey, payload]],
+              { silent: true, allowDuringMigrationBlock: true }
+            );
+            if (recovered) {
+              _migrationBackupBlocked = false;
+              _pendingPremigrationBackup = null;
+            }
+          }
+          if (!recovered) {
+            console.warn('Guardado bloqueado: falta confirmar la copia de seguridad premigración.');
+            if (!silent) {
+              showToast(getLang() === 'en'
+                ? '⚠️ Pre-migration backup could not be confirmed; saving is paused to protect your data. Export a backup from 💾 Backup.'
+                : '⚠️ No se pudo confirmar el respaldo premigración; se pausó el guardado para proteger tus datos. Exporta un respaldo desde 💾 Respaldo.', 'error', 10000);
+            }
+            return false;
+          }
+        }
         const wrapped = entries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
         if (window.storage && window.storage.set) {
-          for (const [key, env] of wrapped) {
-            await window.storage.set(key, JSON.stringify(env), false);
+          const prevWin = [];
+          try {
+            for (const [key, env] of wrapped) {
+              let prevRaw = null;
+              if (typeof window.storage.get === 'function') {
+                try {
+                  const cur = await window.storage.get(key, false);
+                  prevRaw = cur && cur.value !== undefined ? cur.value : null;
+                } catch (_) {
+                  prevRaw = null;
+                }
+              }
+              prevWin.push([key, prevRaw]);
+              await window.storage.set(key, JSON.stringify(env), false);
+            }
+          } catch (e) {
+            for (let i = prevWin.length - 1; i >= 0; i--) {
+              const [k, oldRaw] = prevWin[i];
+              try {
+                if (oldRaw === null) {
+                  if (typeof window.storage.delete === 'function') await window.storage.delete(k, false);
+                  else if (typeof window.storage.remove === 'function') await window.storage.remove(k, false);
+                } else {
+                  await window.storage.set(k, oldRaw, false);
+                }
+              } catch (_) {}
+            }
+            throw e;
           }
+          _notifyTabs(entries.map(([k]) => k));
           return true;
         }
         const idbRes = await idbSetMany(wrapped);
@@ -9397,13 +9527,15 @@
     }
 
     /** Guarda un valor en IndexedDB (primario) y espejo en localStorage con sobre de revisión. Devuelve true/false. */
-    async function saveKey(key, val, { silent = false } = {}) {
-      return saveKeysAtomic([[key, val]], { silent });
+    async function saveKey(key, val, { silent = false, allowDuringMigrationBlock = false } = {}) {
+      return saveKeysAtomic([[key, val]], { silent, allowDuringMigrationBlock });
     }
 
     /** Escucha cambios de otras pestañas vía BroadcastChannel o evento storage. */
     function initCrossTabSync(onExternalUpdate) {
+      if (_crossTabSyncInitialized) return;
       if (typeof window === 'undefined' || typeof onExternalUpdate !== 'function') return;
+      _crossTabSyncInitialized = true;
       const DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games', 'catan_last_backup']);
       let timer = null;
       const scheduleReload = () => {
@@ -9508,6 +9640,28 @@
       return { ...g, id: g.id || uid(), name: String(g.name || 'Grupo'), playerIds: Array.isArray(g.playerIds) ? g.playerIds : [] };
     }
 
+    function _deepEqual(a, b) {
+      if (a === b) return true;
+      if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+      const aArr = Array.isArray(a);
+      if (aArr !== Array.isArray(b)) return false;
+      if (aArr) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+          if (!_deepEqual(a[i], b[i])) return false;
+        }
+        return true;
+      }
+      const keysA = Object.keys(a);
+      const keysB = Object.keys(b);
+      if (keysA.length !== keysB.length) return false;
+      for (let i = 0; i < keysA.length; i++) {
+        const k = keysA[i];
+        if (!Object.prototype.hasOwnProperty.call(b, k) || !_deepEqual(a[k], b[k])) return false;
+      }
+      return true;
+    }
+
     function migrateCollection(list, fn) {
       const src = Array.isArray(list) ? list : [];
       let changed = !Array.isArray(list);
@@ -9515,7 +9669,7 @@
       src.forEach(item => {
         const m = fn(item);
         if (!m) { changed = true; return; }
-        if (JSON.stringify(m) !== JSON.stringify(item)) changed = true;
+        if (!_deepEqual(m, item)) changed = true;
         out.push(m);
       });
       return { out, changed };
@@ -9530,31 +9684,45 @@
       const p = migrateCollection(rawPlayers, migratePlayer);
       const gr = migrateCollection(rawGroups, migrateGroup);
       const ga = migrateCollection(rawGames, migrateGame);
-      appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
 
       if (p.changed || gr.changed || ga.changed) {
-        // Copia de seguridad versionada por migración; si no se persiste, no sobrescribir datos originales.
+        // Copia de seguridad versionada por migración; si no se persiste, bloquear guardados destructivos hasta confirmarla.
         const backupKey = `catan_premigration_backup_v${SCHEMA_VERSION}`;
         const existingSafety = await loadKey(backupKey, null);
         let backupReady = !!existingSafety;
+        const backupPayload = {
+          date: new Date().toISOString(),
+          targetSchema: SCHEMA_VERSION,
+          players: rawPlayers,
+          groups: rawGroups,
+          games: rawGames
+        };
+        const attemptKey = `${backupKey}_${uid()}`;
         if (!backupReady) {
-          backupReady = await saveKey(backupKey, {
-            date: new Date().toISOString(),
-            targetSchema: SCHEMA_VERSION,
-            players: rawPlayers,
-            groups: rawGroups,
-            games: rawGames
-          }, { silent: true });
+          backupReady = await saveKeysAtomic(
+            [[attemptKey, backupPayload], [backupKey, backupPayload]],
+            { silent: true, allowDuringMigrationBlock: true }
+          );
         }
         if (backupReady) {
+          _migrationBackupBlocked = false;
+          _pendingPremigrationBackup = null;
+          appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
           const toWrite = [];
           if (p.changed) toWrite.push(['catan_players', appState.players]);
           if (gr.changed) toWrite.push(['catan_groups', appState.groups]);
           if (ga.changed) toWrite.push(['catan_games', appState.games]);
           if (toWrite.length) await saveKeysAtomic(toWrite, { silent: true });
         } else {
-          console.warn('Migración diferida: no se pudo guardar la copia de seguridad premigración.');
+          _migrationBackupBlocked = true;
+          _pendingPremigrationBackup = { attemptKey, canonicalKey: backupKey, payload: backupPayload };
+          appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
+          console.warn('Migración diferida: no se pudo guardar la copia de seguridad premigración. Los guardados permanecerán bloqueados hasta confirmar respaldo.');
         }
+      } else {
+        _migrationBackupBlocked = false;
+        _pendingPremigrationBackup = null;
+        appState.players = p.out; appState.groups = gr.out; appState.games = ga.out;
       }
     }
 
@@ -10072,8 +10240,12 @@
       }
     }
 
+    let _boardEditorInitialized = false;
+
     function initBoardEditor({ onBoardEdited } = {}) {
       _onBoardEdited = onBoardEdited || null;
+      if (_boardEditorInitialized) return;
+      _boardEditorInitialized = true;
 
       document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
         const lastHexId = appState.selectedHexId;
@@ -10112,21 +10284,8 @@
       const modalEl = document.getElementById('editModal');
       modalEl?.addEventListener('click', (e) => e.stopPropagation());
       modalEl?.addEventListener('keydown', (e) => {
-        if (e.key !== 'Tab' || modalEl.style.display !== 'block') return;
-        const focusables = [...modalEl.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-          .filter(el => el.style.display !== 'none' && el.offsetParent !== null);
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey) {
-          if (document.activeElement === first || !modalEl.contains(document.activeElement)) {
-            e.preventDefault();
-            last.focus({ preventScroll: true });
-          }
-        } else if (document.activeElement === last || !modalEl.contains(document.activeElement)) {
-          e.preventDefault();
-          first.focus({ preventScroll: true });
-        }
+        if (modalEl.style.display !== 'block') return;
+        handleModalFocusTrap(modalEl, e);
       });
       document.addEventListener('click', (e) => {
         const modal = document.getElementById('editModal');
@@ -10582,10 +10741,14 @@
       return true;
     }
 
+    let _qrModalInitialized = false;
+
     function initQrModal() {
+      if (_qrModalInitialized) return;
       if (typeof document === 'undefined') return;
       const overlay = document.getElementById('qrModalOverlay');
       if (!overlay) return;
+      _qrModalInitialized = true;
       document.getElementById('btnCloseQrModal')?.addEventListener('click', closeQrModal);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeQrModal();
@@ -10594,6 +10757,10 @@
         if (e.key === 'Escape') {
           e.preventDefault();
           closeQrModal();
+          return;
+        }
+        if (overlay.style.display && overlay.style.display !== 'none') {
+          handleModalFocusTrap(overlay, e);
         }
       });
     }
@@ -10604,6 +10771,9 @@
     // ============================================================
 
     const DICE_SESSION_LS_KEY = 'catan_dice_session';
+    const TIMER_PREFS_LS_KEY = 'catan_timer_prefs';
+    const TIMER_PRESETS_SEC = [60, 90, 120, 180];
+    const TIMER_WARN_SEC = 15;
 
     // Distribución exacta de 36 cartas numéricas del mazo de Cartas de Evento (M&B 6.ª ed.) + Año Nuevo (5.ª desde el fondo)
     const TB_EVENT_DECK_SPEC = [
@@ -10673,7 +10843,7 @@
     }
 
     const tabletopState = {
-      activeTab: 'turn',        // 'turn' | 'dice'
+      activeTab: 'turn',        // 'turn' | 'dice' | 'timer'
       selectedPlayerIds: [],
       customNamesText: '',
       lastOrder: null,          // { round1: [{ name, color }], round2: [...] }
@@ -10686,13 +10856,361 @@
       history: [],              // hasta 120 lanzamientos para soportar deshacer completo
       lastRoll: null,
       eventDeck: [],
-      barbarianPos: 0           // 0..7 en pista bárbara CyC
+      barbarianPos: 0,          // 0..7 en pista bárbara CyC
+      // Temporizador opcional por turno (V6.6)
+      timerDurationSec: 90,
+      timerRemainingMs: 90000,
+      timerRunning: false,
+      timerEndAt: null,
+      timerSound: true,
+      timerWarned15: false,
+      timerExpired: false,
+      timerPlayerIdx: 0,
+      timerTurnCount: 1
     };
 
     let _ttPrevFocus = null;
     let _onHighlightChange = null;
     let _onRegisterNewGame = null;
     let _onSavedToExistingGame = null;
+    let _ttTimerInterval = null;
+    let _ttAudioCtx = null;
+    let _ngTimerPlayersFn = null;
+
+    function getActiveTimerRoster() {
+      if (tabletopState.lastOrder?.round1?.length > 0) return tabletopState.lastOrder.round1;
+      if (typeof _ngTimerPlayersFn === 'function') {
+        const list = _ngTimerPlayersFn() || [];
+        if (list.length > 0) return list;
+      }
+      return [];
+    }
+
+    function persistTimerPrefs() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        localStorage.setItem(TIMER_PREFS_LS_KEY, JSON.stringify({
+          durationSec: tabletopState.timerDurationSec,
+          sound: tabletopState.timerSound
+        }));
+      } catch (_) {}
+    }
+
+    function restoreTimerPrefs() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        const raw = localStorage.getItem(TIMER_PREFS_LS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+        const dur = parseInt(parsed.durationSec, 10);
+        if (Number.isFinite(dur) && dur >= 15 && dur <= 600) {
+          tabletopState.timerDurationSec = dur;
+          tabletopState.timerRemainingMs = dur * 1000;
+        }
+        if (typeof parsed.sound === 'boolean') {
+          tabletopState.timerSound = parsed.sound;
+        }
+      } catch (_) {}
+    }
+
+    function playTimerChime(kind = 'warn') {
+      if (!tabletopState.timerSound || typeof window === 'undefined') return;
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      try {
+        if (!_ttAudioCtx) _ttAudioCtx = new AudioCtor();
+        if (_ttAudioCtx.state === 'suspended' && typeof _ttAudioCtx.resume === 'function') {
+          _ttAudioCtx.resume().catch(() => {});
+        }
+        const now = _ttAudioCtx.currentTime;
+        const notes = kind === 'done'
+          ? [{ f: 523.25, t: 0, d: 0.16 }, { f: 392.0, t: 0.18, d: 0.28 }]
+          : [{ f: 659.25, t: 0, d: 0.11 }];
+        notes.forEach(({ f, t: off, d }) => {
+          const osc = _ttAudioCtx.createOscillator();
+          const gain = _ttAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + off);
+          gain.gain.setValueAtTime(0.001, now + off);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + off + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + off + d);
+          osc.connect(gain);
+          gain.connect(_ttAudioCtx.destination);
+          osc.start(now + off);
+          osc.stop(now + off + d + 0.02);
+        });
+      } catch (_) {}
+    }
+
+    function formatTimerClock(ms) {
+      const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function stopTimerInterval() {
+      if (_ttTimerInterval !== null) {
+        clearInterval(_ttTimerInterval);
+        _ttTimerInterval = null;
+      }
+    }
+
+    function updateTimerDisplayDom() {
+      if (typeof document === 'undefined') return;
+      const clockStr = formatTimerClock(tabletopState.timerRemainingMs);
+      const totalMs = Math.max(1000, tabletopState.timerDurationSec * 1000);
+      const pct = Math.max(0, Math.min(100, (tabletopState.timerRemainingMs / totalMs) * 100));
+      const remSec = Math.ceil(tabletopState.timerRemainingMs / 1000);
+      const isExpired = tabletopState.timerExpired || tabletopState.timerRemainingMs <= 0;
+      const isWarn = !isExpired && remSec > 0 && remSec <= Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+      const statusStr = isExpired
+        ? t('ttTimerTimeUp')
+        : (isWarn ? t('ttTimerWarningSoon') : (tabletopState.timerRunning ? t('ttTimerRunning') : t('ttTimerReady')));
+      const toggleStr = tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart');
+
+      const tabBtn = document.querySelector('#tabletopTabs button[data-tt-tab="timer"]');
+      if (tabBtn) {
+        tabBtn.textContent = tabletopState.timerRunning
+          ? `${t('ttTabTimer')} · ${clockStr}`
+          : (isExpired ? `${t('ttTabTimer')} · 00:00` : t('ttTabTimer'));
+      }
+
+      document.querySelectorAll('[data-timer-readout]').forEach(el => { el.textContent = clockStr; });
+      document.querySelectorAll('[data-timer-fill]').forEach(el => { el.style.width = `${pct.toFixed(1)}%`; });
+      document.querySelectorAll('[data-timer-stage]').forEach(el => {
+        el.classList.toggle('is-warn', isWarn);
+        el.classList.toggle('is-expired', isExpired);
+        el.classList.toggle('is-running', tabletopState.timerRunning && !isExpired);
+      });
+      document.querySelectorAll('[data-timer-status]').forEach(el => { el.textContent = statusStr; });
+      document.querySelectorAll('[data-timer-toggle]').forEach(el => { el.textContent = toggleStr; });
+      document.querySelectorAll('[data-timer-preset]').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.timerPreset, 10) === tabletopState.timerDurationSec);
+      });
+
+      const roster = getActiveTimerRoster();
+      if (roster.length > 0 && tabletopState.timerPlayerIdx >= roster.length) {
+        tabletopState.timerPlayerIdx = 0;
+      }
+      const activePlayer = roster.length > 0 ? roster[tabletopState.timerPlayerIdx] : null;
+      const nextPlayer = roster.length > 1 ? roster[(tabletopState.timerPlayerIdx + 1) % roster.length] : null;
+
+      const ngSummaryMeta = document.getElementById('ngTimerSummaryMeta');
+      if (ngSummaryMeta) {
+        const parts = [];
+        if (tabletopState.timerRunning || isExpired || tabletopState.timerRemainingMs !== tabletopState.timerDurationSec * 1000) {
+          parts.push(clockStr);
+        }
+        if (activePlayer) parts.push(activePlayer.name);
+        ngSummaryMeta.textContent = parts.join(' · ');
+      }
+      const ngPlayerSlot = document.getElementById('ngTimerPlayerSlot');
+      if (ngPlayerSlot) {
+        if (activePlayer) {
+          ngPlayerSlot.innerHTML = `<span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>`
+            + `<span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>`
+            + `<strong>${escapeHtml(activePlayer.name)}</strong>`
+            + (nextPlayer ? `<span class="tt-timer-next-hint">→ ${escapeHtml(nextPlayer.name)}</span>` : '');
+        } else {
+          ngPlayerSlot.innerHTML = `<span class="tt-timer-next-hint">${escapeHtml(t('ngTimerSelectPlayersHint'))}</span>`;
+        }
+      }
+    }
+
+    function setTabletopTimerDuration(seconds) {
+      const clamped = Math.max(15, Math.min(600, Math.round(Number(seconds) || 90)));
+      stopTimerInterval();
+      tabletopState.timerDurationSec = clamped;
+      tabletopState.timerRemainingMs = clamped * 1000;
+      tabletopState.timerRunning = false;
+      tabletopState.timerEndAt = null;
+      tabletopState.timerWarned15 = false;
+      tabletopState.timerExpired = false;
+      persistTimerPrefs();
+      updateTimerDisplayDom();
+      return clamped;
+    }
+
+    function tickTabletopTimer(nowMs = Date.now()) {
+      if (!tabletopState.timerRunning || !tabletopState.timerEndAt) return tabletopState.timerRemainingMs;
+      const rem = Math.max(0, tabletopState.timerEndAt - nowMs);
+      tabletopState.timerRemainingMs = rem;
+      const warnThresholdSec = Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+      if (rem > 0 && Math.ceil(rem / 1000) <= warnThresholdSec && !tabletopState.timerWarned15) {
+        tabletopState.timerWarned15 = true;
+        playTimerChime('warn');
+      }
+      if (rem <= 0) {
+        stopTimerInterval();
+        tabletopState.timerRunning = false;
+        tabletopState.timerEndAt = null;
+        if (!tabletopState.timerExpired) {
+          tabletopState.timerExpired = true;
+          playTimerChime('done');
+        }
+      }
+      updateTimerDisplayDom();
+      return rem;
+    }
+
+    function startTabletopTimer(nowMs = Date.now()) {
+      if (tabletopState.timerRemainingMs <= 0 || tabletopState.timerExpired) {
+        tabletopState.timerRemainingMs = tabletopState.timerDurationSec * 1000;
+        tabletopState.timerWarned15 = false;
+        tabletopState.timerExpired = false;
+      }
+      tabletopState.timerRunning = true;
+      tabletopState.timerEndAt = nowMs + tabletopState.timerRemainingMs;
+      stopTimerInterval();
+      if (typeof setInterval === 'function') {
+        _ttTimerInterval = setInterval(() => tickTabletopTimer(Date.now()), 200);
+      }
+      updateTimerDisplayDom();
+      return true;
+    }
+
+    function pauseTabletopTimer(nowMs = Date.now()) {
+      if (tabletopState.timerRunning && tabletopState.timerEndAt) {
+        tabletopState.timerRemainingMs = Math.max(0, tabletopState.timerEndAt - nowMs);
+      }
+      stopTimerInterval();
+      tabletopState.timerRunning = false;
+      tabletopState.timerEndAt = null;
+      updateTimerDisplayDom();
+      return tabletopState.timerRemainingMs;
+    }
+
+    function toggleTabletopTimer(nowMs = Date.now()) {
+      if (tabletopState.timerRunning) {
+        pauseTabletopTimer(nowMs);
+        return false;
+      }
+      return startTabletopTimer(nowMs);
+    }
+
+    function resetTabletopTimer() {
+      stopTimerInterval();
+      tabletopState.timerRunning = false;
+      tabletopState.timerEndAt = null;
+      tabletopState.timerRemainingMs = tabletopState.timerDurationSec * 1000;
+      tabletopState.timerWarned15 = false;
+      tabletopState.timerExpired = false;
+      updateTimerDisplayDom();
+      return tabletopState.timerRemainingMs;
+    }
+
+    function extendTabletopTimer(extraSeconds = 30, nowMs = Date.now()) {
+      const addMs = Math.max(5, Math.round(Number(extraSeconds) || 30)) * 1000;
+      if (tabletopState.timerRunning && tabletopState.timerEndAt) {
+        tabletopState.timerRemainingMs = Math.max(0, tabletopState.timerEndAt - nowMs) + addMs;
+        tabletopState.timerEndAt = nowMs + tabletopState.timerRemainingMs;
+      } else {
+        tabletopState.timerRemainingMs = Math.max(0, tabletopState.timerRemainingMs) + addMs;
+      }
+      tabletopState.timerExpired = false;
+      if (Math.ceil(tabletopState.timerRemainingMs / 1000) > TIMER_WARN_SEC) {
+        tabletopState.timerWarned15 = false;
+      }
+      updateTimerDisplayDom();
+      return tabletopState.timerRemainingMs;
+    }
+
+    function nextTabletopTurn(nowMs = Date.now()) {
+      const wasRunning = tabletopState.timerRunning;
+      const order = getActiveTimerRoster();
+      if (order.length > 0) {
+        tabletopState.timerPlayerIdx = (tabletopState.timerPlayerIdx + 1) % order.length;
+      } else {
+        tabletopState.timerPlayerIdx = 0;
+      }
+      tabletopState.timerTurnCount = (tabletopState.timerTurnCount || 1) + 1;
+      resetTabletopTimer();
+      if (wasRunning) startTabletopTimer(nowMs);
+      return {
+        playerIdx: tabletopState.timerPlayerIdx,
+        turnCount: tabletopState.timerTurnCount,
+        player: order[tabletopState.timerPlayerIdx] || null
+      };
+    }
+
+    /** Monta un temporizador compacto en Registrar Partida sincronizado 1:1 con 🎲 Mesa. */
+    function mountTurnTimerWidget(hostEl, { getFallbackPlayers = null } = {}) {
+      _ngTimerPlayersFn = typeof getFallbackPlayers === 'function' ? getFallbackPlayers : null;
+      if (!hostEl) return null;
+
+      const presetBtnsHtml = TIMER_PRESETS_SEC.map(sec =>
+        `<button type="button" data-timer-preset="${sec}" class="${tabletopState.timerDurationSec === sec ? 'active' : ''}">${sec}s</button>`
+      ).join('');
+
+      hostEl.innerHTML = `
+        <div class="ng-timer-wrap" data-timer-stage>
+          <div class="ng-timer-top">
+            <div class="ng-timer-player" id="ngTimerPlayerSlot"></div>
+            <div class="ng-timer-clock-group">
+              <span class="ng-timer-clock" id="ngTimerReadout" data-timer-readout role="timer" aria-live="off">${formatTimerClock(tabletopState.timerRemainingMs)}</span>
+              <span class="ng-timer-status" data-timer-status aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="tt-timer-bar" aria-hidden="true">
+            <div class="tt-timer-bar-fill" data-timer-fill style="width:100%"></div>
+          </div>
+          <div class="ng-timer-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btnNgTimerToggle" data-timer-toggle>${escapeHtml(tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart'))}</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnNgTimerNext">${escapeHtml(t('ttTimerNextTurn'))}</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnNgTimerExtend">+30 s</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnNgTimerReset" title="${escapeHtml(t('ttTimerReset'))}">↺</button>
+            <div class="seg seg-compact ng-timer-presets" role="group" aria-label="${escapeHtml(t('ttTimerDurationLabel'))}">
+              ${presetBtnsHtml}
+            </div>
+            <label class="ng-timer-sound-toggle" title="${escapeHtml(t('ttTimerSoundOpt'))}">
+              <input type="checkbox" id="ngTimerSoundCb" ${tabletopState.timerSound ? 'checked' : ''}>
+              <span>🔔</span>
+            </label>
+          </div>
+        </div>`;
+
+      document.getElementById('btnNgTimerToggle')?.addEventListener('click', () => {
+        toggleTabletopTimer(Date.now());
+      });
+      document.getElementById('btnNgTimerNext')?.addEventListener('click', () => {
+        nextTabletopTurn(Date.now());
+      });
+      document.getElementById('btnNgTimerExtend')?.addEventListener('click', () => {
+        extendTabletopTimer(30, Date.now());
+      });
+      document.getElementById('btnNgTimerReset')?.addEventListener('click', () => {
+        resetTabletopTimer();
+      });
+      hostEl.querySelectorAll('button[data-timer-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setTabletopTimerDuration(parseInt(btn.dataset.timerPreset, 10));
+        });
+      });
+      document.getElementById('ngTimerSoundCb')?.addEventListener('change', (ev) => {
+        tabletopState.timerSound = !!ev.target.checked;
+        persistTimerPrefs();
+      });
+
+      updateTimerDisplayDom();
+      return {
+        refreshRoster: () => updateTimerDisplayDom()
+      };
+    }
+
+    function getTabletopTimerSnapshot() {
+      return {
+        durationSec: tabletopState.timerDurationSec,
+        remainingMs: tabletopState.timerRemainingMs,
+        running: tabletopState.timerRunning,
+        sound: tabletopState.timerSound,
+        playerIdx: tabletopState.timerPlayerIdx,
+        turnCount: tabletopState.timerTurnCount,
+        warned15: tabletopState.timerWarned15,
+        expired: tabletopState.timerExpired
+      };
+    }
 
     function persistDiceSession() {
       try {
@@ -11225,6 +11743,8 @@
             return;
           }
           tabletopState.lastOrder = drawSnakeTurnOrder(list);
+          tabletopState.timerPlayerIdx = 0;
+          tabletopState.timerTurnCount = 1;
           renderTabletopModal();
         });
         document.getElementById('btnTtManualOrder')?.addEventListener('click', () => {
@@ -11234,6 +11754,8 @@
             return;
           }
           tabletopState.lastOrder = setManualTurnOrder(list);
+          tabletopState.timerPlayerIdx = 0;
+          tabletopState.timerTurnCount = 1;
           renderTabletopModal();
         });
         body.querySelectorAll('button[data-tt-move]').forEach(btn => {
@@ -11255,6 +11777,114 @@
             showToast(txt, 'info', 5000);
           }
         });
+        return;
+      }
+
+      // Tab 3: Temporizador opcional por turno (V6.6)
+      if (tabletopState.activeTab === 'timer') {
+        const order = tabletopState.lastOrder?.round1 || [];
+        if (order.length > 0 && tabletopState.timerPlayerIdx >= order.length) {
+          tabletopState.timerPlayerIdx = 0;
+        }
+        const activePlayer = order.length > 0 ? order[tabletopState.timerPlayerIdx] : null;
+        const nextPlayer = order.length > 1 ? order[(tabletopState.timerPlayerIdx + 1) % order.length] : null;
+        const clockStr = formatTimerClock(tabletopState.timerRemainingMs);
+        const totalMs = Math.max(1000, tabletopState.timerDurationSec * 1000);
+        const pct = Math.max(0, Math.min(100, (tabletopState.timerRemainingMs / totalMs) * 100));
+        const remSec = Math.ceil(tabletopState.timerRemainingMs / 1000);
+        const isExpired = tabletopState.timerExpired || tabletopState.timerRemainingMs <= 0;
+        const isWarn = !isExpired && remSec > 0 && remSec <= Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+        const stageCls = `tt-timer-stage${isExpired ? ' is-expired' : (isWarn ? ' is-warn' : '')}${tabletopState.timerRunning && !isExpired ? ' is-running' : ''}`;
+        const statusText = isExpired
+          ? t('ttTimerTimeUp')
+          : (isWarn ? t('ttTimerWarningSoon') : (tabletopState.timerRunning ? t('ttTimerRunning') : t('ttTimerReady')));
+
+        const playerBannerHtml = activePlayer
+          ? `<div class="tt-timer-player-bar">
+              <div class="tt-timer-player-now">
+                <span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>
+                <span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>
+                <strong>${escapeHtml(activePlayer.name)}</strong>
+              </div>
+              ${nextPlayer ? `<span class="tt-timer-next-hint">${escapeHtml(t('ttTimerNextUp', { name: nextPlayer.name }))}</span>` : ''}
+            </div>`
+          : `<div class="tt-timer-player-bar tt-timer-player-bar--empty">
+              <span>${escapeHtml(t('ttTimerNoOrderHint'))}</span>
+              <button type="button" class="btn-small-secondary" id="btnTtTimerGoOrder">${escapeHtml(t('ttTabTurn'))}</button>
+            </div>`;
+
+        const presetBtnsHtml = TIMER_PRESETS_SEC.map(sec =>
+          `<button type="button" data-tt-preset="${sec}" data-timer-preset="${sec}" class="${tabletopState.timerDurationSec === sec ? 'active' : ''}">${sec} s</button>`
+        ).join('');
+
+        body.innerHTML = `
+          ${playerBannerHtml}
+          <div class="${stageCls}" id="ttTimerStage" data-timer-stage>
+            <div class="tt-timer-clock" id="ttTimerReadout" data-timer-readout role="timer" aria-live="off">${clockStr}</div>
+            <div class="tt-timer-bar" aria-hidden="true">
+              <div class="tt-timer-bar-fill" id="ttTimerProgressFill" data-timer-fill style="width:${pct.toFixed(1)}%"></div>
+            </div>
+            <div class="tt-timer-status" id="ttTimerStatus" data-timer-status aria-live="polite">${escapeHtml(statusText)}</div>
+          </div>
+          <div class="tt-timer-controls">
+            <button type="button" class="btn btn-primary" id="btnTtTimerToggle" data-timer-toggle>${escapeHtml(tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnTtTimerNext">${escapeHtml(t('ttTimerNextTurn'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnTtTimerExtend">+30 s</button>
+            <button type="button" class="btn btn-secondary" id="btnTtTimerReset" title="${escapeHtml(t('ttTimerReset'))}">↺</button>
+          </div>
+          <div class="tt-timer-config">
+            <div class="tt-timer-presets-row">
+              <span class="tt-timer-cfg-label">${escapeHtml(t('ttTimerDurationLabel'))}</span>
+              <div class="seg seg-compact" id="ttTimerPresetSeg" role="group" aria-label="${escapeHtml(t('ttTimerDurationLabel'))}">
+                ${presetBtnsHtml}
+              </div>
+              <label class="tt-timer-custom-label">
+                <span>${escapeHtml(t('ttTimerCustomLabel'))}</span>
+                <input type="number" id="ttTimerCustomSec" min="15" max="600" step="5" value="${tabletopState.timerDurationSec}">
+              </label>
+            </div>
+            <label class="checkbox-row tt-timer-sound-row">
+              <input type="checkbox" id="ttTimerSoundCb" ${tabletopState.timerSound ? 'checked' : ''}>
+              <span>${escapeHtml(t('ttTimerSoundOpt'))}</span>
+            </label>
+          </div>`;
+
+        document.getElementById('btnTtTimerGoOrder')?.addEventListener('click', () => {
+          tabletopState.activeTab = 'turn';
+          renderTabletopModal();
+        });
+        document.getElementById('btnTtTimerToggle')?.addEventListener('click', () => {
+          toggleTabletopTimer(Date.now());
+          updateTimerDisplayDom();
+        });
+        document.getElementById('btnTtTimerNext')?.addEventListener('click', () => {
+          nextTabletopTurn(Date.now());
+          renderTabletopModal();
+        });
+        document.getElementById('btnTtTimerExtend')?.addEventListener('click', () => {
+          extendTabletopTimer(30, Date.now());
+        });
+        document.getElementById('btnTtTimerReset')?.addEventListener('click', () => {
+          resetTabletopTimer();
+        });
+        body.querySelectorAll('#ttTimerPresetSeg button[data-tt-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            setTabletopTimerDuration(parseInt(btn.dataset.ttPreset, 10));
+            renderTabletopModal();
+          });
+        });
+        document.getElementById('ttTimerCustomSec')?.addEventListener('change', (ev) => {
+          const val = parseInt(ev.target.value, 10);
+          if (Number.isFinite(val)) {
+            setTabletopTimerDuration(val);
+            renderTabletopModal();
+          }
+        });
+        document.getElementById('ttTimerSoundCb')?.addEventListener('change', (ev) => {
+          tabletopState.timerSound = !!ev.target.checked;
+          persistTimerPrefs();
+        });
+        updateTimerDisplayDom();
         return;
       }
 
@@ -11481,14 +12111,19 @@
       if (closeBtn) closeBtn.focus({ preventScroll: true });
     }
 
+    let _tabletopModalInitialized = false;
+
     function initTabletopModal({ onHighlightChange = null, onRegisterNewGame = null, onSavedToExistingGame = null } = {}) {
       _onHighlightChange = onHighlightChange;
       _onRegisterNewGame = onRegisterNewGame;
       _onSavedToExistingGame = onSavedToExistingGame;
       restoreDiceSession();
+      restoreTimerPrefs();
+      if (_tabletopModalInitialized) return;
       if (typeof document === 'undefined') return;
       const overlay = document.getElementById('tabletopModalOverlay');
       if (!overlay) return;
+      _tabletopModalInitialized = true;
       document.getElementById('btnCloseTabletopModal')?.addEventListener('click', closeTabletopModal);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeTabletopModal();
@@ -11497,6 +12132,10 @@
         if (e.key === 'Escape') {
           e.preventDefault();
           closeTabletopModal();
+          return;
+        }
+        if (overlay.style.display && overlay.style.display !== 'none') {
+          handleModalFocusTrap(overlay, e);
         }
       });
       document.querySelectorAll('#tabletopTabs button[data-tt-tab]').forEach(btn => {
@@ -12548,6 +13187,13 @@
       if (portsShortfall > 0) {
         warningsHtml += ` <span class="badge low">${t('statsPortsShort', { actual: board.ports.length, expected: expectedPorts })}</span>`;
       }
+      if (board.fisheryDeficit > 0) {
+        const expectedFish = (board.fisheries ? board.fisheries.length : 0) + board.fisheryDeficit;
+        const label = appState.lang === 'en'
+          ? `Fisheries: ${board.fisheries.length}/${expectedFish}`
+          : `Caladeros: ${board.fisheries.length}/${expectedFish}`;
+        warningsHtml += ` <span class="badge low">${label}</span>`;
+      }
       if (board.ports && board.ports._relaxLevel > 0) {
         warningsHtml += ` <span class="badge mid">${t('statsPortsRelaxed')}</span>`;
       }
@@ -13255,7 +13901,11 @@
       }
     }
 
+    let _mapgenListenersInitialized = false;
+
     function initMapgenListeners({ onSwitchStatsSub } = {}) {
+      if (_mapgenListenersInitialized) return;
+      _mapgenListenersInitialized = true;
       const triggerRandomGenerate = () => {
         const newSeed = generateRandomSeed();
         doGenerate(newSeed);
@@ -13721,11 +14371,7 @@
 
       const listEl = document.getElementById('playersList');
       if (appState.players.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noPlayersYet'))}</div>`; return; }
-      const playerSummaryMap = new Map();
-      appState.players.forEach(p => {
-        const s = computePlayerStats(p.id, appState.games);
-        playerSummaryMap.set(p.id, s);
-      });
+      const playerSummaryMap = computeAllPlayerStatsMap(appState.games);
       listEl.innerHTML = appState.players.map(p => {
         const s = playerSummaryMap.get(p.id) || { gamesPlayed: 0, wins: 0 };
         const dotHtml = p.color
@@ -13878,7 +14524,18 @@
       });
     }
 
+    let _captureActiveNewGameDraftFn = null;
+    let _statsListenersInitialized = false;
+
+    function captureNewGameDraft() {
+      if (typeof _captureActiveNewGameDraftFn === 'function') {
+        appState.newGameDraft = _captureActiveNewGameDraftFn();
+      }
+      return appState.newGameDraft;
+    }
+
     function startEditGame(id) {
+      appState.newGameDraft = null;
       appState.editingGameId = id;
       switchStatsSub('newgame');
     }
@@ -13889,6 +14546,7 @@
       let manualWinnerId = null;
       let noWinnerConfirmed = false;
       const draftByPlayerId = {};
+      _captureActiveNewGameDraftFn = null;
       const el = document.getElementById('sub-newgame');
       if (appState.players.length === 0) {
         el.innerHTML = `<div class="empty-state">${escapeHtml(t('addPlayerBeforeGame'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
@@ -13900,7 +14558,19 @@
       if (appState.editingGameId && !editGame) appState.editingGameId = null;
       const rematch = (!editGame && appState.pendingRematch) ? appState.pendingRematch : null;
       if (rematch) appState.pendingRematch = null;
-      if (editGame) {
+      const restoredDraft = (!rematch && !appState.pendingTabletopPlayers && appState.newGameDraft
+        && (appState.newGameDraft.editingGameId || null) === (appState.editingGameId || null))
+        ? appState.newGameDraft
+        : null;
+      appState.newGameDraft = null;
+      if (restoredDraft?.rows) {
+        Object.entries(restoredDraft.rows).forEach(([pid, rowData]) => {
+          draftByPlayerId[pid] = { ...rowData };
+        });
+      }
+      if (restoredDraft && restoredDraft.manualWinnerId !== undefined) {
+        manualWinnerId = restoredDraft.manualWinnerId;
+      } else if (editGame) {
         const existingWinner = (editGame.entries || []).find(e => e.winner);
         if (existingWinner) manualWinnerId = existingWinner.playerId;
       }
@@ -14028,8 +14698,8 @@
         syncBoardOptionsForExpansion(expSelect.value, boardId);
       }
 
-      const initialBoardId = editGame?.boardId || rematch?.boardId || '';
-      const initialExpansion = editGame?.expansion || rematch?.expansion || (initialBoardId ? getAvailableExpansions(initialBoardId)[0] : 'Catán Estándar');
+      const initialBoardId = restoredDraft?.boardId ?? editGame?.boardId ?? rematch?.boardId ?? '';
+      const initialExpansion = restoredDraft?.expansion || editGame?.expansion || rematch?.expansion || (initialBoardId ? getAvailableExpansions(initialBoardId)[0] : 'Catán Estándar');
       const expansionOptions = ALL_EXPANSIONS.map(e => `<option value="${e}">${escapeHtml(tExpansion(e))}</option>`).join('');
       const boardOptions = buildBoardOptionsHtml(initialExpansion);
       const groupOptions = appState.groups.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
@@ -14091,6 +14761,13 @@
         <label class="checkbox-row" id="ngOptHelpersRow"><input type="checkbox" id="ngOptHelpers">${escapeHtml(t('ngOptHelpers'))}</label>
       </div>
 
+      ${!editGame ? `<details class="ng-dice-details ng-timer-details mt-12" id="ngTimerDetails"${getTabletopTimerSnapshot().running ? ' open' : ''}>
+        <summary>
+          <span>${escapeHtml(t('ngTimerSectionTitle'))}</span>
+          <span class="summary-right"><span class="summary-meta" id="ngTimerSummaryMeta"></span><span>▾</span></span>
+        </summary>
+        <div id="ngTimerHost" class="mt-6"></div>
+      </details>` : ''}
       <div class="section-title section-title-row mt-16">
         <span>${escapeHtml(t('statsByPlayerTitle'))}</span>
         <div class="seg seg-compact" id="ngCaptureModeSeg" role="group" aria-label="${escapeHtml(t('captureModeAria'))}">
@@ -14115,11 +14792,27 @@
       <div class="inline-message" id="newGameMsg"></div>
     </div>`;
 
-      document.getElementById('ngDate').value = editGame?.date || new Date().toISOString().slice(0, 10);
-      syncExpansionOptions(initialBoardId, editGame?.expansion || rematch?.expansion);
-      if (editGame?.groupId || rematch?.groupId) document.getElementById('ngGroup').value = editGame?.groupId || rematch?.groupId;
-      if (editGame?.seed) document.getElementById('ngSeed').value = editGame.seed;
-      if (editGame) {
+      document.getElementById('ngDate').value = restoredDraft?.date || editGame?.date || new Date().toISOString().slice(0, 10);
+      syncExpansionOptions(initialBoardId, restoredDraft?.expansion || editGame?.expansion || rematch?.expansion);
+      if (restoredDraft?.groupId !== undefined) {
+        document.getElementById('ngGroup').value = restoredDraft.groupId;
+      } else if (editGame?.groupId || rematch?.groupId) {
+        document.getElementById('ngGroup').value = editGame?.groupId || rematch?.groupId;
+      }
+      if (restoredDraft?.seed !== undefined) {
+        document.getElementById('ngSeed').value = restoredDraft.seed;
+      } else if (editGame?.seed) {
+        document.getElementById('ngSeed').value = editGame.seed;
+      }
+      if (restoredDraft?.opts) {
+        const o = restoredDraft.opts;
+        document.getElementById('ngOptPortCaptain').checked = !!o.portCaptain;
+        document.getElementById('ngOptEntreAmigos').checked = !!o.entreAmigos;
+        document.getElementById('ngOptBotaVieja').checked = !!o.botaVieja;
+        if (document.getElementById('ngOptEventCards')) document.getElementById('ngOptEventCards').checked = !!o.eventCards;
+        if (document.getElementById('ngOptCatanForTwo')) document.getElementById('ngOptCatanForTwo').checked = !!o.catanForTwo;
+        if (document.getElementById('ngOptHelpers')) document.getElementById('ngOptHelpers').checked = !!o.helpersOfCatan;
+      } else if (editGame) {
         const hasPC = !!editGame.portCaptain || editGame.entries.some(e => e.portCaptain);
         document.getElementById('ngOptPortCaptain').checked = hasPC;
         const hasEA = !!editGame.entreAmigos || editGame.entries.some(e => e.entreAmigos);
@@ -14173,7 +14866,10 @@
       }
 
       const vpInput = document.getElementById('ngTargetVp');
-      if (editGame?.targetVp && vpInput) {
+      if (restoredDraft?.targetVp && vpInput) {
+        vpInput.value = restoredDraft.targetVp;
+        vpInput._userCustomized = !!restoredDraft.targetVpCustomized;
+      } else if (editGame?.targetVp && vpInput) {
         vpInput.value = editGame.targetVp;
         vpInput._userCustomized = true;
       }
@@ -14259,13 +14955,21 @@
 
       const tabletopPlayers = appState.pendingTabletopPlayers;
       appState.pendingTabletopPlayers = null;
-      const initialSelectedIds = editGame
-        ? editGame.entries.map(e => e.playerId)
-        : (rematch
-          ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id))
-          : (Array.isArray(tabletopPlayers) ? tabletopPlayers.filter(id => appState.players.some(p => p.id === id)) : []));
+      const initialSelectedIds = restoredDraft?.selectedPlayerIds
+        ? restoredDraft.selectedPlayerIds.filter(id => appState.players.some(p => p.id === id))
+        : (editGame
+          ? editGame.entries.map(e => e.playerId)
+          : (rematch
+            ? (rematch.playerIds || []).filter(id => appState.players.some(p => p.id === id))
+            : (Array.isArray(tabletopPlayers) ? tabletopPlayers.filter(id => appState.players.some(p => p.id === id)) : [])));
       renderPicker(initialSelectedIds);
       syncNewGameRulesVisibility({ autoFishermen: false });
+
+      const ngTimerWidget = !editGame
+        ? mountTurnTimerWidget(document.getElementById('ngTimerHost'), {
+          getFallbackPlayers: () => getSelectedIds().map(id => appState.players.find(p => p.id === id)).filter(Boolean)
+        })
+        : null;
 
       // Jugador rápido inline sin salir del formulario ni perder el borrador
       const quickBar = document.getElementById('quickPlayerBar');
@@ -14407,6 +15111,38 @@
         });
       }
 
+      _captureActiveNewGameDraftFn = () => {
+        const dateEl = document.getElementById('ngDate');
+        if (!dateEl) return null;
+        captureCurrentTableDraft();
+        const rowsCopy = {};
+        Object.entries(draftByPlayerId).forEach(([pid, rowData]) => {
+          rowsCopy[pid] = { ...rowData };
+        });
+        const vpEl = document.getElementById('ngTargetVp');
+        return {
+          editingGameId: appState.editingGameId || null,
+          date: dateEl.value,
+          expansion: document.getElementById('ngExpansion')?.value || '',
+          boardId: document.getElementById('ngBoard')?.value || '',
+          seed: document.getElementById('ngSeed')?.value || '',
+          groupId: document.getElementById('ngGroup')?.value || '',
+          targetVp: vpEl?.value || '',
+          targetVpCustomized: !!vpEl?._userCustomized,
+          selectedPlayerIds: getSelectedIds(),
+          manualWinnerId,
+          opts: {
+            portCaptain: !!document.getElementById('ngOptPortCaptain')?.checked,
+            entreAmigos: !!document.getElementById('ngOptEntreAmigos')?.checked,
+            botaVieja: !!document.getElementById('ngOptBotaVieja')?.checked,
+            eventCards: !!document.getElementById('ngOptEventCards')?.checked,
+            catanForTwo: !!document.getElementById('ngOptCatanForTwo')?.checked,
+            helpersOfCatan: !!document.getElementById('ngOptHelpers')?.checked
+          },
+          rows: rowsCopy
+        };
+      };
+
       const tableHostEl = document.getElementById('ngStatsTable');
       tableHostEl.addEventListener('focusin', (ev) => {
         if (ev.target && ev.target.tagName === 'INPUT' && ev.target.type === 'number' && typeof ev.target.select === 'function') {
@@ -14444,6 +15180,7 @@
         captureCurrentTableDraft();
         const ids = getSelectedIds();
         const tableEl = document.getElementById('ngStatsTable');
+        if (ngTimerWidget) ngTimerWidget.refreshRoster();
         if (ids.length === 0) { tableEl.innerHTML = `<div class="empty-state">${escapeHtml(t('selectPlayersHint'))}</div>`; return; }
 
         const exp = document.getElementById('ngExpansion').value;
@@ -15192,6 +15929,8 @@
         appState.games = nextGames;
         appState.editingGameId = null;
         appState.pendingBoardSnapshot = null;
+        appState.newGameDraft = null;
+        _captureActiveNewGameDraftFn = null;
         updateBackupBadge();
         switchStatsSub('history');
 
@@ -15355,14 +16094,18 @@
       document.getElementById('histFilterQuery')?.addEventListener('input', (ev) => {
         hFilters.query = ev.target.value;
         const selStart = ev.target.selectionStart;
-        renderHistoryView();
-        const nextIn = document.getElementById('histFilterQuery');
-        if (nextIn) {
-          nextIn.focus();
-          if (typeof selStart === 'number') nextIn.setSelectionRange(selStart, selStart);
-        }
+        clearTimeout(_histSearchTimer);
+        _histSearchTimer = setTimeout(() => {
+          renderHistoryView();
+          const nextIn = document.getElementById('histFilterQuery');
+          if (nextIn) {
+            nextIn.focus();
+            if (typeof selStart === 'number') nextIn.setSelectionRange(selStart, selStart);
+          }
+        }, 150);
       });
       document.getElementById('btnClearHistFilters')?.addEventListener('click', () => {
+        clearTimeout(_histSearchTimer);
         hFilters.groupId = '';
         hFilters.expansion = '';
         hFilters.query = '';
@@ -15438,77 +16181,154 @@
       });
     }
 
-    function computePlayerStats(playerId, gamesSource = null) {
-      const games = gamesSource || appState.games;
-      const entries = games.flatMap(g => g.entries.filter(e => e.playerId === playerId));
-      const gamesPlayed = entries.length;
-      const wins = entries.filter(e => e.winner).length;
-      const sum = k => entries.reduce((a, e) => a + (e[k] || 0), 0);
-      const sumCamp = entries.reduce((a, e) => a + (typeof e.campeador === 'number' ? e.campeador : (e.campeador ? 1 : 0)), 0);
+    let _histSearchTimer = null;
 
-      let totalSettlementsBuilt = 0;
-      let sumGoalPct = 0;
-      const colorMap = new Map();
-      games.forEach(g => {
-        const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
-        const baseTargetVp = g.targetVp || 10;
-        g.entries.forEach(e => {
-          if (e.playerId === playerId) {
-            const pob = e.settlements || 0;
-            const ciu = e.cities || 0;
-            const met = e.metropolis || 0;
-            const statSc = getScenarioScoringContext(g.boardId, g.expansion);
-            if (statSc.startsWithCity) {
-              totalSettlementsBuilt += pob + Math.max(0, (ciu + (isCyC ? met : 0)) - 1);
-            } else {
-              totalSettlementsBuilt += pob + ciu;
-            }
-            const personalTarget = e.botaVieja ? (baseTargetVp + 1) : baseTargetVp;
-            if (personalTarget > 0) {
-              sumGoalPct += ((e.points || 0) / personalTarget) * 100;
-            }
-            const cMeta = getPieceColorMeta(e.pieceColor);
-            if (cMeta) {
-              const cur = colorMap.get(cMeta.id) || { ...cMeta, games: 0, wins: 0 };
-              cur.games++;
-              if (e.winner) cur.wins++;
-              colorMap.set(cMeta.id, cur);
-            }
-          }
-        });
-      });
+    function _createEmptyPlayerAcc() {
+      return {
+        gamesPlayed: 0, wins: 0, sumPoints: 0, sumGoalPct: 0,
+        totalCities: 0, totalSettlements: 0, totalSettlementsBuilt: 0,
+        totalMetropolis: 0, totalCampeador: 0, totalEntreAmigos: 0,
+        totalMerchants: 0, totalImprenta: 0, totalConstitucion: 0,
+        totalForeignIslands: 0, totalMissionVp: 0, totalMissionBonuses: 0,
+        totalDev: 0, totalKnights: 0, totalMonopolies: 0, totalInventions: 0, totalRoadCards: 0, totalVpDev: 0,
+        longestRoads: 0, largestArmies: 0, portCaptains: 0,
+        totalBotaVieja: 0, botaViejaWins: 0,
+        colorMap: new Map()
+      };
+    }
 
-      const colorList = [...colorMap.values()].map(c => ({ ...c, winPct: c.games ? (c.wins / c.games) * 100 : 0 }));
+    function _accumulatePlayerEntry(acc, e, isCyC, baseTargetVp, startsWithCity) {
+      acc.gamesPlayed++;
+      if (e.winner) acc.wins++;
+      acc.sumPoints += (e.points || 0);
+      const pob = e.settlements || 0;
+      const ciu = e.cities || 0;
+      const met = e.metropolis || 0;
+      acc.totalSettlements += pob;
+      acc.totalCities += ciu;
+      acc.totalMetropolis += met;
+      acc.totalSettlementsBuilt += startsWithCity
+        ? (pob + Math.max(0, (ciu + (isCyC ? met : 0)) - 1))
+        : (pob + ciu);
+      acc.totalCampeador += (typeof e.campeador === 'number' ? e.campeador : (e.campeador ? 1 : 0));
+      acc.totalEntreAmigos += (e.entreAmigos || 0);
+      if (e.merchant) acc.totalMerchants++;
+      if (e.imprenta) acc.totalImprenta++;
+      if (e.constitucion) acc.totalConstitucion++;
+      acc.totalForeignIslands += (e.foreignIslands || 0);
+      acc.totalMissionVp += (e.missionVp || 0);
+      acc.totalMissionBonuses += (e.missionBonuses || 0);
+      acc.totalDev += (e.devCards || 0);
+      acc.totalKnights += (e.knights || 0);
+      acc.totalMonopolies += (e.monopolies || 0);
+      acc.totalInventions += (e.inventions || 0);
+      acc.totalRoadCards += (e.roadCards || 0);
+      acc.totalVpDev += (e.vpDev || 0);
+      if (e.longestRoad) acc.longestRoads++;
+      if (e.largestArmy) acc.largestArmies++;
+      if (e.portCaptain) acc.portCaptains++;
+      if (e.botaVieja) {
+        acc.totalBotaVieja++;
+        if (e.winner) acc.botaViejaWins++;
+      }
+      const personalTarget = e.botaVieja ? (baseTargetVp + 1) : baseTargetVp;
+      if (personalTarget > 0) acc.sumGoalPct += ((e.points || 0) / personalTarget) * 100;
+      const cMeta = getPieceColorMeta(e.pieceColor);
+      if (cMeta) {
+        const cur = acc.colorMap.get(cMeta.id) || { ...cMeta, games: 0, wins: 0 };
+        cur.games++;
+        if (e.winner) cur.wins++;
+        acc.colorMap.set(cMeta.id, cur);
+      }
+    }
+
+    function _finalizePlayerAcc(acc) {
+      const gp = acc.gamesPlayed;
+      const colorList = [...acc.colorMap.values()].map(c => ({ ...c, winPct: c.games ? (c.wins / c.games) * 100 : 0 }));
       const favoriteColor = colorList.length
         ? [...colorList].sort((a, b) => (b.games - a.games) || (b.wins - a.wins))[0]
         : null;
-      const bestColor = colorList.filter(c => c.wins > 0).length
-        ? [...colorList].filter(c => c.wins > 0).sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.games - a.games))[0]
+      const winnersColors = colorList.filter(c => c.wins > 0);
+      const bestColor = winnersColors.length
+        ? [...winnersColors].sort((a, b) => (b.winPct - a.winPct) || (b.wins - a.wins) || (b.games - a.games))[0]
         : null;
-
-      const goalPct = gamesPlayed ? (sumGoalPct / gamesPlayed) : 0;
-
       return {
-        gamesPlayed, wins, winPct: gamesPlayed ? wins / gamesPlayed * 100 : 0,
-        goalPct,
-        avgPoints: gamesPlayed ? sum('points') / gamesPlayed : 0,
+        gamesPlayed: gp,
+        wins: acc.wins,
+        winPct: gp ? (acc.wins / gp) * 100 : 0,
+        goalPct: gp ? (acc.sumGoalPct / gp) : 0,
+        avgPoints: gp ? (acc.sumPoints / gp) : 0,
         favoriteColor,
         bestColor,
         colorBreakdown: colorList,
-        totalCities: sum('cities'), totalSettlements: sum('settlements'),
-        totalSettlementsBuilt,
-        totalMetropolis: sum('metropolis'), totalCampeador: sumCamp,
-        totalEntreAmigos: sum('entreAmigos'),
-        totalMerchants: entries.filter(e => e.merchant).length,
-        totalImprenta: entries.filter(e => e.imprenta).length, totalConstitucion: entries.filter(e => e.constitucion).length,
-        totalForeignIslands: sum('foreignIslands'),
-        totalMissionVp: sum('missionVp'),
-        totalMissionBonuses: sum('missionBonuses'),
-        totalDev: sum('devCards'), totalKnights: sum('knights'), totalMonopolies: sum('monopolies'), totalInventions: sum('inventions'), totalRoadCards: sum('roadCards'), totalVpDev: sum('vpDev'),
-        longestRoads: entries.filter(e => e.longestRoad).length, largestArmies: entries.filter(e => e.largestArmy).length, portCaptains: entries.filter(e => e.portCaptain).length,
-        totalBotaVieja: entries.filter(e => e.botaVieja).length,
-        botaViejaWins: entries.filter(e => e.botaVieja && e.winner).length
+        totalCities: acc.totalCities,
+        totalSettlements: acc.totalSettlements,
+        totalSettlementsBuilt: acc.totalSettlementsBuilt,
+        totalMetropolis: acc.totalMetropolis,
+        totalCampeador: acc.totalCampeador,
+        totalEntreAmigos: acc.totalEntreAmigos,
+        totalMerchants: acc.totalMerchants,
+        totalImprenta: acc.totalImprenta,
+        totalConstitucion: acc.totalConstitucion,
+        totalForeignIslands: acc.totalForeignIslands,
+        totalMissionVp: acc.totalMissionVp,
+        totalMissionBonuses: acc.totalMissionBonuses,
+        totalDev: acc.totalDev,
+        totalKnights: acc.totalKnights,
+        totalMonopolies: acc.totalMonopolies,
+        totalInventions: acc.totalInventions,
+        totalRoadCards: acc.totalRoadCards,
+        totalVpDev: acc.totalVpDev,
+        longestRoads: acc.longestRoads,
+        largestArmies: acc.largestArmies,
+        portCaptains: acc.portCaptains,
+        totalBotaVieja: acc.totalBotaVieja,
+        botaViejaWins: acc.botaViejaWins
       };
+    }
+
+    function computeAllPlayerStatsMap(gamesSource = null) {
+      const games = gamesSource || appState.games || [];
+      const accByPlayer = new Map();
+      for (let gi = 0; gi < games.length; gi++) {
+        const g = games[gi];
+        const isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+        const baseTargetVp = g.targetVp || 10;
+        const startsWithCity = getScenarioScoringContext(g.boardId, g.expansion).startsWithCity;
+        const entries = g.entries || [];
+        for (let ei = 0; ei < entries.length; ei++) {
+          const e = entries[ei];
+          if (!e || !e.playerId) continue;
+          let acc = accByPlayer.get(e.playerId);
+          if (!acc) { acc = _createEmptyPlayerAcc(); accByPlayer.set(e.playerId, acc); }
+          _accumulatePlayerEntry(acc, e, isCyC, baseTargetVp, startsWithCity);
+        }
+      }
+      const out = new Map();
+      accByPlayer.forEach((acc, pid) => out.set(pid, _finalizePlayerAcc(acc)));
+      return out;
+    }
+
+    function computePlayerStats(playerId, gamesSource = null) {
+      const games = gamesSource || appState.games || [];
+      const acc = _createEmptyPlayerAcc();
+      for (let gi = 0; gi < games.length; gi++) {
+        const g = games[gi];
+        const entries = g.entries || [];
+        let isCyC = false, baseTargetVp = 10, startsWithCity = false, gameCtxInit = false;
+        for (let ei = 0; ei < entries.length; ei++) {
+          const e = entries[ei];
+          if (!e || e.playerId !== playerId) continue;
+          if (!gameCtxInit) {
+            isCyC = (g.expansion === 'Ciudades y Caballeros' || g.expansion === 'Ciudades y Caballeros + Navegantes' || g.expansion === 'Ciudades y Caballeros + Mercaderes y Bárbaros');
+            baseTargetVp = g.targetVp || 10;
+            startsWithCity = getScenarioScoringContext(g.boardId, g.expansion).startsWithCity;
+            gameCtxInit = true;
+          }
+          _accumulatePlayerEntry(acc, e, isCyC, baseTargetVp, startsWithCity);
+        }
+      }
+      return _finalizePlayerAcc(acc);
     }
 
     function computeColorStats(games = []) {
@@ -15601,8 +16421,8 @@
       return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
     }
 
-    function buildColorUsageCardHtml(games = []) {
-      const colorStatsData = computeColorStats(games);
+    function buildColorUsageCardHtml(games = [], precomputedColorStats = null) {
+      const colorStatsData = precomputedColorStats || computeColorStats(games);
       if (!colorStatsData.colors.length) return '';
       const colorBarLabel = c => `${tColor(c)} [${tColorAbbr(c)}]`;
       const cRowsUsage = [...colorStatsData.colors]
@@ -15743,7 +16563,7 @@
       }
 
       // 3. Estadísticas globales por color de ficha (independiente del jugador)
-      const colorStatsData = computeColorStats(games);
+      const colorStatsData = opts.colorStatsData || computeColorStats(games);
       let colorWinCardHtml = '';
       let colorUsageCardHtml = '';
       if (colorStatsData.colors.length > 0) {
@@ -15766,7 +16586,7 @@
           ${colorWinSvg}
         </div>`;
         if (!opts.omitColorUsage) {
-          colorUsageCardHtml = buildColorUsageCardHtml(games);
+          colorUsageCardHtml = buildColorUsageCardHtml(games, colorStatsData);
         }
       }
 
@@ -16190,10 +17010,12 @@
           </div>
         </div>` : '';
 
-      const playerStats = appState.players.map(p => {
-        const s = computePlayerStats(p.id, filteredGames);
-        return { player: p, stats: s };
-      });
+      const allPlayerStatsMap = computeAllPlayerStatsMap(filteredGames);
+      const emptyStats = _finalizePlayerAcc(_createEmptyPlayerAcc());
+      const playerStats = appState.players.map(p => ({
+        player: p,
+        stats: allPlayerStatsMap.get(p.id) || emptyStats
+      }));
 
       const visiblePlayerStats = hasActiveFilters
         ? playerStats.filter(item => item.stats.gamesPlayed > 0)
@@ -16247,8 +17069,9 @@
         const matrixHtml = buildPlayerColorMatrixHtml(activePlayers, filteredGames);
         const h2hHtml = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
         const pairColorUsageWithH2H = Boolean(matrixHtml && h2hHtml);
-        const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames, { omitColorUsage: pairColorUsageWithH2H });
-        const colorUsageRightHtml = pairColorUsageWithH2H ? buildColorUsageCardHtml(filteredGames) : '';
+        const colorStatsData = computeColorStats(filteredGames);
+        const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames, { omitColorUsage: pairColorUsageWithH2H, colorStatsData });
+        const colorUsageRightHtml = pairColorUsageWithH2H ? buildColorUsageCardHtml(filteredGames, colorStatsData) : '';
         const depthRightHtml = (h2hHtml && colorUsageRightHtml)
           ? `<div class="stats-col-stack">${h2hHtml}${colorUsageRightHtml}</div>`
           : (h2hHtml || colorUsageRightHtml);
@@ -16411,15 +17234,19 @@
         const prevGuide = appState.buildGuideStep;
         const prevHeat = appState.activeHeatmap;
         const prevPips = appState.activePipsOverlay;
-        appState.viewState.rotation = 0;
-        appState.buildGuideStep = 0;
-        appState.activeHeatmap = false;
-        appState.activePipsOverlay = false;
-        const rawSvg = renderBoardSVG(board);
-        appState.viewState.rotation = prevRot;
-        appState.buildGuideStep = prevGuide;
-        appState.activeHeatmap = prevHeat;
-        appState.activePipsOverlay = prevPips;
+        let rawSvg;
+        try {
+          appState.viewState.rotation = 0;
+          appState.buildGuideStep = 0;
+          appState.activeHeatmap = false;
+          appState.activePipsOverlay = false;
+          rawSvg = renderBoardSVG(board);
+        } finally {
+          appState.viewState.rotation = prevRot;
+          appState.buildGuideStep = prevGuide;
+          appState.activeHeatmap = prevHeat;
+          appState.activePipsOverlay = prevPips;
+        }
         return buildStandaloneBoardSvg(rawSvg);
       } catch (_) {
         return null;
@@ -16652,8 +17479,13 @@
     }
 
     function initStatsListeners() {
+      if (_statsListenersInitialized) return;
+      _statsListenersInitialized = true;
       document.querySelectorAll('#statsSubnav button').forEach(btn => btn.addEventListener('click', () => {
-        if (btn.dataset.sub === 'newgame') appState.editingGameId = null;
+        if (btn.dataset.sub === 'newgame') {
+          appState.editingGameId = null;
+          appState.newGameDraft = null;
+        }
         switchStatsSub(btn.dataset.sub);
       }));
       document.getElementById('statsSubnav')?.addEventListener('keydown', (e) => {
@@ -16706,8 +17538,13 @@
       console.table(results);
     }
 
+    let _pwaSupportInitialized = false;
+    let _languageSwitcherInitialized = false;
+
     function initPwaSupport() {
+      if (_pwaSupportInitialized) return;
       if (typeof window === 'undefined' || !window.location) return;
+      _pwaSupportInitialized = true;
       const proto = window.location.protocol;
       const host = window.location.hostname;
       const isPwaOrigin = proto === 'https:' || host === 'localhost' || host === '127.0.0.1';
@@ -16803,13 +17640,16 @@
         ? document.querySelector('#statsSubnav button.active')
         : null;
       if (activeSubBtn && activeSubBtn.dataset.sub) {
+        if (activeSubBtn.dataset.sub === 'newgame') captureNewGameDraft();
         switchStatsSub(activeSubBtn.dataset.sub);
       }
       updateBackupBadge();
     }
 
     function initLanguageSwitcher() {
+      if (_languageSwitcherInitialized) return;
       if (typeof document === 'undefined') return;
+      _languageSwitcherInitialized = true;
       document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
         btn.addEventListener('click', () => {
           const next = btn.dataset.lang;
@@ -16882,6 +17722,7 @@
             ? document.querySelector('#statsSubnav button.active')
             : null;
           if (activeSubBtn && activeSubBtn.dataset.sub) {
+            if (activeSubBtn.dataset.sub === 'newgame') captureNewGameDraft();
             switchStatsSub(activeSubBtn.dataset.sub);
           }
           updateBackupBadge();

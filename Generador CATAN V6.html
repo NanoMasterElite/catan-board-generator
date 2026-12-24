@@ -2348,6 +2348,214 @@
       border: 1px solid rgba(42, 38, 32, .16);
       margin-bottom: 10px;
     }
+    .tt-timer-player-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .62);
+      border: 1px solid rgba(42, 38, 32, .14);
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .tt-timer-player-bar--empty {
+      color: var(--ink-soft);
+      font-size: 12px;
+    }
+    .tt-timer-player-now {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tt-timer-turn-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(143, 106, 30, .16);
+      color: var(--brass-dark);
+    }
+    .tt-timer-next-hint {
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .tt-timer-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 16px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .68);
+      border: 1.5px solid rgba(42, 38, 32, .16);
+      margin-bottom: 12px;
+      transition: border-color .2s, background-color .2s;
+    }
+    .tt-timer-stage.is-running {
+      border-color: var(--brass);
+    }
+    .tt-timer-stage.is-warn {
+      border-color: #C47A12;
+      background: rgba(240, 185, 70, .14);
+    }
+    .tt-timer-stage.is-expired {
+      border-color: #B43728;
+      background: rgba(180, 55, 40, .13);
+    }
+    .tt-timer-clock {
+      font-family: var(--font-display);
+      font-size: clamp(36px, 9vw, 54px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .tt-timer-stage.is-warn .tt-timer-clock { color: #8A4F04; }
+    .tt-timer-stage.is-expired .tt-timer-clock { color: #9E2B1F; }
+    .tt-timer-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(42, 38, 32, .12);
+      overflow: hidden;
+    }
+    .tt-timer-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #1B6B5A;
+      transition: width .2s linear, background-color .2s;
+    }
+    .tt-timer-stage.is-warn .tt-timer-bar-fill { background: #D98A16; }
+    .tt-timer-stage.is-expired .tt-timer-bar-fill { background: #B43728; }
+    .tt-timer-status {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+    .tt-timer-stage.is-warn .tt-timer-status { color: #8A4F04; }
+    .tt-timer-stage.is-expired .tt-timer-status { color: #9E2B1F; }
+    .tt-timer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tt-timer-controls .btn { flex: 1 1 auto; }
+    .tt-timer-controls #btnTtTimerReset { flex: 0 0 auto; min-width: 42px; }
+    .tt-timer-config {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(42, 38, 32, .05);
+      border: 1px solid rgba(42, 38, 32, .1);
+    }
+    .tt-timer-presets-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tt-timer-cfg-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    .tt-timer-custom-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-left: auto;
+    }
+    .tt-timer-custom-label input {
+      width: 68px;
+      padding: 4px 7px;
+      font-size: 12.5px;
+    }
+    .tt-timer-sound-row {
+      font-size: 12.5px;
+      margin: 0;
+    }
+    .ng-timer-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .64);
+      border: 1.5px solid rgba(42, 38, 32, .14);
+      transition: border-color .2s, background-color .2s;
+    }
+    .ng-timer-wrap.is-running { border-color: var(--brass); }
+    .ng-timer-wrap.is-warn { border-color: #C47A12; background: rgba(240, 185, 70, .14); }
+    .ng-timer-wrap.is-expired { border-color: #B43728; background: rgba(180, 55, 40, .13); }
+    .ng-timer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ng-timer-player {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .ng-timer-clock-group {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .ng-timer-clock {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: var(--ink);
+    }
+    .ng-timer-wrap.is-warn .ng-timer-clock,
+    .ng-timer-wrap.is-warn .ng-timer-status { color: #8A4F04; }
+    .ng-timer-wrap.is-expired .ng-timer-clock,
+    .ng-timer-wrap.is-expired .ng-timer-status { color: #9E2B1F; }
+    .ng-timer-wrap.is-warn .tt-timer-bar-fill { background: #D98A16; }
+    .ng-timer-wrap.is-expired .tt-timer-bar-fill { background: #B43728; }
+    .ng-timer-status {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+    .ng-timer-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .ng-timer-actions .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    .ng-timer-presets {
+      margin-left: auto;
+    }
+    .ng-timer-sound-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12.5px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
     .tt-roll-total {
       min-width: 60px;
       height: 60px;
@@ -3192,6 +3400,10 @@
     body.dark-theme .tt-order-pill,
     body.dark-theme .tt-order-result,
     body.dark-theme .tt-roll-stage,
+    body.dark-theme .tt-timer-stage,
+    body.dark-theme .tt-timer-player-bar,
+    body.dark-theme .tt-timer-config,
+    body.dark-theme .ng-timer-wrap,
     body.dark-theme .tt-dist-card,
     body.dark-theme .edit-grid button {
       background: rgba(255, 255, 255, .06);
@@ -3304,6 +3516,35 @@
     }
     body.dark-theme .tt-key-btn.is-red b {
       color: #FCA5A5;
+    }
+    body.dark-theme .tt-timer-stage.is-warn,
+    body.dark-theme .ng-timer-wrap.is-warn {
+      border-color: #E8A838;
+      background: rgba(232, 168, 56, .16);
+    }
+    body.dark-theme .tt-timer-stage.is-warn .tt-timer-clock,
+    body.dark-theme .tt-timer-stage.is-warn .tt-timer-status,
+    body.dark-theme .ng-timer-wrap.is-warn .ng-timer-clock,
+    body.dark-theme .ng-timer-wrap.is-warn .ng-timer-status {
+      color: #F6CA65;
+    }
+    body.dark-theme .tt-timer-stage.is-expired,
+    body.dark-theme .ng-timer-wrap.is-expired {
+      border-color: #E06D60;
+      background: rgba(224, 109, 96, .18);
+    }
+    body.dark-theme .tt-timer-stage.is-expired .tt-timer-clock,
+    body.dark-theme .tt-timer-stage.is-expired .tt-timer-status,
+    body.dark-theme .ng-timer-wrap.is-expired .ng-timer-clock,
+    body.dark-theme .ng-timer-wrap.is-expired .ng-timer-status {
+      color: #FCA5A5;
+    }
+    body.dark-theme .tt-timer-bar {
+      background: rgba(255, 255, 255, .12);
+    }
+    body.dark-theme .tt-timer-turn-badge {
+      background: rgba(240, 198, 103, .2);
+      color: var(--brass-light);
     }
     body.dark-theme .slider {
       background: rgba(255, 255, 255, .22);
@@ -3854,6 +4095,7 @@
       <div class="seg mb-12" id="tabletopTabs" role="tablist">
         <button type="button" role="tab" aria-selected="true" data-tt-tab="turn" class="active" data-i18n="ttTabTurn">🐍 Orden de turno</button>
         <button type="button" role="tab" aria-selected="false" data-tt-tab="dice" data-i18n="ttTabDice">🎲 Dados y Eventos</button>
+        <button type="button" role="tab" aria-selected="false" data-tt-tab="timer" data-i18n="ttTabTimer">⏱️ Temporizador</button>
       </div>
       <div id="tabletopModalBody"></div>
     </div>

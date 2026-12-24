@@ -55,6 +55,8 @@ const sandbox = {
   performance,
   setTimeout: () => 0,
   clearTimeout: () => {},
+  setInterval: () => 0,
+  clearInterval: () => {},
   localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, String(v)); } },
   window: { location: { search: '', hash: '' }, addEventListener() {} },
   document: {
@@ -72,10 +74,11 @@ vm.runInContext(code.replace(/\(async function init\(\)[\s\S]*?\)\(\);\s*$/, '')
 
 const {
   appState,
+  tabletopState,
   NO_NUMBER_TYPES,
   ALL_EDIT_TERRAINS,
   BOARD_TEMPLATES
-} = vm.runInContext('({ appState, NO_NUMBER_TYPES, ALL_EDIT_TERRAINS, BOARD_TEMPLATES })', sandbox);
+} = vm.runInContext('({ appState, tabletopState, NO_NUMBER_TYPES, ALL_EDIT_TERRAINS, BOARD_TEMPLATES })', sandbox);
 
 const {
   generateBoard,
@@ -769,6 +772,42 @@ const BALANCED = {
   const vEditedFish = sandbox.evaluateBoardRules(bFish);
   assert.ok(vEditedFish.violations.some(v => v.code === 'fisherySameNum'), 'evaluateBoardRules debe detectar fisherySameNum al editar manualmente un hexágono adyacente');
   bFish.numberAssignment[targetFishery.hexIds[0]] = origAdjNum;
+
+  // 17. V6.6: Temporizador opcional por turno en Asistente de Mesa (presets, cuenta regresiva, aviso 15s, fin, +30s y avance de jugador)
+  assert.strictEqual(sandbox.formatTimerClock(90000), '01:30', 'formatTimerClock debe formatear 90s como 01:30');
+  assert.strictEqual(sandbox.formatTimerClock(150), '00:01', 'formatTimerClock debe redondear hacia arriba milisegundos residuales');
+  assert.strictEqual(sandbox.formatTimerClock(0), '00:00', 'formatTimerClock debe formatear 0 como 00:00');
+  assert.strictEqual(sandbox.setTabletopTimerDuration(10), 15, 'Duración mínima debe acotarse a 15 s');
+  assert.strictEqual(sandbox.setTabletopTimerDuration(999), 600, 'Duración máxima debe acotarse a 600 s');
+  assert.strictEqual(sandbox.setTabletopTimerDuration(60), 60, 'Preset 60 s debe fijar duración exacta');
+  const t0 = 1000000;
+  sandbox.startTabletopTimer(t0);
+  assert.strictEqual(sandbox.getTabletopTimerSnapshot().running, true, 'El temporizador debe quedar en ejecución');
+  sandbox.tickTabletopTimer(t0 + 46000); // quedan 14 s -> dispara aviso 15s
+  const snapWarn = sandbox.getTabletopTimerSnapshot();
+  assert.strictEqual(snapWarn.warned15, true, 'Debe activar aviso suave al entrar en los últimos 15 s');
+  assert.strictEqual(snapWarn.expired, false, 'No debe expirar con 14 s restantes');
+  sandbox.extendTabletopTimer(30, t0 + 46000); // pasa a 44 s -> limpia aviso 15s
+  assert.strictEqual(sandbox.getTabletopTimerSnapshot().warned15, false, '+30 s debe limpiar el estado de aviso si supera 15 s');
+  sandbox.tickTabletopTimer(t0 + 91000); // llega a 0
+  const snapDone = sandbox.getTabletopTimerSnapshot();
+  assert.strictEqual(snapDone.expired, true, 'Debe marcarse expirado al llegar a 0');
+  assert.strictEqual(snapDone.running, false, 'Debe detenerse automáticamente al expirar');
+  // Avance de jugador con orden de turno
+  const turnOrder = sandbox.setManualTurnOrder([
+    { name: 'Ana', color: '#E03C31' },
+    { name: 'Luis', color: '#2E75B6' }
+  ]);
+  tabletopState.lastOrder = turnOrder;
+  tabletopState.timerPlayerIdx = 0;
+  tabletopState.timerTurnCount = 1;
+  const nxt1 = sandbox.nextTabletopTurn(t0 + 92000);
+  assert.strictEqual(nxt1.playerIdx, 1, 'nextTabletopTurn debe avanzar al siguiente jugador');
+  assert.strictEqual(nxt1.player.name, 'Luis', 'El jugador activo debe ser Luis');
+  assert.strictEqual(nxt1.turnCount, 2, 'El contador de turnos debe incrementarse');
+  const nxt2 = sandbox.nextTabletopTurn(t0 + 93000);
+  assert.strictEqual(nxt2.playerIdx, 0, 'nextTabletopTurn debe rotar cíclicamente al primer jugador');
+  sandbox.resetTabletopTimer();
 }
 
 console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA e i18n (ES/EN) superadas.');

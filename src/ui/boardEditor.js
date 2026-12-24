@@ -6,7 +6,7 @@ import { appState } from '../state/appState.js';
 import { t, tTerrain } from '../i18n/i18n.js';
 import { formatNumberToken, evaluateBoardRules } from '../engine/solver.js';
 import { templateHasResource, renderCurrentBoard } from '../renderer/svg.js';
-import { showToast } from '../storage/persistence.js';
+import { showToast, handleModalFocusTrap } from '../storage/persistence.js';
 
 let _onBoardEdited = null;
 const MAX_EDIT_HISTORY = 40;
@@ -356,8 +356,12 @@ export function closeEditModal({ restoreFocus = false, hexId = null } = {}) {
   }
 }
 
+let _boardEditorInitialized = false;
+
 export function initBoardEditor({ onBoardEdited } = {}) {
   _onBoardEdited = onBoardEdited || null;
+  if (_boardEditorInitialized) return;
+  _boardEditorInitialized = true;
 
   document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
     const lastHexId = appState.selectedHexId;
@@ -396,21 +400,8 @@ export function initBoardEditor({ onBoardEdited } = {}) {
   const modalEl = document.getElementById('editModal');
   modalEl?.addEventListener('click', (e) => e.stopPropagation());
   modalEl?.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab' || modalEl.style.display !== 'block') return;
-    const focusables = [...modalEl.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-      .filter(el => el.style.display !== 'none' && el.offsetParent !== null);
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (e.shiftKey) {
-      if (document.activeElement === first || !modalEl.contains(document.activeElement)) {
-        e.preventDefault();
-        last.focus({ preventScroll: true });
-      }
-    } else if (document.activeElement === last || !modalEl.contains(document.activeElement)) {
-      e.preventDefault();
-      first.focus({ preventScroll: true });
-    }
+    if (modalEl.style.display !== 'block') return;
+    handleModalFocusTrap(modalEl, e);
   });
   document.addEventListener('click', (e) => {
     const modal = document.getElementById('editModal');

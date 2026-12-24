@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
- * Ejecuta todas las verificaciones del proyecto en orden:
- *   1. Sincronización del bundle (scripts/build.js --check)
- *   2. Validación de plantillas + selftest de los 43 escenarios (tests/selftest.js)
- *   3. Reglas de expansiones y columnas de estadísticas (tests/columns.test.js)
+ * Ejecuta todas las verificaciones del proyecto en orden (7 suites):
+ *   1. Sincronización del bundle y SW (scripts/build.js --check)
+ *   2. Determinismo, semillas compartibles y snapshots (tests/determinism.test.js)
+ *   3. Edición manual, validación en vivo y Deshacer/Rehacer (tests/edit.test.js)
+ *   4. Persistencia, migraciones, fallos inyectados y presupuesto del solver (tests/persistence.test.js)
+ *   5. Validación de plantillas y selftest de los 76 escenarios (tests/selftest.js)
+ *   6. Reglas de expansiones y columnas de estadísticas (tests/columns.test.js)
+ *   7. E2E en navegador real en modo estricto (tests/browser.e2e.js --strict)
  */
 const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const allowSkipE2e = process.argv.includes('--allow-skip-e2e');
 
 const STEPS = [
   { label: 'Bundle sincronizado (build --check)', script: path.join(ROOT, 'scripts', 'build.js'), args: ['--check'] },
@@ -17,7 +22,7 @@ const STEPS = [
   { label: 'Persistencia, migraciones, fallos inyectados y presupuesto del solver', script: path.join(ROOT, 'tests', 'persistence.test.js'), args: [] },
   { label: 'Validación de plantillas y selftest (76 escenarios)', script: path.join(ROOT, 'tests', 'selftest.js'), args: [] },
   { label: 'Columnas y reglas de expansiones', script: path.join(ROOT, 'tests', 'columns.test.js'), args: [] },
-  { label: 'E2E en navegador real (escritorio + móvil)', script: path.join(ROOT, 'tests', 'browser.e2e.js'), args: [] }
+  { label: 'E2E en navegador real (escritorio + móvil)', script: path.join(ROOT, 'tests', 'browser.e2e.js'), args: allowSkipE2e ? [] : ['--strict'] }
 ];
 
 for (const step of STEPS) {

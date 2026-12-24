@@ -2,7 +2,7 @@
 // MOTOR DE PUERTOS (OFICIALES, PIEZAS IMPRESAS DEL MARCO Y PATRONES)
 // ============================================================
 import { shuffle, poolFromCounts } from '../config/constants.js';
-import { hexCorners, roundPt, buildBoundaryLoops } from './geometry.js';
+import { hexCorners, roundPt, edgeKey, edgeKeyOf, buildBoundaryLoops } from './geometry.js';
 
 const PORT_DIR_TO_EDGE = { E: 0, SE: 1, SW: 2, W: 3, NW: 4, NE: 5 };
 
@@ -60,10 +60,6 @@ export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, 
   if (boundaryLoops.length !== 1) return null;
 
   const loop = boundaryLoops[0];
-  const edgeKey = (p1, p2) => {
-    const k1 = roundPt(p1), k2 = roundPt(p2);
-    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-  };
 
   // Orientar el bucle costero en sentido horario (área con signo > 0 en coordenadas SVG donde +y apunta abajo)
   const orderedVerts = [];
@@ -109,9 +105,15 @@ export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, 
   const shufflePieces = opts.portPlacementMode === 'random';
   let chosenPieces = null;
 
+  const baseSlotsNeeded = frameLayout.slots.filter(k => k === 'base').length;
+  const extSlotsNeeded = frameLayout.slots.length - baseSlotsNeeded;
   if (!shufflePieces) {
-    chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+    chosenPieces = (frameLayout.fixedOrder || []).map(id => pieceById.get(id)).filter(Boolean);
+    if (chosenPieces.length !== frameLayout.slots.length) return null;
   } else {
+    if ((frameLayout.basePieces || []).length < baseSlotsNeeded || (frameLayout.extPieces || []).length < extSlotsNeeded) {
+      return null;
+    }
     // Montaje variable oficial 6.ª ed.: baraja las piezas físicas completas del marco
     // (6 piezas base entre sí, y extensiones pequeñas entre sí), garantizando 0 vértices compartidos entre puertos.
     const wantNoMatch = !!opts.noMatchingPort;
@@ -122,6 +124,7 @@ export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, 
       const extPool = shuffle(frameLayout.extPieces || [], rng);
       let bi = 0, ei = 0;
       const cand = frameLayout.slots.map(kind => (kind === 'base' ? basePool[bi++] : extPool[ei++]));
+      if (cand.some(p => !p || !Array.isArray(p.ports))) return null;
 
       // Comprobar que ningún puerto de una pieza quede inmediatamente adyacente (mismo vértice) a otro
       let edgeOffset = 0;
@@ -167,14 +170,16 @@ export function assignPrintedFramePorts(hexes, resourceAssignment, frameLayout, 
     }
     if (!chosenPieces && bestCand) chosenPieces = bestCand;
     if (!chosenPieces) {
-      chosenPieces = frameLayout.fixedOrder.map(id => pieceById.get(id)).filter(Boolean);
+      chosenPieces = (frameLayout.fixedOrder || []).map(id => pieceById.get(id)).filter(Boolean);
     }
+    if (chosenPieces.length !== frameLayout.slots.length) return null;
   }
 
   const ports = [];
   let cursor = 0;
   for (let s = 0; s < chosenPieces.length; s++) {
     const piece = chosenPieces[s];
+    if (!piece || !Array.isArray(piece.ports)) return null;
     const slotLen = frameLayout.slots[s] === 'base' ? 5 : 2;
     for (const pSpec of piece.ports) {
       const e = rotatedEdges[cursor + pSpec.offset];
@@ -208,12 +213,8 @@ export function assignOfficialPorts(hexes, resourceAssignment, officialPortsDef,
   if (!Array.isArray(officialPortsDef) || officialPortsDef.length === 0) return null;
   const allLandHexes = hexes.filter(h => resourceAssignment[h.id] && resourceAssignment[h.id] !== 'water');
   const boundaryLoops = buildBoundaryLoops(allLandHexes);
-  const edgeKey = (p1, p2) => {
-    const k1 = roundPt(p1), k2 = roundPt(p2);
-    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-  };
   const coastalEdgeKeys = new Set();
-  boundaryLoops.forEach(loop => loop.forEach(e => coastalEdgeKeys.add(edgeKey(e.p1, e.p2))));
+  boundaryLoops.forEach(loop => loop.forEach(e => coastalEdgeKeys.add(edgeKeyOf(e))));
 
   const hexByRc = new Map();
   hexes.forEach(h => { if (h._rc) hexByRc.set(`${h._rc[0]},${h._rc[1]}`, h); });
@@ -284,11 +285,6 @@ export function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds
   const totalPorts = Object.values(portCounts).reduce((a, b) => a + b, 0);
   if (totalPorts <= 0) return [];
 
-  const edgeKey = e => {
-    const k1 = roundPt(e.p1), k2 = roundPt(e.p2);
-    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-  };
-
   // Construir el contorno usando TODA la tierra/desierto/niebla (no solo `allowed`),
   // así jamás se colocan puertos en aristas internas colindantes con desiertos u otras regiones.
   const boundaryLoops = buildBoundaryLoops(allLandHexes);
@@ -333,7 +329,7 @@ export function assignPorts(hexes, resourceAssignment, portCounts, allowedHexIds
     const kv1 = roundPt(edge.p1), kv2 = roundPt(edge.p2);
     if (usedVertices.has(kv1) || usedVertices.has(kv2)) return false;
     if (blockedVertexKeys.has(kv1) || blockedVertexKeys.has(kv2)) return false;
-    if (blockedEdgeKeys.has(edgeKey(edge))) return false;
+    if (blockedEdgeKeys.has(edgeKeyOf(edge))) return false;
 
     const mx = (edge.p1.x + edge.p2.x) / 2;
     const my = (edge.p1.y + edge.p2.y) / 2;

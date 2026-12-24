@@ -977,6 +977,43 @@ async function main() {
     assert.strictEqual(v65Check.hasHouseToggles, true, 'Deben existir los 3 interruptores de reglas caseras en Restricciones avanzadas');
     assert.strictEqual(v65Check.centerIsDesert, true, 'Activar Desierto al centro en Catán Básico debe fijar el desierto en el centro (0,2)');
 
+    // Verificar V6.6 en navegador real: Temporizador por turno en 🎲 Mesa (presets, +30s, iniciar/pausar, siguiente turno y 320px)
+    const v66Check = await cdp.eval(`(() => {
+      document.getElementById('btnTabletopTools')?.click();
+      document.querySelector('#tabletopTabs button[data-tt-tab="timer"]')?.click();
+      const clockInit = document.getElementById('ttTimerReadout')?.textContent || '';
+      document.querySelector('#ttTimerPresetSeg button[data-tt-preset="60"]')?.click();
+      const clock60 = document.getElementById('ttTimerReadout')?.textContent || '';
+      document.getElementById('btnTtTimerExtend')?.click();
+      const clock90 = document.getElementById('ttTimerReadout')?.textContent || '';
+      document.getElementById('btnTtTimerToggle')?.click();
+      const runningLabel = document.getElementById('btnTtTimerToggle')?.textContent || '';
+      const playerBefore = document.querySelector('#tabletopModalBody .tt-timer-player-now strong')?.textContent || '';
+      document.getElementById('btnTtTimerNext')?.click();
+      const playerAfter = document.querySelector('#tabletopModalBody .tt-timer-player-now strong')?.textContent || '';
+      document.getElementById('btnTtTimerReset')?.click();
+      const clockReset = document.getElementById('ttTimerReadout')?.textContent || '';
+      document.getElementById('btnCloseTabletopModal')?.click();
+      // Verificar temporizador sincronizado dentro de Registrar Partida
+      document.querySelector('#topTabs button[data-tab="stats"]')?.click();
+      document.querySelector('#statsSubnav button[data-sub="newgame"]')?.click();
+      const ngTimerDetails = document.getElementById('ngTimerDetails');
+      if (ngTimerDetails) ngTimerDetails.open = true;
+      const ngClockInit = document.getElementById('ngTimerReadout')?.textContent || '';
+      document.getElementById('btnNgTimerExtend')?.click();
+      const ngClockExt = document.getElementById('ngTimerReadout')?.textContent || '';
+      document.getElementById('btnNgTimerReset')?.click();
+      document.querySelector('#topTabs button[data-tab="mapgen"]')?.click();
+      return { clockInit, clock60, clock90, runningLabel, playerBefore, playerAfter, clockReset, ngClockInit, ngClockExt };
+    })()`);
+    assert.strictEqual(v66Check.clock60, '01:00', 'El preset de 60 s debe mostrar 01:00');
+    assert.strictEqual(v66Check.clock90, '01:30', '+30 s sobre 01:00 debe mostrar 01:30');
+    assert.ok(v66Check.runningLabel.includes('Pausar') || v66Check.runningLabel.includes('Pause'), 'Al iniciar debe cambiar el botón a Pausar');
+    assert.ok(v66Check.playerBefore && v66Check.playerAfter && v66Check.playerBefore !== v66Check.playerAfter, 'Siguiente turno debe rotar al siguiente jugador del orden de turno');
+    assert.strictEqual(v66Check.clockReset, '01:00', 'Reiniciar debe restaurar la duración configurada (01:00)');
+    assert.strictEqual(v66Check.ngClockInit, '01:00', 'El temporizador en Registrar Partida debe heredar 01:00 sincronizado desde 🎲 Mesa');
+    assert.strictEqual(v66Check.ngClockExt, '01:30', '+30 s desde Registrar Partida debe actualizar a 01:30');
+
     // Verificar 0 desbordamiento horizontal a 320×568 (incluyendo vista de Estadísticas)
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 320,
@@ -993,7 +1030,7 @@ async function main() {
     assert.ok(overflow320 <= 2, `Desbordamiento horizontal en 320px (Estadísticas): ${overflow320}px`);
 
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
-    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844 + 320×568, V6.2, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, leyenda/tiradas y capas perezosas verificados (0 errores).`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844 + 320×568, V6.6, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, leyenda/tiradas, temporizador y capas perezosas verificados (0 errores).`);
   } finally {
     try { await cdp?.send('Browser.close'); } catch (_) {}
     cdp?.close();
