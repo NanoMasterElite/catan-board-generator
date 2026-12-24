@@ -306,9 +306,37 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(await devA.sandbox.dismissSyncConflict(0), true, 'dismissSyncConflict debe descartar el aviso');
   assert.strictEqual(devA.sandbox.getCloudSyncState().conflicts.length, 0);
 
+  // 7.6. Regresión V7.2.1: partidas con updatedAt antiguo + fullReconcile + fetchCloudSummary + pushAllLocalToCloud + replaceLocalWithCloud
+  const oldHistoricalGame = {
+    id: 'gm-old-hist', date: '2026-08-20', expansion: 'Catán Estándar', targetVp: 10,
+    updatedAt: '2026-08-20T00:00:00.000Z',
+    entries: [{ playerId: 'rem-ana', playerName: 'Ana', points: 10, winner: true }]
+  };
+  cloudUser.games.set('gm-old-hist', oldHistoricalGame);
+  const fullRecRes = await devB.sandbox.syncNow({ fullReconcile: true });
+  assert.strictEqual(fullRecRes.ok, true, 'syncNow({ fullReconcile: true }) debe completarse');
+  assert.ok(devB.sandbox.appState.games.some(g => g.id === 'gm-old-hist'), 'Reconciliación completa debe recuperar partidas con updatedAt histórico anterior al cursor');
+  const sumCounts = await devB.sandbox.fetchCloudSummary();
+  assert.ok(sumCounts && sumCounts.games >= 4, 'fetchCloudSummary debe devolver conteo real de partidas activas en la nube');
+
+  // forceTouchTimestamp (usado al importar respaldos) debe actualizar updatedAt histórico a la hora actual
+  const importedOldGame = { ...oldHistoricalGame, id: 'gm-imported-old', updatedAt: '2026-08-20T00:00:00.000Z' };
+  await devA.sandbox.saveKeysAtomic([['catan_games', [...devA.sandbox.appState.games, importedOldGame]]], { silent: true, forceTouchTimestamp: true });
+  devA.sandbox.appState.games = await devA.sandbox.loadKey('catan_games', []);
+  const touched = devA.sandbox.appState.games.find(g => g.id === 'gm-imported-old');
+  assert.ok(touched && touched.updatedAt > '2026-12-01T00:00:00.000Z', 'forceTouchTimestamp debe estampar updatedAt actual en partidas importadas con fecha histórica');
+
+  // pushAllLocalToCloud y replaceLocalWithCloud
+  const pushAllRes = await devA.sandbox.pushAllLocalToCloud();
+  assert.strictEqual(pushAllRes.ok, true, 'pushAllLocalToCloud debe subir toda la copia local');
+  assert.ok(cloudUser.games.has('gm-imported-old'), 'gm-imported-old debe quedar en la nube tras pushAllLocalToCloud');
+  const replaceRes = await devB.sandbox.replaceLocalWithCloud();
+  assert.strictEqual(replaceRes.ok, true, 'replaceLocalWithCloud debe reemplazar la copia local desde la nube');
+  assert.ok(devB.sandbox.appState.games.some(g => g.id === 'gm-imported-old'), 'Móvil debe recibir gm-imported-old tras replaceLocalWithCloud');
+
   // 8. Cierre de sesión conservando vs. limpiando datos locales
   await devB.sandbox.signOutCloud({ clearLocalData: false });
-  assert.strictEqual(devB.sandbox.appState.games.length, 3, 'Sign out sin limpiar debe conservar copia local');
+  assert.strictEqual(devB.sandbox.appState.games.length, replaceRes.games, 'Sign out sin limpiar debe conservar copia local');
   await devB.sandbox.signOutCloud({ clearLocalData: true });
   assert.strictEqual(devB.sandbox.appState.games.length, 0, 'Sign out con limpieza debe vaciar copia local');
 
@@ -317,7 +345,7 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(cloud.isAccountDeleted(), true, 'Debe invocar deleteAccount');
   assert.strictEqual(cloudUser.players.size, 0, 'Debe borrar jugadores en nube');
   assert.strictEqual(cloudUser.games.size, 0, 'Debe borrar partidas en nube');
-  assert.strictEqual(devA.sandbox.appState.games.length, 4, 'La copia local de PC debe permanecer intacta tras borrar cuenta en nube');
+  assert.strictEqual(devA.sandbox.appState.games.length, 5, 'La copia local de PC debe permanecer intacta tras borrar cuenta en nube');
 
   // 9. Verificación estática de firestore.rules y privacy.html
   const rulesPath = path.join(ROOT, 'firestore.rules');

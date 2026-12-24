@@ -2,6 +2,18 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-24] - V7.2.1: Fix de Sincronización de Partidas Históricas, Panel Local vs. Nube, Fix de Lápiz `✏️` y Háptica en Dados
+- **Sincronización de partidas importadas y reconciliación completa (`src/storage/persistence.js`, `src/storage/cloudSync.js`):**
+  - Añadido `forceTouchTimestamp: true` en `importBackup()` para estampar `updatedAt = nowIso` en partidas antiguas importadas desde JSON (evitando que sus fechas históricas queden invisibles ante el cursor incremental de otros dispositivos).
+  - `syncNow({ fullReconcile: true })` (usado al abrir sesión y al pulsar **`🔄 Sincronizar ahora`**) realiza reconciliación completa sin depender del cursor incremental, recuperando de inmediato partidas existentes en Firestore con marcas de tiempo antiguas.
+- **Resumen Local vs. Nube y controles avanzados (`src/storage/cloudSync.js`, `src/ui/cloudUi.js`, `src/i18n/i18n.js`, `Generador CATAN V6.html`):**
+  - Nueva tabla comparativa **En este dispositivo vs. En la nube** (jugadores, grupos y partidas) + botón **`🔍 Revisar nube`** (`fetchCloudSummary()`).
+  - Bloque desplegable **`⚙️ Opciones avanzadas de nube`** con **`🔀 Combinar todo`**, **`⬆️ Subir todo desde este dispositivo`** (`pushAllLocalToCloud()`) y **`⬇️ Reemplazar local con la nube`** (`replaceLocalWithCloud()`, con auto-respaldo previo).
+- **Fix del botón lápiz `✏️` y mejoras táctiles (`src/ui/stats.js`, `Generador CATAN V6.html`):**
+  - Al pulsar `✏️` en **Jugadores**, **Grupos** o **Historial**, la vista hace scroll suave al formulario, enfoca el campo de nombre y resalta la tarjeta activa (`.list-card.is-editing`); comparación de color case-insensitive, `type="button"` en botones de icono y área táctil mínima de `36×36 px` en `.btn-icon`.
+- **Vibración háptica en dados virtuales y manuales (`src/ui/tabletop.js`):**
+  - `navigator.vibrate` al pulsar **`🎲 Lanzar`** (`25 ms` normal, `[30, 35, 55]` al sacar 7 / Ladrón) y al tocar botones de tirada manual `2–12` (`14 ms`), respetando el interruptor de sonido/háptico.
+
 ## [2026-12-24] - V7.2: UX Móvil y Mesa (Tarjetas, Modo Foco, Perfil de Jugador, Vibración/Atajos, SWR y Visor de Conflictos)
 - **Vista de Tarjetas en móvil para *Registrar Partida* (`src/ui/stats.js`, `src/state/appState.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`):**
   - Añadido selector **`📋 Tabla / 🃏 Tarjetas`** (`#ngLayoutModeSeg`) junto a `⚡ Rápida / 📊 Detallada`, activado automáticamente en Tarjetas en pantallas `≤ 640 px` (0 scroll horizontal desde 320 px) y reutilizando exactamente la misma lógica de validación, límites físicos, auto-descuento, borrador y controles táctiles `.num-stepper`.

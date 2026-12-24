@@ -173,13 +173,18 @@ function restoreTimerPrefs() {
   } catch (_) {}
 }
 
-function playTimerChime(kind = 'warn') {
+function triggerHaptic(pattern) {
   if (!tabletopState.timerSound) return;
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(kind === 'done' ? [180, 90, 220] : 120);
+      navigator.vibrate(pattern);
     }
   } catch (_) {}
+}
+
+function playTimerChime(kind = 'warn') {
+  if (!tabletopState.timerSound) return;
+  triggerHaptic(kind === 'done' ? [180, 90, 220] : 120);
   if (typeof window === 'undefined') return;
   const AudioCtor = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtor) return;
@@ -1326,6 +1331,7 @@ export function renderTabletopModal() {
   body.querySelectorAll('button[data-tt-manual-num]').forEach(btn => {
     btn.addEventListener('click', () => {
       const n = parseInt(btn.dataset.ttManualNum, 10);
+      triggerHaptic(n === 7 ? [25, 30, 40] : 14);
       const rec = recordManualRoll(n, ckActive ? (tabletopState.manualCkFaceId || null) : null);
       if (rec) syncBoardHighlightForNumber(rec.total);
       renderTabletopModal();
@@ -1336,6 +1342,7 @@ export function renderTabletopModal() {
   });
   document.getElementById('btnTtRoll')?.addEventListener('click', () => {
     const rec = rollTabletopTurn({ mode: tabletopState.diceMode, includeCkDie: ckActive });
+    triggerHaptic(rec && rec.total === 7 ? [30, 35, 55] : 25);
     syncBoardHighlightForNumber(rec.total);
     renderTabletopModal();
   });
@@ -1456,6 +1463,7 @@ export function initTabletopModal({ onHighlightChange = null, onRegisterNewGame 
           e.preventDefault();
           const ckActive = !!(appState.currentBoard && appState.currentBoard.template && appState.currentBoard.template.isCK);
           const rec = rollTabletopTurn({ mode: tabletopState.diceMode, includeCkDie: ckActive });
+          triggerHaptic(rec && rec.total === 7 ? [30, 35, 55] : 25);
           syncBoardHighlightForNumber(rec.total);
           renderTabletopModal();
           return;

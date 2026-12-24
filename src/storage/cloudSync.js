@@ -38,7 +38,8 @@ export const cloudSyncState = {
   pendingCount: 0,
   syncPrefs: true,
   lastError: null,
-  conflicts: []
+  conflicts: [],
+  cloudCounts: null         // { players, groups, games } | null
 };
 
 const _cloudListeners = new Set();
@@ -66,7 +67,8 @@ export function getCloudSyncState() {
   return {
     ...cloudSyncState,
     user: cloudSyncState.user ? { ...cloudSyncState.user } : null,
-    conflicts: cloudSyncState.conflicts.slice()
+    conflicts: cloudSyncState.conflicts.slice(),
+    cloudCounts: cloudSyncState.cloudCounts ? { ...cloudSyncState.cloudCounts } : null
   };
 }
 
@@ -437,6 +439,11 @@ export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
 
     cloudSyncState.lastSyncAt = nowIso;
     cloudSyncState.pendingCount = getSyncOutbox().length;
+    cloudSyncState.cloudCounts = {
+      players: merged.players.length,
+      groups: merged.groups.length,
+      games: merged.games.length
+    };
     cloudSyncState.status = 'idle';
     _emitCloudState();
     if (typeof _onDataUpdated === 'function') _onDataUpdated();
@@ -456,7 +463,7 @@ export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
   }
 }
 
-export async function pullDeltaNow({ force = false } = {}) {
+export async function pullDeltaNow({ force = false, fullReconcile = false } = {}) {
   if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return { ok: false, pulled: 0 };
   const uid = cloudSyncState.user.uid;
   if (_cursors.uid !== uid || (!_cursors.players && !_cursors.groups && !_cursors.games)) {
@@ -471,13 +478,14 @@ export async function pullDeltaNow({ force = false } = {}) {
   try {
     const adapter = await getFirebaseAdapter();
     const [remPlayers, remGroups, remGames] = await Promise.all([
-      adapter.fetchCollection(uid, 'players', _subtractMarginIso(_cursors.players)),
-      adapter.fetchCollection(uid, 'groups', _subtractMarginIso(_cursors.groups)),
-      adapter.fetchCollection(uid, 'games', _subtractMarginIso(_cursors.games))
+      adapter.fetchCollection(uid, 'players', fullReconcile ? null : _subtractMarginIso(_cursors.players)),
+      adapter.fetchCollection(uid, 'groups', fullReconcile ? null : _subtractMarginIso(_cursors.groups)),
+      adapter.fetchCollection(uid, 'games', fullReconcile ? null : _subtractMarginIso(_cursors.games))
     ]);
 
     const pulledCount = remPlayers.length + remGroups.length + remGames.length;
-    if (pulledCount > 0) {
+    let uploadedCount = 0;
+    if (pulledCount > 0 || fullReconcile) {
       const merged = mergeCollectionsForCloud(
         {
           players: appState.players,
@@ -490,6 +498,23 @@ export async function pullDeltaNow({ force = false } = {}) {
       );
       await applyRemoteSyncSnapshot(merged);
       await _recordConflicts(merged.conflicts);
+      if (fullReconcile) {
+        const uploadOps = [];
+        ['players', 'groups', 'games'].forEach(col => {
+          (merged.toUpload[col] || []).forEach(rec => {
+            uploadOps.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+          });
+        });
+        if (uploadOps.length > 0) {
+          await adapter.batchWriteOps(uid, uploadOps);
+          uploadedCount = uploadOps.length;
+        }
+        cloudSyncState.cloudCounts = {
+          players: merged.players.length,
+          groups: merged.groups.length,
+          games: merged.games.length
+        };
+      }
       if (typeof _onDataUpdated === 'function') _onDataUpdated();
     }
 
@@ -507,7 +532,7 @@ export async function pullDeltaNow({ force = false } = {}) {
     cloudSyncState.pendingCount = getSyncOutbox().length;
     cloudSyncState.status = cloudSyncState.pendingCount > 0 ? 'pending' : 'idle';
     _emitCloudState();
-    return { ok: true, pulled: pulledCount };
+    return { ok: true, pulled: pulledCount, uploaded: uploadedCount };
   } catch (err) {
     cloudSyncState.lastError = err?.message || String(err);
     cloudSyncState.status = 'error';
@@ -516,7 +541,7 @@ export async function pullDeltaNow({ force = false } = {}) {
   }
 }
 
-export async function syncNow() {
+export async function syncNow({ fullReconcile = false } = {}) {
   if (_syncInFlight) return _syncInFlight;
   _syncInFlight = (async () => {
     if (!cloudSyncState.user) return { ok: false };
@@ -526,12 +551,183 @@ export async function syncNow() {
     }
     const pushRes = await pushOutboxNow();
     if (!pushRes.ok && pushRes.offline) return pushRes;
-    const pullRes = await pullDeltaNow({ force: true });
-    return { ok: pushRes.ok && pullRes.ok, pushed: pushRes.pushed || 0, pulled: pullRes.pulled || 0 };
+    const pullRes = await pullDeltaNow({ force: true, fullReconcile });
+    return {
+      ok: pushRes.ok && pullRes.ok,
+      pushed: (pushRes.pushed || 0) + (pullRes.uploaded || 0),
+      pulled: pullRes.pulled || 0
+    };
   })().finally(() => {
     _syncInFlight = null;
   });
   return _syncInFlight;
+}
+
+export async function fetchCloudSummary() {
+  if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return null;
+  try {
+    const adapter = await getFirebaseAdapter();
+    const uid = cloudSyncState.user.uid;
+    const [remPlayers, remGroups, remGames] = await Promise.all([
+      adapter.fetchCollection(uid, 'players', null),
+      adapter.fetchCollection(uid, 'groups', null),
+      adapter.fetchCollection(uid, 'games', null)
+    ]);
+    cloudSyncState.cloudCounts = {
+      players: remPlayers.filter(r => r && !r.deletedAt).length,
+      groups: remGroups.filter(r => r && !r.deletedAt).length,
+      games: remGames.filter(r => r && !r.deletedAt).length
+    };
+    _emitCloudState();
+    return { ...cloudSyncState.cloudCounts };
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function pushAllLocalToCloud() {
+  if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
+  if (!_isOnline()) return { ok: false, offline: true };
+  const uid = cloudSyncState.user.uid;
+  cloudSyncState.status = 'syncing';
+  cloudSyncState.lastError = null;
+  _emitCloudState();
+  try {
+    const adapter = await getFirebaseAdapter();
+    const nowIso = new Date().toISOString();
+    const devId = getDeviceId();
+    const stampList = list => (Array.isArray(list) ? list : []).map(rec => ({
+      ...rec,
+      updatedAt: nowIso,
+      deletedAt: null,
+      deviceId: devId,
+      schemaVersion: SCHEMA_VERSION
+    }));
+    const nextPlayers = stampList(appState.players);
+    const nextGroups = stampList(appState.groups);
+    const nextGames = stampList(appState.games);
+
+    const ops = [];
+    [['players', nextPlayers], ['groups', nextGroups], ['games', nextGames]].forEach(([col, list]) => {
+      list.forEach(rec => {
+        ops.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+      });
+    });
+    if (ops.length > 0) {
+      await adapter.batchWriteOps(uid, ops);
+    }
+    await applyRemoteSyncSnapshot({
+      players: nextPlayers,
+      groups: nextGroups,
+      games: nextGames,
+      tombstones: getTombstones()
+    });
+    const allOutboxKeys = getSyncOutbox().map(o => o.key);
+    if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+
+    const [remPlayers, remGroups, remGames] = await Promise.all([
+      adapter.fetchCollection(uid, 'players', null),
+      adapter.fetchCollection(uid, 'groups', null),
+      adapter.fetchCollection(uid, 'games', null)
+    ]);
+    cloudSyncState.cloudCounts = {
+      players: remPlayers.filter(r => r && !r.deletedAt).length,
+      groups: remGroups.filter(r => r && !r.deletedAt).length,
+      games: remGames.filter(r => r && !r.deletedAt).length
+    };
+    _cursors = { uid, players: nowIso, groups: nowIso, games: nowIso, lastSyncAt: nowIso };
+    await _persistCursors();
+    cloudSyncState.lastSyncAt = nowIso;
+    cloudSyncState.pendingCount = getSyncOutbox().length;
+    cloudSyncState.status = 'idle';
+    _emitCloudState();
+    if (typeof _onDataUpdated === 'function') _onDataUpdated();
+    return { ok: true, uploaded: ops.length };
+  } catch (err) {
+    cloudSyncState.lastError = err?.message || String(err);
+    cloudSyncState.status = 'error';
+    _emitCloudState();
+    return { ok: false, error: cloudSyncState.lastError };
+  }
+}
+
+export async function replaceLocalWithCloud() {
+  if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
+  if (!_isOnline()) return { ok: false, offline: true };
+  const uid = cloudSyncState.user.uid;
+  cloudSyncState.status = 'syncing';
+  cloudSyncState.lastError = null;
+  _emitCloudState();
+  try {
+    const adapter = await getFirebaseAdapter();
+    await saveKey(PRE_MERGE_BACKUP_KEY, {
+      date: new Date().toISOString(),
+      uid,
+      players: appState.players,
+      groups: appState.groups,
+      games: appState.games,
+      tombstones: getTombstones()
+    }, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+
+    const [remPlayers, remGroups, remGames] = await Promise.all([
+      adapter.fetchCollection(uid, 'players', null),
+      adapter.fetchCollection(uid, 'groups', null),
+      adapter.fetchCollection(uid, 'games', null)
+    ]);
+    const splitCol = (list) => {
+      const active = [];
+      const tombs = {};
+      (list || []).forEach(r => {
+        if (!r || !r.id) return;
+        if (r.deletedAt) {
+          tombs[r.id] = { id: r.id, deletedAt: r.deletedAt, updatedAt: r.updatedAt || r.deletedAt, deviceId: r.deviceId || null };
+        } else {
+          active.push(r);
+        }
+      });
+      return { active, tombs };
+    };
+    const pSplit = splitCol(remPlayers);
+    const gSplit = splitCol(remGroups);
+    const mSplit = splitCol(remGames);
+
+    const applied = await applyRemoteSyncSnapshot({
+      players: pSplit.active,
+      groups: gSplit.active,
+      games: mSplit.active,
+      tombstones: { players: pSplit.tombs, groups: gSplit.tombs, games: mSplit.tombs }
+    });
+    if (!applied) throw new Error('No se pudo aplicar la copia de la nube.');
+
+    const allOutboxKeys = getSyncOutbox().map(o => o.key);
+    if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+
+    const nowIso = new Date().toISOString();
+    _cursors = {
+      uid,
+      players: _maxUpdatedAt(remPlayers, nowIso),
+      groups: _maxUpdatedAt(remGroups, nowIso),
+      games: _maxUpdatedAt(remGames, nowIso),
+      lastSyncAt: nowIso
+    };
+    await _persistCursors();
+    cloudSyncState.cloudCounts = {
+      players: pSplit.active.length,
+      groups: gSplit.active.length,
+      games: mSplit.active.length
+    };
+    cloudSyncState.lastSyncAt = nowIso;
+    cloudSyncState.pendingCount = 0;
+    cloudSyncState.status = 'idle';
+    _emitCloudState();
+    if (typeof _onDataUpdated === 'function') _onDataUpdated();
+    return { ok: true, players: pSplit.active.length, groups: gSplit.active.length, games: mSplit.active.length };
+  } catch (err) {
+    cloudSyncState.lastError = err?.message || String(err);
+    cloudSyncState.status = 'error';
+    _emitCloudState();
+    return { ok: false, error: cloudSyncState.lastError };
+  }
 }
 
 export function schedulePrefsSync(delayMs = 1500) {
@@ -573,7 +769,7 @@ async function _attachFirebaseAuthListener() {
     if (user) {
       await saveKey(CLOUD_ENABLED_KEY, true, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
       if (prevUid !== user.uid) {
-        await syncNow();
+        await syncNow({ fullReconcile: true });
       } else {
         _updateStatusFromOutbox();
       }
@@ -626,6 +822,7 @@ export async function signOutCloud({ clearLocalData = false } = {}) {
   }
   cloudSyncState.user = null;
   cloudSyncState.lastError = null;
+  cloudSyncState.cloudCounts = null;
   cloudSyncState.status = isCloudConfigured() ? 'local' : 'unconfigured';
   _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
   await saveKeysAtomic([
@@ -755,5 +952,6 @@ export function resetCloudSyncForTesting() {
   cloudSyncState.pendingCount = 0;
   cloudSyncState.lastError = null;
   cloudSyncState.conflicts = [];
+  cloudSyncState.cloudCounts = null;
   cloudSyncState.status = 'local';
 }

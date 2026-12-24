@@ -1,6 +1,7 @@
 // ============================================================
 // INTERFAZ DE CUENTA Y SINCRONIZACIÓN LOCAL-FIRST EN LA NUBE (V7)
 // ============================================================
+import { appState } from '../state/appState.js';
 import {
   escapeHtml,
   showToast,
@@ -12,6 +13,9 @@ import {
   onCloudSyncStateChange,
   initCloudSync,
   syncNow,
+  fetchCloudSummary,
+  pushAllLocalToCloud,
+  replaceLocalWithCloud,
   signInCloudWithGoogle,
   signInCloudWithEmail,
   sendCloudPasswordReset,
@@ -202,6 +206,24 @@ export function renderCloudSyncCard() {
       </details>`
     : '';
 
+  const localSummary = t('cloudCountsSummary', {
+    p: (appState.players || []).length,
+    g: (appState.groups || []).length,
+    m: (appState.games || []).length
+  });
+  const cloudSummary = state.cloudCounts
+    ? t('cloudCountsSummary', {
+      p: state.cloudCounts.players,
+      g: state.cloudCounts.groups,
+      m: state.cloudCounts.games
+    })
+    : t('cloudCountsUnknown');
+  const countsMismatch = Boolean(state.cloudCounts && (
+    state.cloudCounts.players !== (appState.players || []).length
+    || state.cloudCounts.groups !== (appState.groups || []).length
+    || state.cloudCounts.games !== (appState.games || []).length
+  ));
+
   host.innerHTML = `
     <div class="game-card backup-card cloud-card">
       <div class="cloud-card-head">
@@ -213,6 +235,16 @@ export function renderCloudSyncCard() {
         ${escapeHtml(t('cloudLastSync'))}: <b>${escapeHtml(lastSyncTxt)}</b>
         ${state.pendingCount > 0 ? ` · ${escapeHtml(t('cloudStatusPending', { n: state.pendingCount }))}` : ''}
       </p>
+      <div class="cloud-compare-grid${countsMismatch ? ' is-diff' : ''}">
+        <div class="cloud-compare-col">
+          <span class="cloud-compare-lbl">${escapeHtml(t('cloudLocalLabel'))}</span>
+          <span class="cloud-compare-val">${escapeHtml(localSummary)}</span>
+        </div>
+        <div class="cloud-compare-col">
+          <span class="cloud-compare-lbl">${escapeHtml(t('cloudRemoteLabel'))}</span>
+          <span class="cloud-compare-val">${escapeHtml(cloudSummary)}</span>
+        </div>
+      </div>
       ${errLine}
       ${conflictLine}
       <label class="checkbox-row cloud-prefs-toggle">
@@ -221,9 +253,19 @@ export function renderCloudSyncCard() {
       </label>
       <div class="cloud-actions">
         <button type="button" class="btn btn-primary" id="btnCloudSyncNow" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnSyncNow'))}</button>
+        <button type="button" class="btn btn-secondary" id="btnCloudRefreshSummary" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnInspect'))}</button>
         <button type="button" class="btn btn-secondary" id="btnCloudSignOut">${escapeHtml(t('cloudBtnSignOut'))}</button>
-        <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
       </div>
+      <details class="cloud-advanced-box">
+        <summary>${escapeHtml(t('cloudAdvancedSummary'))}</summary>
+        <p class="cloud-advanced-hint">${escapeHtml(t('cloudAdvancedHint'))}</p>
+        <div class="cloud-actions">
+          <button type="button" class="btn btn-secondary" id="btnCloudReconcileAll" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnReconcileAll'))}</button>
+          <button type="button" class="btn btn-secondary" id="btnCloudPushAllLocal" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnPushAllLocal'))}</button>
+          <button type="button" class="btn btn-secondary" id="btnCloudReplaceLocal" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnReplaceLocal'))}</button>
+          <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
+        </div>
+      </details>
       <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
     </div>`;
 
@@ -244,8 +286,45 @@ export function renderCloudSyncCard() {
     });
   });
   document.getElementById('btnCloudSyncNow')?.addEventListener('click', async () => {
-    const res = await syncNow();
+    const res = await syncNow({ fullReconcile: true });
     if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 2800);
+    else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+  });
+  document.getElementById('btnCloudRefreshSummary')?.addEventListener('click', async () => {
+    const counts = await fetchCloudSummary();
+    if (counts) {
+      showToast(t('cloudToastInspected', { p: counts.players, g: counts.groups, m: counts.games }), 'info', 3500);
+    } else {
+      showToast(t('cloudToastOffline'), 'warn', 3500);
+    }
+  });
+  document.getElementById('btnCloudReconcileAll')?.addEventListener('click', async () => {
+    const res = await syncNow({ fullReconcile: true });
+    if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 3000);
+    else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+  });
+  document.getElementById('btnCloudPushAllLocal')?.addEventListener('click', async () => {
+    const msg = t('cloudConfirmPushAll', {
+      p: (appState.players || []).length,
+      g: (appState.groups || []).length,
+      m: (appState.games || []).length
+    });
+    if (typeof confirm === 'function' && !confirm(msg)) return;
+    const res = await pushAllLocalToCloud();
+    if (res && res.ok) showToast(t('cloudToastPushedAll', { n: res.uploaded }), 'ok', 3500);
+    else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+  });
+  document.getElementById('btnCloudReplaceLocal')?.addEventListener('click', async () => {
+    const c = state.cloudCounts;
+    const msg = t('cloudConfirmReplaceLocal', {
+      p0: (appState.players || []).length,
+      m0: (appState.games || []).length,
+      p1: c ? c.players : '?',
+      m1: c ? c.games : '?'
+    });
+    if (typeof confirm === 'function' && !confirm(msg)) return;
+    const res = await replaceLocalWithCloud();
+    if (res && res.ok) showToast(t('cloudToastReplacedLocal', { p: res.players, g: res.groups, m: res.games }), 'ok', 4000);
     else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
   });
   document.getElementById('btnCloudSignOut')?.addEventListener('click', async () => {

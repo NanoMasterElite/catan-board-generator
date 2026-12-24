@@ -1332,6 +1332,21 @@
         cloudConflictRestoreBtn: '↺ Restaurar local',
         cloudConflictDismissBtn: 'Descartar aviso',
         cloudConflictRestoredToast: '✅ Versión local restaurada y puesta en cola de sincronización.',
+        cloudLocalLabel: 'En este dispositivo',
+        cloudRemoteLabel: 'En la nube',
+        cloudCountsSummary: '{p} jug. · {g} grupos · {m} partidas',
+        cloudCountsUnknown: 'Pulsa «Revisar nube» o «Sincronizar»',
+        cloudBtnInspect: '🔍 Revisar nube',
+        cloudToastInspected: '☁️ En la nube hay: {p} jugadores, {g} grupos y {m} partidas.',
+        cloudAdvancedSummary: '⚙️ Opciones avanzadas de nube (combinar / subir / reemplazar)',
+        cloudAdvancedHint: 'Controla la dirección de los datos igual que en los respaldos locales. Se guarda un auto-respaldo local antes de reemplazar.',
+        cloudBtnReconcileAll: '🔀 Combinar todo (Nube + Local)',
+        cloudBtnPushAllLocal: '⬆️ Subir todo desde este dispositivo',
+        cloudBtnReplaceLocal: '⬇️ Reemplazar local con la nube',
+        cloudConfirmPushAll: '¿Subir los {p} jugadores, {g} grupos y {m} partidas de este dispositivo a la nube con fecha actual?\n\nEsto asegurará que los demás dispositivos reciban todo tu historial local.',
+        cloudToastPushedAll: '⬆️ {n} registros locales subidos a la nube.',
+        cloudConfirmReplaceLocal: '¿Reemplazar tu copia local ({p0} jug., {m0} partidas) por lo que hay en la nube ({p1} jug., {m1} partidas)?\n\nSe guardará un respaldo automático previo en este dispositivo.',
+        cloudToastReplacedLocal: '⬇️ Copia local actualizada desde la nube ({p} jug., {g} grupos, {m} partidas).',
         layoutModeAria: 'Modo de vista',
         layoutTable: '📋 Tabla',
         layoutCards: '🃏 Tarjetas',
@@ -2016,6 +2031,21 @@
         cloudConflictRestoreBtn: '↺ Restore local',
         cloudConflictDismissBtn: 'Dismiss alert',
         cloudConflictRestoredToast: '✅ Local version restored and queued for sync.',
+        cloudLocalLabel: 'On this device',
+        cloudRemoteLabel: 'In the cloud',
+        cloudCountsSummary: '{p} players · {g} groups · {m} matches',
+        cloudCountsUnknown: 'Tap “Inspect cloud” or “Sync now”',
+        cloudBtnInspect: '🔍 Inspect cloud',
+        cloudToastInspected: '☁️ Cloud currently has: {p} players, {g} groups, and {m} matches.',
+        cloudAdvancedSummary: '⚙️ Advanced cloud options (merge / push / replace)',
+        cloudAdvancedHint: 'Choose sync direction just like local backups. An automatic local backup is saved before replacing.',
+        cloudBtnReconcileAll: '🔀 Merge all (Cloud + Local)',
+        cloudBtnPushAllLocal: '⬆️ Upload all from this device',
+        cloudBtnReplaceLocal: '⬇️ Replace local with cloud',
+        cloudConfirmPushAll: 'Upload all {p} players, {g} groups, and {m} matches from this device to the cloud with a fresh timestamp?\n\nOther devices will then receive your complete local history.',
+        cloudToastPushedAll: '⬆️ Uploaded {n} local records to the cloud.',
+        cloudConfirmReplaceLocal: 'Replace your local copy ({p0} players, {m0} matches) with the cloud copy ({p1} players, {m1} matches)?\n\nAn automatic local backup will be saved first.',
+        cloudToastReplacedLocal: '⬇️ Local copy replaced from the cloud ({p} players, {g} groups, {m} matches).',
         layoutModeAria: 'Layout mode',
         layoutTable: '📋 Table',
         layoutCards: '🃏 Cards',
@@ -9504,7 +9534,7 @@
       });
     }
 
-    function _prepareSyncEntries(entries, suppressSyncTrack) {
+    function _prepareSyncEntries(entries, suppressSyncTrack, { forceTouchTimestamp = false } = {}) {
       if (suppressSyncTrack) {
         return { writeEntries: entries, pendingOps: [], tombstoneUpdates: [], nextSnapshots: [], stampBack: [] };
       }
@@ -9531,18 +9561,18 @@
           const prevItem = prevMap ? prevMap.get(itemId) : null;
           const isNew = !prevItem;
           const changed = !isNew && !_deepEqual(prevItem, orig);
-          const needsStamp = isNew || changed || !orig.updatedAt || toInt(orig.schemaVersion) < SCHEMA_VERSION;
+          const needsStamp = forceTouchTimestamp || isNew || changed || !orig.updatedAt || toInt(orig.schemaVersion) < SCHEMA_VERSION;
           if (!needsStamp) return orig;
           const stamped = {
             ...orig,
             id: itemId,
-            updatedAt: (isNew && orig.updatedAt && orig.updatedAt !== DEFAULT_LEGACY_UPDATED_AT) ? orig.updatedAt : nowIso,
+            updatedAt: (!forceTouchTimestamp && isNew && orig.updatedAt && orig.updatedAt !== DEFAULT_LEGACY_UPDATED_AT) ? orig.updatedAt : nowIso,
             deletedAt: null,
             deviceId: devId,
             schemaVersion: Math.max(toInt(orig.schemaVersion), SCHEMA_VERSION)
           };
           stampBack.push([orig, stamped]);
-          if (isNew || changed || !prevMap) {
+          if (forceTouchTimestamp || isNew || changed || !prevMap) {
             pendingOps.push({
               key: `${col}:${itemId}`,
               col,
@@ -9826,7 +9856,7 @@
     }
 
     /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
-    async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false } = {}) {
+    async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false, forceTouchTimestamp = false } = {}) {
       try {
         if (_migrationBackupBlocked && !allowDuringMigrationBlock && entries.some(([k]) => CORE_DATA_KEYS.has(k))) {
           let recovered = false;
@@ -9851,7 +9881,7 @@
             return false;
           }
         }
-        const tracked = _prepareSyncEntries(entries, suppressSyncTrack);
+        const tracked = _prepareSyncEntries(entries, suppressSyncTrack, { forceTouchTimestamp });
         const wrapped = tracked.writeEntries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
         if (window.storage && window.storage.set) {
           const prevWin = [];
@@ -10408,7 +10438,7 @@
         ['catan_players', nextPlayers],
         ['catan_groups', nextGroups],
         ['catan_games', nextGames]
-      ]);
+      ], { forceTouchTimestamp: true });
       if (!ok) return false;
 
       appState.players = nextPlayers;
@@ -10686,7 +10716,8 @@
       pendingCount: 0,
       syncPrefs: true,
       lastError: null,
-      conflicts: []
+      conflicts: [],
+      cloudCounts: null         // { players, groups, games } | null
     };
 
     const _cloudListeners = new Set();
@@ -10714,7 +10745,8 @@
       return {
         ...cloudSyncState,
         user: cloudSyncState.user ? { ...cloudSyncState.user } : null,
-        conflicts: cloudSyncState.conflicts.slice()
+        conflicts: cloudSyncState.conflicts.slice(),
+        cloudCounts: cloudSyncState.cloudCounts ? { ...cloudSyncState.cloudCounts } : null
       };
     }
 
@@ -11085,6 +11117,11 @@
 
         cloudSyncState.lastSyncAt = nowIso;
         cloudSyncState.pendingCount = getSyncOutbox().length;
+        cloudSyncState.cloudCounts = {
+          players: merged.players.length,
+          groups: merged.groups.length,
+          games: merged.games.length
+        };
         cloudSyncState.status = 'idle';
         _emitCloudState();
         if (typeof _onDataUpdated === 'function') _onDataUpdated();
@@ -11104,7 +11141,7 @@
       }
     }
 
-    async function pullDeltaNow({ force = false } = {}) {
+    async function pullDeltaNow({ force = false, fullReconcile = false } = {}) {
       if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return { ok: false, pulled: 0 };
       const uid = cloudSyncState.user.uid;
       if (_cursors.uid !== uid || (!_cursors.players && !_cursors.groups && !_cursors.games)) {
@@ -11119,13 +11156,14 @@
       try {
         const adapter = await getFirebaseAdapter();
         const [remPlayers, remGroups, remGames] = await Promise.all([
-          adapter.fetchCollection(uid, 'players', _subtractMarginIso(_cursors.players)),
-          adapter.fetchCollection(uid, 'groups', _subtractMarginIso(_cursors.groups)),
-          adapter.fetchCollection(uid, 'games', _subtractMarginIso(_cursors.games))
+          adapter.fetchCollection(uid, 'players', fullReconcile ? null : _subtractMarginIso(_cursors.players)),
+          adapter.fetchCollection(uid, 'groups', fullReconcile ? null : _subtractMarginIso(_cursors.groups)),
+          adapter.fetchCollection(uid, 'games', fullReconcile ? null : _subtractMarginIso(_cursors.games))
         ]);
 
         const pulledCount = remPlayers.length + remGroups.length + remGames.length;
-        if (pulledCount > 0) {
+        let uploadedCount = 0;
+        if (pulledCount > 0 || fullReconcile) {
           const merged = mergeCollectionsForCloud(
             {
               players: appState.players,
@@ -11138,6 +11176,23 @@
           );
           await applyRemoteSyncSnapshot(merged);
           await _recordConflicts(merged.conflicts);
+          if (fullReconcile) {
+            const uploadOps = [];
+            ['players', 'groups', 'games'].forEach(col => {
+              (merged.toUpload[col] || []).forEach(rec => {
+                uploadOps.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+              });
+            });
+            if (uploadOps.length > 0) {
+              await adapter.batchWriteOps(uid, uploadOps);
+              uploadedCount = uploadOps.length;
+            }
+            cloudSyncState.cloudCounts = {
+              players: merged.players.length,
+              groups: merged.groups.length,
+              games: merged.games.length
+            };
+          }
           if (typeof _onDataUpdated === 'function') _onDataUpdated();
         }
 
@@ -11155,7 +11210,7 @@
         cloudSyncState.pendingCount = getSyncOutbox().length;
         cloudSyncState.status = cloudSyncState.pendingCount > 0 ? 'pending' : 'idle';
         _emitCloudState();
-        return { ok: true, pulled: pulledCount };
+        return { ok: true, pulled: pulledCount, uploaded: uploadedCount };
       } catch (err) {
         cloudSyncState.lastError = err?.message || String(err);
         cloudSyncState.status = 'error';
@@ -11164,7 +11219,7 @@
       }
     }
 
-    async function syncNow() {
+    async function syncNow({ fullReconcile = false } = {}) {
       if (_syncInFlight) return _syncInFlight;
       _syncInFlight = (async () => {
         if (!cloudSyncState.user) return { ok: false };
@@ -11174,12 +11229,183 @@
         }
         const pushRes = await pushOutboxNow();
         if (!pushRes.ok && pushRes.offline) return pushRes;
-        const pullRes = await pullDeltaNow({ force: true });
-        return { ok: pushRes.ok && pullRes.ok, pushed: pushRes.pushed || 0, pulled: pullRes.pulled || 0 };
+        const pullRes = await pullDeltaNow({ force: true, fullReconcile });
+        return {
+          ok: pushRes.ok && pullRes.ok,
+          pushed: (pushRes.pushed || 0) + (pullRes.uploaded || 0),
+          pulled: pullRes.pulled || 0
+        };
       })().finally(() => {
         _syncInFlight = null;
       });
       return _syncInFlight;
+    }
+
+    async function fetchCloudSummary() {
+      if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return null;
+      try {
+        const adapter = await getFirebaseAdapter();
+        const uid = cloudSyncState.user.uid;
+        const [remPlayers, remGroups, remGames] = await Promise.all([
+          adapter.fetchCollection(uid, 'players', null),
+          adapter.fetchCollection(uid, 'groups', null),
+          adapter.fetchCollection(uid, 'games', null)
+        ]);
+        cloudSyncState.cloudCounts = {
+          players: remPlayers.filter(r => r && !r.deletedAt).length,
+          groups: remGroups.filter(r => r && !r.deletedAt).length,
+          games: remGames.filter(r => r && !r.deletedAt).length
+        };
+        _emitCloudState();
+        return { ...cloudSyncState.cloudCounts };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function pushAllLocalToCloud() {
+      if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
+      if (!_isOnline()) return { ok: false, offline: true };
+      const uid = cloudSyncState.user.uid;
+      cloudSyncState.status = 'syncing';
+      cloudSyncState.lastError = null;
+      _emitCloudState();
+      try {
+        const adapter = await getFirebaseAdapter();
+        const nowIso = new Date().toISOString();
+        const devId = getDeviceId();
+        const stampList = list => (Array.isArray(list) ? list : []).map(rec => ({
+          ...rec,
+          updatedAt: nowIso,
+          deletedAt: null,
+          deviceId: devId,
+          schemaVersion: SCHEMA_VERSION
+        }));
+        const nextPlayers = stampList(appState.players);
+        const nextGroups = stampList(appState.groups);
+        const nextGames = stampList(appState.games);
+
+        const ops = [];
+        [['players', nextPlayers], ['groups', nextGroups], ['games', nextGames]].forEach(([col, list]) => {
+          list.forEach(rec => {
+            ops.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+          });
+        });
+        if (ops.length > 0) {
+          await adapter.batchWriteOps(uid, ops);
+        }
+        await applyRemoteSyncSnapshot({
+          players: nextPlayers,
+          groups: nextGroups,
+          games: nextGames,
+          tombstones: getTombstones()
+        });
+        const allOutboxKeys = getSyncOutbox().map(o => o.key);
+        if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+
+        const [remPlayers, remGroups, remGames] = await Promise.all([
+          adapter.fetchCollection(uid, 'players', null),
+          adapter.fetchCollection(uid, 'groups', null),
+          adapter.fetchCollection(uid, 'games', null)
+        ]);
+        cloudSyncState.cloudCounts = {
+          players: remPlayers.filter(r => r && !r.deletedAt).length,
+          groups: remGroups.filter(r => r && !r.deletedAt).length,
+          games: remGames.filter(r => r && !r.deletedAt).length
+        };
+        _cursors = { uid, players: nowIso, groups: nowIso, games: nowIso, lastSyncAt: nowIso };
+        await _persistCursors();
+        cloudSyncState.lastSyncAt = nowIso;
+        cloudSyncState.pendingCount = getSyncOutbox().length;
+        cloudSyncState.status = 'idle';
+        _emitCloudState();
+        if (typeof _onDataUpdated === 'function') _onDataUpdated();
+        return { ok: true, uploaded: ops.length };
+      } catch (err) {
+        cloudSyncState.lastError = err?.message || String(err);
+        cloudSyncState.status = 'error';
+        _emitCloudState();
+        return { ok: false, error: cloudSyncState.lastError };
+      }
+    }
+
+    async function replaceLocalWithCloud() {
+      if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
+      if (!_isOnline()) return { ok: false, offline: true };
+      const uid = cloudSyncState.user.uid;
+      cloudSyncState.status = 'syncing';
+      cloudSyncState.lastError = null;
+      _emitCloudState();
+      try {
+        const adapter = await getFirebaseAdapter();
+        await saveKey(PRE_MERGE_BACKUP_KEY, {
+          date: new Date().toISOString(),
+          uid,
+          players: appState.players,
+          groups: appState.groups,
+          games: appState.games,
+          tombstones: getTombstones()
+        }, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
+
+        const [remPlayers, remGroups, remGames] = await Promise.all([
+          adapter.fetchCollection(uid, 'players', null),
+          adapter.fetchCollection(uid, 'groups', null),
+          adapter.fetchCollection(uid, 'games', null)
+        ]);
+        const splitCol = (list) => {
+          const active = [];
+          const tombs = {};
+          (list || []).forEach(r => {
+            if (!r || !r.id) return;
+            if (r.deletedAt) {
+              tombs[r.id] = { id: r.id, deletedAt: r.deletedAt, updatedAt: r.updatedAt || r.deletedAt, deviceId: r.deviceId || null };
+            } else {
+              active.push(r);
+            }
+          });
+          return { active, tombs };
+        };
+        const pSplit = splitCol(remPlayers);
+        const gSplit = splitCol(remGroups);
+        const mSplit = splitCol(remGames);
+
+        const applied = await applyRemoteSyncSnapshot({
+          players: pSplit.active,
+          groups: gSplit.active,
+          games: mSplit.active,
+          tombstones: { players: pSplit.tombs, groups: gSplit.tombs, games: mSplit.tombs }
+        });
+        if (!applied) throw new Error('No se pudo aplicar la copia de la nube.');
+
+        const allOutboxKeys = getSyncOutbox().map(o => o.key);
+        if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+
+        const nowIso = new Date().toISOString();
+        _cursors = {
+          uid,
+          players: _maxUpdatedAt(remPlayers, nowIso),
+          groups: _maxUpdatedAt(remGroups, nowIso),
+          games: _maxUpdatedAt(remGames, nowIso),
+          lastSyncAt: nowIso
+        };
+        await _persistCursors();
+        cloudSyncState.cloudCounts = {
+          players: pSplit.active.length,
+          groups: gSplit.active.length,
+          games: mSplit.active.length
+        };
+        cloudSyncState.lastSyncAt = nowIso;
+        cloudSyncState.pendingCount = 0;
+        cloudSyncState.status = 'idle';
+        _emitCloudState();
+        if (typeof _onDataUpdated === 'function') _onDataUpdated();
+        return { ok: true, players: pSplit.active.length, groups: gSplit.active.length, games: mSplit.active.length };
+      } catch (err) {
+        cloudSyncState.lastError = err?.message || String(err);
+        cloudSyncState.status = 'error';
+        _emitCloudState();
+        return { ok: false, error: cloudSyncState.lastError };
+      }
     }
 
     function schedulePrefsSync(delayMs = 1500) {
@@ -11221,7 +11447,7 @@
         if (user) {
           await saveKey(CLOUD_ENABLED_KEY, true, { silent: true, allowDuringMigrationBlock: true, suppressSyncTrack: true });
           if (prevUid !== user.uid) {
-            await syncNow();
+            await syncNow({ fullReconcile: true });
           } else {
             _updateStatusFromOutbox();
           }
@@ -11274,6 +11500,7 @@
       }
       cloudSyncState.user = null;
       cloudSyncState.lastError = null;
+      cloudSyncState.cloudCounts = null;
       cloudSyncState.status = isCloudConfigured() ? 'local' : 'unconfigured';
       _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null };
       await saveKeysAtomic([
@@ -11403,6 +11630,7 @@
       cloudSyncState.pendingCount = 0;
       cloudSyncState.lastError = null;
       cloudSyncState.conflicts = [];
+      cloudSyncState.cloudCounts = null;
       cloudSyncState.status = 'local';
     }
 
@@ -12454,13 +12682,18 @@
       } catch (_) {}
     }
 
-    function playTimerChime(kind = 'warn') {
+    function triggerHaptic(pattern) {
       if (!tabletopState.timerSound) return;
       try {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          navigator.vibrate(kind === 'done' ? [180, 90, 220] : 120);
+          navigator.vibrate(pattern);
         }
       } catch (_) {}
+    }
+
+    function playTimerChime(kind = 'warn') {
+      if (!tabletopState.timerSound) return;
+      triggerHaptic(kind === 'done' ? [180, 90, 220] : 120);
       if (typeof window === 'undefined') return;
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtor) return;
@@ -13607,6 +13840,7 @@
       body.querySelectorAll('button[data-tt-manual-num]').forEach(btn => {
         btn.addEventListener('click', () => {
           const n = parseInt(btn.dataset.ttManualNum, 10);
+          triggerHaptic(n === 7 ? [25, 30, 40] : 14);
           const rec = recordManualRoll(n, ckActive ? (tabletopState.manualCkFaceId || null) : null);
           if (rec) syncBoardHighlightForNumber(rec.total);
           renderTabletopModal();
@@ -13617,6 +13851,7 @@
       });
       document.getElementById('btnTtRoll')?.addEventListener('click', () => {
         const rec = rollTabletopTurn({ mode: tabletopState.diceMode, includeCkDie: ckActive });
+        triggerHaptic(rec && rec.total === 7 ? [30, 35, 55] : 25);
         syncBoardHighlightForNumber(rec.total);
         renderTabletopModal();
       });
@@ -13737,6 +13972,7 @@
               e.preventDefault();
               const ckActive = !!(appState.currentBoard && appState.currentBoard.template && appState.currentBoard.template.isCK);
               const rec = rollTabletopTurn({ mode: tabletopState.diceMode, includeCkDie: ckActive });
+              triggerHaptic(rec && rec.total === 7 ? [30, 35, 55] : 25);
               syncBoardHighlightForNumber(rec.total);
               renderTabletopModal();
               return;
@@ -15947,9 +16183,13 @@
       if (editPlayer) input.value = editPlayer.name;
 
       let selectedColor = editPlayer ? (editPlayer.color ? sanitizeColor(editPlayer.color) : '') : PLAYER_COLORS[0];
+      const matchedPieceColor = selectedColor
+        ? CATAN_PIECE_COLORS.find(c => c.hex.toLowerCase() === selectedColor.toLowerCase())
+        : null;
+      if (matchedPieceColor) selectedColor = matchedPieceColor.hex;
       const colorPicker = document.getElementById('colorPicker');
       colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => {
-        const isSel = c.hex === selectedColor;
+        const isSel = Boolean(selectedColor) && c.hex.toLowerCase() === selectedColor.toLowerCase();
         return `<button type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" tabindex="${isSel ? '0' : '-1'}" class="color-dot ${isSel ? 'selected' : ''}" data-color="${c.hex}" aria-label="${escapeHtml(tColor(c))}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></button>`;
       }).join('') + `<button type="button" role="radio" aria-checked="${!selectedColor ? 'true' : 'false'}" tabindex="${!selectedColor ? '0' : '-1'}" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
 
@@ -16029,16 +16269,17 @@
         const subTxt = s.gamesPlayed > 0
           ? t('playerCardSummary', { g: s.gamesPlayed, w: s.wins })
           : t('playerCardNoGames');
+        const isEditingCard = Boolean(appState.editingPlayerId && p.id === appState.editingPlayerId);
         return `
-    <div class="list-card">
+    <div class="list-card${isEditingCard ? ' is-editing' : ''}">
       ${dotHtml}
       <div class="flex-1">
         <div class="list-card-name">${escapeHtml(p.name)}</div>
         <div class="list-card-sub">${escapeHtml(subTxt)}</div>
       </div>
       <div class="inline-actions">
-        <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
-        <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
+        <button type="button" class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}" aria-label="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
+        <button type="button" class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}" aria-label="${escapeHtml(t('btnDelete'))}">✕</button>
       </div>
     </div>`;
       }).join('');
@@ -16047,6 +16288,15 @@
         btn.addEventListener('click', () => {
           appState.editingPlayerId = btn.dataset.editPlayer;
           renderPlayersView();
+          const formPanel = document.querySelector('#sub-players .panel');
+          if (formPanel && typeof formPanel.scrollIntoView === 'function') {
+            try { formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+          }
+          const nameIn = document.getElementById('newPlayerName');
+          if (nameIn) {
+            try { nameIn.focus({ preventScroll: true }); } catch (_) { try { nameIn.focus(); } catch (__) {} }
+            if (typeof nameIn.select === 'function') nameIn.select();
+          }
         });
       });
 
@@ -16144,11 +16394,12 @@
       if (appState.groups.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noGroupsYet'))}</div>`; return; }
       listEl.innerHTML = appState.groups.map(g => {
         const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : t('deletedPlayer'); }).join(', ');
-        return `<div class="list-card">
+        const isEditingCard = Boolean(appState.editingGroupId && g.id === appState.editingGroupId);
+        return `<div class="list-card${isEditingCard ? ' is-editing' : ''}">
       <div class="flex-1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
       <div class="inline-actions">
-        <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="${escapeHtml(t('editGroupTitle'))}">✏️</button>
-        <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
+        <button type="button" class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="${escapeHtml(t('editGroupTitle'))}" aria-label="${escapeHtml(t('editGroupTitle'))}">✏️</button>
+        <button type="button" class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}" aria-label="${escapeHtml(t('btnDelete'))}">✕</button>
       </div>
     </div>`;
       }).join('');
@@ -16157,6 +16408,14 @@
         btn.addEventListener('click', () => {
           appState.editingGroupId = btn.dataset.editGroup;
           renderGroupsView();
+          const formPanel = document.querySelector('#sub-groups .panel');
+          if (formPanel && typeof formPanel.scrollIntoView === 'function') {
+            try { formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+          }
+          const groupIn = document.getElementById('newGroupName');
+          if (groupIn) {
+            try { groupIn.focus({ preventScroll: true }); } catch (_) { try { groupIn.focus(); } catch (__) {} }
+          }
         });
       });
 
@@ -16246,6 +16505,10 @@
       appState.newGameDraft = null;
       appState.editingGameId = id;
       switchStatsSub('newgame');
+      const ngEl = document.getElementById('sub-newgame');
+      if (ngEl && typeof ngEl.scrollIntoView === 'function') {
+        try { ngEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+      }
     }
 
     function renderNewGameView() {
@@ -17798,11 +18061,11 @@
           ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
         </div>
         <div class="inline-actions">
-          <button class="btn-icon btn-icon-sm" data-share-card="${escapeHtml(g.id)}" title="${escapeHtml(t('histShareCardTitle'))}">🖼️</button>
-          <button class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
-          ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
-          <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
-          <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
+          <button type="button" class="btn-icon btn-icon-sm" data-share-card="${escapeHtml(g.id)}" title="${escapeHtml(t('histShareCardTitle'))}">🖼️</button>
+          <button type="button" class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
+          ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button type="button" class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
+          <button type="button" class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
+          <button type="button" class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
         </div>
       </div>
       <div class="game-card-body">
@@ -19667,6 +19930,24 @@
           </details>`
         : '';
 
+      const localSummary = t('cloudCountsSummary', {
+        p: (appState.players || []).length,
+        g: (appState.groups || []).length,
+        m: (appState.games || []).length
+      });
+      const cloudSummary = state.cloudCounts
+        ? t('cloudCountsSummary', {
+          p: state.cloudCounts.players,
+          g: state.cloudCounts.groups,
+          m: state.cloudCounts.games
+        })
+        : t('cloudCountsUnknown');
+      const countsMismatch = Boolean(state.cloudCounts && (
+        state.cloudCounts.players !== (appState.players || []).length
+        || state.cloudCounts.groups !== (appState.groups || []).length
+        || state.cloudCounts.games !== (appState.games || []).length
+      ));
+
       host.innerHTML = `
         <div class="game-card backup-card cloud-card">
           <div class="cloud-card-head">
@@ -19678,6 +19959,16 @@
             ${escapeHtml(t('cloudLastSync'))}: <b>${escapeHtml(lastSyncTxt)}</b>
             ${state.pendingCount > 0 ? ` · ${escapeHtml(t('cloudStatusPending', { n: state.pendingCount }))}` : ''}
           </p>
+          <div class="cloud-compare-grid${countsMismatch ? ' is-diff' : ''}">
+            <div class="cloud-compare-col">
+              <span class="cloud-compare-lbl">${escapeHtml(t('cloudLocalLabel'))}</span>
+              <span class="cloud-compare-val">${escapeHtml(localSummary)}</span>
+            </div>
+            <div class="cloud-compare-col">
+              <span class="cloud-compare-lbl">${escapeHtml(t('cloudRemoteLabel'))}</span>
+              <span class="cloud-compare-val">${escapeHtml(cloudSummary)}</span>
+            </div>
+          </div>
           ${errLine}
           ${conflictLine}
           <label class="checkbox-row cloud-prefs-toggle">
@@ -19686,9 +19977,19 @@
           </label>
           <div class="cloud-actions">
             <button type="button" class="btn btn-primary" id="btnCloudSyncNow" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnSyncNow'))}</button>
+            <button type="button" class="btn btn-secondary" id="btnCloudRefreshSummary" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnInspect'))}</button>
             <button type="button" class="btn btn-secondary" id="btnCloudSignOut">${escapeHtml(t('cloudBtnSignOut'))}</button>
-            <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
           </div>
+          <details class="cloud-advanced-box">
+            <summary>${escapeHtml(t('cloudAdvancedSummary'))}</summary>
+            <p class="cloud-advanced-hint">${escapeHtml(t('cloudAdvancedHint'))}</p>
+            <div class="cloud-actions">
+              <button type="button" class="btn btn-secondary" id="btnCloudReconcileAll" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnReconcileAll'))}</button>
+              <button type="button" class="btn btn-secondary" id="btnCloudPushAllLocal" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnPushAllLocal'))}</button>
+              <button type="button" class="btn btn-secondary" id="btnCloudReplaceLocal" ${state.status === 'syncing' ? 'disabled' : ''}>${escapeHtml(t('cloudBtnReplaceLocal'))}</button>
+              <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
+            </div>
+          </details>
           <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
         </div>`;
 
@@ -19709,8 +20010,45 @@
         });
       });
       document.getElementById('btnCloudSyncNow')?.addEventListener('click', async () => {
-        const res = await syncNow();
+        const res = await syncNow({ fullReconcile: true });
         if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 2800);
+        else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+      });
+      document.getElementById('btnCloudRefreshSummary')?.addEventListener('click', async () => {
+        const counts = await fetchCloudSummary();
+        if (counts) {
+          showToast(t('cloudToastInspected', { p: counts.players, g: counts.groups, m: counts.games }), 'info', 3500);
+        } else {
+          showToast(t('cloudToastOffline'), 'warn', 3500);
+        }
+      });
+      document.getElementById('btnCloudReconcileAll')?.addEventListener('click', async () => {
+        const res = await syncNow({ fullReconcile: true });
+        if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 3000);
+        else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+      });
+      document.getElementById('btnCloudPushAllLocal')?.addEventListener('click', async () => {
+        const msg = t('cloudConfirmPushAll', {
+          p: (appState.players || []).length,
+          g: (appState.groups || []).length,
+          m: (appState.games || []).length
+        });
+        if (typeof confirm === 'function' && !confirm(msg)) return;
+        const res = await pushAllLocalToCloud();
+        if (res && res.ok) showToast(t('cloudToastPushedAll', { n: res.uploaded }), 'ok', 3500);
+        else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
+      });
+      document.getElementById('btnCloudReplaceLocal')?.addEventListener('click', async () => {
+        const c = state.cloudCounts;
+        const msg = t('cloudConfirmReplaceLocal', {
+          p0: (appState.players || []).length,
+          m0: (appState.games || []).length,
+          p1: c ? c.players : '?',
+          m1: c ? c.games : '?'
+        });
+        if (typeof confirm === 'function' && !confirm(msg)) return;
+        const res = await replaceLocalWithCloud();
+        if (res && res.ok) showToast(t('cloudToastReplacedLocal', { p: res.players, g: res.groups, m: res.games }), 'ok', 4000);
         else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
       });
       document.getElementById('btnCloudSignOut')?.addEventListener('click', async () => {

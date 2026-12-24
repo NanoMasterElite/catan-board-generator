@@ -216,7 +216,7 @@ export async function clearOutboxEntries(keys) {
   });
 }
 
-function _prepareSyncEntries(entries, suppressSyncTrack) {
+function _prepareSyncEntries(entries, suppressSyncTrack, { forceTouchTimestamp = false } = {}) {
   if (suppressSyncTrack) {
     return { writeEntries: entries, pendingOps: [], tombstoneUpdates: [], nextSnapshots: [], stampBack: [] };
   }
@@ -243,18 +243,18 @@ function _prepareSyncEntries(entries, suppressSyncTrack) {
       const prevItem = prevMap ? prevMap.get(itemId) : null;
       const isNew = !prevItem;
       const changed = !isNew && !_deepEqual(prevItem, orig);
-      const needsStamp = isNew || changed || !orig.updatedAt || toInt(orig.schemaVersion) < SCHEMA_VERSION;
+      const needsStamp = forceTouchTimestamp || isNew || changed || !orig.updatedAt || toInt(orig.schemaVersion) < SCHEMA_VERSION;
       if (!needsStamp) return orig;
       const stamped = {
         ...orig,
         id: itemId,
-        updatedAt: (isNew && orig.updatedAt && orig.updatedAt !== DEFAULT_LEGACY_UPDATED_AT) ? orig.updatedAt : nowIso,
+        updatedAt: (!forceTouchTimestamp && isNew && orig.updatedAt && orig.updatedAt !== DEFAULT_LEGACY_UPDATED_AT) ? orig.updatedAt : nowIso,
         deletedAt: null,
         deviceId: devId,
         schemaVersion: Math.max(toInt(orig.schemaVersion), SCHEMA_VERSION)
       };
       stampBack.push([orig, stamped]);
-      if (isNew || changed || !prevMap) {
+      if (forceTouchTimestamp || isNew || changed || !prevMap) {
         pendingOps.push({
           key: `${col}:${itemId}`,
           col,
@@ -538,7 +538,7 @@ export async function loadKey(key, fallback) {
 }
 
 /** Guarda varias claves en una sola transacción IDB y espejo en localStorage con rollback en fallo. */
-export async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false } = {}) {
+export async function saveKeysAtomic(entries, { silent = false, allowDuringMigrationBlock = false, suppressSyncTrack = false, forceTouchTimestamp = false } = {}) {
   try {
     if (_migrationBackupBlocked && !allowDuringMigrationBlock && entries.some(([k]) => CORE_DATA_KEYS.has(k))) {
       let recovered = false;
@@ -563,7 +563,7 @@ export async function saveKeysAtomic(entries, { silent = false, allowDuringMigra
         return false;
       }
     }
-    const tracked = _prepareSyncEntries(entries, suppressSyncTrack);
+    const tracked = _prepareSyncEntries(entries, suppressSyncTrack, { forceTouchTimestamp });
     const wrapped = tracked.writeEntries.map(([key, val]) => [key, _wrapEnvelope(key, val)]);
     if (window.storage && window.storage.set) {
       const prevWin = [];
@@ -1120,7 +1120,7 @@ export async function importBackup(file, mode) {
     ['catan_players', nextPlayers],
     ['catan_groups', nextGroups],
     ['catan_games', nextGames]
-  ]);
+  ], { forceTouchTimestamp: true });
   if (!ok) return false;
 
   appState.players = nextPlayers;

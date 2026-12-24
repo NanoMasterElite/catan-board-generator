@@ -88,9 +88,13 @@ export function renderPlayersView() {
   if (editPlayer) input.value = editPlayer.name;
 
   let selectedColor = editPlayer ? (editPlayer.color ? sanitizeColor(editPlayer.color) : '') : PLAYER_COLORS[0];
+  const matchedPieceColor = selectedColor
+    ? CATAN_PIECE_COLORS.find(c => c.hex.toLowerCase() === selectedColor.toLowerCase())
+    : null;
+  if (matchedPieceColor) selectedColor = matchedPieceColor.hex;
   const colorPicker = document.getElementById('colorPicker');
   colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => {
-    const isSel = c.hex === selectedColor;
+    const isSel = Boolean(selectedColor) && c.hex.toLowerCase() === selectedColor.toLowerCase();
     return `<button type="button" role="radio" aria-checked="${isSel ? 'true' : 'false'}" tabindex="${isSel ? '0' : '-1'}" class="color-dot ${isSel ? 'selected' : ''}" data-color="${c.hex}" aria-label="${escapeHtml(tColor(c))}" title="${escapeHtml(tColor(c))}" style="background:${c.hex}"></button>`;
   }).join('') + `<button type="button" role="radio" aria-checked="${!selectedColor ? 'true' : 'false'}" tabindex="${!selectedColor ? '0' : '-1'}" class="color-none-btn${!selectedColor ? ' selected' : ''}" data-color="" title="${escapeHtml(t('noHabitualColorOpt'))}">∅ ${escapeHtml(t('noHabitualColorShort'))}</button>`;
 
@@ -170,16 +174,17 @@ export function renderPlayersView() {
     const subTxt = s.gamesPlayed > 0
       ? t('playerCardSummary', { g: s.gamesPlayed, w: s.wins })
       : t('playerCardNoGames');
+    const isEditingCard = Boolean(appState.editingPlayerId && p.id === appState.editingPlayerId);
     return `
-<div class="list-card">
+<div class="list-card${isEditingCard ? ' is-editing' : ''}">
   ${dotHtml}
   <div class="flex-1">
     <div class="list-card-name">${escapeHtml(p.name)}</div>
     <div class="list-card-sub">${escapeHtml(subTxt)}</div>
   </div>
   <div class="inline-actions">
-    <button class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
-    <button class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
+    <button type="button" class="btn-icon btn-icon-sm" data-edit-player="${escapeHtml(p.id)}" title="${escapeHtml(t('editPlayerTitle'))}" aria-label="${escapeHtml(t('editPlayerTitle'))}">✏️</button>
+    <button type="button" class="btn-icon" data-del-player="${escapeHtml(p.id)}" title="${escapeHtml(t('btnDelete'))}" aria-label="${escapeHtml(t('btnDelete'))}">✕</button>
   </div>
 </div>`;
   }).join('');
@@ -188,6 +193,15 @@ export function renderPlayersView() {
     btn.addEventListener('click', () => {
       appState.editingPlayerId = btn.dataset.editPlayer;
       renderPlayersView();
+      const formPanel = document.querySelector('#sub-players .panel');
+      if (formPanel && typeof formPanel.scrollIntoView === 'function') {
+        try { formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+      }
+      const nameIn = document.getElementById('newPlayerName');
+      if (nameIn) {
+        try { nameIn.focus({ preventScroll: true }); } catch (_) { try { nameIn.focus(); } catch (__) {} }
+        if (typeof nameIn.select === 'function') nameIn.select();
+      }
     });
   });
 
@@ -285,11 +299,12 @@ export function renderGroupsView() {
   if (appState.groups.length === 0) { listEl.innerHTML = `<div class="empty-state">${escapeHtml(t('noGroupsYet'))}</div>`; return; }
   listEl.innerHTML = appState.groups.map(g => {
     const names = g.playerIds.map(id => { const p = appState.players.find(pl => pl.id === id); return p ? p.name : t('deletedPlayer'); }).join(', ');
-    return `<div class="list-card">
+    const isEditingCard = Boolean(appState.editingGroupId && g.id === appState.editingGroupId);
+    return `<div class="list-card${isEditingCard ? ' is-editing' : ''}">
   <div class="flex-1"><div class="list-card-name">${escapeHtml(g.name)}</div><div class="list-card-sub">${escapeHtml(names)}</div></div>
   <div class="inline-actions">
-    <button class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="${escapeHtml(t('editGroupTitle'))}">✏️</button>
-    <button class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
+    <button type="button" class="btn-icon btn-icon-sm" data-edit-group="${escapeHtml(g.id)}" title="${escapeHtml(t('editGroupTitle'))}" aria-label="${escapeHtml(t('editGroupTitle'))}">✏️</button>
+    <button type="button" class="btn-icon" data-del-group="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}" aria-label="${escapeHtml(t('btnDelete'))}">✕</button>
   </div>
 </div>`;
   }).join('');
@@ -298,6 +313,14 @@ export function renderGroupsView() {
     btn.addEventListener('click', () => {
       appState.editingGroupId = btn.dataset.editGroup;
       renderGroupsView();
+      const formPanel = document.querySelector('#sub-groups .panel');
+      if (formPanel && typeof formPanel.scrollIntoView === 'function') {
+        try { formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+      }
+      const groupIn = document.getElementById('newGroupName');
+      if (groupIn) {
+        try { groupIn.focus({ preventScroll: true }); } catch (_) { try { groupIn.focus(); } catch (__) {} }
+      }
     });
   });
 
@@ -387,6 +410,10 @@ export function startEditGame(id) {
   appState.newGameDraft = null;
   appState.editingGameId = id;
   switchStatsSub('newgame');
+  const ngEl = document.getElementById('sub-newgame');
+  if (ngEl && typeof ngEl.scrollIntoView === 'function') {
+    try { ngEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+  }
 }
 
 export function renderNewGameView() {
@@ -1939,11 +1966,11 @@ export function renderHistoryView() {
       ${g.seed ? ` <span class="badge badge-seed">🎲 ${escapeHtml(g.seed)}</span>` : ''}
     </div>
     <div class="inline-actions">
-      <button class="btn-icon btn-icon-sm" data-share-card="${escapeHtml(g.id)}" title="${escapeHtml(t('histShareCardTitle'))}">🖼️</button>
-      <button class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
-      ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
-      <button class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
-      <button class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
+      <button type="button" class="btn-icon btn-icon-sm" data-share-card="${escapeHtml(g.id)}" title="${escapeHtml(t('histShareCardTitle'))}">🖼️</button>
+      <button type="button" class="btn-icon btn-icon-sm" data-rematch-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histRematchTitle'))}">🔁</button>
+      ${(g.boardSnapshot || (g.seed && g.boardId)) ? `<button type="button" class="btn-icon btn-icon-sm" data-view-map="${escapeHtml(g.id)}" title="${escapeHtml(g.boardSnapshot ? t('histViewExactMap') : t('histRegenMap'))}">🗺️</button>` : ''}
+      <button type="button" class="btn-icon btn-icon-sm" data-edit-game="${escapeHtml(g.id)}" title="${escapeHtml(t('histEditGame'))}">✏️</button>
+      <button type="button" class="btn-icon" data-del-game="${escapeHtml(g.id)}" title="${escapeHtml(t('btnDelete'))}">✕</button>
     </div>
   </div>
   <div class="game-card-body">

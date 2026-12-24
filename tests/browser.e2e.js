@@ -410,6 +410,22 @@ async function main() {
     })()`);
     await waitFor(cdp, `document.getElementById('playersList')?.textContent.includes('Luis E2E')`);
 
+    // Verificar edición de jugador con el botón lápiz (✏️) + resaltado + guardado
+    const editPlayerCheck = await cdp.eval(`(() => {
+      const editBtn = document.querySelector('#playersList button[data-edit-player]');
+      editBtn?.click();
+      const editingVal = document.getElementById('newPlayerName')?.value || '';
+      const hasEditBanner = Boolean(document.querySelector('#sub-players .edit-banner'));
+      const hasEditingCard = Boolean(document.querySelector('#playersList .list-card.is-editing'));
+      const isFocused = document.activeElement?.id === 'newPlayerName';
+      document.getElementById('btnCancelEditPlayer')?.click();
+      return { editingVal, hasEditBanner, hasEditingCard, isFocused };
+    })()`);
+    assert.strictEqual(editPlayerCheck.editingVal, 'Ana E2E', 'El botón lápiz debe cargar el nombre del jugador en el formulario');
+    assert.strictEqual(editPlayerCheck.hasEditBanner, true, 'El botón lápiz debe mostrar el banner de edición');
+    assert.strictEqual(editPlayerCheck.hasEditingCard, true, 'La tarjeta editada debe marcarse con .is-editing');
+    assert.strictEqual(editPlayerCheck.isFocused, true, 'El botón lápiz debe mover el foco al campo de nombre');
+
     // Verificar persistencia real en IndexedDB (catan_board_gen_db)
     const idbCheck = await cdp.eval(`(async () => {
       const db = await openPersistenceDb();
