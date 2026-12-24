@@ -75,11 +75,46 @@ function _showAuthError(msg) {
   errEl.style.display = 'block';
 }
 
+function _syncCloudTabIndicators(state) {
+  if (typeof document === 'undefined') return;
+  const statsTab = document.querySelector('#topTabs button[data-tab="stats"]');
+  if (statsTab) {
+    let dot = statsTab.querySelector('.cloud-tab-dot');
+    const mode = state.user
+      ? (state.status === 'error' ? 'error' : (state.pendingCount > 0 ? 'pending' : ''))
+      : '';
+    if (mode) {
+      if (!dot) {
+        dot = document.createElement('span');
+        dot.className = 'cloud-tab-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        statsTab.appendChild(dot);
+      }
+      dot.dataset.state = mode;
+      statsTab.title = mode === 'error'
+        ? t('cloudStatusError')
+        : t('cloudStatusPending', { n: state.pendingCount });
+    } else if (dot) {
+      dot.remove();
+      statsTab.removeAttribute('title');
+    }
+  }
+  const backupBtn = document.querySelector('#statsSubnav button[data-sub="backup"]');
+  if (backupBtn && state.user) {
+    if (state.status === 'error') backupBtn.dataset.cloudState = 'error';
+    else if (state.pendingCount > 0) backupBtn.dataset.cloudState = 'pending';
+    else backupBtn.dataset.cloudState = 'ok';
+  } else if (backupBtn) {
+    delete backupBtn.dataset.cloudState;
+  }
+}
+
 export function renderCloudSyncCard() {
   if (typeof document === 'undefined') return;
+  const state = getCloudSyncState();
+  _syncCloudTabIndicators(state);
   const host = document.getElementById('cloudSyncCardHost');
   if (!host) return;
-  const state = getCloudSyncState();
 
   // En modo archivo local (file://), ocultar completamente para mantener 0 ruido offline
   if (!state.supportedOrigin) {

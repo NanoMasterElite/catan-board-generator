@@ -4,6 +4,7 @@
 import { appState } from '../state/appState.js';
 import { shuffle, CATAN_PIECE_COLORS } from '../config/constants.js';
 import { escapeHtml, sanitizeColor, showToast, saveKey, handleModalFocusTrap } from '../storage/persistence.js';
+import { schedulePrefsSync } from '../storage/cloudSync.js';
 import { applyBoardHighlights, renderCurrentBoard } from '../renderer/svg.js';
 import { t, getLang, tExpansion, tTemplateLabel } from '../i18n/i18n.js';
 
@@ -123,7 +124,7 @@ function getActiveTimerRoster() {
   return [];
 }
 
-function persistTimerPrefs() {
+function persistTimerPrefs({ notifyCloud = true } = {}) {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(TIMER_PREFS_LS_KEY, JSON.stringify({
@@ -131,6 +132,26 @@ function persistTimerPrefs() {
       sound: tabletopState.timerSound
     }));
   } catch (_) {}
+  if (notifyCloud) schedulePrefsSync();
+}
+
+export function applyTimerPrefsFromCloud(prefs) {
+  if (!prefs || typeof prefs !== 'object') return;
+  let changed = false;
+  const dur = parseInt(prefs.timerDurationSec, 10);
+  if (Number.isFinite(dur) && dur >= 15 && dur <= 600 && dur !== tabletopState.timerDurationSec) {
+    tabletopState.timerDurationSec = dur;
+    if (!tabletopState.timerRunning) tabletopState.timerRemainingMs = dur * 1000;
+    changed = true;
+  }
+  if (typeof prefs.timerSound === 'boolean' && prefs.timerSound !== tabletopState.timerSound) {
+    tabletopState.timerSound = prefs.timerSound;
+    changed = true;
+  }
+  if (changed) {
+    persistTimerPrefs({ notifyCloud: false });
+    updateTimerDisplayDom();
+  }
 }
 
 function restoreTimerPrefs() {

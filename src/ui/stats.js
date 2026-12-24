@@ -317,6 +317,65 @@ export function renderGroupsView() {
 let _captureActiveNewGameDraftFn = null;
 let _statsListenersInitialized = false;
 
+function readNewGameRowDraft(row, prev = {}) {
+  const cur = { ...prev };
+  const readNum = (sel, key) => {
+    const elIn = row.querySelector(sel);
+    if (elIn) cur[key] = parseInt(elIn.value, 10) || 0;
+  };
+  const readBool = (sel, key) => {
+    const elIn = row.querySelector(sel);
+    if (elIn) cur[key] = !!elIn.checked;
+  };
+  const colorSel = row.querySelector('.ng-piececolor');
+  if (colorSel) cur.pieceColor = colorSel.value || '';
+  readNum('.ng-settlements', 'settlements');
+  readNum('.ng-cities', 'cities');
+  readNum('.ng-extravp', 'extraVp');
+  readNum('.ng-missionvp', 'missionVp');
+  readNum('.ng-missionbonuses', 'missionBonuses');
+  readNum('.ng-metropolis', 'metropolis');
+  readNum('.ng-campeador', 'campeador');
+  readNum('.ng-entreamigos', 'entreAmigos');
+  readNum('.ng-foreign-islands', 'foreignIslands');
+  readNum('.ng-knights', 'knights');
+  readNum('.ng-monopolies', 'monopolies');
+  readNum('.ng-inventions', 'inventions');
+  readNum('.ng-roadcards', 'roadCards');
+  readNum('.ng-vpdev', 'vpDev');
+  readBool('.ng-botavieja', 'botaVieja');
+  readBool('.ng-merchant', 'merchant');
+  readBool('.ng-imprenta', 'imprenta');
+  readBool('.ng-constitucion', 'constitucion');
+  readBool('.ng-longestroad', 'longestRoad');
+  readBool('.ng-largestarmy', 'largestArmy');
+  readBool('.ng-portcaptain', 'portCaptain');
+  readBool('.ng-winner', 'winner');
+  return cur;
+}
+
+function validateNewGameEntries(entries, saveSc) {
+  for (const entry of entries) {
+    if (entry.settlements > 5 || entry.settlements < 0) {
+      return t('errMaxSettlements', { name: entry.name });
+    }
+    const totalCityPieces = entry.cities + (saveSc.isCyC ? entry.metropolis : 0);
+    if (entry.cities < 0 || entry.metropolis < 0 || totalCityPieces > 4) {
+      return t('errMaxCities', { name: entry.name });
+    }
+  }
+  if (saveSc.isCyC && entries.reduce((acc, e) => acc + (e.metropolis || 0), 0) > 3) {
+    return t('errMaxMetropolisTotal');
+  }
+  if (!saveSc.isCyC && !saveSc.isEP && entries.reduce((acc, e) => acc + (e.vpDev || 0), 0) > 5) {
+    return t('errMaxVpDevTotal');
+  }
+  if (saveSc.isEP && saveSc.epMissionCount > 0 && entries.reduce((acc, e) => acc + (e.missionBonuses || 0), 0) > saveSc.epMissionCount) {
+    return t('errMaxMissionBonusesTotal', { max: saveSc.epMissionCount });
+  }
+  return null;
+}
+
 export function captureNewGameDraft() {
   if (typeof _captureActiveNewGameDraftFn === 'function') {
     appState.newGameDraft = _captureActiveNewGameDraftFn();
@@ -868,40 +927,7 @@ export function renderNewGameView() {
     tableEl.querySelectorAll('tr[data-player-row]').forEach(row => {
       const pid = row.dataset.playerRow;
       if (!pid) return;
-      const cur = draftByPlayerId[pid] || {};
-      const readNum = (sel, key) => {
-        const elIn = row.querySelector(sel);
-        if (elIn) cur[key] = parseInt(elIn.value, 10) || 0;
-      };
-      const readBool = (sel, key) => {
-        const elIn = row.querySelector(sel);
-        if (elIn) cur[key] = !!elIn.checked;
-      };
-      const colorSel = row.querySelector('.ng-piececolor');
-      if (colorSel) cur.pieceColor = colorSel.value || '';
-      readNum('.ng-settlements', 'settlements');
-      readNum('.ng-cities', 'cities');
-      readNum('.ng-extravp', 'extraVp');
-      readNum('.ng-missionvp', 'missionVp');
-      readNum('.ng-missionbonuses', 'missionBonuses');
-      readNum('.ng-metropolis', 'metropolis');
-      readNum('.ng-campeador', 'campeador');
-      readNum('.ng-entreamigos', 'entreAmigos');
-      readNum('.ng-foreign-islands', 'foreignIslands');
-      readNum('.ng-knights', 'knights');
-      readNum('.ng-monopolies', 'monopolies');
-      readNum('.ng-inventions', 'inventions');
-      readNum('.ng-roadcards', 'roadCards');
-      readNum('.ng-vpdev', 'vpDev');
-      readBool('.ng-botavieja', 'botaVieja');
-      readBool('.ng-merchant', 'merchant');
-      readBool('.ng-imprenta', 'imprenta');
-      readBool('.ng-constitucion', 'constitucion');
-      readBool('.ng-longestroad', 'longestRoad');
-      readBool('.ng-largestarmy', 'largestArmy');
-      readBool('.ng-portcaptain', 'portCaptain');
-      readBool('.ng-winner', 'winner');
-      draftByPlayerId[pid] = cur;
+      draftByPlayerId[pid] = readNewGameRowDraft(row, draftByPlayerId[pid] || {});
     });
   }
 
@@ -1620,27 +1646,9 @@ export function renderNewGameView() {
     const saveBoardId = document.getElementById('ngBoard').value;
     const saveExpansion = document.getElementById('ngExpansion').value;
     const saveSc = getScenarioScoringContext(saveBoardId, saveExpansion);
-    for (const entry of entries) {
-      if (entry.settlements > 5 || entry.settlements < 0) {
-        showInlineMessage('newGameMsg', t('errMaxSettlements', { name: entry.name }));
-        return;
-      }
-      const totalCityPieces = entry.cities + (saveSc.isCyC ? entry.metropolis : 0);
-      if (entry.cities < 0 || entry.metropolis < 0 || totalCityPieces > 4) {
-        showInlineMessage('newGameMsg', t('errMaxCities', { name: entry.name }));
-        return;
-      }
-    }
-    if (saveSc.isCyC && entries.reduce((acc, e) => acc + (e.metropolis || 0), 0) > 3) {
-      showInlineMessage('newGameMsg', t('errMaxMetropolisTotal'));
-      return;
-    }
-    if (!saveSc.isCyC && !saveSc.isEP && entries.reduce((acc, e) => acc + (e.vpDev || 0), 0) > 5) {
-      showInlineMessage('newGameMsg', t('errMaxVpDevTotal'));
-      return;
-    }
-    if (saveSc.isEP && saveSc.epMissionCount > 0 && entries.reduce((acc, e) => acc + (e.missionBonuses || 0), 0) > saveSc.epMissionCount) {
-      showInlineMessage('newGameMsg', t('errMaxMissionBonusesTotal', { max: saveSc.epMissionCount }));
+    const validationErr = validateNewGameEntries(entries, saveSc);
+    if (validationErr) {
+      showInlineMessage('newGameMsg', validationErr);
       return;
     }
 
@@ -1733,9 +1741,7 @@ export function renderNewGameView() {
     const ok = await saveKey('catan_games', nextGames);
     if (saveGameBtn) saveGameBtn.disabled = false;
     if (!ok) {
-      showInlineMessage('newGameMsg', getLang() === 'en'
-        ? 'Could not save the game. Your draft is preserved — retry or export a backup.'
-        : 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.');
+      showInlineMessage('newGameMsg', t('errSaveDraftPreserved'));
       return;
     }
 
@@ -2233,7 +2239,7 @@ function buildStatBarSvg(rows, getPct, getValText, maxPct = 100, refLinePct = nu
     }
     body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="var(--ink)">${escapeHtml(valText)}</text>`;
   });
-  const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
+  const fallbackTitle = t('chartBarFallbackTitle');
   const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
   return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
 }

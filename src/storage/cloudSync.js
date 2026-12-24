@@ -48,6 +48,7 @@ let _onDataUpdated = null;
 let _onPrefsUpdated = null;
 let _onCollisionPrompt = null;
 let _pushDebounceTimer = null;
+let _prefsDebounceTimer = null;
 let _retryTimer = null;
 let _retryAttempt = 0;
 let _syncInFlight = null;
@@ -159,16 +160,28 @@ function _sanitizeForFirestore(col, rec) {
 }
 
 function _buildCurrentProfileDoc() {
+  const prefs = {
+    lang: appState.lang === 'en' ? 'en' : 'es',
+    darkTheme: !!appState.darkTheme,
+    highContrast: !!appState.highContrast,
+    shortcutsEnabled: appState.shortcutsEnabled !== false
+  };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const rawTimer = localStorage.getItem('catan_timer_prefs');
+      if (rawTimer) {
+        const tp = JSON.parse(rawTimer);
+        const dur = parseInt(tp?.durationSec, 10);
+        if (Number.isFinite(dur) && dur >= 15 && dur <= 600) prefs.timerDurationSec = dur;
+        if (typeof tp?.sound === 'boolean') prefs.timerSound = tp.sound;
+      }
+    }
+  } catch (_) {}
   return {
     schemaVersion: SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
     deviceId: getDeviceId(),
-    prefs: {
-      lang: appState.lang === 'en' ? 'en' : 'es',
-      darkTheme: !!appState.darkTheme,
-      highContrast: !!appState.highContrast,
-      shortcutsEnabled: appState.shortcutsEnabled !== false
-    },
+    prefs,
     recentMaps: Array.isArray(appState.recentMaps) ? appState.recentMaps.slice(0, 12) : []
   };
 }
@@ -478,6 +491,14 @@ export async function syncNow() {
   return _syncInFlight;
 }
 
+export function schedulePrefsSync(delayMs = 1500) {
+  if (!cloudSyncState.user || !cloudSyncState.syncPrefs || !isCloudConfigured() || !_isOnline()) return;
+  clearTimeout(_prefsDebounceTimer);
+  _prefsDebounceTimer = setTimeout(() => {
+    syncPreferencesToCloud().catch(() => {});
+  }, delayMs);
+}
+
 export async function syncPreferencesToCloud() {
   if (!cloudSyncState.user || !cloudSyncState.syncPrefs || !isCloudConfigured() || !_isOnline()) return false;
   try {
@@ -679,6 +700,7 @@ export async function initCloudSync({ onDataUpdated = null, onPrefsUpdated = nul
 
 export function resetCloudSyncForTesting() {
   clearTimeout(_pushDebounceTimer);
+  clearTimeout(_prefsDebounceTimer);
   clearTimeout(_retryTimer);
   if (_authUnsub) { try { _authUnsub(); } catch (_) {} _authUnsub = null; }
   _cloudInitDone = false;

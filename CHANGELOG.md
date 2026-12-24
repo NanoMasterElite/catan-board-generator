@@ -2,6 +2,15 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-24] - V7.1: Auto-Sync de Preferencias, Indicadores de Nube, Aviso SW Interactivo y E2E Offline Real
+- **Pulido de sincronización y PWA (`src/storage/cloudSync.js`, `src/ui/cloudUi.js`, `src/ui/mapgen.js`, `src/ui/tabletop.js`, `src/main.js`, `Generador CATAN V6.html`):**
+  - Añadido `schedulePrefsSync()` (debounce 1.5 s) que propaga automáticamente a `users/{uid}.prefs` cambios de idioma, tema nocturno, alto contraste, atajos y configuración del temporizador (`timerDurationSec`, `timerSound`), con `applyTimerPrefsFromCloud()` al recibir preferencias remotas.
+  - Indicador visual discreto (`.cloud-tab-dot`) en la pestaña *Jugadores y Partidas* / *💾 Respaldo* cuando existen cambios pendientes offline o error de sincronización.
+  - Toast interactivo de actualización de Service Worker con botón **`🔄 Recargar`** y confirmación protectora si hay un registro de partida activo.
+- **Higiene técnica y pruebas offline reales (`src/ui/stats.js`, `src/i18n/i18n.js`, `tests/sync.test.js`, `tests/browser.e2e.js`):**
+  - Extraídos `readNewGameRowDraft()` y `validateNewGameEntries()` fuera de `renderNewGameView` y migrados los textos inline ES/EN restantes al diccionario `src/i18n/i18n.js`.
+  - Añadida prueba E2E de ciclo **offline real** vía CDP (`Network.emulateNetworkConditions`) verificando generación de tableros y respuesta `./index.html` desde caché del Service Worker (**8/8 suites en verde**).
+
 ## [2026-12-24] - V7.0: Sincronización Multi-Dispositivo Local-First (Firebase Auth + Cloud Firestore) y Controles Táctiles (`Schema v4`)
 - **Sincronización Local-First activa con Firebase Spark (`catan-board-gensync` — `src/storage/firebaseClient.js`, `src/storage/cloudSync.js`, `src/ui/cloudUi.js`, `firestore.rules`, `.firebaserc`, `firebase.json`, `privacy.html`):**
   - Conectado el proyecto Firebase `catan-board-gensync` (Authentication con **Google** + **Correo/Contraseña**, dominio autorizado `nanomasterelite.github.io`, Cloud Firestore `nam5` en modo producción con reglas `firestore.rules` endurecidas por propietario `uid` y `hasOnly`).

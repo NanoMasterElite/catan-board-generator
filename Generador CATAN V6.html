@@ -1813,6 +1813,33 @@
       cursor: pointer;
       text-decoration: underline;
     }
+    .cloud-tab-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-left: 5px;
+      vertical-align: middle;
+      background: #D98A16;
+    }
+    .cloud-tab-dot[data-state="error"] { background: #E05344; }
+    .toast-with-action {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .toast-action-btn {
+      border: 1px solid rgba(255, 255, 255, .35);
+      background: rgba(255, 255, 255, .18);
+      color: inherit;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .toast-action-btn:hover { background: rgba(255, 255, 255, .28); }
     body.dark-theme .cloud-badge { background: rgba(255, 255, 255, .12); color: var(--ink); }
     body.dark-theme .cloud-badge.is-ok { background: rgba(52, 211, 153, .2); color: #6EE7B7; }
     body.dark-theme .cloud-badge.is-syncing { background: rgba(240, 198, 103, .2); color: var(--brass-light); }

@@ -7,9 +7,10 @@ import { detectInitialLang, setLang, applyStaticTranslations, t } from './i18n/i
 import { generateBoard, validateTemplates } from './engine/solver.js';
 import { setupInteractiveControls, renderCurrentBoard } from './renderer/svg.js';
 import { loadAllData, showToast, loadKey, saveKey, initCrossTabSync } from './storage/persistence.js';
+import { schedulePrefsSync } from './storage/cloudSync.js';
 import { handleBoardHexClick, initBoardEditor, updateEditToolbarUI } from './ui/boardEditor.js';
 import { initQrModal } from './ui/qr.js';
-import { initTabletopModal, renderTabletopModal } from './ui/tabletop.js';
+import { initTabletopModal, renderTabletopModal, applyTimerPrefsFromCloud } from './ui/tabletop.js';
 import {
   renderExpansionSeg,
   renderFamilySeg,
@@ -105,10 +106,30 @@ export function initPwaSupport() {
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (hadController) {
-        const msg = appState.lang === 'en'
-          ? `${t('toastSwUpdated')} Reload to apply.`
-          : `${t('toastSwUpdated')} Recarga la página para aplicar.`;
-        showToast(msg, 'ok', 8000);
+        const host = typeof document !== 'undefined' ? document.getElementById('toastHost') : null;
+        if (host) {
+          const el = document.createElement('div');
+          el.className = 'toast toast-ok toast-with-action';
+          el.setAttribute('role', 'status');
+          const txt = document.createElement('span');
+          txt.textContent = t('toastSwUpdated');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toast-action-btn';
+          btn.textContent = t('btnReloadNow');
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const hasActiveNewGame = Boolean(document.querySelector('#sub-newgame #ngStatsTable tr[data-player-row]'));
+            if (hasActiveNewGame && typeof confirm === 'function' && !confirm(t('confirmReloadWithDraft'))) return;
+            window.location.reload();
+          });
+          el.appendChild(txt);
+          el.appendChild(btn);
+          host.appendChild(el);
+          setTimeout(() => el.remove(), 15000);
+        } else {
+          showToast(t('toastSwUpdated'), 'ok', 8000);
+        }
       }
       hadController = true;
     });
@@ -186,6 +207,7 @@ export function initLanguageSwitcher() {
       if (!next || next === appState.lang) return;
       setLang(next);
       saveKey('catan_lang', next, { silent: true });
+      schedulePrefsSync();
       refreshAllLanguageUI();
     });
   });
@@ -279,6 +301,7 @@ export function initLanguageSwitcher() {
           saveKey('catan_shortcuts_enabled', prefs.shortcutsEnabled, { silent: true });
           syncShortcutsToggleUI();
         }
+        applyTimerPrefsFromCloud(prefs);
         if (langChanged) refreshAllLanguageUI();
       }
     });
@@ -289,9 +312,7 @@ export function initLanguageSwitcher() {
   } catch (err) {
     console.error('INIT ERROR:', err);
     if (typeof document !== 'undefined') {
-      const msg = appState.lang === 'en'
-        ? 'An error occurred while initializing the app. Try reloading the page.'
-        : 'Ocurrió un error al inicializar la aplicación. Intenta recargar la página.';
+      const msg = t('initErrorMsg');
       const statsBox = document.getElementById('statsBox');
       if (statsBox) {
         statsBox.innerHTML = '';
@@ -301,7 +322,7 @@ export function initLanguageSwitcher() {
         btn.type = 'button';
         btn.className = 'btn btn-secondary';
         btn.style.marginLeft = '8px';
-        btn.textContent = appState.lang === 'en' ? 'Reload' : 'Recargar';
+        btn.textContent = t('btnReloadNow');
         btn.addEventListener('click', () => window.location.reload());
         statsBox.appendChild(span);
         statsBox.appendChild(btn);

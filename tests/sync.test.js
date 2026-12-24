@@ -270,7 +270,13 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(devB.sandbox.appState.players.some(p => p.id === 'loc-luis'), false, 'Móvil debe eliminar a Luis por tombstone');
   assert.strictEqual(devB.sandbox.getSyncOutbox().length, 0, 'Delta pull no debe encolar cambios en outbox');
 
-  // 7. Cierre de sesión conservando vs. limpiando datos locales
+  // 7. Auto-sync de preferencias (incl. temporizador) hacia users/{uid}
+  devA.sandbox.localStorage.setItem('catan_timer_prefs', JSON.stringify({ durationSec: 120, sound: false }));
+  assert.strictEqual(await devA.sandbox.syncPreferencesToCloud(), true, 'syncPreferencesToCloud debe guardar prefs en users/{uid}');
+  assert.strictEqual(cloudUser.profile?.prefs?.timerDurationSec, 120, 'users/{uid}.prefs debe incluir timerDurationSec');
+  assert.strictEqual(cloudUser.profile?.prefs?.timerSound, false, 'users/{uid}.prefs debe incluir timerSound');
+
+  // 8. Cierre de sesión conservando vs. limpiando datos locales
   await devB.sandbox.signOutCloud({ clearLocalData: false });
   assert.strictEqual(devB.sandbox.appState.games.length, 3, 'Sign out sin limpiar debe conservar copia local');
   await devB.sandbox.signOutCloud({ clearLocalData: true });

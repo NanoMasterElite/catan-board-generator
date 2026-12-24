@@ -10,6 +10,7 @@ import { clearEditHistory, cancelSwapMode, closeEditModal } from './boardEditor.
 import { openQrModal } from './qr.js';
 import { openTabletopModal } from './tabletop.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
+import { schedulePrefsSync } from '../storage/cloudSync.js';
 import { t, getLang, tTerrain, tExpansionTab, tFamily, tTemplateLabel, tTemplateNote, tTemplateFog, tHelper, tRuleViolation } from '../i18n/i18n.js';
 
 const GEN_PREFS_KEY = 'catan_gen_prefs';
@@ -232,10 +233,8 @@ export function syncShortcutsToggleUI() {
   const on = appState.shortcutsEnabled !== false;
   btn.classList.toggle('active', on);
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.textContent = appState.lang === 'en' ? (on ? '⌨️ Keys' : '⌨️ Keys Off') : (on ? '⌨️ Atajos' : '⌨️ Sin atajos');
-  btn.title = appState.lang === 'en'
-    ? 'Enable or disable single-key shortcuts (G, H, P, R, C, E)'
-    : 'Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)';
+  btn.textContent = on ? t('tbShortcutsOn') : t('tbShortcutsOff');
+  btn.title = t('tbShortcutsTitle');
 }
 
 async function copyTextToClipboard(text) {
@@ -1050,10 +1049,7 @@ export function renderBoardStats(board) {
   }
   if (board.fisheryDeficit > 0) {
     const expectedFish = (board.fisheries ? board.fisheries.length : 0) + board.fisheryDeficit;
-    const label = appState.lang === 'en'
-      ? `Fisheries: ${board.fisheries.length}/${expectedFish}`
-      : `Caladeros: ${board.fisheries.length}/${expectedFish}`;
-    warningsHtml += ` <span class="badge low">${label}</span>`;
+    warningsHtml += ` <span class="badge low">${t('statsFisheriesShort', { actual: board.fisheries.length, expected: expectedFish })}</span>`;
   }
   if (board.ports && board.ports._relaxLevel > 0) {
     warningsHtml += ` <span class="badge mid">${t('statsPortsRelaxed')}</span>`;
@@ -1217,6 +1213,7 @@ export function applyDarkTheme(enabled, { persist = false, silent = true } = {})
   }
   if (persist) {
     saveKey('catan_dark_mode', appState.darkTheme, { silent: true });
+    schedulePrefsSync();
   }
   if (!silent) {
     showToast(t(appState.darkTheme ? 'toastDarkThemeOn' : 'toastDarkThemeOff'), 'info', 2400);
@@ -1235,6 +1232,7 @@ export function applyHighContrast(enabled, { persist = false, silent = true } = 
   }
   if (persist) {
     saveKey('catan_high_contrast', appState.highContrast, { silent: true });
+    schedulePrefsSync();
   }
   if (appState.currentBoard) {
     renderCurrentBoard();
@@ -1294,8 +1292,8 @@ export function renderBuildGuideBar() {
     const curRow = appState.buildGuideRow;
     const isAll = curRow === null;
     const rowLabel = isAll ? t('buildGuideAllRows') : t('buildGuideRowLabel', { cur: curRow + 1, total: rows.length });
-    const prevRowLabel = appState.lang === 'en' ? 'Previous row' : 'Fila anterior';
-    const nextRowLabel = appState.lang === 'en' ? 'Next row' : 'Fila siguiente';
+    const prevRowLabel = t('buildGuidePrevRow');
+    const nextRowLabel = t('buildGuideNextRow');
     rowControls = `<div class="build-guide-rows">
       <button type="button" class="bg-btn${isAll ? ' active' : ''}" data-bg-row="all">${escapeHtml(t('buildGuideAllRows'))}</button>
       <button type="button" class="bg-btn" data-bg-row="prev" aria-label="${escapeHtml(prevRowLabel)}">▲</button>
@@ -1785,10 +1783,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         showToast(t('toastSeedCopied'), 'ok', 2800);
       }
     } catch (err) {
-      const msg = appState.lang === 'en'
-        ? `Could not copy automatically. Seed: ${seed}`
-        : `No se pudo copiar automáticamente. Semilla: ${seed}`;
-      showToast(msg, 'warn', 4000);
+      showToast(t('toastCopySeedFallback', { seed }), 'warn', 4000);
     }
   });
 
@@ -1818,10 +1813,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         showToast(t('toastLinkCopied'), 'ok', 2800);
       }
     } catch (err) {
-      const msg = appState.lang === 'en'
-        ? `Could not copy link. Use #seed=${seed}`
-        : `No se pudo copiar el enlace. Usa #seed=${seed}`;
-      showToast(msg, 'warn', 4000);
+      showToast(t('toastCopyLinkFallback', { seed }), 'warn', 4000);
     }
   });
 
@@ -1860,10 +1852,8 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     appState.shortcutsEnabled = appState.shortcutsEnabled === false;
     syncShortcutsToggleUI();
     saveKey('catan_shortcuts_enabled', appState.shortcutsEnabled, { silent: true });
-    const msg = appState.lang === 'en'
-      ? (appState.shortcutsEnabled ? '⌨️ Keyboard shortcuts enabled' : '⌨️ Single-key shortcuts disabled')
-      : (appState.shortcutsEnabled ? '⌨️ Atajos de teclado activados' : '⌨️ Atajos de una tecla desactivados');
-    showToast(msg, 'info', 2200);
+    schedulePrefsSync();
+    showToast(t(appState.shortcutsEnabled ? 'toastShortcutsOn' : 'toastShortcutsOff'), 'info', 2200);
   });
 
   // Navegación por flechas/Home/End en barra de pestañas principales (patrón WAI-ARIA Tabs)
@@ -1927,10 +1917,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     if (k === 'g') {
       e.preventDefault();
       if ((appState.currentBoard && appState.currentBoard.isEdited) || appState.editUndoStack.length > 0) {
-        const promptMsg = appState.lang === 'en'
-          ? 'You have manual edits on this board. Generate a new map and discard them?'
-          : 'Tienes ediciones manuales en este tablero. ¿Generar un mapa nuevo y descartarlas?';
-        if (typeof confirm === 'function' && !confirm(promptMsg)) return;
+        if (typeof confirm === 'function' && !confirm(t('confirmDiscardEdits'))) return;
       }
       triggerRandomGenerate();
     } else if (k === 'h') {
@@ -2007,7 +1994,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     const img = new Image();
     img.onerror = function () {
       URL.revokeObjectURL(url);
-      showToast(appState.lang === 'en' ? '⚠️ Could not export PNG image.' : '⚠️ No se pudo exportar la imagen PNG.', 'error', 4000);
+      showToast(t('toastPngExportErr'), 'error', 4000);
     };
     img.onload = function () {
       try {
@@ -2018,7 +2005,7 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         canvas.toBlob(function (blob) {
           if (!blob) {
-            showToast(appState.lang === 'en' ? '⚠️ Could not generate PNG blob.' : '⚠️ No se pudo generar el archivo PNG.', 'error', 4000);
+            showToast(t('toastPngBlobErr'), 'error', 4000);
             return;
           }
           const pngUrl = URL.createObjectURL(blob);

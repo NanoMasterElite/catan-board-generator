@@ -1257,6 +1257,24 @@
         colWinner: '🏆 Ganador',
         stepDecAria: 'Disminuir valor',
         stepIncAria: 'Aumentar valor',
+        tbShortcutsOn: '⌨️ Atajos',
+        tbShortcutsOff: '⌨️ Sin atajos',
+        tbShortcutsTitle: 'Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)',
+        toastShortcutsOn: '⌨️ Atajos de teclado activados',
+        toastShortcutsOff: '⌨️ Atajos de una tecla desactivados',
+        statsFisheriesShort: 'Caladeros: {actual}/{expected}',
+        buildGuidePrevRow: 'Fila anterior',
+        buildGuideNextRow: 'Fila siguiente',
+        toastCopySeedFallback: 'No se pudo copiar automáticamente. Semilla: {seed}',
+        toastCopyLinkFallback: 'No se pudo copiar el enlace. Usa #seed={seed}',
+        confirmDiscardEdits: 'Tienes ediciones manuales en este tablero. ¿Generar un mapa nuevo y descartarlas?',
+        toastPngExportErr: '⚠️ No se pudo exportar la imagen PNG.',
+        toastPngBlobErr: '⚠️ No se pudo generar el archivo PNG.',
+        btnReloadNow: '🔄 Recargar',
+        confirmReloadWithDraft: 'Tienes un registro de partida abierto. ¿Recargar ahora para aplicar la nueva versión?',
+        initErrorMsg: 'Ocurrió un error al inicializar la aplicación. Intenta recargar la página.',
+        errSaveDraftPreserved: 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.',
+        chartBarFallbackTitle: 'Gráfica de barras',
         backupTitle: '💾 Respaldo de datos',
         backupDesc: 'Tus jugadores, grupos y partidas se guardan solo en este navegador. Si se borra la caché o cambias de equipo, se pierden. Exporta un respaldo de vez en cuando y guárdalo en la nube o en tu correo.',
         backupUnsaved: 'Sin respaldar',
@@ -1903,6 +1921,24 @@
         colWinner: '🏆 Winner',
         stepDecAria: 'Decrease value',
         stepIncAria: 'Increase value',
+        tbShortcutsOn: '⌨️ Keys',
+        tbShortcutsOff: '⌨️ Keys Off',
+        tbShortcutsTitle: 'Enable or disable single-key shortcuts (G, H, P, R, C, E)',
+        toastShortcutsOn: '⌨️ Keyboard shortcuts enabled',
+        toastShortcutsOff: '⌨️ Single-key shortcuts disabled',
+        statsFisheriesShort: 'Fisheries: {actual}/{expected}',
+        buildGuidePrevRow: 'Previous row',
+        buildGuideNextRow: 'Next row',
+        toastCopySeedFallback: 'Could not copy automatically. Seed: {seed}',
+        toastCopyLinkFallback: 'Could not copy link. Use #seed={seed}',
+        confirmDiscardEdits: 'You have manual edits on this board. Generate a new map and discard them?',
+        toastPngExportErr: '⚠️ Could not export PNG image.',
+        toastPngBlobErr: '⚠️ Could not generate PNG blob.',
+        btnReloadNow: '🔄 Reload',
+        confirmReloadWithDraft: 'You have an active match draft open. Reload now to apply the new version?',
+        initErrorMsg: 'An error occurred while initializing the app. Try reloading the page.',
+        errSaveDraftPreserved: 'Could not save the game. Your draft is preserved — retry or export a backup.',
+        chartBarFallbackTitle: 'Bar chart',
         backupTitle: '💾 Data Backup',
         backupDesc: 'Your players, groups, and matches are stored locally on this device. Export a JSON backup periodically to keep them safe or transfer them between devices.',
         backupUnsaved: 'Not backed up',
@@ -10607,6 +10643,7 @@
     let _onPrefsUpdated = null;
     let _onCollisionPrompt = null;
     let _pushDebounceTimer = null;
+    let _prefsDebounceTimer = null;
     let _retryTimer = null;
     let _retryAttempt = 0;
     let _syncInFlight = null;
@@ -10718,16 +10755,28 @@
     }
 
     function _buildCurrentProfileDoc() {
+      const prefs = {
+        lang: appState.lang === 'en' ? 'en' : 'es',
+        darkTheme: !!appState.darkTheme,
+        highContrast: !!appState.highContrast,
+        shortcutsEnabled: appState.shortcutsEnabled !== false
+      };
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const rawTimer = localStorage.getItem('catan_timer_prefs');
+          if (rawTimer) {
+            const tp = JSON.parse(rawTimer);
+            const dur = parseInt(tp?.durationSec, 10);
+            if (Number.isFinite(dur) && dur >= 15 && dur <= 600) prefs.timerDurationSec = dur;
+            if (typeof tp?.sound === 'boolean') prefs.timerSound = tp.sound;
+          }
+        }
+      } catch (_) {}
       return {
         schemaVersion: SCHEMA_VERSION,
         updatedAt: new Date().toISOString(),
         deviceId: getDeviceId(),
-        prefs: {
-          lang: appState.lang === 'en' ? 'en' : 'es',
-          darkTheme: !!appState.darkTheme,
-          highContrast: !!appState.highContrast,
-          shortcutsEnabled: appState.shortcutsEnabled !== false
-        },
+        prefs,
         recentMaps: Array.isArray(appState.recentMaps) ? appState.recentMaps.slice(0, 12) : []
       };
     }
@@ -11037,6 +11086,14 @@
       return _syncInFlight;
     }
 
+    function schedulePrefsSync(delayMs = 1500) {
+      if (!cloudSyncState.user || !cloudSyncState.syncPrefs || !isCloudConfigured() || !_isOnline()) return;
+      clearTimeout(_prefsDebounceTimer);
+      _prefsDebounceTimer = setTimeout(() => {
+        syncPreferencesToCloud().catch(() => {});
+      }, delayMs);
+    }
+
     async function syncPreferencesToCloud() {
       if (!cloudSyncState.user || !cloudSyncState.syncPrefs || !isCloudConfigured() || !_isOnline()) return false;
       try {
@@ -11238,6 +11295,7 @@
 
     function resetCloudSyncForTesting() {
       clearTimeout(_pushDebounceTimer);
+      clearTimeout(_prefsDebounceTimer);
       clearTimeout(_retryTimer);
       if (_authUnsub) { try { _authUnsub(); } catch (_) {} _authUnsub = null; }
       _cloudInitDone = false;
@@ -12251,7 +12309,7 @@
       return [];
     }
 
-    function persistTimerPrefs() {
+    function persistTimerPrefs({ notifyCloud = true } = {}) {
       try {
         if (typeof localStorage === 'undefined') return;
         localStorage.setItem(TIMER_PREFS_LS_KEY, JSON.stringify({
@@ -12259,6 +12317,26 @@
           sound: tabletopState.timerSound
         }));
       } catch (_) {}
+      if (notifyCloud) schedulePrefsSync();
+    }
+
+    function applyTimerPrefsFromCloud(prefs) {
+      if (!prefs || typeof prefs !== 'object') return;
+      let changed = false;
+      const dur = parseInt(prefs.timerDurationSec, 10);
+      if (Number.isFinite(dur) && dur >= 15 && dur <= 600 && dur !== tabletopState.timerDurationSec) {
+        tabletopState.timerDurationSec = dur;
+        if (!tabletopState.timerRunning) tabletopState.timerRemainingMs = dur * 1000;
+        changed = true;
+      }
+      if (typeof prefs.timerSound === 'boolean' && prefs.timerSound !== tabletopState.timerSound) {
+        tabletopState.timerSound = prefs.timerSound;
+        changed = true;
+      }
+      if (changed) {
+        persistTimerPrefs({ notifyCloud: false });
+        updateTimerDisplayDom();
+      }
     }
 
     function restoreTimerPrefs() {
@@ -13736,10 +13814,8 @@
       const on = appState.shortcutsEnabled !== false;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      btn.textContent = appState.lang === 'en' ? (on ? '⌨️ Keys' : '⌨️ Keys Off') : (on ? '⌨️ Atajos' : '⌨️ Sin atajos');
-      btn.title = appState.lang === 'en'
-        ? 'Enable or disable single-key shortcuts (G, H, P, R, C, E)'
-        : 'Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)';
+      btn.textContent = on ? t('tbShortcutsOn') : t('tbShortcutsOff');
+      btn.title = t('tbShortcutsTitle');
     }
 
     async function copyTextToClipboard(text) {
@@ -14554,10 +14630,7 @@
       }
       if (board.fisheryDeficit > 0) {
         const expectedFish = (board.fisheries ? board.fisheries.length : 0) + board.fisheryDeficit;
-        const label = appState.lang === 'en'
-          ? `Fisheries: ${board.fisheries.length}/${expectedFish}`
-          : `Caladeros: ${board.fisheries.length}/${expectedFish}`;
-        warningsHtml += ` <span class="badge low">${label}</span>`;
+        warningsHtml += ` <span class="badge low">${t('statsFisheriesShort', { actual: board.fisheries.length, expected: expectedFish })}</span>`;
       }
       if (board.ports && board.ports._relaxLevel > 0) {
         warningsHtml += ` <span class="badge mid">${t('statsPortsRelaxed')}</span>`;
@@ -14721,6 +14794,7 @@
       }
       if (persist) {
         saveKey('catan_dark_mode', appState.darkTheme, { silent: true });
+        schedulePrefsSync();
       }
       if (!silent) {
         showToast(t(appState.darkTheme ? 'toastDarkThemeOn' : 'toastDarkThemeOff'), 'info', 2400);
@@ -14739,6 +14813,7 @@
       }
       if (persist) {
         saveKey('catan_high_contrast', appState.highContrast, { silent: true });
+        schedulePrefsSync();
       }
       if (appState.currentBoard) {
         renderCurrentBoard();
@@ -14798,8 +14873,8 @@
         const curRow = appState.buildGuideRow;
         const isAll = curRow === null;
         const rowLabel = isAll ? t('buildGuideAllRows') : t('buildGuideRowLabel', { cur: curRow + 1, total: rows.length });
-        const prevRowLabel = appState.lang === 'en' ? 'Previous row' : 'Fila anterior';
-        const nextRowLabel = appState.lang === 'en' ? 'Next row' : 'Fila siguiente';
+        const prevRowLabel = t('buildGuidePrevRow');
+        const nextRowLabel = t('buildGuideNextRow');
         rowControls = `<div class="build-guide-rows">
           <button type="button" class="bg-btn${isAll ? ' active' : ''}" data-bg-row="all">${escapeHtml(t('buildGuideAllRows'))}</button>
           <button type="button" class="bg-btn" data-bg-row="prev" aria-label="${escapeHtml(prevRowLabel)}">▲</button>
@@ -15289,10 +15364,7 @@
             showToast(t('toastSeedCopied'), 'ok', 2800);
           }
         } catch (err) {
-          const msg = appState.lang === 'en'
-            ? `Could not copy automatically. Seed: ${seed}`
-            : `No se pudo copiar automáticamente. Semilla: ${seed}`;
-          showToast(msg, 'warn', 4000);
+          showToast(t('toastCopySeedFallback', { seed }), 'warn', 4000);
         }
       });
 
@@ -15322,10 +15394,7 @@
             showToast(t('toastLinkCopied'), 'ok', 2800);
           }
         } catch (err) {
-          const msg = appState.lang === 'en'
-            ? `Could not copy link. Use #seed=${seed}`
-            : `No se pudo copiar el enlace. Usa #seed=${seed}`;
-          showToast(msg, 'warn', 4000);
+          showToast(t('toastCopyLinkFallback', { seed }), 'warn', 4000);
         }
       });
 
@@ -15364,10 +15433,8 @@
         appState.shortcutsEnabled = appState.shortcutsEnabled === false;
         syncShortcutsToggleUI();
         saveKey('catan_shortcuts_enabled', appState.shortcutsEnabled, { silent: true });
-        const msg = appState.lang === 'en'
-          ? (appState.shortcutsEnabled ? '⌨️ Keyboard shortcuts enabled' : '⌨️ Single-key shortcuts disabled')
-          : (appState.shortcutsEnabled ? '⌨️ Atajos de teclado activados' : '⌨️ Atajos de una tecla desactivados');
-        showToast(msg, 'info', 2200);
+        schedulePrefsSync();
+        showToast(t(appState.shortcutsEnabled ? 'toastShortcutsOn' : 'toastShortcutsOff'), 'info', 2200);
       });
 
       // Navegación por flechas/Home/End en barra de pestañas principales (patrón WAI-ARIA Tabs)
@@ -15431,10 +15498,7 @@
         if (k === 'g') {
           e.preventDefault();
           if ((appState.currentBoard && appState.currentBoard.isEdited) || appState.editUndoStack.length > 0) {
-            const promptMsg = appState.lang === 'en'
-              ? 'You have manual edits on this board. Generate a new map and discard them?'
-              : 'Tienes ediciones manuales en este tablero. ¿Generar un mapa nuevo y descartarlas?';
-            if (typeof confirm === 'function' && !confirm(promptMsg)) return;
+            if (typeof confirm === 'function' && !confirm(t('confirmDiscardEdits'))) return;
           }
           triggerRandomGenerate();
         } else if (k === 'h') {
@@ -15511,7 +15575,7 @@
         const img = new Image();
         img.onerror = function () {
           URL.revokeObjectURL(url);
-          showToast(appState.lang === 'en' ? '⚠️ Could not export PNG image.' : '⚠️ No se pudo exportar la imagen PNG.', 'error', 4000);
+          showToast(t('toastPngExportErr'), 'error', 4000);
         };
         img.onload = function () {
           try {
@@ -15522,7 +15586,7 @@
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             canvas.toBlob(function (blob) {
               if (!blob) {
-                showToast(appState.lang === 'en' ? '⚠️ Could not generate PNG blob.' : '⚠️ No se pudo generar el archivo PNG.', 'error', 4000);
+                showToast(t('toastPngBlobErr'), 'error', 4000);
                 return;
               }
               const pngUrl = URL.createObjectURL(blob);
@@ -15891,6 +15955,65 @@
 
     let _captureActiveNewGameDraftFn = null;
     let _statsListenersInitialized = false;
+
+    function readNewGameRowDraft(row, prev = {}) {
+      const cur = { ...prev };
+      const readNum = (sel, key) => {
+        const elIn = row.querySelector(sel);
+        if (elIn) cur[key] = parseInt(elIn.value, 10) || 0;
+      };
+      const readBool = (sel, key) => {
+        const elIn = row.querySelector(sel);
+        if (elIn) cur[key] = !!elIn.checked;
+      };
+      const colorSel = row.querySelector('.ng-piececolor');
+      if (colorSel) cur.pieceColor = colorSel.value || '';
+      readNum('.ng-settlements', 'settlements');
+      readNum('.ng-cities', 'cities');
+      readNum('.ng-extravp', 'extraVp');
+      readNum('.ng-missionvp', 'missionVp');
+      readNum('.ng-missionbonuses', 'missionBonuses');
+      readNum('.ng-metropolis', 'metropolis');
+      readNum('.ng-campeador', 'campeador');
+      readNum('.ng-entreamigos', 'entreAmigos');
+      readNum('.ng-foreign-islands', 'foreignIslands');
+      readNum('.ng-knights', 'knights');
+      readNum('.ng-monopolies', 'monopolies');
+      readNum('.ng-inventions', 'inventions');
+      readNum('.ng-roadcards', 'roadCards');
+      readNum('.ng-vpdev', 'vpDev');
+      readBool('.ng-botavieja', 'botaVieja');
+      readBool('.ng-merchant', 'merchant');
+      readBool('.ng-imprenta', 'imprenta');
+      readBool('.ng-constitucion', 'constitucion');
+      readBool('.ng-longestroad', 'longestRoad');
+      readBool('.ng-largestarmy', 'largestArmy');
+      readBool('.ng-portcaptain', 'portCaptain');
+      readBool('.ng-winner', 'winner');
+      return cur;
+    }
+
+    function validateNewGameEntries(entries, saveSc) {
+      for (const entry of entries) {
+        if (entry.settlements > 5 || entry.settlements < 0) {
+          return t('errMaxSettlements', { name: entry.name });
+        }
+        const totalCityPieces = entry.cities + (saveSc.isCyC ? entry.metropolis : 0);
+        if (entry.cities < 0 || entry.metropolis < 0 || totalCityPieces > 4) {
+          return t('errMaxCities', { name: entry.name });
+        }
+      }
+      if (saveSc.isCyC && entries.reduce((acc, e) => acc + (e.metropolis || 0), 0) > 3) {
+        return t('errMaxMetropolisTotal');
+      }
+      if (!saveSc.isCyC && !saveSc.isEP && entries.reduce((acc, e) => acc + (e.vpDev || 0), 0) > 5) {
+        return t('errMaxVpDevTotal');
+      }
+      if (saveSc.isEP && saveSc.epMissionCount > 0 && entries.reduce((acc, e) => acc + (e.missionBonuses || 0), 0) > saveSc.epMissionCount) {
+        return t('errMaxMissionBonusesTotal', { max: saveSc.epMissionCount });
+      }
+      return null;
+    }
 
     function captureNewGameDraft() {
       if (typeof _captureActiveNewGameDraftFn === 'function') {
@@ -16443,40 +16566,7 @@
         tableEl.querySelectorAll('tr[data-player-row]').forEach(row => {
           const pid = row.dataset.playerRow;
           if (!pid) return;
-          const cur = draftByPlayerId[pid] || {};
-          const readNum = (sel, key) => {
-            const elIn = row.querySelector(sel);
-            if (elIn) cur[key] = parseInt(elIn.value, 10) || 0;
-          };
-          const readBool = (sel, key) => {
-            const elIn = row.querySelector(sel);
-            if (elIn) cur[key] = !!elIn.checked;
-          };
-          const colorSel = row.querySelector('.ng-piececolor');
-          if (colorSel) cur.pieceColor = colorSel.value || '';
-          readNum('.ng-settlements', 'settlements');
-          readNum('.ng-cities', 'cities');
-          readNum('.ng-extravp', 'extraVp');
-          readNum('.ng-missionvp', 'missionVp');
-          readNum('.ng-missionbonuses', 'missionBonuses');
-          readNum('.ng-metropolis', 'metropolis');
-          readNum('.ng-campeador', 'campeador');
-          readNum('.ng-entreamigos', 'entreAmigos');
-          readNum('.ng-foreign-islands', 'foreignIslands');
-          readNum('.ng-knights', 'knights');
-          readNum('.ng-monopolies', 'monopolies');
-          readNum('.ng-inventions', 'inventions');
-          readNum('.ng-roadcards', 'roadCards');
-          readNum('.ng-vpdev', 'vpDev');
-          readBool('.ng-botavieja', 'botaVieja');
-          readBool('.ng-merchant', 'merchant');
-          readBool('.ng-imprenta', 'imprenta');
-          readBool('.ng-constitucion', 'constitucion');
-          readBool('.ng-longestroad', 'longestRoad');
-          readBool('.ng-largestarmy', 'largestArmy');
-          readBool('.ng-portcaptain', 'portCaptain');
-          readBool('.ng-winner', 'winner');
-          draftByPlayerId[pid] = cur;
+          draftByPlayerId[pid] = readNewGameRowDraft(row, draftByPlayerId[pid] || {});
         });
       }
 
@@ -17195,27 +17285,9 @@
         const saveBoardId = document.getElementById('ngBoard').value;
         const saveExpansion = document.getElementById('ngExpansion').value;
         const saveSc = getScenarioScoringContext(saveBoardId, saveExpansion);
-        for (const entry of entries) {
-          if (entry.settlements > 5 || entry.settlements < 0) {
-            showInlineMessage('newGameMsg', t('errMaxSettlements', { name: entry.name }));
-            return;
-          }
-          const totalCityPieces = entry.cities + (saveSc.isCyC ? entry.metropolis : 0);
-          if (entry.cities < 0 || entry.metropolis < 0 || totalCityPieces > 4) {
-            showInlineMessage('newGameMsg', t('errMaxCities', { name: entry.name }));
-            return;
-          }
-        }
-        if (saveSc.isCyC && entries.reduce((acc, e) => acc + (e.metropolis || 0), 0) > 3) {
-          showInlineMessage('newGameMsg', t('errMaxMetropolisTotal'));
-          return;
-        }
-        if (!saveSc.isCyC && !saveSc.isEP && entries.reduce((acc, e) => acc + (e.vpDev || 0), 0) > 5) {
-          showInlineMessage('newGameMsg', t('errMaxVpDevTotal'));
-          return;
-        }
-        if (saveSc.isEP && saveSc.epMissionCount > 0 && entries.reduce((acc, e) => acc + (e.missionBonuses || 0), 0) > saveSc.epMissionCount) {
-          showInlineMessage('newGameMsg', t('errMaxMissionBonusesTotal', { max: saveSc.epMissionCount }));
+        const validationErr = validateNewGameEntries(entries, saveSc);
+        if (validationErr) {
+          showInlineMessage('newGameMsg', validationErr);
           return;
         }
 
@@ -17308,9 +17380,7 @@
         const ok = await saveKey('catan_games', nextGames);
         if (saveGameBtn) saveGameBtn.disabled = false;
         if (!ok) {
-          showInlineMessage('newGameMsg', getLang() === 'en'
-            ? 'Could not save the game. Your draft is preserved — retry or export a backup.'
-            : 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.');
+          showInlineMessage('newGameMsg', t('errSaveDraftPreserved'));
           return;
         }
 
@@ -17808,7 +17878,7 @@
         }
         body += `<text x="${labelW + trackW + 8}" y="${y + textY}" font-size="11" font-weight="700" fill="var(--ink)">${escapeHtml(valText)}</text>`;
       });
-      const fallbackTitle = getLang() === 'en' ? 'Bar chart' : 'Gráfica de barras';
+      const fallbackTitle = t('chartBarFallbackTitle');
       const chartLabel = `${ariaTitle || fallbackTitle}: ${summaryParts.join('; ')}`;
       return `<svg class="stats-svg-chart" viewBox="0 0 ${barW} ${h}" role="img" aria-label="${escapeHtml(chartLabel)}">${body}</svg>`;
     }
@@ -18955,11 +19025,46 @@
       errEl.style.display = 'block';
     }
 
+    function _syncCloudTabIndicators(state) {
+      if (typeof document === 'undefined') return;
+      const statsTab = document.querySelector('#topTabs button[data-tab="stats"]');
+      if (statsTab) {
+        let dot = statsTab.querySelector('.cloud-tab-dot');
+        const mode = state.user
+          ? (state.status === 'error' ? 'error' : (state.pendingCount > 0 ? 'pending' : ''))
+          : '';
+        if (mode) {
+          if (!dot) {
+            dot = document.createElement('span');
+            dot.className = 'cloud-tab-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            statsTab.appendChild(dot);
+          }
+          dot.dataset.state = mode;
+          statsTab.title = mode === 'error'
+            ? t('cloudStatusError')
+            : t('cloudStatusPending', { n: state.pendingCount });
+        } else if (dot) {
+          dot.remove();
+          statsTab.removeAttribute('title');
+        }
+      }
+      const backupBtn = document.querySelector('#statsSubnav button[data-sub="backup"]');
+      if (backupBtn && state.user) {
+        if (state.status === 'error') backupBtn.dataset.cloudState = 'error';
+        else if (state.pendingCount > 0) backupBtn.dataset.cloudState = 'pending';
+        else backupBtn.dataset.cloudState = 'ok';
+      } else if (backupBtn) {
+        delete backupBtn.dataset.cloudState;
+      }
+    }
+
     function renderCloudSyncCard() {
       if (typeof document === 'undefined') return;
+      const state = getCloudSyncState();
+      _syncCloudTabIndicators(state);
       const host = document.getElementById('cloudSyncCardHost');
       if (!host) return;
-      const state = getCloudSyncState();
 
       // En modo archivo local (file://), ocultar completamente para mantener 0 ruido offline
       if (!state.supportedOrigin) {
@@ -19219,10 +19324,30 @@
         });
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (hadController) {
-            const msg = appState.lang === 'en'
-              ? `${t('toastSwUpdated')} Reload to apply.`
-              : `${t('toastSwUpdated')} Recarga la página para aplicar.`;
-            showToast(msg, 'ok', 8000);
+            const host = typeof document !== 'undefined' ? document.getElementById('toastHost') : null;
+            if (host) {
+              const el = document.createElement('div');
+              el.className = 'toast toast-ok toast-with-action';
+              el.setAttribute('role', 'status');
+              const txt = document.createElement('span');
+              txt.textContent = t('toastSwUpdated');
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'toast-action-btn';
+              btn.textContent = t('btnReloadNow');
+              btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const hasActiveNewGame = Boolean(document.querySelector('#sub-newgame #ngStatsTable tr[data-player-row]'));
+                if (hasActiveNewGame && typeof confirm === 'function' && !confirm(t('confirmReloadWithDraft'))) return;
+                window.location.reload();
+              });
+              el.appendChild(txt);
+              el.appendChild(btn);
+              host.appendChild(el);
+              setTimeout(() => el.remove(), 15000);
+            } else {
+              showToast(t('toastSwUpdated'), 'ok', 8000);
+            }
           }
           hadController = true;
         });
@@ -19300,6 +19425,7 @@
           if (!next || next === appState.lang) return;
           setLang(next);
           saveKey('catan_lang', next, { silent: true });
+          schedulePrefsSync();
           refreshAllLanguageUI();
         });
       });
@@ -19393,6 +19519,7 @@
               saveKey('catan_shortcuts_enabled', prefs.shortcutsEnabled, { silent: true });
               syncShortcutsToggleUI();
             }
+            applyTimerPrefsFromCloud(prefs);
             if (langChanged) refreshAllLanguageUI();
           }
         });
@@ -19403,9 +19530,7 @@
       } catch (err) {
         console.error('INIT ERROR:', err);
         if (typeof document !== 'undefined') {
-          const msg = appState.lang === 'en'
-            ? 'An error occurred while initializing the app. Try reloading the page.'
-            : 'Ocurrió un error al inicializar la aplicación. Intenta recargar la página.';
+          const msg = t('initErrorMsg');
           const statsBox = document.getElementById('statsBox');
           if (statsBox) {
             statsBox.innerHTML = '';
@@ -19415,7 +19540,7 @@
             btn.type = 'button';
             btn.className = 'btn btn-secondary';
             btn.style.marginLeft = '8px';
-            btn.textContent = appState.lang === 'en' ? 'Reload' : 'Recargar';
+            btn.textContent = t('btnReloadNow');
             btn.addEventListener('click', () => window.location.reload());
             statsBox.appendChild(span);
             statsBox.appendChild(btn);

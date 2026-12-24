@@ -1047,8 +1047,39 @@ async function main() {
     const overflow320 = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
     assert.ok(overflow320 <= 2, `Desbordamiento horizontal en 320px (Estadísticas): ${overflow320}px`);
 
+    // Verificar ciclo offline real con Service Worker activo (V7.1)
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: true,
+      latency: 0,
+      downloadThroughput: 0,
+      uploadThroughput: 0
+    });
+    const offlineCheck = await cdp.eval(`(async () => {
+      document.querySelector('#topTabs button[data-tab="mapgen"]')?.click();
+      const prevSeed = document.getElementById('seedInput')?.value || '';
+      document.getElementById('btnGenerate')?.click();
+      const nextSeed = document.getElementById('seedInput')?.value || '';
+      let swCachedOk = false;
+      try {
+        const res = await fetch('./index.html');
+        swCachedOk = Boolean(res && res.ok);
+      } catch (_) {
+        swCachedOk = false;
+      }
+      return { generatedOffline: Boolean(nextSeed && nextSeed !== prevSeed), swCachedOk };
+    })()`);
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1
+    });
+    assert.strictEqual(offlineCheck.generatedOffline, true, 'La generación de tableros debe seguir funcionando 100% offline');
+    assert.strictEqual(offlineCheck.swCachedOk, true, 'El Service Worker debe servir ./index.html desde caché cuando no hay conexión');
+
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
-    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844 + 320×568, V6.6, PWA/SW, IndexedDB, i18n (ES/EN), teclado SVG, leyenda/tiradas, temporizador y capas perezosas verificados (0 errores).`);
+    console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844 + 320×568, V7.1, PWA/SW offline real, IndexedDB, i18n (ES/EN), teclado SVG, leyenda/tiradas, temporizador, controles táctiles y capas perezosas verificados (0 errores).`);
   } finally {
     try { await cdp?.send('Browser.close'); } catch (_) {}
     cdp?.close();
