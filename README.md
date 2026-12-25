@@ -42,7 +42,10 @@ catan-board-generator/
 ├── Generador CATAN V6.html         # Interfaz principal (ejecutable offline vía file://)
 ├── main_monolith_v6.js             # Bundle autogenerado desde src/ (no editar a mano)
 ├── manifest.json                   # Web App Manifest (PWA standalone)
-├── sw.js                           # Service Worker offline (caché de app, fuentes e iconos)
+├── sw.js                           # Service Worker offline (SWR + precaché de app, privacy.html, fuentes e iconos)
+├── privacy.html                    # Política de privacidad (precacheadas offline)
+├── firestore.rules                 # Reglas de seguridad Firestore por propietario (users/{uid})
+├── firebase.json                   # Configuración de Firebase Firestore
 ├── icons/                          # Iconos propios SVG y PNG (192, 512, maskable, Apple)
 ├── fonts/                          # Fuentes variables locales Fraunces e Inter (.woff2)
 ├── CHANGELOG.md                    # Historial detallado de cambios
@@ -65,31 +68,37 @@ catan-board-generator/
 │   │   ├── normalize.js            # Normalización de regiones
 │   │   └── index.js                # Registro unificado BOARD_TEMPLATES (76 plantillas)
 │   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), CyC, zoom/pan rAF y tooltips
-│   ├── storage/persistence.js      # IndexedDB + localStorage con sobres de revisión, migraciones y respaldos
+│   ├── storage/
+│   │   ├── persistence.js          # IndexedDB + localStorage con sobres de revisión, avatares locales y respaldos
+│   │   ├── firebaseClient.js       # Adaptador perezoso de Firebase Auth + Firestore (0 red en file://)
+│   │   └── cloudSync.js            # Motor Local-First (outbox, delta pull, reconciliación adaptativa y conflictos)
 │   ├── ui/
 │   │   ├── boardEditor.js          # Edición manual, historial Deshacer/Rehacer, modal accesible e intercambio
+│   │   ├── cloudUi.js              # Tarjeta de sincronización Local vs. Nube y modal de inicio de sesión
 │   │   ├── qr.js                   # Generador QR ISO/IEC 18004 puro en SVG (0 dependencias) y modal QR
 │   │   ├── tabletop.js             # Asistente de mesa (sorteo serpiente, dados 2d6/CyC, mazo 37 cartas M&B y temporizador)
-│   │   ├── mapgen.js               # Controles del generador, leyenda y resaltador de tiradas (2–12)
-│   │   └── stats.js                # Jugadores, grupos, registro con topes físicos, estadísticas y Tarjeta PNG
+│   │   ├── mapgen.js               # Controles del generador, modo foco, leyenda y resaltador de tiradas (2–12)
+│   │   └── stats.js                # Jugadores (fotos locales), grupos, tarjetas/tabla, perfil, estadísticas y Tarjeta PNG
 │   └── main.js                     # Autodiagnóstico, PWA, sincronización entre pestañas e inicialización
 ├── scripts/
-│   └── build.js                    # Compilador sin dependencias (--check y --standalone)
+│   ├── build.js                    # Compilador sin dependencias (--check y --standalone)
+│   └── serve_local.js              # Servidor HTTP local ligero (puerto 4173) para probar nube/PWA en local
 └── tests/
-    ├── run_all.js                  # Ejecuta las 7 verificaciones en orden
+    ├── run_all.js                  # Ejecuta las 8 verificaciones en orden
     ├── determinism.test.js         # Huellas deterministas v62 (76 plantillas / 79 casos), semillas y snapshots
-    ├── edit.test.js                # Edición manual, capas perezosas, validación en vivo y Deshacer/Rehacer
-    ├── persistence.test.js         # Sobres de revisión, fallos inyectados IDB/LS, migraciones y presupuesto CSP
+    ├── edit.test.js                # Edición manual, capas perezosas, validación en vivo, perfil y Deshacer/Rehacer
+    ├── persistence.test.js         # Sobres de revisión, fallos inyectados IDB/LS, avatares locales, migraciones y presupuesto CSP
+    ├── sync.test.js                # Sincronización Local-First (2 dispositivos, merge, offline/tombstones, conflictos y reglas)
     ├── selftest.js                 # validateTemplates() + generación de las 76 plantillas
     ├── columns.test.js             # Reglas de expansiones, contextos de escenario y columnas de estadísticas
-    └── browser.e2e.js              # Pruebas E2E en navegador real (1440 / 390 / 320 px vía CDP)
+    └── browser.e2e.js              # Pruebas E2E en navegador real (1440 / 390 / 320 px + SW offline vía CDP)
 ```
 
 Después de editar archivos en `src/`, recompila y verifica con:
 ```bash
 node scripts/build.js               # Recompila main_monolith_v6.js, index.html y sw.js
 node scripts/build.js --standalone  # Genera dist/Generador_CATAN_Movil_TodoEnUno.html (dist/ está en .gitignore)
-node tests/run_all.js               # Ejecuta las 7 suites (bundle, huellas, edición, persistencia, selftest, columnas y E2E)
+node tests/run_all.js               # Ejecuta las 8 suites (bundle, huellas, edición, persistencia, sync, selftest, columnas y E2E)
 ```
 
 ## 🧭 Compatibilidad con 5.ª Edición (2015–2024)

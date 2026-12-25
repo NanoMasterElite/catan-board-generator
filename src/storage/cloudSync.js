@@ -14,7 +14,6 @@ import {
   getTombstones,
   mergeCollectionsForCloud,
   applyRemoteSyncSnapshot,
-  remapLocalAvatars,
   clearAllLocalAvatars
 } from './persistence.js';
 import {
@@ -419,9 +418,6 @@ export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
 
     const applied = await applyRemoteSyncSnapshot(merged);
     if (!applied) throw new Error('No se pudo aplicar la fusión local.');
-    if (merged.playerIdRemap) {
-      await remapLocalAvatars(merged.playerIdRemap);
-    }
 
     const uploadOps = [];
     ['players', 'groups', 'games'].forEach(col => {

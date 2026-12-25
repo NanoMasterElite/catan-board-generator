@@ -120,7 +120,10 @@ export function initPwaSupport() {
           btn.textContent = t('btnReloadNow');
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            const hasActiveNewGame = Boolean(document.querySelector('#sub-newgame #ngStatsTable tr[data-player-row]'));
+            const hasActiveNewGame = Boolean(
+              document.querySelector('#sub-newgame #ngStatsTable [data-player-row]')
+              || appState.newGameDraft
+            );
             if (hasActiveNewGame && typeof confirm === 'function' && !confirm(t('confirmReloadWithDraft'))) return;
             window.location.reload();
           });

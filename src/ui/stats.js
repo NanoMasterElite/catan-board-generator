@@ -226,10 +226,14 @@ export function renderPlayersView() {
     if (savePlayerBtn) savePlayerBtn.disabled = false;
     if (!ok) return;
     if (savedPlayerId) {
+      let avatarOk = true;
       if (pendingAvatarDataUrl && (!appState.editingPlayerId || avatarModified)) {
-        await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);
+        avatarOk = await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);
       } else if (appState.editingPlayerId && avatarModified && !pendingAvatarDataUrl) {
-        await deletePlayerAvatar(savedPlayerId);
+        avatarOk = await deletePlayerAvatar(savedPlayerId);
+      }
+      if (!avatarOk) {
+        showToast(t('avatarSaveError'), 'error', 5500);
       }
     }
     appState.players = nextPlayers;
@@ -687,7 +691,7 @@ export function renderNewGameView() {
   </div>
   <div class="form-grid-2 mt-12">
     <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard">${boardOptions}</select></div>
-    <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-61-XXXX"></div>
+    <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-62-XXXX"></div>
   </div>
   <div class="form-grid-2 mt-12">
     <div><label for="ngGroup">${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>

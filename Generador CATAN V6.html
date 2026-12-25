@@ -1599,14 +1599,34 @@
 
     @media (max-width: 640px), (pointer: coarse) {
       .num-step-btn {
-        width: 30px;
-        height: 34px;
-        font-size: 11px;
+        width: 38px;
+        height: 40px;
+        font-size: 12px;
       }
       .num-stepper input[type=number] {
-        width: 38px;
-        height: 34px;
-        font-size: 13px;
+        width: 42px;
+        height: 40px;
+        font-size: 14px;
+      }
+      .tb-btn {
+        min-height: 38px;
+        padding: 6px 9px;
+        font-size: 12px;
+      }
+      .dice-chip {
+        min-height: 36px;
+        min-width: 36px;
+        padding: 6px 8px;
+      }
+      .btn-hc-toggle,
+      .btn-install-pwa {
+        min-height: 36px;
+        padding: 6px 10px;
+      }
+      .lang-switcher button {
+        min-height: 32px;
+        min-width: 32px;
+        padding: 4px 8px;
       }
     }
 
@@ -3464,8 +3484,17 @@
         padding: 8px 8px 36px;
       }
       header {
-        gap: 10px;
+        flex-wrap: wrap;
+        gap: 8px;
         margin-bottom: 10px;
+      }
+      .header-actions {
+        flex-wrap: wrap;
+        flex-shrink: 1;
+        margin-left: 0;
+        max-width: 100%;
+        width: 100%;
+        gap: 6px;
       }
       header .compass {
         width: 32px;
@@ -3486,11 +3515,7 @@
         margin-bottom: 7px;
       }
       .toolbar-group {
-        gap: 4px;
-      }
-      .tb-btn {
-        padding: 5px 7px;
-        font-size: 11px;
+        gap: 5px;
       }
     }
     .edition-compat-body {
@@ -3821,6 +3846,7 @@
       .board-error-banner,
       .swap-banner,
       .build-guide-bar,
+      .dice-strip,
       .hex-tooltip,
       .edit-modal,
       .toast-host,

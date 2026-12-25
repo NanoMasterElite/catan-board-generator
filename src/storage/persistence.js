@@ -997,7 +997,7 @@ export function mergeCollectionsForCloud(localState, remoteState, { mergePlayers
   return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts, playerIdRemap: Object.fromEntries(playerIdRemap) };
 }
 
-export async function applyRemoteSyncSnapshot({ players, groups, games, tombstones }) {
+export async function applyRemoteSyncSnapshot({ players, groups, games, tombstones, playerIdRemap = null }) {
   const nextPlayers = migrateCollection(players || [], migratePlayer).out;
   const nextGroups = migrateCollection(groups || [], migrateGroup).out;
   const nextGames = migrateCollection(games || [], migrateGame).out;
@@ -1018,6 +1018,8 @@ export async function applyRemoteSyncSnapshot({ players, groups, games, tombston
   _lastSyncedSnapshot.catan_players = _cloneCollectionMap(nextPlayers);
   _lastSyncedSnapshot.catan_groups = _cloneCollectionMap(nextGroups);
   _lastSyncedSnapshot.catan_games = _cloneCollectionMap(nextGames);
+  if (playerIdRemap) await remapLocalAvatars(playerIdRemap);
+  await pruneLocalAvatars(nextPlayers.map(p => p.id));
   return true;
 }
 
@@ -1044,11 +1046,17 @@ function _sanitizeAvatarsMap(raw) {
 
 async function _persistLocalAvatarsMap(map) {
   const clean = _sanitizeAvatarsMap(map);
-  appState.playerAvatars = clean;
+  const prev = appState.playerAvatars || {};
   try {
     const res = await idbSet(LOCAL_AVATARS_KEY, clean);
-    return !!(res && res.ok);
+    if (!res || !res.ok) {
+      appState.playerAvatars = prev;
+      return false;
+    }
+    appState.playerAvatars = clean;
+    return true;
   } catch (_) {
+    appState.playerAvatars = prev;
     return false;
   }
 }
@@ -1087,6 +1095,21 @@ export async function deletePlayerAvatar(playerId) {
 
 export async function clearAllLocalAvatars() {
   return _persistLocalAvatarsMap({});
+}
+
+export async function pruneLocalAvatars(validPlayerIds) {
+  const validSet = validPlayerIds instanceof Set
+    ? validPlayerIds
+    : new Set(Array.isArray(validPlayerIds) ? validPlayerIds : []);
+  const cur = appState.playerAvatars || {};
+  const next = {};
+  let removed = 0;
+  for (const [pid, url] of Object.entries(cur)) {
+    if (validSet.has(pid)) next[pid] = url;
+    else removed++;
+  }
+  if (removed === 0) return true;
+  return _persistLocalAvatarsMap(next);
 }
 
 export async function remapLocalAvatars(idMap) {
@@ -1176,11 +1199,18 @@ export function gamesSinceBackup() {
 
 export async function exportBackup({ includeLocalAvatars = false } = {}) {
   const payload = {
-    app: 'Generador CATAN', appVersion: '6', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+    app: 'Generador CATAN', appVersion: '7.3', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
   };
-  if (includeLocalAvatars && appState.playerAvatars && Object.keys(appState.playerAvatars).length > 0) {
-    payload.localAvatars = _sanitizeAvatarsMap(appState.playerAvatars);
+  if (includeLocalAvatars && appState.playerAvatars) {
+    const activeIds = new Set((appState.players || []).map(p => p.id));
+    const filteredAvatars = {};
+    for (const [pid, url] of Object.entries(_sanitizeAvatarsMap(appState.playerAvatars))) {
+      if (activeIds.has(pid)) filteredAvatars[pid] = url;
+    }
+    if (Object.keys(filteredAvatars).length > 0) {
+      payload.localAvatars = filteredAvatars;
+    }
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const d = new Date();
@@ -1270,10 +1300,10 @@ export async function importBackup(file, mode) {
   appState.groups = nextGroups;
   appState.games = nextGames;
 
-  // Importar avatares locales si venían en el JSON (solo IndexedDB local, nunca nube)
+  // Importar o depurar avatares locales (solo IndexedDB local, nunca nube)
+  const validIds = new Set(nextPlayers.map(p => p.id));
   if (data.localAvatars && typeof data.localAvatars === 'object') {
     const incomingAvatars = _sanitizeAvatarsMap(data.localAvatars);
-    const validIds = new Set(nextPlayers.map(p => p.id));
     const mergedAvatars = mode === 'replace' ? {} : { ...(appState.playerAvatars || {}) };
     for (const [srcId, url] of Object.entries(incomingAvatars)) {
       const targetId = avatarIdMap ? (avatarIdMap[srcId] || srcId) : srcId;
@@ -1281,7 +1311,12 @@ export async function importBackup(file, mode) {
         mergedAvatars[targetId] = url;
       }
     }
+    for (const pid of Object.keys(mergedAvatars)) {
+      if (!validIds.has(pid)) delete mergedAvatars[pid];
+    }
     await _persistLocalAvatarsMap(mergedAvatars);
+  } else {
+    await pruneLocalAvatars(validIds);
   }
 
   showToast(summary, 'ok', 7000);
@@ -1303,7 +1338,8 @@ export function renderBackupView() {
   if (backupSubBtn) backupSubBtn.textContent = since > 0 ? `${t('subBackup')} (${since})` : t('subBackup');
   const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
   const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
-  const avatarCount = Object.keys(appState.playerAvatars || {}).length;
+  const activePlayerIds = new Set((appState.players || []).map(p => p.id));
+  const avatarCount = Object.keys(appState.playerAvatars || {}).filter(id => activePlayerIds.has(id)).length;
   el.innerHTML = `
     <div id="cloudSyncCardHost"></div>
     <div class="game-card backup-card">

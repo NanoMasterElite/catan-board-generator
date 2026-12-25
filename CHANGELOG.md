@@ -2,6 +2,20 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-25] - V7.3.1: Fixes Post-Auditoría OpenCode (F1–F8: Layout Móvil 320/390, SW Tarjetas, Purga Avatares, Impresión, Táctil y Docs)
+- **Layout móvil sin desborde real (`F1`) y objetivos táctiles (`F5`) (`Generador CATAN V6.html`, `tests/browser.e2e.js`):**
+  - Añadido `flex-wrap: wrap` en `header` y `.header-actions` (`flex-shrink: 1; max-width: 100%; width: 100%`) bajo `@media (max-width:640px)`, eliminando el desborde horizontal a 487 px en 320/390 px y el recorte del modal de perfil.
+  - Ampliados objetivos táctiles en `(pointer: coarse)` / `≤ 640 px`: `.num-step-btn` (`38×40 px`), `.tb-btn` (`min-height: 38 px`), `.dice-chip` (`36×36 px`) y controles de cabecera (`36 px`).
+  - Corregidas todas las aserciones de desborde en `tests/browser.e2e.js` para medir contra `document.documentElement.clientWidth` (no `window.innerWidth`, que Chrome móvil inflaba al layout desbordado).
+- **Protección de borrador SW (`F2`), impresión limpia (`F4`) y `privacy.html` offline (`F7`) (`src/main.js`, `Generador CATAN V6.html`, `scripts/build.js`, `sw.js`):**
+  - Selector del toast SW actualizado a `#sub-newgame #ngStatsTable [data-player-row] || appState.newGameDraft` para proteger también la vista móvil de Tarjetas.
+  - Añadido `.dice-strip` a `display: none !important` en `@media print` y `'./privacy.html'` a `PRECACHE_URLS` (14 activos precacheados).
+- **Purga de avatares huérfanos (`F3`) y rollback en fallo IndexedDB (`F6`) (`src/storage/persistence.js`, `src/ui/stats.js`, `src/i18n/i18n.js`):**
+  - Añadido `pruneLocalAvatars(validPlayerIds)` ejecutado tras `applyRemoteSyncSnapshot()` (después de `remapLocalAvatars`) y tras `importBackup()` (en modos `merge` y `replace`, incluso sin `localAvatars` en el JSON); filtrado por IDs activos en `exportBackup()` y el contador de *💾 Respaldo*.
+  - `_persistLocalAvatarsMap()` revierte `appState.playerAvatars` si falla `idbSet` y `handleSavePlayer` muestra toast `avatarSaveError` en fallo.
+- **Unificación de versiones y documentación (`F8`) (`src/i18n/i18n.js`, `src/ui/stats.js`, `src/storage/persistence.js`, `README.md`, `ROADMAP.md`):**
+  - Footer actualizado a `V7.3` (incluyendo atajo `F`), placeholder de semilla a `CATAN-62-XXXX`, `appVersion: '7.3'`, y `README.md` / `ROADMAP.md` sincronizados (8 suites, árbol completo, 5 modales y tamaño real).
+
 ## [2026-12-25] - V7.3: Fotos de Perfil Locales de Jugadores (Privacidad por Diseño, Sin EXIF y 0 Nube)
 - **Almacenamiento local aislado y saneamiento EXIF (`src/storage/persistence.js`, `src/state/appState.js`, `src/storage/cloudSync.js`):**
   - Avatares guardados exclusivamente en IndexedDB bajo `catan_player_avatars_local` (nunca en `catan_players`, nunca en `localStorage`, nunca en `catan_sync_outbox` ni en Firestore).

@@ -1,10 +1,11 @@
 // Service Worker — Generador de Mapas de Catán (V6 PWA Offline)
-const CACHE_NAME = 'catan-pwa-v6-62-0d490be6';
+const CACHE_NAME = 'catan-pwa-v6-62-7ec1560f';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './main_monolith_v6.js',
   './manifest.json',
+  './privacy.html',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

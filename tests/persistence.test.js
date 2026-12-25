@@ -434,6 +434,19 @@ function createHarness() {
     assert.strictEqual(s.getPlayerAvatar('rem-ana'), samplePng, 'Nuevo ID debe conservar el avatar local');
     assert.strictEqual(await s.deletePlayerAvatar('rem-ana'), true, 'deletePlayerAvatar debe borrar el avatar');
     assert.strictEqual(s.getPlayerAvatar('rem-ana'), '', 'El avatar borrado no debe quedar huérfano');
+
+    // 8h. Purga de avatares huérfanos (pruneLocalAvatars) y rollback ante fallo de IndexedDB (F3 / F6)
+    assert.strictEqual(await s.savePlayerAvatar('rem-ana', samplePng), true);
+    assert.strictEqual(await s.savePlayerAvatar('orphan-p', samplePng), true);
+    assert.strictEqual(await s.pruneLocalAvatars(['rem-ana']), true, 'pruneLocalAvatars debe purgar IDs ausentes');
+    assert.strictEqual(s.getPlayerAvatar('rem-ana'), samplePng, 'pruneLocalAvatars debe conservar avatares de jugadores activos');
+    assert.strictEqual(s.getPlayerAvatar('orphan-p'), '', 'pruneLocalAvatars debe eliminar avatares huérfanos');
+    // Fallo inyectado en IDB al guardar avatar: devuelve false y revierte appState.playerAvatars
+    const hFailAv = createHarness();
+    hFailAv.faults.idbWriteFail = true;
+    const failSaveAv = await hFailAv.sandbox.savePlayerAvatar('p-quota', samplePng);
+    assert.strictEqual(failSaveAv, false, 'savePlayerAvatar debe devolver false si falla IndexedDB');
+    assert.strictEqual(hFailAv.sandbox.getPlayerAvatar('p-quota'), '', 'Tras fallo IDB debe revertirse appState.playerAvatars');
   }
 
   console.log('✅ Pruebas de persistencia, fallos inyectados, migraciones y rendimiento del solver superadas.');

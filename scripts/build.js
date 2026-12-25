@@ -147,6 +147,7 @@ const PRECACHE_URLS = [
   './index.html',
   './main_monolith_v6.js',
   './manifest.json',
+  './privacy.html',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

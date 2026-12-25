@@ -274,7 +274,7 @@ async function main() {
       const hexes = document.querySelectorAll('#svgViewport [data-hex-id]');
       const tabZeros = document.querySelectorAll('#svgViewport [data-hex-id][tabindex="0"]');
       const ports = document.querySelectorAll('#layer-ports > *');
-      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       const seed = document.getElementById('seedInput')?.value || '';
       return {
         svgW: rect ? Math.round(rect.width) : 0,
@@ -603,7 +603,7 @@ async function main() {
     assert.strictEqual(newGameUx.ckMet1Clamped, '1', 'El total global de metrópolis en la partida no debe superar 3');
     assert.strictEqual(newGameUx.ckCity0ClampedWithMet, '2', 'En CyC ciudades + metrópolis por jugador no debe superar 4');
 
-    const statsOverflow = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
+    const statsOverflow = await cdp.eval(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     assert.ok(statsOverflow <= 2, `Desbordamiento horizontal en pestaña Registro: ${statsOverflow}px`);
 
     if (SCREENSHOT_DIR) {
@@ -639,7 +639,7 @@ async function main() {
         hasFilterBar: Boolean(document.getElementById('statsFilterBar')),
         hasMatrix: Boolean(document.querySelector('#sub-stats .matrix-table')),
         hasH2H: Boolean(document.getElementById('h2hSelectA') && document.querySelector('#sub-stats .h2h-bar-svg')),
-        overflow: document.documentElement.scrollWidth - window.innerWidth
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
       };
     })()`);
     assert.strictEqual(chartsCheck.count, 5, 'Debe renderizar 5 gráficas SVG en Estadísticas (jugadores + colores + evolución)');
@@ -717,12 +717,14 @@ async function main() {
       const foot = getComputedStyle(document.getElementById('printSheetFooter')).display;
       const aside = getComputedStyle(document.querySelector('#view-mapgen aside.panel')).display;
       const tb = getComputedStyle(document.querySelector('.board-toolbar')).display;
-      return { head, foot, aside, tb };
+      const dice = getComputedStyle(document.getElementById('diceStrip')).display;
+      return { head, foot, aside, tb, dice };
     })()`);
     assert.strictEqual(printCheck.head, 'flex', 'En modo impresión debe mostrarse #printSheetHeader');
     assert.strictEqual(printCheck.foot, 'block', 'En modo impresión debe mostrarse #printSheetFooter');
     assert.strictEqual(printCheck.aside, 'none', 'En modo impresión debe ocultarse el panel lateral');
     assert.strictEqual(printCheck.tb, 'none', 'En modo impresión debe ocultarse la barra de herramientas');
+    assert.strictEqual(printCheck.dice, 'none', 'En modo impresión debe ocultarse la tira interactiva .dice-strip');
 
     if (SCREENSHOT_DIR) {
       await cdp.screenshot(path.join(SCREENSHOT_DIR, 'e2e_print_sheet.png'));
@@ -736,7 +738,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 150));
 
     const mobileCheck = await cdp.eval(`(() => {
-      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       const topBtnRect = document.getElementById('btnGenerateTop')?.getBoundingClientRect();
       const boardRect = document.querySelector('.board-col')?.getBoundingClientRect();
       const panelRect = document.querySelector('#view-mapgen aside.panel')?.getBoundingClientRect();
@@ -760,7 +762,7 @@ async function main() {
     const enCheck = await cdp.eval(`(() => {
       const h1 = document.querySelector('header h1')?.textContent?.trim() || '';
       const svgText = document.querySelector('#svgViewport svg')?.textContent || '';
-      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       document.querySelector('#topTabs button[data-tab="stats"]')?.click();
       document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
       const statsTabTxt = document.querySelector('#statsSubnav button[data-sub="stats"]')?.textContent?.trim() || '';
@@ -801,7 +803,7 @@ async function main() {
       document.getElementById('btnToggleHighContrast')?.click();
       const hcOff = !document.body.classList.contains('high-contrast');
 
-      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       return { pipChips, hasCompat, rotAfterClick, svgHasCounterRot, rotAfterReset, guideOpen, step1HidHexes, step2Val, guideClosed, hcOn, hcOff, overflow };
     })()`);
     assert.ok(v61Check.pipChips >= 5, `Debe mostrar chips de pips por recurso en #statsBox, obtuvo: ${v61Check.pipChips}`);
@@ -844,7 +846,7 @@ async function main() {
       const randomPortsHiddenInRandomMode = document.getElementById('rowOptRandomPorts')?.style.display === 'none';
       document.querySelector('#portPlacementSeg button[data-pm="official"]')?.click();
       const noFriendlyRobber = !document.getElementById('optFriendlyRobber');
-      const overflow = document.documentElement.scrollWidth - window.innerWidth;
+      const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       return { famHiddenInBase, hasDisabledPlayerBtn, firstPlayerLabel, randomPortsHiddenInBase, undoHiddenOutsideEdit, sameBoardAfterVariant, randomPortsVisibleInSeafarers, randomPortsHiddenInRandomMode, noFriendlyRobber, overflow };
     })()`);
     assert.strictEqual(uxCheck.famHiddenInBase, true, 'En Catán Básico debe ocultarse el bloque Escenario / Variante');
@@ -1123,21 +1125,35 @@ async function main() {
       document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
     })()`);
     await new Promise(r => setTimeout(r, 150));
-    const overflow320 = await cdp.eval(`document.documentElement.scrollWidth - window.innerWidth`);
-    assert.ok(overflow320 <= 2, `Desbordamiento horizontal en 320px (Estadísticas): ${overflow320}px`);
+    const overflow320 = await cdp.eval(`({
+      diff: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      scrollW: document.documentElement.scrollWidth
+    })`);
+    assert.ok(overflow320.diff <= 2 && overflow320.scrollW <= 322, `Desbordamiento horizontal real en 320px (Estadísticas): scrollW=${overflow320.scrollW}, diff=${overflow320.diff}px`);
+
+    const profile320Check = await cdp.eval(`(() => {
+      document.querySelector('#sub-stats button.stats-player-link')?.click();
+      const card = document.querySelector('#playerProfileModalOverlay .dialog-card');
+      const rect = card ? card.getBoundingClientRect() : null;
+      document.getElementById('btnClosePlayerProfileModal')?.click();
+      return { fits: Boolean(rect && rect.width <= 320 && rect.right <= 322), width: rect ? Math.round(rect.width) : 0 };
+    })()`);
+    assert.strictEqual(profile320Check.fits, true, `El modal de perfil debe caber en 320px (ancho medido: ${profile320Check.width}px)`);
 
     const cardsMobileCheck = await cdp.eval(`(() => {
       document.querySelector('#statsSubnav button[data-sub="newgame"]')?.click();
       const firstCb = document.querySelector('#ngPlayerPicker input[type="checkbox"]');
       if (firstCb && !firstCb.checked) firstCb.click();
       const cardCount = document.querySelectorAll('#ngStatsTable .ng-player-card').length;
-      const overflowNg = document.documentElement.scrollWidth - window.innerWidth;
-      return { cardCount, overflowNg };
+      const overflowNg = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      const swDraftMatches = Boolean(document.querySelector('#sub-newgame #ngStatsTable [data-player-row]'));
+      return { cardCount, overflowNg, swDraftMatches };
     })()`);
     assert.ok(cardsMobileCheck.cardCount >= 1, 'En móvil 320px Registrar Partida debe activar automáticamente la vista de Tarjetas');
     assert.ok(cardsMobileCheck.overflowNg <= 2, `Desbordamiento horizontal en 320px (Tarjetas Registrar Partida): ${cardsMobileCheck.overflowNg}px`);
+    assert.strictEqual(cardsMobileCheck.swDraftMatches, true, 'El selector de protección de borrador SW debe detectar también la vista Tarjetas');
 
-    // Verificar ciclo offline real con Service Worker activo (V7.1)
+    // Verificar ciclo offline real con Service Worker activo (V7.1 + privacy.html offline V7.3.1)
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {
       offline: true,
@@ -1151,13 +1167,17 @@ async function main() {
       document.getElementById('btnGenerate')?.click();
       const nextSeed = document.getElementById('seedInput')?.value || '';
       let swCachedOk = false;
+      let privacyOfflineOk = false;
       try {
         const res = await fetch('./index.html');
         swCachedOk = Boolean(res && res.ok);
+        const privRes = await fetch('./privacy.html');
+        const privTxt = privRes && privRes.ok ? await privRes.text() : '';
+        privacyOfflineOk = privTxt.includes('Política de Privacidad');
       } catch (_) {
         swCachedOk = false;
       }
-      return { generatedOffline: Boolean(nextSeed && nextSeed !== prevSeed), swCachedOk };
+      return { generatedOffline: Boolean(nextSeed && nextSeed !== prevSeed), swCachedOk, privacyOfflineOk };
     })()`);
     await cdp.send('Network.emulateNetworkConditions', {
       offline: false,
@@ -1167,6 +1187,7 @@ async function main() {
     });
     assert.strictEqual(offlineCheck.generatedOffline, true, 'La generación de tableros debe seguir funcionando 100% offline');
     assert.strictEqual(offlineCheck.swCachedOk, true, 'El Service Worker debe servir ./index.html desde caché cuando no hay conexión');
+    assert.strictEqual(offlineCheck.privacyOfflineOk, true, 'El Service Worker debe servir ./privacy.html desde caché offline (no el shell de la app)');
 
     assert.deepStrictEqual(errors, [], `Se detectaron errores en navegador real:\n${errors.join('\n')}`);
     console.log(`✅ E2E navegador real (${path.basename(browserBin)}): escritorio 1440×900 + móvil 390×844 + 320×568, V7.1, PWA/SW offline real, IndexedDB, i18n (ES/EN), teclado SVG, leyenda/tiradas, temporizador, controles táctiles y capas perezosas verificados (0 errores).`);

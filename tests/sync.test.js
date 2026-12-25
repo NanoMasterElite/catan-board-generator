@@ -118,12 +118,45 @@ function createCloudBackend() {
 
 function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.github.io', online = true } = {}) {
   const ls = new Map();
+  const idbData = new Map();
   const nav = { onLine: online };
   const winListeners = new Map();
+
+  const mockIndexedDB = {
+    open() {
+      const req = {};
+      setImmediate(() => {
+        const db = {
+          objectStoreNames: { contains: () => true },
+          createObjectStore() {},
+          transaction() {
+            const tx = {
+              objectStore() {
+                return {
+                  get(k) {
+                    const r = {};
+                    setImmediate(() => { r.result = idbData.get(k); r.onsuccess && r.onsuccess(); });
+                    return r;
+                  },
+                  put(v, k) { idbData.set(k, v); }
+                };
+              }
+            };
+            setImmediate(() => { tx.oncomplete && tx.oncomplete(); });
+            return tx;
+          }
+        };
+        req.result = db;
+        req.onsuccess && req.onsuccess();
+      });
+      return req;
+    }
+  };
 
   const sandbox = {
     console, Set, Map, Math, JSON, Object, Array, Number, String, Boolean, Date, RegExp, Error, Promise,
     setTimeout, clearTimeout,
+    indexedDB: mockIndexedDB,
     localStorage: {
       getItem(k) { return ls.has(k) ? ls.get(k) : null; },
       setItem(k, v) { ls.set(k, String(v)); },
@@ -270,11 +303,14 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(cloudUser.players.get('loc-luis')?.deletedAt != null, true, 'El tombstone de Luis debe subirse a Firestore');
   assert.ok(cloudUser.games.has('gm-offline'), 'La partida offline debe subirse a Firestore');
 
-  // 6. Móvil hace Delta Pull -> recibe gm-offline y propaga borrado de Luis sin bucle en outbox
+  // 6. Móvil hace Delta Pull -> recibe gm-offline, propaga borrado de Luis y purga su avatar local huérfano (F3)
+  await devB.sandbox.savePlayerAvatar('loc-luis', localSampleAvatar);
+  assert.strictEqual(devB.sandbox.getPlayerAvatar('loc-luis'), localSampleAvatar);
   const pullRes = await devB.sandbox.pullDeltaNow({ force: true });
   assert.strictEqual(pullRes.ok, true);
   assert.ok(devB.sandbox.appState.games.some(g => g.id === 'gm-offline'), 'Móvil debe recibir gm-offline vía delta pull');
   assert.strictEqual(devB.sandbox.appState.players.some(p => p.id === 'loc-luis'), false, 'Móvil debe eliminar a Luis por tombstone');
+  assert.strictEqual(devB.sandbox.getPlayerAvatar('loc-luis'), '', 'Móvil debe purgar automáticamente el avatar local del jugador eliminado remotamente');
   assert.strictEqual(devB.sandbox.getSyncOutbox().length, 0, 'Delta pull no debe encolar cambios en outbox');
 
   // 7. Auto-sync de preferencias (incl. temporizador) hacia users/{uid}

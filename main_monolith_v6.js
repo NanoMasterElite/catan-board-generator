@@ -1042,7 +1042,7 @@
         swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Intercambio cancelado.',
         swapDone: '🔀 Hexágonos intercambiados.',
-        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V6.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
+        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V7.3 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
         subPlayers: 'Jugadores',
         subGroups: 'Grupos',
         subNewGame: 'Registrar Partida',
@@ -1353,6 +1353,7 @@
         btnRemovePhoto: '🗑️ Quitar',
         avatarLocalOnlyHint: '🔒 Solo en este dispositivo (sin metadatos EXIF y nunca se sube a la nube).',
         avatarLoadError: 'No se pudo cargar esa imagen. Usa JPG, PNG o WebP (máx. 15 MB).',
+        avatarSaveError: '⚠️ No se pudo guardar la foto local en el almacenamiento del navegador (espacio lleno o modo privado).',
         backupIncludeAvatars: '🔒 Incluir {n} foto(s) locales en este archivo JSON (solo respaldo manual local)',
         histCardAvatarsOpt: '🖼️ Mostrar fotos en tarjeta PNG',
         layoutModeAria: 'Modo de vista',
@@ -1747,7 +1748,7 @@
         swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
-        footerHtml: 'Interactive Catan Board Generator (V6.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
+        footerHtml: 'Interactive Catan Board Generator (V7.3 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
         subPlayers: 'Players',
         subGroups: 'Groups',
         subNewGame: 'Log Match',
@@ -2058,6 +2059,7 @@
         btnRemovePhoto: '🗑️ Remove',
         avatarLocalOnlyHint: '🔒 Stored only on this device (EXIF metadata stripped, never uploaded to the cloud).',
         avatarLoadError: 'Could not load that image. Use JPG, PNG, or WebP (max 15 MB).',
+        avatarSaveError: '⚠️ Could not save the local photo to browser storage (storage full or private mode).',
         backupIncludeAvatars: '🔒 Include {n} local photo(s) in this JSON file (local manual backup only)',
         histCardAvatarsOpt: '🖼️ Show photos on PNG card',
         layoutModeAria: 'Layout mode',
@@ -10329,7 +10331,7 @@
       return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts, playerIdRemap: Object.fromEntries(playerIdRemap) };
     }
 
-    async function applyRemoteSyncSnapshot({ players, groups, games, tombstones }) {
+    async function applyRemoteSyncSnapshot({ players, groups, games, tombstones, playerIdRemap = null }) {
       const nextPlayers = migrateCollection(players || [], migratePlayer).out;
       const nextGroups = migrateCollection(groups || [], migrateGroup).out;
       const nextGames = migrateCollection(games || [], migrateGame).out;
@@ -10350,6 +10352,8 @@
       _lastSyncedSnapshot.catan_players = _cloneCollectionMap(nextPlayers);
       _lastSyncedSnapshot.catan_groups = _cloneCollectionMap(nextGroups);
       _lastSyncedSnapshot.catan_games = _cloneCollectionMap(nextGames);
+      if (playerIdRemap) await remapLocalAvatars(playerIdRemap);
+      await pruneLocalAvatars(nextPlayers.map(p => p.id));
       return true;
     }
 
@@ -10376,11 +10380,17 @@
 
     async function _persistLocalAvatarsMap(map) {
       const clean = _sanitizeAvatarsMap(map);
-      appState.playerAvatars = clean;
+      const prev = appState.playerAvatars || {};
       try {
         const res = await idbSet(LOCAL_AVATARS_KEY, clean);
-        return !!(res && res.ok);
+        if (!res || !res.ok) {
+          appState.playerAvatars = prev;
+          return false;
+        }
+        appState.playerAvatars = clean;
+        return true;
       } catch (_) {
+        appState.playerAvatars = prev;
         return false;
       }
     }
@@ -10419,6 +10429,21 @@
 
     async function clearAllLocalAvatars() {
       return _persistLocalAvatarsMap({});
+    }
+
+    async function pruneLocalAvatars(validPlayerIds) {
+      const validSet = validPlayerIds instanceof Set
+        ? validPlayerIds
+        : new Set(Array.isArray(validPlayerIds) ? validPlayerIds : []);
+      const cur = appState.playerAvatars || {};
+      const next = {};
+      let removed = 0;
+      for (const [pid, url] of Object.entries(cur)) {
+        if (validSet.has(pid)) next[pid] = url;
+        else removed++;
+      }
+      if (removed === 0) return true;
+      return _persistLocalAvatarsMap(next);
     }
 
     async function remapLocalAvatars(idMap) {
@@ -10508,11 +10533,18 @@
 
     async function exportBackup({ includeLocalAvatars = false } = {}) {
       const payload = {
-        app: 'Generador CATAN', appVersion: '6', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+        app: 'Generador CATAN', appVersion: '7.3', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
       };
-      if (includeLocalAvatars && appState.playerAvatars && Object.keys(appState.playerAvatars).length > 0) {
-        payload.localAvatars = _sanitizeAvatarsMap(appState.playerAvatars);
+      if (includeLocalAvatars && appState.playerAvatars) {
+        const activeIds = new Set((appState.players || []).map(p => p.id));
+        const filteredAvatars = {};
+        for (const [pid, url] of Object.entries(_sanitizeAvatarsMap(appState.playerAvatars))) {
+          if (activeIds.has(pid)) filteredAvatars[pid] = url;
+        }
+        if (Object.keys(filteredAvatars).length > 0) {
+          payload.localAvatars = filteredAvatars;
+        }
       }
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const d = new Date();
@@ -10602,10 +10634,10 @@
       appState.groups = nextGroups;
       appState.games = nextGames;
 
-      // Importar avatares locales si venían en el JSON (solo IndexedDB local, nunca nube)
+      // Importar o depurar avatares locales (solo IndexedDB local, nunca nube)
+      const validIds = new Set(nextPlayers.map(p => p.id));
       if (data.localAvatars && typeof data.localAvatars === 'object') {
         const incomingAvatars = _sanitizeAvatarsMap(data.localAvatars);
-        const validIds = new Set(nextPlayers.map(p => p.id));
         const mergedAvatars = mode === 'replace' ? {} : { ...(appState.playerAvatars || {}) };
         for (const [srcId, url] of Object.entries(incomingAvatars)) {
           const targetId = avatarIdMap ? (avatarIdMap[srcId] || srcId) : srcId;
@@ -10613,7 +10645,12 @@
             mergedAvatars[targetId] = url;
           }
         }
+        for (const pid of Object.keys(mergedAvatars)) {
+          if (!validIds.has(pid)) delete mergedAvatars[pid];
+        }
         await _persistLocalAvatarsMap(mergedAvatars);
+      } else {
+        await pruneLocalAvatars(validIds);
       }
 
       showToast(summary, 'ok', 7000);
@@ -10635,7 +10672,8 @@
       if (backupSubBtn) backupSubBtn.textContent = since > 0 ? `${t('subBackup')} (${since})` : t('subBackup');
       const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
       const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
-      const avatarCount = Object.keys(appState.playerAvatars || {}).length;
+      const activePlayerIds = new Set((appState.players || []).map(p => p.id));
+      const avatarCount = Object.keys(appState.playerAvatars || {}).filter(id => activePlayerIds.has(id)).length;
       el.innerHTML = `
         <div id="cloudSyncCardHost"></div>
         <div class="game-card backup-card">
@@ -11273,9 +11311,6 @@
 
         const applied = await applyRemoteSyncSnapshot(merged);
         if (!applied) throw new Error('No se pudo aplicar la fusión local.');
-        if (merged.playerIdRemap) {
-          await remapLocalAvatars(merged.playerIdRemap);
-        }
 
         const uploadOps = [];
         ['players', 'groups', 'games'].forEach(col => {
@@ -16535,10 +16570,14 @@
         if (savePlayerBtn) savePlayerBtn.disabled = false;
         if (!ok) return;
         if (savedPlayerId) {
+          let avatarOk = true;
           if (pendingAvatarDataUrl && (!appState.editingPlayerId || avatarModified)) {
-            await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);
+            avatarOk = await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);
           } else if (appState.editingPlayerId && avatarModified && !pendingAvatarDataUrl) {
-            await deletePlayerAvatar(savedPlayerId);
+            avatarOk = await deletePlayerAvatar(savedPlayerId);
+          }
+          if (!avatarOk) {
+            showToast(t('avatarSaveError'), 'error', 5500);
           }
         }
         appState.players = nextPlayers;
@@ -16996,7 +17035,7 @@
       </div>
       <div class="form-grid-2 mt-12">
         <div><label for="ngBoard">${escapeHtml(t('boardUsedLabel'))}</label><select id="ngBoard">${boardOptions}</select></div>
-        <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-61-XXXX"></div>
+        <div><label for="ngSeed">${escapeHtml(t('seedOptionalLabel'))}</label><input type="text" id="ngSeed" placeholder="CATAN-62-XXXX"></div>
       </div>
       <div class="form-grid-2 mt-12">
         <div><label for="ngGroup">${escapeHtml(t('groupOptionalLabel'))}</label><select id="ngGroup"><option value="">${escapeHtml(t('chooseManualOpt'))}</option>${groupOptions}</select></div>
@@ -20565,7 +20604,10 @@
               btn.textContent = t('btnReloadNow');
               btn.addEventListener('click', (ev) => {
                 ev.stopPropagation();
-                const hasActiveNewGame = Boolean(document.querySelector('#sub-newgame #ngStatsTable tr[data-player-row]'));
+                const hasActiveNewGame = Boolean(
+                  document.querySelector('#sub-newgame #ngStatsTable [data-player-row]')
+                  || appState.newGameDraft
+                );
                 if (hasActiveNewGame && typeof confirm === 'function' && !confirm(t('confirmReloadWithDraft'))) return;
                 window.location.reload();
               });
