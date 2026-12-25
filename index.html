@@ -4520,6 +4520,217 @@
       background: rgba(244, 236, 216, 0.45);
     }
 
+    /* V7.4: Encuadre de avatar, notas/etiquetas rápidas y gráfica de tendencia del perfil */
+    .avatar-crop-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: -4px 0 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background: rgba(244, 236, 216, 0.35);
+    }
+
+    .avatar-crop-row {
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .avatar-crop-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--brass-dark);
+    }
+
+    .ng-note-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ng-note-tags-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .ng-tags-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ng-tag-chip {
+      border: 1px solid var(--border);
+      background: #FFFDF8;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 5px 10px;
+      min-height: 32px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color .12s, border-color .12s;
+    }
+
+    .ng-tag-chip.active {
+      background: rgba(200, 155, 60, 0.24);
+      border-color: var(--brass-dark);
+      color: var(--ink);
+    }
+
+    .ng-note-input-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ng-note-input-wrap textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 52px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #FFFDF8;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.4;
+      box-sizing: border-box;
+    }
+
+    .ng-note-counter {
+      align-self: flex-end;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hist-note-block {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(244, 236, 216, 0.48);
+      border: 1px solid rgba(196, 178, 138, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hist-note-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .badge-tag {
+      background: rgba(200, 155, 60, 0.2);
+      color: var(--ink);
+      border: 1px solid rgba(158, 110, 20, 0.35);
+    }
+
+    .hist-note-text {
+      margin: 0;
+      font-size: 12.5px;
+      font-style: italic;
+      color: var(--ink-soft);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .btn-csv-export {
+      min-height: 30px;
+    }
+
+    .profile-trend-section {
+      margin-bottom: 12px;
+    }
+
+    .profile-trend-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      background: rgba(244, 236, 216, 0.42);
+      border: 1px solid var(--border);
+    }
+
+    .trend-axis {
+      stroke: rgba(107, 96, 76, 0.35);
+      stroke-width: 1;
+    }
+
+    .trend-goal-line {
+      stroke: rgba(46, 125, 50, 0.55);
+      stroke-width: 1;
+      stroke-dasharray: 4 3;
+    }
+
+    .trend-area {
+      fill: rgba(200, 155, 60, 0.16);
+    }
+
+    .trend-line {
+      fill: none;
+      stroke: var(--brass-dark);
+      stroke-width: 2.2;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    .trend-dot {
+      fill: var(--ink-soft);
+      stroke: #fff;
+      stroke-width: 1.2;
+    }
+
+    .trend-dot--win {
+      fill: #2e7d32;
+      stroke: #F7F0DC;
+      stroke-width: 1.5;
+    }
+
+    .trend-lbl {
+      font-size: 9.5px;
+      fill: var(--muted);
+      font-family: var(--font-ui);
+    }
+
+    body.dark-theme .avatar-crop-controls,
+    body.dark-theme .hist-note-block,
+    body.dark-theme .profile-trend-svg {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: #3B4657;
+    }
+
+    body.dark-theme .ng-tag-chip,
+    body.dark-theme .ng-note-input-wrap textarea {
+      background: #232A36;
+      border-color: #3B4657;
+      color: var(--ink);
+    }
+
+    body.dark-theme .ng-tag-chip.active {
+      background: rgba(240, 198, 103, 0.22);
+      border-color: #F0C667;
+    }
+
+    body.dark-theme .trend-line {
+      stroke: #F0C667;
+    }
+
+    body.dark-theme .trend-dot--win {
+      fill: #4ADE80;
+      stroke: #1A202C;
+    }
+
     body.dark-theme .player-avatar-picker,
     body.dark-theme .hist-card-avatars-opt {
       background: rgba(255, 255, 255, 0.05);

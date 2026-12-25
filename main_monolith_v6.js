@@ -12,6 +12,17 @@
     const ROW_SPACING = 1.5 * SIZE;
     const NO_NUMBER_TYPES = new Set(['desert', 'castle', 'water', 'fog', 'fogParrot', 'fogGoose', 'council', 'lake', 'lake2', 'swamp', 'oasis', 'quarry', 'glassworks']);
 
+    const MATCH_QUICK_TAGS = [
+      { id: 'close_finish', icon: '🔥' },
+      { id: 'comeback', icon: '🔄' },
+      { id: 'road_steal', icon: '🛣️' },
+      { id: 'army_steal', icon: '⚔️' },
+      { id: 'wild_dice', icon: '🎲' },
+      { id: 'fast_game', icon: '⚡' },
+      { id: 'long_game', icon: '⏳' },
+      { id: 'barbarians', icon: '🏴‍☠️' }
+    ];
+
     function isNoNumberHex(resType, hexId = null, template = null) {
       if (!NO_NUMBER_TYPES.has(resType)) return false;
       if (template && Array.isArray(template.allowNumbersOnTypes) && template.allowNumbersOnTypes.includes(resType)) return false;
@@ -1042,7 +1053,7 @@
         swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Intercambio cancelado.',
         swapDone: '🔀 Hexágonos intercambiados.',
-        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V7.3 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
+        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V7.4 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
         subPlayers: 'Jugadores',
         subGroups: 'Grupos',
         subNewGame: 'Registrar Partida',
@@ -1356,6 +1367,28 @@
         avatarSaveError: '⚠️ No se pudo guardar la foto local en el almacenamiento del navegador (espacio lleno o modo privado).',
         backupIncludeAvatars: '🔒 Incluir {n} foto(s) locales en este archivo JSON (solo respaldo manual local)',
         histCardAvatarsOpt: '🖼️ Mostrar fotos en tarjeta PNG',
+        tag_close_finish: 'Final cerrado',
+        tag_comeback: 'Remontada',
+        tag_road_steal: 'Robo de Ruta',
+        tag_army_steal: 'Robo de Ejército',
+        tag_wild_dice: 'Dados locos',
+        tag_fast_game: 'Partida rápida',
+        tag_long_game: 'Partida larga',
+        tag_barbarians: 'Bárbaros',
+        ngNoteSectionTitle: '📝 Notas y etiquetas rápidas (opcional)',
+        ngNotePlaceholder: 'Ej. Ganó con PV oculto justo antes de que cerraran ruta...',
+        ngNoteTagsHint: 'Etiquetas rápidas (máx. 6):',
+        ngNoteSummaryCount: '{n} etiq.',
+        ngNoteHasText: 'Con nota',
+        avatarCropZoom: 'Zoom',
+        avatarCropX: 'Horizontal',
+        avatarCropY: 'Vertical',
+        avatarCropReset: '↺ Centrar',
+        profileTrendTitle: 'Evolución (% Meta PV)',
+        profileTrendAria: 'Gráfica de evolución del jugador en sus últimas {n} partidas',
+        btnExportCsv: '📥 CSV',
+        btnExportCsvTitle: 'Exportar tabla filtrada a CSV (Excel)',
+        toastCsvExported: '📥 Archivo CSV descargado ({n} filas).',
         layoutModeAria: 'Modo de vista',
         layoutTable: '📋 Tabla',
         layoutCards: '🃏 Tarjetas',
@@ -1748,7 +1781,7 @@
         swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
-        footerHtml: 'Interactive Catan Board Generator (V7.3 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
+        footerHtml: 'Interactive Catan Board Generator (V7.4 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
         subPlayers: 'Players',
         subGroups: 'Groups',
         subNewGame: 'Log Match',
@@ -2062,6 +2095,28 @@
         avatarSaveError: '⚠️ Could not save the local photo to browser storage (storage full or private mode).',
         backupIncludeAvatars: '🔒 Include {n} local photo(s) in this JSON file (local manual backup only)',
         histCardAvatarsOpt: '🖼️ Show photos on PNG card',
+        tag_close_finish: 'Close finish',
+        tag_comeback: 'Comeback',
+        tag_road_steal: 'Road steal',
+        tag_army_steal: 'Army steal',
+        tag_wild_dice: 'Wild dice',
+        tag_fast_game: 'Fast game',
+        tag_long_game: 'Long game',
+        tag_barbarians: 'Barbarians',
+        ngNoteSectionTitle: '📝 Notes & quick tags (optional)',
+        ngNotePlaceholder: 'E.g. Won with hidden VP right before Longest Road changed...',
+        ngNoteTagsHint: 'Quick tags (max 6):',
+        ngNoteSummaryCount: '{n} tag(s)',
+        ngNoteHasText: 'Has note',
+        avatarCropZoom: 'Zoom',
+        avatarCropX: 'Horizontal',
+        avatarCropY: 'Vertical',
+        avatarCropReset: '↺ Center',
+        profileTrendTitle: 'Trend (% Goal VP)',
+        profileTrendAria: 'Player trend chart across the last {n} matches',
+        btnExportCsv: '📥 CSV',
+        btnExportCsvTitle: 'Export filtered table to CSV (Excel)',
+        toastCsvExported: '📥 CSV file downloaded ({n} rows).',
         layoutModeAria: 'Layout mode',
         layoutTable: '📋 Table',
         layoutCards: '🃏 Cards',
@@ -10081,6 +10136,18 @@
       } else if ('diceLog' in out) {
         delete out.diceLog;
       }
+      const cleanNote = typeof g.note === 'string' ? g.note.trim().slice(0, 280) : '';
+      if (cleanNote) out.note = cleanNote;
+      else if ('note' in out) delete out.note;
+
+      if (Array.isArray(g.tags)) {
+        const cleanTags = [...new Set(g.tags.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 32)))].slice(0, 6);
+        if (cleanTags.length > 0) out.tags = cleanTags;
+        else if ('tags' in out) delete out.tags;
+      } else if ('tags' in out) {
+        delete out.tags;
+      }
+
       const fallbackUpdatedAt = /^\d{4}-\d{2}-\d{2}$/.test(out.date)
         ? `${out.date}T00:00:00.000Z`
         : DEFAULT_LEGACY_UPDATED_AT;
@@ -10463,8 +10530,8 @@
       return _persistLocalAvatarsMap(next);
     }
 
-    /** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
-    async function processAvatarImageFile(file, { size = 192, quality = 0.82 } = {}) {
+    /** Valida y decodifica un archivo de imagen local a HTMLImageElement. */
+    async function loadImageFromAvatarFile(file) {
       if (!file || typeof file !== 'object') throw new Error('Archivo inválido');
       if (file.type && !ALLOWED_AVATAR_MIMES.has(file.type.toLowerCase())) {
         throw new Error('Formato de imagen no soportado');
@@ -10483,29 +10550,49 @@
         const w = img.naturalWidth || img.width;
         const h = img.naturalHeight || img.height;
         if (!w || !h) throw new Error('Dimensiones inválidas');
-        const side = Math.min(w, h);
-        const sx = Math.floor((w - side) / 2);
-        const sy = Math.floor((h - side) / 2);
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) throw new Error('Canvas no disponible');
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-        let dataUrl = '';
-        try {
-          const webp = canvas.toDataURL('image/webp', quality);
-          if (webp && webp.startsWith('data:image/webp;base64,')) dataUrl = webp;
-        } catch (_) {}
-        if (!dataUrl) {
-          dataUrl = canvas.toDataURL('image/jpeg', quality);
-        }
-        const safe = sanitizeAvatarDataUrl(dataUrl);
-        if (!safe) throw new Error('No se pudo comprimir la foto');
-        return safe;
+        return img;
       } finally {
         try { URL.revokeObjectURL(objUrl); } catch (_) {}
       }
+    }
+
+    /** Recorta con zoom/encuadre manual en canvas local (destruye 100 % EXIF/GPS). */
+    function renderCroppedAvatarFromImage(img, { zoom = 1, panX = 0, panY = 0, size = 192, quality = 0.82 } = {}) {
+      const w = img && (img.naturalWidth || img.width);
+      const h = img && (img.naturalHeight || img.height);
+      if (!w || !h) throw new Error('Dimensiones inválidas');
+      const z = Math.max(1, Math.min(2.5, Number(zoom) || 1));
+      const px = Math.max(-1, Math.min(1, Number(panX) || 0));
+      const py = Math.max(-1, Math.min(1, Number(panY) || 0));
+      const cropSide = Math.min(w, h) / z;
+      const maxOffX = Math.max(0, (w - cropSide) / 2);
+      const maxOffY = Math.max(0, (h - cropSide) / 2);
+      const sx = Math.max(0, Math.min(w - cropSide, (w - cropSide) / 2 + px * maxOffX));
+      const sy = Math.max(0, Math.min(h - cropSide, (h - cropSide) / 2 + py * maxOffY));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas no disponible');
+      ctx.drawImage(img, sx, sy, cropSide, cropSide, 0, 0, size, size);
+      let dataUrl = '';
+      try {
+        const webp = canvas.toDataURL('image/webp', quality);
+        if (webp && webp.startsWith('data:image/webp;base64,')) dataUrl = webp;
+      } catch (_) {}
+      if (!dataUrl) {
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+      const safe = sanitizeAvatarDataUrl(dataUrl);
+      if (!safe) throw new Error('No se pudo comprimir la foto');
+      return safe;
+    }
+
+    /** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
+    async function processAvatarImageFile(file, { size = 192, quality = 0.82, zoom = 1, panX = 0, panY = 0 } = {}) {
+      const img = await loadImageFromAvatarFile(file);
+      return renderCroppedAvatarFromImage(img, { zoom, panX, panY, size, quality });
     }
 
     function makeBoardSnapshot(board, inputSeed) {
@@ -10533,7 +10620,7 @@
 
     async function exportBackup({ includeLocalAvatars = false } = {}) {
       const payload = {
-        app: 'Generador CATAN', appVersion: '7.3', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+        app: 'Generador CATAN', appVersion: '7.4', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
       };
       if (includeLocalAvatars && appState.playerAvatars) {
@@ -11040,6 +11127,10 @@
         };
       }
       if (col === 'games') {
+        const cleanNote = typeof rec.note === 'string' ? rec.note.trim().slice(0, 280) : '';
+        const cleanTags = Array.isArray(rec.tags)
+          ? [...new Set(rec.tags.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 32)))].slice(0, 6)
+          : [];
         const out = {
           id: rec.id,
           date: String(rec.date || '').slice(0, 20),
@@ -11058,6 +11149,8 @@
           entries: Array.isArray(rec.entries) ? rec.entries.slice(0, 12) : [],
           diceLog: rec.diceLog || null,
           boardSnapshot: rec.boardSnapshot || null,
+          ...(cleanNote ? { note: cleanNote } : {}),
+          ...(cleanTags.length ? { tags: cleanTags } : {}),
           updatedAt: rec.updatedAt,
           deletedAt: null,
           deviceId: rec.deviceId || getDeviceId(),
@@ -16445,6 +16538,21 @@
           <div class="player-avatar-privacy-hint">${escapeHtml(t('avatarLocalOnlyHint'))}</div>
         </div>
       </div>
+      <div class="avatar-crop-controls" id="playerAvatarCropControls" style="display:none">
+        <div class="avatar-crop-row">
+          <label for="avatarCropZoom">${escapeHtml(t('avatarCropZoom'))}</label>
+          <input type="range" id="avatarCropZoom" min="1" max="2.5" step="0.05" value="1">
+        </div>
+        <div class="avatar-crop-row">
+          <label for="avatarCropX">${escapeHtml(t('avatarCropX'))}</label>
+          <input type="range" id="avatarCropX" min="-1" max="1" step="0.05" value="0">
+        </div>
+        <div class="avatar-crop-row">
+          <label for="avatarCropY">${escapeHtml(t('avatarCropY'))}</label>
+          <input type="range" id="avatarCropY" min="-1" max="1" step="0.05" value="0">
+        </div>
+        <button type="button" class="btn btn-secondary btn-avatar-action" id="btnResetAvatarCrop">${escapeHtml(t('avatarCropReset'))}</button>
+      </div>
       <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
       <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
       <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
@@ -16462,11 +16570,17 @@
       if (matchedPieceColor) selectedColor = matchedPieceColor.hex;
 
       let pendingAvatarDataUrl = editPlayer ? getPlayerAvatar(editPlayer.id) : '';
+      let pendingSourceImg = null;
       let avatarModified = false;
       const avatarPreviewEl = document.getElementById('playerAvatarPreview');
       const avatarInputEl = document.getElementById('playerAvatarInput');
       const btnPickAvatar = document.getElementById('btnPickPlayerAvatar');
       const btnRemoveAvatar = document.getElementById('btnRemovePlayerAvatar');
+      const cropBoxEl = document.getElementById('playerAvatarCropControls');
+      const cropZoomEl = document.getElementById('avatarCropZoom');
+      const cropXEl = document.getElementById('avatarCropX');
+      const cropYEl = document.getElementById('avatarCropY');
+      const btnResetCrop = document.getElementById('btnResetAvatarCrop');
       const renderAvatarPreview = () => {
         if (!avatarPreviewEl) return;
         const borderCol = selectedColor || '#94A3B8';
@@ -16479,6 +16593,20 @@
           if (btnRemoveAvatar) btnRemoveAvatar.style.display = 'none';
         }
       };
+      const applyCropSliders = () => {
+        if (!pendingSourceImg) return;
+        try {
+          pendingAvatarDataUrl = renderCroppedAvatarFromImage(pendingSourceImg, {
+            zoom: parseFloat(cropZoomEl?.value || '1'),
+            panX: parseFloat(cropXEl?.value || '0'),
+            panY: parseFloat(cropYEl?.value || '0')
+          });
+          avatarModified = true;
+          renderAvatarPreview();
+        } catch (_) {
+          showInlineMessage('playerFormMsg', t('avatarLoadError'));
+        }
+      };
       renderAvatarPreview();
       input.addEventListener('input', () => {
         if (!pendingAvatarDataUrl) renderAvatarPreview();
@@ -16486,19 +16614,33 @@
       btnPickAvatar?.addEventListener('click', () => avatarInputEl?.click());
       btnRemoveAvatar?.addEventListener('click', () => {
         pendingAvatarDataUrl = '';
+        pendingSourceImg = null;
         avatarModified = true;
         if (avatarInputEl) avatarInputEl.value = '';
+        if (cropBoxEl) cropBoxEl.style.display = 'none';
         renderAvatarPreview();
+      });
+      [cropZoomEl, cropXEl, cropYEl].forEach(sl => sl?.addEventListener('input', applyCropSliders));
+      btnResetCrop?.addEventListener('click', () => {
+        if (cropZoomEl) cropZoomEl.value = '1';
+        if (cropXEl) cropXEl.value = '0';
+        if (cropYEl) cropYEl.value = '0';
+        applyCropSliders();
       });
       avatarInputEl?.addEventListener('change', async () => {
         const file = avatarInputEl.files && avatarInputEl.files[0];
         if (!file) return;
         clearInlineMessage('playerFormMsg');
         try {
-          pendingAvatarDataUrl = await processAvatarImageFile(file);
-          avatarModified = true;
-          renderAvatarPreview();
+          pendingSourceImg = await loadImageFromAvatarFile(file);
+          if (cropZoomEl) cropZoomEl.value = '1';
+          if (cropXEl) cropXEl.value = '0';
+          if (cropYEl) cropYEl.value = '0';
+          if (cropBoxEl) cropBoxEl.style.display = 'flex';
+          applyCropSliders();
         } catch (_) {
+          pendingSourceImg = null;
+          if (cropBoxEl) cropBoxEl.style.display = 'none';
           showInlineMessage('playerFormMsg', t('avatarLoadError'));
         } finally {
           avatarInputEl.value = '';
@@ -17105,6 +17247,22 @@
         </div>
         <div id="ngDiceWidgetHost" class="mt-6"></div>
       </details>
+      <details class="ng-dice-details ng-note-details" id="ngNoteDetails">
+        <summary>
+          <span>${escapeHtml(t('ngNoteSectionTitle'))}</span>
+          <span class="summary-right"><span class="summary-meta" id="ngNoteSummaryMeta"></span><span>▾</span></span>
+        </summary>
+        <div class="ng-note-body mt-6">
+          <div class="ng-note-tags-label">${escapeHtml(t('ngNoteTagsHint'))}</div>
+          <div class="ng-tags-picker" id="ngTagsPicker" role="group" aria-label="${escapeHtml(t('ngNoteTagsHint'))}">
+            ${MATCH_QUICK_TAGS.map(tg => `<button type="button" class="ng-tag-chip" data-match-tag="${tg.id}" aria-pressed="false">${tg.icon} ${escapeHtml(t('tag_' + tg.id))}</button>`).join('')}
+          </div>
+          <div class="ng-note-input-wrap">
+            <textarea id="ngMatchNote" rows="2" maxlength="280" placeholder="${escapeHtml(t('ngNotePlaceholder'))}"></textarea>
+            <span class="ng-note-counter" id="ngNoteCounter">0/280</span>
+          </div>
+        </div>
+      </details>
       <div class="form-actions">
         <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
       </div>
@@ -17229,6 +17387,49 @@
       });
       syncNgDiceSummary();
       attachCbEl?.addEventListener('change', () => syncNgDiceSummary());
+
+      // Inicializar notas breves y etiquetas rápidas de 1 toque (opcional)
+      const ngNoteDetailsEl = document.getElementById('ngNoteDetails');
+      const ngNoteTextarea = document.getElementById('ngMatchNote');
+      const ngNoteCounterEl = document.getElementById('ngNoteCounter');
+      const ngNoteSummaryMetaEl = document.getElementById('ngNoteSummaryMeta');
+      const selectedMatchTags = new Set(
+        Array.isArray(restoredDraft?.tags)
+          ? restoredDraft.tags
+          : (Array.isArray(editGame?.tags) ? editGame.tags : [])
+      );
+      const initialNoteText = restoredDraft?.note !== undefined
+        ? String(restoredDraft.note || '')
+        : (editGame?.note ? String(editGame.note) : '');
+      if (ngNoteTextarea) ngNoteTextarea.value = initialNoteText;
+      const syncNoteMetaUi = () => {
+        const noteVal = (ngNoteTextarea?.value || '').trim();
+        if (ngNoteCounterEl) ngNoteCounterEl.textContent = `${(ngNoteTextarea?.value || '').length}/280`;
+        if (ngNoteSummaryMetaEl) {
+          const parts = [];
+          if (selectedMatchTags.size > 0) parts.push(t('ngNoteSummaryCount', { n: selectedMatchTags.size }));
+          if (noteVal) parts.push(t('ngNoteHasText'));
+          ngNoteSummaryMetaEl.textContent = parts.join(' · ');
+        }
+        document.querySelectorAll('#ngTagsPicker button[data-match-tag]').forEach(btn => {
+          const active = selectedMatchTags.has(btn.dataset.matchTag);
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      };
+      document.querySelectorAll('#ngTagsPicker button[data-match-tag]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.matchTag;
+          if (selectedMatchTags.has(id)) selectedMatchTags.delete(id);
+          else if (selectedMatchTags.size < 6) selectedMatchTags.add(id);
+          syncNoteMetaUi();
+        });
+      });
+      ngNoteTextarea?.addEventListener('input', syncNoteMetaUi);
+      syncNoteMetaUi();
+      if ((initialNoteText.trim() || selectedMatchTags.size > 0) && ngNoteDetailsEl) {
+        ngNoteDetailsEl.open = true;
+      }
 
       if (editGame) {
         document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
@@ -17435,6 +17636,8 @@
             catanForTwo: !!document.getElementById('ngOptCatanForTwo')?.checked,
             helpersOfCatan: !!document.getElementById('ngOptHelpers')?.checked
           },
+          note: document.getElementById('ngMatchNote')?.value || '',
+          tags: [...selectedMatchTags],
           rows: rowsCopy
         };
       };
@@ -18255,6 +18458,9 @@
           }
         }
 
+        const cleanNote = (document.getElementById('ngMatchNote')?.value || '').trim().slice(0, 280);
+        const cleanTags = [...selectedMatchTags].slice(0, 6);
+
         const record = {
           schemaVersion: SCHEMA_VERSION,
           id: appState.editingGameId || uid(),
@@ -18274,6 +18480,8 @@
           targetVp,
           boardSnapshot,
           ...(savedDiceLog ? { diceLog: savedDiceLog } : {}),
+          ...(cleanNote ? { note: cleanNote } : {}),
+          ...(cleanTags.length ? { tags: cleanTags } : {}),
           entries
         };
 
@@ -18342,7 +18550,12 @@
         const boardDisp = (g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel) || '';
         const boardMatch = boardDisp.toLowerCase().includes(qLower);
         const playerMatch = (g.entries || []).some(e => (e.name || '').toLowerCase().includes(qLower));
-        return seedMatch || boardMatch || playerMatch;
+        const noteMatch = (g.note || '').toLowerCase().includes(qLower);
+        const tagMatch = Array.isArray(g.tags) && g.tags.some(tid => {
+          const lbl = t('tag_' + tid) || tid;
+          return tid.toLowerCase().includes(qLower) || lbl.toLowerCase().includes(qLower);
+        });
+        return seedMatch || boardMatch || playerMatch || noteMatch || tagMatch;
       });
       const hasActiveHFilters = Boolean(hFilters.groupId || hFilters.expansion || qLower);
 
@@ -18363,6 +18576,7 @@
           <div class="stats-filter-meta">
             <span class="stats-filter-count" id="histFilterCount">${t('showingGames', { shown: filtered.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
             ${Object.keys(appState.playerAvatars || {}).length > 0 ? `<label class="checkbox-row hist-card-avatars-opt"><input type="checkbox" id="cbHistCardAvatars" ${appState.shareCardShowAvatars ? 'checked' : ''}><span>${escapeHtml(t('histCardAvatarsOpt'))}</span></label>` : ''}
+            <button type="button" class="edit-banner-cancel btn-csv-export" id="btnExportHistoryCsv" title="${escapeHtml(t('btnExportCsvTitle'))}">${escapeHtml(t('btnExportCsv'))}</button>
             ${hasActiveHFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearHistFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
           </div>
         </div>`;
@@ -18442,6 +18656,14 @@
             <span>${details}</span>
           </div>`;
       }).join('')}
+      ${(g.note || (Array.isArray(g.tags) && g.tags.length > 0)) ? `<div class="hist-note-block">
+        ${Array.isArray(g.tags) && g.tags.length > 0 ? `<div class="hist-note-tags">${g.tags.map(tid => {
+          const meta = MATCH_QUICK_TAGS.find(x => x.id === tid);
+          const lbl = meta ? `${meta.icon} ${t('tag_' + tid)}` : tid;
+          return `<span class="badge badge-tag">${escapeHtml(lbl)}</span>`;
+        }).join('')}</div>` : ''}
+        ${g.note ? `<p class="hist-note-text">📝 ${escapeHtml(g.note)}</p>` : ''}
+      </div>` : ''}
       ${(g.diceLog && g.diceLog.total > 0) ? (() => {
         const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
         const topNum = nums.reduce((best, n) => ((g.diceLog.counts?.[n] || 0) > (g.diceLog.counts?.[best] || 0) ? n : best), 7);
@@ -18491,6 +18713,12 @@
             localStorage.setItem('catan_share_card_avatars', appState.shareCardShowAvatars ? '1' : '0');
           }
         } catch (_) {}
+      });
+      document.getElementById('btnExportHistoryCsv')?.addEventListener('click', () => {
+        const csv = buildHistoryCsv(sorted);
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadCsvFile(`catan-historial-${stamp}.csv`, csv);
+        showToast(t('toastCsvExported', { n: sorted.length }), 'ok', 2800);
       });
 
       el.querySelectorAll('[data-share-card]').forEach(btn => {
@@ -19387,6 +19615,7 @@
           </div>
           <div class="stats-filter-meta">
             <span class="stats-filter-count" id="statsFilterCount">${t('showingGames', { shown: filteredGames.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+            <button type="button" class="edit-banner-cancel btn-csv-export" id="btnExportStatsCsv" title="${escapeHtml(t('btnExportCsvTitle'))}">${escapeHtml(t('btnExportCsv'))}</button>
             ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
           </div>
         </div>` : '';
@@ -19488,6 +19717,12 @@
         filters.dateFrom = '';
         filters.dateTo = '';
         renderStatsAggView();
+      });
+      document.getElementById('btnExportStatsCsv')?.addEventListener('click', () => {
+        const csv = buildStatsCsv(visiblePlayerStats);
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadCsvFile(`catan-estadisticas-${stamp}.csv`, csv);
+        showToast(t('toastCsvExported', { n: visiblePlayerStats.length }), 'ok', 2800);
       });
 
       const bindH2HListeners = () => {
@@ -19625,6 +19860,19 @@
         };
       });
 
+      const trendPoints = played.slice(-20).map(g => {
+        const mine = g.entries.find(e => e.playerId === playerId);
+        const pts = mine ? (mine.points || 0) : 0;
+        const tgt = (g.targetVp || 10) + (mine && mine.botaVieja ? 1 : 0);
+        return {
+          date: g.date || '',
+          points: pts,
+          targetVp: tgt,
+          pct: tgt > 0 ? Math.round((pts / tgt) * 100) : 0,
+          winner: !!(mine && mine.winner)
+        };
+      });
+
       return {
         player,
         stats,
@@ -19634,8 +19882,119 @@
         byExpansion,
         nemesis,
         favoriteRival,
-        recentGames
+        recentGames,
+        trendPoints
       };
+    }
+
+    function buildPlayerTrendSvg(trendPoints) {
+      if (!Array.isArray(trendPoints) || trendPoints.length < 2) return '';
+      const W = 420, H = 118, padL = 34, padR = 14, padT = 14, padB = 22;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxPct = Math.max(105, ...trendPoints.map(pt => pt.pct || 0));
+      const xOf = (i) => padL + (i / Math.max(1, trendPoints.length - 1)) * plotW;
+      const yOf = (pct) => padT + plotH - (Math.max(0, Math.min(maxPct, pct)) / maxPct) * plotH;
+      const y100 = yOf(100);
+      const coords = trendPoints.map((pt, i) => ({ ...pt, x: xOf(i), y: yOf(pt.pct) }));
+      const polyPts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const areaPts = `${padL},${padT + plotH} ${polyPts} ${(padL + plotW).toFixed(1)},${padT + plotH}`;
+      const circles = coords.map(c => {
+        const tip = `${c.date || '—'} · ${c.points}/${c.targetVp} (${c.pct}%)${c.winner ? ' 🏆' : ''}`;
+        const cls = c.winner ? 'trend-dot trend-dot--win' : 'trend-dot';
+        const r = c.winner ? 4.4 : 3.2;
+        return `<circle class="${cls}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}"><title>${escapeHtml(tip)}</title></circle>`;
+      }).join('');
+      const firstDate = trendPoints[0]?.date || '';
+      const lastDate = trendPoints[trendPoints.length - 1]?.date || '';
+      const aria = escapeHtml(t('profileTrendAria', { n: trendPoints.length }));
+      return `<svg class="profile-trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${aria}">
+        <line class="trend-axis" x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" />
+        <line class="trend-goal-line" x1="${padL}" y1="${y100.toFixed(1)}" x2="${W - padR}" y2="${y100.toFixed(1)}" />
+        <text class="trend-lbl" x="${padL - 4}" y="${(y100 + 3).toFixed(1)}" text-anchor="end">100%</text>
+        <text class="trend-lbl" x="${padL - 4}" y="${padT + plotH + 3}" text-anchor="end">0%</text>
+        <polygon class="trend-area" points="${areaPts}" />
+        <polyline class="trend-line" points="${polyPts}" />
+        ${circles}
+        ${firstDate ? `<text class="trend-lbl" x="${padL}" y="${H - 4}" text-anchor="start">${escapeHtml(firstDate)}</text>` : ''}
+        ${lastDate && lastDate !== firstDate ? `<text class="trend-lbl" x="${W - padR}" y="${H - 4}" text-anchor="end">${escapeHtml(lastDate)}</text>` : ''}
+      </svg>`;
+    }
+
+    function _csvCell(val) {
+      let s = val === null || val === undefined ? '' : String(val);
+      // Prevenir CSV formula injection en Excel/Sheets
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    }
+
+    function buildHistoryCsv(games = []) {
+      const isEn = getLang() === 'en';
+      const headers = isEn
+        ? ['Date', 'Expansion', 'Board', 'Group', 'Target VP', 'Winner', 'Ranking', 'Tags', 'Note', 'Seed']
+        : ['Fecha', 'Expansión', 'Tablero', 'Grupo', 'Meta PV', 'Ganador', 'Clasificación', 'Etiquetas', 'Nota', 'Semilla'];
+      const rows = [headers.map(_csvCell).join(',')];
+      (games || []).forEach(g => {
+        const groupObj = g.groupId ? (appState.groups || []).find(gr => gr.id === g.groupId) : null;
+        const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel || '') : (g.boardLabel || '');
+        const sortedE = [...(g.entries || [])].sort((a, b) => (Number(!!b.winner) - Number(!!a.winner)) || ((b.points || 0) - (a.points || 0)));
+        const winners = sortedE.filter(e => e.winner).map(e => e.name || '?').join(' / ');
+        const ranking = sortedE.map(e => `${e.name || '?'} (${e.points || 0})`).join('; ');
+        const tagStr = Array.isArray(g.tags) ? g.tags.map(tid => t('tag_' + tid) || tid).join('; ') : '';
+        rows.push([
+          g.date || '',
+          tExpansion(g.expansion || 'Catán Estándar'),
+          boardDisp,
+          groupObj ? groupObj.name : '',
+          g.targetVp || 10,
+          winners,
+          ranking,
+          tagStr,
+          g.note || '',
+          g.seed || ''
+        ].map(_csvCell).join(','));
+      });
+      return '\uFEFF' + rows.join('\r\n');
+    }
+
+    function buildStatsCsv(playerStatsRows = []) {
+      const isEn = getLang() === 'en';
+      const headers = isEn
+        ? ['Player', 'Games', 'Wins', 'Win %', 'Goal %', 'Avg VP', 'Settlements', 'Cities', 'Longest Road', 'Largest Army', 'Favorite Color']
+        : ['Jugador', 'Partidas', 'Victorias', '% Victoria', '% Meta PV', 'Prom. PV', 'Poblados', 'Ciudades', 'Gran Ruta', 'Gran Ejército', 'Color Favorito'];
+      const rows = [headers.map(_csvCell).join(',')];
+      (playerStatsRows || []).forEach(({ player: p, stats: s }) => {
+        if (!p || !s) return;
+        rows.push([
+          p.name,
+          s.gamesPlayed,
+          s.wins,
+          `${s.winPct.toFixed(1)}%`,
+          `${s.goalPct.toFixed(1)}%`,
+          s.avgPoints.toFixed(2),
+          s.totalSettlements,
+          s.totalCities,
+          s.longestRoads,
+          s.largestArmies,
+          s.favoriteColor ? tColor(s.favoriteColor) : ''
+        ].map(_csvCell).join(','));
+      });
+      return '\uFEFF' + rows.join('\r\n');
+    }
+
+    function downloadCsvFile(filename, csvContent) {
+      if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      return true;
     }
 
     function closePlayerProfileModal() {
@@ -19694,6 +20053,8 @@
         }).join('')
         : `<li class="profile-recent-empty">${escapeHtml(t('profileNoGames'))}</li>`;
 
+      const trendSvg = buildPlayerTrendSvg(profile.trendPoints);
+
       bodyEl.innerHTML = `
         <div class="profile-kpi-grid">
           <div class="profile-kpi"><span class="profile-kpi-val">${s.gamesPlayed}</span><span class="profile-kpi-lbl">${escapeHtml(t('colGames'))}</span></div>
@@ -19709,6 +20070,7 @@
           <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileNemesisLabel'))}</span><span class="profile-meta-val">${nemesisHtml}</span></div>
           <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileFavRivalLabel'))}</span><span class="profile-meta-val">${favRivalHtml}</span></div>
         </div>
+        ${trendSvg ? `<div class="profile-trend-section"><div class="profile-recent-title">${escapeHtml(t('profileTrendTitle'))}</div>${trendSvg}</div>` : ''}
         <div class="profile-recent-section">
           <div class="profile-recent-title">${escapeHtml(t('profileRecentTitle'))}</div>
           <ul class="profile-recent-list">${recentHtml}</ul>

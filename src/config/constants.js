@@ -6,6 +6,17 @@ export const HEX_WIDTH = Math.sqrt(3) * SIZE;
 export const ROW_SPACING = 1.5 * SIZE;
 export const NO_NUMBER_TYPES = new Set(['desert', 'castle', 'water', 'fog', 'fogParrot', 'fogGoose', 'council', 'lake', 'lake2', 'swamp', 'oasis', 'quarry', 'glassworks']);
 
+export const MATCH_QUICK_TAGS = [
+  { id: 'close_finish', icon: '🔥' },
+  { id: 'comeback', icon: '🔄' },
+  { id: 'road_steal', icon: '🛣️' },
+  { id: 'army_steal', icon: '⚔️' },
+  { id: 'wild_dice', icon: '🎲' },
+  { id: 'fast_game', icon: '⚡' },
+  { id: 'long_game', icon: '⏳' },
+  { id: 'barbarians', icon: '🏴‍☠️' }
+];
+
 export function isNoNumberHex(resType, hexId = null, template = null) {
   if (!NO_NUMBER_TYPES.has(resType)) return false;
   if (template && Array.isArray(template.allowNumbersOnTypes) && template.allowNumbersOnTypes.includes(resType)) return false;

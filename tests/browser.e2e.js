@@ -1153,6 +1153,33 @@ async function main() {
     assert.ok(cardsMobileCheck.overflowNg <= 2, `Desbordamiento horizontal en 320px (Tarjetas Registrar Partida): ${cardsMobileCheck.overflowNg}px`);
     assert.strictEqual(cardsMobileCheck.swDraftMatches, true, 'El selector de protección de borrador SW debe detectar también la vista Tarjetas');
 
+    // V7.4: Notas/etiquetas rápidas en Registrar Partida + botones CSV en Historial/Estadísticas + controles de encuadre de avatar
+    const v74Check = await cdp.eval(`(() => {
+      const noteDet = document.getElementById('ngNoteDetails');
+      const tagBtn = document.querySelector('#ngTagsPicker button[data-match-tag="close_finish"]');
+      const noteTa = document.getElementById('ngMatchNote');
+      if (noteDet) noteDet.open = true;
+      tagBtn?.click();
+      if (noteTa) {
+        noteTa.value = 'Partida muy cerrada';
+        noteTa.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      const tagActive = Boolean(tagBtn?.classList.contains('active'));
+      const noteMeta = document.getElementById('ngNoteSummaryMeta')?.textContent || '';
+      document.querySelector('#statsSubnav button[data-sub="history"]')?.click();
+      const hasHistCsv = Boolean(document.getElementById('btnExportHistoryCsv'));
+      document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
+      const hasStatsCsv = Boolean(document.getElementById('btnExportStatsCsv'));
+      document.querySelector('#statsSubnav button[data-sub="players"]')?.click();
+      const hasCropControls = Boolean(document.getElementById('playerAvatarCropControls') && document.getElementById('avatarCropZoom'));
+      return { tagActive, noteMeta, hasHistCsv, hasStatsCsv, hasCropControls };
+    })()`);
+    assert.strictEqual(v74Check.tagActive, true, 'Los chips de etiqueta rápida deben activarse al tocar');
+    assert.ok(v74Check.noteMeta.length > 0, 'El resumen de notas debe reflejar etiquetas/texto activos');
+    assert.strictEqual(v74Check.hasHistCsv, true, 'Historial debe mostrar botón de exportación CSV');
+    assert.strictEqual(v74Check.hasStatsCsv, true, 'Estadísticas debe mostrar botón de exportación CSV');
+    assert.strictEqual(v74Check.hasCropControls, true, 'Jugadores debe incluir controles de encuadre/zoom de foto');
+
     // Verificar ciclo offline real con Service Worker activo (V7.1 + privacy.html offline V7.3.1)
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {

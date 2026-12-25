@@ -1,12 +1,12 @@
 // ============================================================
 // INTERFAZ DE JUGADORES, GRUPOS, PARTIDAS Y ESTADÍSTICAS
 // ============================================================
-import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed, decodeShareSeed } from '../config/constants.js';
+import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, MATCH_QUICK_TAGS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
-import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, processAvatarImageFile } from '../storage/persistence.js';
+import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, renderCroppedAvatarFromImage } from '../storage/persistence.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
 import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget, mountTurnTimerWidget, getTabletopTimerSnapshot } from './tabletop.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
@@ -101,6 +101,21 @@ export function renderPlayersView() {
       <div class="player-avatar-privacy-hint">${escapeHtml(t('avatarLocalOnlyHint'))}</div>
     </div>
   </div>
+  <div class="avatar-crop-controls" id="playerAvatarCropControls" style="display:none">
+    <div class="avatar-crop-row">
+      <label for="avatarCropZoom">${escapeHtml(t('avatarCropZoom'))}</label>
+      <input type="range" id="avatarCropZoom" min="1" max="2.5" step="0.05" value="1">
+    </div>
+    <div class="avatar-crop-row">
+      <label for="avatarCropX">${escapeHtml(t('avatarCropX'))}</label>
+      <input type="range" id="avatarCropX" min="-1" max="1" step="0.05" value="0">
+    </div>
+    <div class="avatar-crop-row">
+      <label for="avatarCropY">${escapeHtml(t('avatarCropY'))}</label>
+      <input type="range" id="avatarCropY" min="-1" max="1" step="0.05" value="0">
+    </div>
+    <button type="button" class="btn btn-secondary btn-avatar-action" id="btnResetAvatarCrop">${escapeHtml(t('avatarCropReset'))}</button>
+  </div>
   <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
   <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
   <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
@@ -118,11 +133,17 @@ export function renderPlayersView() {
   if (matchedPieceColor) selectedColor = matchedPieceColor.hex;
 
   let pendingAvatarDataUrl = editPlayer ? getPlayerAvatar(editPlayer.id) : '';
+  let pendingSourceImg = null;
   let avatarModified = false;
   const avatarPreviewEl = document.getElementById('playerAvatarPreview');
   const avatarInputEl = document.getElementById('playerAvatarInput');
   const btnPickAvatar = document.getElementById('btnPickPlayerAvatar');
   const btnRemoveAvatar = document.getElementById('btnRemovePlayerAvatar');
+  const cropBoxEl = document.getElementById('playerAvatarCropControls');
+  const cropZoomEl = document.getElementById('avatarCropZoom');
+  const cropXEl = document.getElementById('avatarCropX');
+  const cropYEl = document.getElementById('avatarCropY');
+  const btnResetCrop = document.getElementById('btnResetAvatarCrop');
   const renderAvatarPreview = () => {
     if (!avatarPreviewEl) return;
     const borderCol = selectedColor || '#94A3B8';
@@ -135,6 +156,20 @@ export function renderPlayersView() {
       if (btnRemoveAvatar) btnRemoveAvatar.style.display = 'none';
     }
   };
+  const applyCropSliders = () => {
+    if (!pendingSourceImg) return;
+    try {
+      pendingAvatarDataUrl = renderCroppedAvatarFromImage(pendingSourceImg, {
+        zoom: parseFloat(cropZoomEl?.value || '1'),
+        panX: parseFloat(cropXEl?.value || '0'),
+        panY: parseFloat(cropYEl?.value || '0')
+      });
+      avatarModified = true;
+      renderAvatarPreview();
+    } catch (_) {
+      showInlineMessage('playerFormMsg', t('avatarLoadError'));
+    }
+  };
   renderAvatarPreview();
   input.addEventListener('input', () => {
     if (!pendingAvatarDataUrl) renderAvatarPreview();
@@ -142,19 +177,33 @@ export function renderPlayersView() {
   btnPickAvatar?.addEventListener('click', () => avatarInputEl?.click());
   btnRemoveAvatar?.addEventListener('click', () => {
     pendingAvatarDataUrl = '';
+    pendingSourceImg = null;
     avatarModified = true;
     if (avatarInputEl) avatarInputEl.value = '';
+    if (cropBoxEl) cropBoxEl.style.display = 'none';
     renderAvatarPreview();
+  });
+  [cropZoomEl, cropXEl, cropYEl].forEach(sl => sl?.addEventListener('input', applyCropSliders));
+  btnResetCrop?.addEventListener('click', () => {
+    if (cropZoomEl) cropZoomEl.value = '1';
+    if (cropXEl) cropXEl.value = '0';
+    if (cropYEl) cropYEl.value = '0';
+    applyCropSliders();
   });
   avatarInputEl?.addEventListener('change', async () => {
     const file = avatarInputEl.files && avatarInputEl.files[0];
     if (!file) return;
     clearInlineMessage('playerFormMsg');
     try {
-      pendingAvatarDataUrl = await processAvatarImageFile(file);
-      avatarModified = true;
-      renderAvatarPreview();
+      pendingSourceImg = await loadImageFromAvatarFile(file);
+      if (cropZoomEl) cropZoomEl.value = '1';
+      if (cropXEl) cropXEl.value = '0';
+      if (cropYEl) cropYEl.value = '0';
+      if (cropBoxEl) cropBoxEl.style.display = 'flex';
+      applyCropSliders();
     } catch (_) {
+      pendingSourceImg = null;
+      if (cropBoxEl) cropBoxEl.style.display = 'none';
       showInlineMessage('playerFormMsg', t('avatarLoadError'));
     } finally {
       avatarInputEl.value = '';
@@ -761,6 +810,22 @@ export function renderNewGameView() {
     </div>
     <div id="ngDiceWidgetHost" class="mt-6"></div>
   </details>
+  <details class="ng-dice-details ng-note-details" id="ngNoteDetails">
+    <summary>
+      <span>${escapeHtml(t('ngNoteSectionTitle'))}</span>
+      <span class="summary-right"><span class="summary-meta" id="ngNoteSummaryMeta"></span><span>▾</span></span>
+    </summary>
+    <div class="ng-note-body mt-6">
+      <div class="ng-note-tags-label">${escapeHtml(t('ngNoteTagsHint'))}</div>
+      <div class="ng-tags-picker" id="ngTagsPicker" role="group" aria-label="${escapeHtml(t('ngNoteTagsHint'))}">
+        ${MATCH_QUICK_TAGS.map(tg => `<button type="button" class="ng-tag-chip" data-match-tag="${tg.id}" aria-pressed="false">${tg.icon} ${escapeHtml(t('tag_' + tg.id))}</button>`).join('')}
+      </div>
+      <div class="ng-note-input-wrap">
+        <textarea id="ngMatchNote" rows="2" maxlength="280" placeholder="${escapeHtml(t('ngNotePlaceholder'))}"></textarea>
+        <span class="ng-note-counter" id="ngNoteCounter">0/280</span>
+      </div>
+    </div>
+  </details>
   <div class="form-actions">
     <button class="btn btn-primary btn-save-game" id="btnSaveGame">${escapeHtml(editGame ? t('btnUpdateGame') : t('btnSaveGame'))}</button>
   </div>
@@ -885,6 +950,49 @@ export function renderNewGameView() {
   });
   syncNgDiceSummary();
   attachCbEl?.addEventListener('change', () => syncNgDiceSummary());
+
+  // Inicializar notas breves y etiquetas rápidas de 1 toque (opcional)
+  const ngNoteDetailsEl = document.getElementById('ngNoteDetails');
+  const ngNoteTextarea = document.getElementById('ngMatchNote');
+  const ngNoteCounterEl = document.getElementById('ngNoteCounter');
+  const ngNoteSummaryMetaEl = document.getElementById('ngNoteSummaryMeta');
+  const selectedMatchTags = new Set(
+    Array.isArray(restoredDraft?.tags)
+      ? restoredDraft.tags
+      : (Array.isArray(editGame?.tags) ? editGame.tags : [])
+  );
+  const initialNoteText = restoredDraft?.note !== undefined
+    ? String(restoredDraft.note || '')
+    : (editGame?.note ? String(editGame.note) : '');
+  if (ngNoteTextarea) ngNoteTextarea.value = initialNoteText;
+  const syncNoteMetaUi = () => {
+    const noteVal = (ngNoteTextarea?.value || '').trim();
+    if (ngNoteCounterEl) ngNoteCounterEl.textContent = `${(ngNoteTextarea?.value || '').length}/280`;
+    if (ngNoteSummaryMetaEl) {
+      const parts = [];
+      if (selectedMatchTags.size > 0) parts.push(t('ngNoteSummaryCount', { n: selectedMatchTags.size }));
+      if (noteVal) parts.push(t('ngNoteHasText'));
+      ngNoteSummaryMetaEl.textContent = parts.join(' · ');
+    }
+    document.querySelectorAll('#ngTagsPicker button[data-match-tag]').forEach(btn => {
+      const active = selectedMatchTags.has(btn.dataset.matchTag);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  };
+  document.querySelectorAll('#ngTagsPicker button[data-match-tag]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.matchTag;
+      if (selectedMatchTags.has(id)) selectedMatchTags.delete(id);
+      else if (selectedMatchTags.size < 6) selectedMatchTags.add(id);
+      syncNoteMetaUi();
+    });
+  });
+  ngNoteTextarea?.addEventListener('input', syncNoteMetaUi);
+  syncNoteMetaUi();
+  if ((initialNoteText.trim() || selectedMatchTags.size > 0) && ngNoteDetailsEl) {
+    ngNoteDetailsEl.open = true;
+  }
 
   if (editGame) {
     document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
@@ -1091,6 +1199,8 @@ export function renderNewGameView() {
         catanForTwo: !!document.getElementById('ngOptCatanForTwo')?.checked,
         helpersOfCatan: !!document.getElementById('ngOptHelpers')?.checked
       },
+      note: document.getElementById('ngMatchNote')?.value || '',
+      tags: [...selectedMatchTags],
       rows: rowsCopy
     };
   };
@@ -1911,6 +2021,9 @@ export function renderNewGameView() {
       }
     }
 
+    const cleanNote = (document.getElementById('ngMatchNote')?.value || '').trim().slice(0, 280);
+    const cleanTags = [...selectedMatchTags].slice(0, 6);
+
     const record = {
       schemaVersion: SCHEMA_VERSION,
       id: appState.editingGameId || uid(),
@@ -1930,6 +2043,8 @@ export function renderNewGameView() {
       targetVp,
       boardSnapshot,
       ...(savedDiceLog ? { diceLog: savedDiceLog } : {}),
+      ...(cleanNote ? { note: cleanNote } : {}),
+      ...(cleanTags.length ? { tags: cleanTags } : {}),
       entries
     };
 
@@ -1998,7 +2113,12 @@ export function renderHistoryView() {
     const boardDisp = (g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel) : g.boardLabel) || '';
     const boardMatch = boardDisp.toLowerCase().includes(qLower);
     const playerMatch = (g.entries || []).some(e => (e.name || '').toLowerCase().includes(qLower));
-    return seedMatch || boardMatch || playerMatch;
+    const noteMatch = (g.note || '').toLowerCase().includes(qLower);
+    const tagMatch = Array.isArray(g.tags) && g.tags.some(tid => {
+      const lbl = t('tag_' + tid) || tid;
+      return tid.toLowerCase().includes(qLower) || lbl.toLowerCase().includes(qLower);
+    });
+    return seedMatch || boardMatch || playerMatch || noteMatch || tagMatch;
   });
   const hasActiveHFilters = Boolean(hFilters.groupId || hFilters.expansion || qLower);
 
@@ -2019,6 +2139,7 @@ export function renderHistoryView() {
       <div class="stats-filter-meta">
         <span class="stats-filter-count" id="histFilterCount">${t('showingGames', { shown: filtered.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
         ${Object.keys(appState.playerAvatars || {}).length > 0 ? `<label class="checkbox-row hist-card-avatars-opt"><input type="checkbox" id="cbHistCardAvatars" ${appState.shareCardShowAvatars ? 'checked' : ''}><span>${escapeHtml(t('histCardAvatarsOpt'))}</span></label>` : ''}
+        <button type="button" class="edit-banner-cancel btn-csv-export" id="btnExportHistoryCsv" title="${escapeHtml(t('btnExportCsvTitle'))}">${escapeHtml(t('btnExportCsv'))}</button>
         ${hasActiveHFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearHistFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
       </div>
     </div>`;
@@ -2098,6 +2219,14 @@ export function renderHistoryView() {
         <span>${details}</span>
       </div>`;
   }).join('')}
+  ${(g.note || (Array.isArray(g.tags) && g.tags.length > 0)) ? `<div class="hist-note-block">
+    ${Array.isArray(g.tags) && g.tags.length > 0 ? `<div class="hist-note-tags">${g.tags.map(tid => {
+      const meta = MATCH_QUICK_TAGS.find(x => x.id === tid);
+      const lbl = meta ? `${meta.icon} ${t('tag_' + tid)}` : tid;
+      return `<span class="badge badge-tag">${escapeHtml(lbl)}</span>`;
+    }).join('')}</div>` : ''}
+    ${g.note ? `<p class="hist-note-text">📝 ${escapeHtml(g.note)}</p>` : ''}
+  </div>` : ''}
   ${(g.diceLog && g.diceLog.total > 0) ? (() => {
     const nums = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     const topNum = nums.reduce((best, n) => ((g.diceLog.counts?.[n] || 0) > (g.diceLog.counts?.[best] || 0) ? n : best), 7);
@@ -2147,6 +2276,12 @@ export function renderHistoryView() {
         localStorage.setItem('catan_share_card_avatars', appState.shareCardShowAvatars ? '1' : '0');
       }
     } catch (_) {}
+  });
+  document.getElementById('btnExportHistoryCsv')?.addEventListener('click', () => {
+    const csv = buildHistoryCsv(sorted);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`catan-historial-${stamp}.csv`, csv);
+    showToast(t('toastCsvExported', { n: sorted.length }), 'ok', 2800);
   });
 
   el.querySelectorAll('[data-share-card]').forEach(btn => {
@@ -3043,6 +3178,7 @@ export function renderStatsAggView() {
       </div>
       <div class="stats-filter-meta">
         <span class="stats-filter-count" id="statsFilterCount">${t('showingGames', { shown: filteredGames.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+        <button type="button" class="edit-banner-cancel btn-csv-export" id="btnExportStatsCsv" title="${escapeHtml(t('btnExportCsvTitle'))}">${escapeHtml(t('btnExportCsv'))}</button>
         ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
       </div>
     </div>` : '';
@@ -3144,6 +3280,12 @@ export function renderStatsAggView() {
     filters.dateFrom = '';
     filters.dateTo = '';
     renderStatsAggView();
+  });
+  document.getElementById('btnExportStatsCsv')?.addEventListener('click', () => {
+    const csv = buildStatsCsv(visiblePlayerStats);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`catan-estadisticas-${stamp}.csv`, csv);
+    showToast(t('toastCsvExported', { n: visiblePlayerStats.length }), 'ok', 2800);
   });
 
   const bindH2HListeners = () => {
@@ -3281,6 +3423,19 @@ export function computePlayerProfile(playerId, gamesSource = null, allPlayers = 
     };
   });
 
+  const trendPoints = played.slice(-20).map(g => {
+    const mine = g.entries.find(e => e.playerId === playerId);
+    const pts = mine ? (mine.points || 0) : 0;
+    const tgt = (g.targetVp || 10) + (mine && mine.botaVieja ? 1 : 0);
+    return {
+      date: g.date || '',
+      points: pts,
+      targetVp: tgt,
+      pct: tgt > 0 ? Math.round((pts / tgt) * 100) : 0,
+      winner: !!(mine && mine.winner)
+    };
+  });
+
   return {
     player,
     stats,
@@ -3290,8 +3445,119 @@ export function computePlayerProfile(playerId, gamesSource = null, allPlayers = 
     byExpansion,
     nemesis,
     favoriteRival,
-    recentGames
+    recentGames,
+    trendPoints
   };
+}
+
+export function buildPlayerTrendSvg(trendPoints) {
+  if (!Array.isArray(trendPoints) || trendPoints.length < 2) return '';
+  const W = 420, H = 118, padL = 34, padR = 14, padT = 14, padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const maxPct = Math.max(105, ...trendPoints.map(pt => pt.pct || 0));
+  const xOf = (i) => padL + (i / Math.max(1, trendPoints.length - 1)) * plotW;
+  const yOf = (pct) => padT + plotH - (Math.max(0, Math.min(maxPct, pct)) / maxPct) * plotH;
+  const y100 = yOf(100);
+  const coords = trendPoints.map((pt, i) => ({ ...pt, x: xOf(i), y: yOf(pt.pct) }));
+  const polyPts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const areaPts = `${padL},${padT + plotH} ${polyPts} ${(padL + plotW).toFixed(1)},${padT + plotH}`;
+  const circles = coords.map(c => {
+    const tip = `${c.date || '—'} · ${c.points}/${c.targetVp} (${c.pct}%)${c.winner ? ' 🏆' : ''}`;
+    const cls = c.winner ? 'trend-dot trend-dot--win' : 'trend-dot';
+    const r = c.winner ? 4.4 : 3.2;
+    return `<circle class="${cls}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}"><title>${escapeHtml(tip)}</title></circle>`;
+  }).join('');
+  const firstDate = trendPoints[0]?.date || '';
+  const lastDate = trendPoints[trendPoints.length - 1]?.date || '';
+  const aria = escapeHtml(t('profileTrendAria', { n: trendPoints.length }));
+  return `<svg class="profile-trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${aria}">
+    <line class="trend-axis" x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" />
+    <line class="trend-goal-line" x1="${padL}" y1="${y100.toFixed(1)}" x2="${W - padR}" y2="${y100.toFixed(1)}" />
+    <text class="trend-lbl" x="${padL - 4}" y="${(y100 + 3).toFixed(1)}" text-anchor="end">100%</text>
+    <text class="trend-lbl" x="${padL - 4}" y="${padT + plotH + 3}" text-anchor="end">0%</text>
+    <polygon class="trend-area" points="${areaPts}" />
+    <polyline class="trend-line" points="${polyPts}" />
+    ${circles}
+    ${firstDate ? `<text class="trend-lbl" x="${padL}" y="${H - 4}" text-anchor="start">${escapeHtml(firstDate)}</text>` : ''}
+    ${lastDate && lastDate !== firstDate ? `<text class="trend-lbl" x="${W - padR}" y="${H - 4}" text-anchor="end">${escapeHtml(lastDate)}</text>` : ''}
+  </svg>`;
+}
+
+function _csvCell(val) {
+  let s = val === null || val === undefined ? '' : String(val);
+  // Prevenir CSV formula injection en Excel/Sheets
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+export function buildHistoryCsv(games = []) {
+  const isEn = getLang() === 'en';
+  const headers = isEn
+    ? ['Date', 'Expansion', 'Board', 'Group', 'Target VP', 'Winner', 'Ranking', 'Tags', 'Note', 'Seed']
+    : ['Fecha', 'Expansión', 'Tablero', 'Grupo', 'Meta PV', 'Ganador', 'Clasificación', 'Etiquetas', 'Nota', 'Semilla'];
+  const rows = [headers.map(_csvCell).join(',')];
+  (games || []).forEach(g => {
+    const groupObj = g.groupId ? (appState.groups || []).find(gr => gr.id === g.groupId) : null;
+    const boardDisp = g.boardId ? (tTemplateLabel(BOARD_TEMPLATES[g.boardId] || g.boardId) || g.boardLabel || '') : (g.boardLabel || '');
+    const sortedE = [...(g.entries || [])].sort((a, b) => (Number(!!b.winner) - Number(!!a.winner)) || ((b.points || 0) - (a.points || 0)));
+    const winners = sortedE.filter(e => e.winner).map(e => e.name || '?').join(' / ');
+    const ranking = sortedE.map(e => `${e.name || '?'} (${e.points || 0})`).join('; ');
+    const tagStr = Array.isArray(g.tags) ? g.tags.map(tid => t('tag_' + tid) || tid).join('; ') : '';
+    rows.push([
+      g.date || '',
+      tExpansion(g.expansion || 'Catán Estándar'),
+      boardDisp,
+      groupObj ? groupObj.name : '',
+      g.targetVp || 10,
+      winners,
+      ranking,
+      tagStr,
+      g.note || '',
+      g.seed || ''
+    ].map(_csvCell).join(','));
+  });
+  return '\uFEFF' + rows.join('\r\n');
+}
+
+export function buildStatsCsv(playerStatsRows = []) {
+  const isEn = getLang() === 'en';
+  const headers = isEn
+    ? ['Player', 'Games', 'Wins', 'Win %', 'Goal %', 'Avg VP', 'Settlements', 'Cities', 'Longest Road', 'Largest Army', 'Favorite Color']
+    : ['Jugador', 'Partidas', 'Victorias', '% Victoria', '% Meta PV', 'Prom. PV', 'Poblados', 'Ciudades', 'Gran Ruta', 'Gran Ejército', 'Color Favorito'];
+  const rows = [headers.map(_csvCell).join(',')];
+  (playerStatsRows || []).forEach(({ player: p, stats: s }) => {
+    if (!p || !s) return;
+    rows.push([
+      p.name,
+      s.gamesPlayed,
+      s.wins,
+      `${s.winPct.toFixed(1)}%`,
+      `${s.goalPct.toFixed(1)}%`,
+      s.avgPoints.toFixed(2),
+      s.totalSettlements,
+      s.totalCities,
+      s.longestRoads,
+      s.largestArmies,
+      s.favoriteColor ? tColor(s.favoriteColor) : ''
+    ].map(_csvCell).join(','));
+  });
+  return '\uFEFF' + rows.join('\r\n');
+}
+
+function downloadCsvFile(filename, csvContent) {
+  if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return true;
 }
 
 export function closePlayerProfileModal() {
@@ -3350,6 +3616,8 @@ export function openPlayerProfileModal(playerId, gamesSource = null) {
     }).join('')
     : `<li class="profile-recent-empty">${escapeHtml(t('profileNoGames'))}</li>`;
 
+  const trendSvg = buildPlayerTrendSvg(profile.trendPoints);
+
   bodyEl.innerHTML = `
     <div class="profile-kpi-grid">
       <div class="profile-kpi"><span class="profile-kpi-val">${s.gamesPlayed}</span><span class="profile-kpi-lbl">${escapeHtml(t('colGames'))}</span></div>
@@ -3365,6 +3633,7 @@ export function openPlayerProfileModal(playerId, gamesSource = null) {
       <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileNemesisLabel'))}</span><span class="profile-meta-val">${nemesisHtml}</span></div>
       <div class="profile-meta-row"><span class="profile-meta-lbl">${escapeHtml(t('profileFavRivalLabel'))}</span><span class="profile-meta-val">${favRivalHtml}</span></div>
     </div>
+    ${trendSvg ? `<div class="profile-trend-section"><div class="profile-recent-title">${escapeHtml(t('profileTrendTitle'))}</div>${trendSvg}</div>` : ''}
     <div class="profile-recent-section">
       <div class="profile-recent-title">${escapeHtml(t('profileRecentTitle'))}</div>
       <ul class="profile-recent-list">${recentHtml}</ul>

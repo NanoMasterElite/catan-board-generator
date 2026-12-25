@@ -74,6 +74,8 @@ rules_version = '2';
 //   - entries: list (required, size <= 12)
 //   - diceLog: map | null (optional, <= 16 keys)
 //   - boardSnapshot: map | null (optional, <= 24 keys)
+//   - note: string | null (optional, length 0..280)
+//   - tags: list | null (optional, size <= 6)
 //   - updatedAt: string (required, length 10..40)
 //   - deletedAt: null (required)
 //   - deviceId: string | null (optional, length <= 64)
@@ -136,6 +138,12 @@ service cloud.firestore {
 
     function isOptionalBool(data, field) {
       return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalNullableList(data, field, maxSize) {
+      return !(field in data)
+        || data[field] == null
+        || isValidList(data[field], maxSize);
     }
 
     function isOptionalNullableMap(data, field, maxKeys) {
@@ -303,6 +311,8 @@ service cloud.firestore {
           'entries',
           'diceLog',
           'boardSnapshot',
+          'note',
+          'tags',
           'updatedAt',
           'deletedAt',
           'deviceId',
@@ -338,6 +348,8 @@ service cloud.firestore {
         && isOptionalBool(data, 'helpersOfCatan')
         && isOptionalNullableMap(data, 'diceLog', 16)
         && isOptionalNullableMap(data, 'boardSnapshot', 24)
+        && isOptionalNullableString(data, 'note', 0, 280)
+        && isOptionalNullableList(data, 'tags', 6)
         && isOptionalNullableString(data, 'deviceId', 0, 64);
     }
 

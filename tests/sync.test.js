@@ -278,6 +278,8 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   const nextPlayersA = devA.sandbox.appState.players.filter(p => p.id !== 'loc-luis');
   const nextGamesA = [...devA.sandbox.appState.games, {
     id: 'gm-offline', date: '2026-12-23', expansion: 'Navegantes', targetVp: 12,
+    tags: ['close_finish', 'comeback'],
+    note: 'Victoria en el último turno',
     entries: [{ playerId: 'rem-ana', name: 'Ana', points: 12, winner: true }]
   }];
   assert.strictEqual(await devA.sandbox.saveKeysAtomic([
@@ -309,6 +311,9 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   const pullRes = await devB.sandbox.pullDeltaNow({ force: true });
   assert.strictEqual(pullRes.ok, true);
   assert.ok(devB.sandbox.appState.games.some(g => g.id === 'gm-offline'), 'Móvil debe recibir gm-offline vía delta pull');
+  const syncedOfflineGame = devB.sandbox.appState.games.find(g => g.id === 'gm-offline');
+  assert.strictEqual(syncedOfflineGame?.note, 'Victoria en el último turno', 'Móvil debe recibir la nota breve de la partida');
+  assert.deepStrictEqual(Array.from(syncedOfflineGame?.tags || []), ['close_finish', 'comeback'], 'Móvil debe recibir las etiquetas rápidas de la partida');
   assert.strictEqual(devB.sandbox.appState.players.some(p => p.id === 'loc-luis'), false, 'Móvil debe eliminar a Luis por tombstone');
   assert.strictEqual(devB.sandbox.getPlayerAvatar('loc-luis'), '', 'Móvil debe purgar automáticamente el avatar local del jugador eliminado remotamente');
   assert.strictEqual(devB.sandbox.getSyncOutbox().length, 0, 'Delta pull no debe encolar cambios en outbox');
@@ -410,6 +415,7 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.ok(rulesRaw.includes("rules_version = '2'"), 'firestore.rules debe declarar rules_version 2');
   assert.ok(rulesRaw.includes('request.auth != null') && /request\.auth\.uid\s*==\s*(uid|userId)/.test(rulesRaw), 'firestore.rules debe exigir propietario autenticado');
   assert.ok(rulesRaw.includes('hasOnly('), 'firestore.rules debe validar listas blancas de campos con hasOnly');
+  assert.ok(rulesRaw.includes("'note'") && rulesRaw.includes("'tags'"), 'firestore.rules debe permitir campos opcionales note y tags en games');
   assert.ok(fs.existsSync(path.join(ROOT, 'privacy.html')), 'Debe existir privacy.html');
 
   devA.sandbox.resetCloudSyncForTesting();

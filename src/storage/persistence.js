@@ -747,6 +747,18 @@ export function migrateGame(g) {
   } else if ('diceLog' in out) {
     delete out.diceLog;
   }
+  const cleanNote = typeof g.note === 'string' ? g.note.trim().slice(0, 280) : '';
+  if (cleanNote) out.note = cleanNote;
+  else if ('note' in out) delete out.note;
+
+  if (Array.isArray(g.tags)) {
+    const cleanTags = [...new Set(g.tags.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 32)))].slice(0, 6);
+    if (cleanTags.length > 0) out.tags = cleanTags;
+    else if ('tags' in out) delete out.tags;
+  } else if ('tags' in out) {
+    delete out.tags;
+  }
+
   const fallbackUpdatedAt = /^\d{4}-\d{2}-\d{2}$/.test(out.date)
     ? `${out.date}T00:00:00.000Z`
     : DEFAULT_LEGACY_UPDATED_AT;
@@ -1129,8 +1141,8 @@ export async function remapLocalAvatars(idMap) {
   return _persistLocalAvatarsMap(next);
 }
 
-/** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
-export async function processAvatarImageFile(file, { size = 192, quality = 0.82 } = {}) {
+/** Valida y decodifica un archivo de imagen local a HTMLImageElement. */
+export async function loadImageFromAvatarFile(file) {
   if (!file || typeof file !== 'object') throw new Error('Archivo inválido');
   if (file.type && !ALLOWED_AVATAR_MIMES.has(file.type.toLowerCase())) {
     throw new Error('Formato de imagen no soportado');
@@ -1149,29 +1161,49 @@ export async function processAvatarImageFile(file, { size = 192, quality = 0.82 
     const w = img.naturalWidth || img.width;
     const h = img.naturalHeight || img.height;
     if (!w || !h) throw new Error('Dimensiones inválidas');
-    const side = Math.min(w, h);
-    const sx = Math.floor((w - side) / 2);
-    const sy = Math.floor((h - side) / 2);
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas no disponible');
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    let dataUrl = '';
-    try {
-      const webp = canvas.toDataURL('image/webp', quality);
-      if (webp && webp.startsWith('data:image/webp;base64,')) dataUrl = webp;
-    } catch (_) {}
-    if (!dataUrl) {
-      dataUrl = canvas.toDataURL('image/jpeg', quality);
-    }
-    const safe = sanitizeAvatarDataUrl(dataUrl);
-    if (!safe) throw new Error('No se pudo comprimir la foto');
-    return safe;
+    return img;
   } finally {
     try { URL.revokeObjectURL(objUrl); } catch (_) {}
   }
+}
+
+/** Recorta con zoom/encuadre manual en canvas local (destruye 100 % EXIF/GPS). */
+export function renderCroppedAvatarFromImage(img, { zoom = 1, panX = 0, panY = 0, size = 192, quality = 0.82 } = {}) {
+  const w = img && (img.naturalWidth || img.width);
+  const h = img && (img.naturalHeight || img.height);
+  if (!w || !h) throw new Error('Dimensiones inválidas');
+  const z = Math.max(1, Math.min(2.5, Number(zoom) || 1));
+  const px = Math.max(-1, Math.min(1, Number(panX) || 0));
+  const py = Math.max(-1, Math.min(1, Number(panY) || 0));
+  const cropSide = Math.min(w, h) / z;
+  const maxOffX = Math.max(0, (w - cropSide) / 2);
+  const maxOffY = Math.max(0, (h - cropSide) / 2);
+  const sx = Math.max(0, Math.min(w - cropSide, (w - cropSide) / 2 + px * maxOffX));
+  const sy = Math.max(0, Math.min(h - cropSide, (h - cropSide) / 2 + py * maxOffY));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas no disponible');
+  ctx.drawImage(img, sx, sy, cropSide, cropSide, 0, 0, size, size);
+  let dataUrl = '';
+  try {
+    const webp = canvas.toDataURL('image/webp', quality);
+    if (webp && webp.startsWith('data:image/webp;base64,')) dataUrl = webp;
+  } catch (_) {}
+  if (!dataUrl) {
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  const safe = sanitizeAvatarDataUrl(dataUrl);
+  if (!safe) throw new Error('No se pudo comprimir la foto');
+  return safe;
+}
+
+/** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
+export async function processAvatarImageFile(file, { size = 192, quality = 0.82, zoom = 1, panX = 0, panY = 0 } = {}) {
+  const img = await loadImageFromAvatarFile(file);
+  return renderCroppedAvatarFromImage(img, { zoom, panX, panY, size, quality });
 }
 
 export function makeBoardSnapshot(board, inputSeed) {
@@ -1199,7 +1231,7 @@ export function gamesSinceBackup() {
 
 export async function exportBackup({ includeLocalAvatars = false } = {}) {
   const payload = {
-    app: 'Generador CATAN', appVersion: '7.3', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+    app: 'Generador CATAN', appVersion: '7.4', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
   };
   if (includeLocalAvatars && appState.playerAvatars) {

@@ -2,6 +2,16 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-25] - V7.4: Notas/Etiquetas Rápidas de Partida, Tendencia SVG en Perfil, Exportación CSV y Encuadre Manual de Foto
+- **Notas breves y etiquetas rápidas de 1 toque (`src/config/constants.js`, `src/storage/persistence.js`, `src/storage/cloudSync.js`, `src/ui/stats.js`, `firestore.rules`):**
+  - Bloque plegable opcional `#ngNoteDetails` en *Registrar Partida* con 8 chips rápidos (`🔥 Final cerrado`, `🔄 Remontada`, `🛣️ Robo de Ruta`, `⚔️ Robo de Ejército`, `🎲 Dados locos`, `⚡ Partida rápida`, `⏳ Partida larga`, `🏴‍☠️ Bárbaros`; máx. 6) y nota libre (`≤ 280` caracteres), preservados en borrador, mostrados y buscables en *Historial*, y sincronizados en Firestore (`note` y `tags` opcionales añadidos a `firestore.rules`).
+- **Gráfica de evolución temporal en Perfil de Jugador (`src/ui/stats.js`, `Generador CATAN V6.html`):**
+  - `buildPlayerTrendSvg()` dibuja la curva cronológica de `% Meta PV` (últimas 20 partidas) con línea de referencia `100%` y puntos diferenciados para victorias en `#playerProfileModalOverlay`.
+- **Exportación CSV compatible con Excel (`src/ui/stats.js`):**
+  - Botones **`📥 CSV`** en *Historial* (`buildHistoryCsv`) y *Estadísticas* (`buildStatsCsv`) con BOM UTF-8 (`\uFEFF`) y protección contra inyección de fórmulas (`=`, `+`, `-`, `@`).
+- **Encuadre manual y zoom de foto de perfil (`src/storage/persistence.js`, `src/ui/stats.js`, `Generador CATAN V6.html`):**
+  - Deslizadores de **Zoom (`1×–2.5×`)**, **Horizontal**, **Vertical** y **`↺ Centrar`** sobre vista previa local en vivo (`loadImageFromAvatarFile` + `renderCroppedAvatarFromImage`), manteniendo el recorte 100 % local sin EXIF.
+
 ## [2026-12-25] - V7.3.1: Fixes Post-Auditoría OpenCode (F1–F8: Layout Móvil 320/390, SW Tarjetas, Purga Avatares, Impresión, Táctil y Docs)
 - **Layout móvil sin desborde real (`F1`) y objetivos táctiles (`F5`) (`Generador CATAN V6.html`, `tests/browser.e2e.js`):**
   - Añadido `flex-wrap: wrap` en `header` y `.header-actions` (`flex-shrink: 1; max-width: 100%; width: 100%`) bajo `@media (max-width:640px)`, eliminando el desborde horizontal a 487 px en 320/390 px y el recorte del modal de perfil.

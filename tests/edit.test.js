@@ -839,6 +839,27 @@ const BALANCED = {
   assert.strictEqual(profA.nemesis?.id, 'pC', 'Némesis de Ana debe ser Sofía (2 victorias contra Ana)');
   assert.strictEqual(profA.favoriteRival?.id, 'pB', 'Rival favorable de Ana debe ser Luis (3 victorias de Ana)');
   assert.strictEqual(profA.recentGames[0].id, 'g5', 'recentGames debe ordenar más reciente primero');
+  assert.strictEqual(profA.trendPoints.length, 5, 'trendPoints debe contener los 5 puntos cronológicos');
+
+  // 19. V7.4: Gráfica SVG de evolución del perfil y exportación CSV con protección anti-inyección de fórmulas
+  const trendSvg = sandbox.buildPlayerTrendSvg(profA.trendPoints);
+  assert.ok(trendSvg.includes('class="profile-trend-svg"') && trendSvg.includes('<polyline') && trendSvg.includes('trend-dot--win'), 'buildPlayerTrendSvg debe renderizar curva y puntos ganadores');
+  assert.strictEqual(sandbox.buildPlayerTrendSvg([profA.trendPoints[0]]), '', 'buildPlayerTrendSvg debe devolver vacío con menos de 2 partidas');
+
+  const csvHist = sandbox.buildHistoryCsv([
+    {
+      id: 'g-csv', date: '2026-12-25', expansion: 'Catán Estándar', targetVp: 10,
+      tags: ['close_finish', 'road_steal'],
+      note: '=SUM(A1:A2) "épica", final',
+      entries: [{ playerId: 'pA', name: '=EvilName', points: 10, winner: true }]
+    }
+  ]);
+  assert.ok(csvHist.startsWith('\uFEFF'), 'buildHistoryCsv debe iniciar con BOM UTF-8 para Excel');
+  assert.ok(csvHist.includes('"\'=SUM(A1:A2) ""épica"", final"'), 'buildHistoryCsv debe neutralizar fórmulas y escapar comillas/comas');
+  assert.ok(csvHist.includes('\'=EvilName'), 'buildHistoryCsv debe neutralizar nombres que inicien con =');
+
+  const csvStats = sandbox.buildStatsCsv([{ player: profPlayers[0], stats: profA.stats }]);
+  assert.ok(csvStats.startsWith('\uFEFF') && csvStats.includes('Ana'), 'buildStatsCsv debe exportar cabecera BOM y fila de jugador');
 }
 
-console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA, V7.2 e i18n (ES/EN) superadas.');
+console.log('✅ Pruebas de Bloques B, C, D, E, V6.1, colores, estadísticas, PWA, V7.2–V7.4 e i18n (ES/EN) superadas.');

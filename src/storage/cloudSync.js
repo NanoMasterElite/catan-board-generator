@@ -147,6 +147,10 @@ function _sanitizeForFirestore(col, rec) {
     };
   }
   if (col === 'games') {
+    const cleanNote = typeof rec.note === 'string' ? rec.note.trim().slice(0, 280) : '';
+    const cleanTags = Array.isArray(rec.tags)
+      ? [...new Set(rec.tags.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 32)))].slice(0, 6)
+      : [];
     const out = {
       id: rec.id,
       date: String(rec.date || '').slice(0, 20),
@@ -165,6 +169,8 @@ function _sanitizeForFirestore(col, rec) {
       entries: Array.isArray(rec.entries) ? rec.entries.slice(0, 12) : [],
       diceLog: rec.diceLog || null,
       boardSnapshot: rec.boardSnapshot || null,
+      ...(cleanNote ? { note: cleanNote } : {}),
+      ...(cleanTags.length ? { tags: cleanTags } : {}),
       updatedAt: rec.updatedAt,
       deletedAt: null,
       deviceId: rec.deviceId || getDeviceId(),
