@@ -2,6 +2,16 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-25] - V7.3: Fotos de Perfil Locales de Jugadores (Privacidad por Diseño, Sin EXIF y 0 Nube)
+- **Almacenamiento local aislado y saneamiento EXIF (`src/storage/persistence.js`, `src/state/appState.js`, `src/storage/cloudSync.js`):**
+  - Avatares guardados exclusivamente en IndexedDB bajo `catan_player_avatars_local` (nunca en `catan_players`, nunca en `localStorage`, nunca en `catan_sync_outbox` ni en Firestore).
+  - `processAvatarImageFile()` recorta en cuadrado centrado (`192×192 px`) mediante `<canvas>` local y re-codifica a WebP/JPEG (`0.82`), eliminando el 100 % de metadatos EXIF/GPS y validando MIME/tamaño (`≤ 15 MB`).
+  - Limpieza automática al borrar un jugador o elegir *«Limpiar datos locales»* al cerrar sesión, más `remapLocalAvatars()` para preservar la foto al unificar jugadores por nombre durante una fusión.
+- **UI de foto, respaldo JSON y tarjeta PNG opcionales (`src/ui/stats.js`, `Generador CATAN V6.html`, `src/i18n/i18n.js`, `privacy.html`):**
+  - Selector circular (`56×56 px`) con botones **`📷 Elegir foto`** / **`🗑️ Quitar`** y aviso de privacidad en *Jugadores*; render unificado `renderPlayerAvatarHtml()` en *Jugadores*, *Grupos*, *Registrar Partida*, *Estadísticas* y *Perfil de Jugador*.
+  - Casilla **desmarcada por defecto** en *💾 Respaldo* (*«Incluir fotos locales en este archivo JSON»*) y casilla **desmarcada por defecto** en *Historial* (*«Mostrar fotos en tarjeta PNG»*), con respaldo automático al punto de color habitual.
+  - Actualizada `privacy.html` documentando explícitamente el manejo 100 % local sin EXIF; añadidas pruebas en `tests/persistence.test.js`, `tests/sync.test.js` y `tests/browser.e2e.js` (**8/8 suites en verde**).
+
 ## [2026-12-24] - V7.2.1: Fix de Sincronización de Partidas Históricas, Panel Local vs. Nube, Fix de Lápiz `✏️` y Háptica en Dados
 - **Sincronización de partidas importadas y reconciliación completa (`src/storage/persistence.js`, `src/storage/cloudSync.js`):**
   - Añadido `forceTouchTimestamp: true` en `importBackup()` para estampar `updatedAt = nowIso` en partidas antiguas importadas desde JSON (evitando que sus fechas históricas queden invisibles ante el cursor incremental de otros dispositivos).

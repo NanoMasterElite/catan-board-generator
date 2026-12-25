@@ -36,6 +36,8 @@ export const appState = {
 
   // Sistema de jugadores, grupos, partidas y respaldos
   players: [],
+  playerAvatars: {},           // { [playerId]: dataUrl } — SOLO IndexedDB local, nunca se sube a la nube
+  shareCardShowAvatars: false, // false = solo punto de color en tarjeta PNG compartible (privacidad por defecto)
   groups: [],
   games: [],
   editingGameId: null,

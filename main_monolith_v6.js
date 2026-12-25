@@ -463,6 +463,8 @@
 
       // Sistema de jugadores, grupos, partidas y respaldos
       players: [],
+      playerAvatars: {},           // { [playerId]: dataUrl } — SOLO IndexedDB local, nunca se sube a la nube
+      shareCardShowAvatars: false, // false = solo punto de color en tarjeta PNG compartible (privacidad por defecto)
       groups: [],
       games: [],
       editingGameId: null,
@@ -1347,6 +1349,12 @@
         cloudToastPushedAll: '⬆️ {n} registros locales subidos a la nube.',
         cloudConfirmReplaceLocal: '¿Reemplazar tu copia local ({p0} jug., {m0} partidas) por lo que hay en la nube ({p1} jug., {m1} partidas)?\n\nSe guardará un respaldo automático previo en este dispositivo.',
         cloudToastReplacedLocal: '⬇️ Copia local actualizada desde la nube ({p} jug., {g} grupos, {m} partidas).',
+        btnPickPhoto: '📷 Elegir foto',
+        btnRemovePhoto: '🗑️ Quitar',
+        avatarLocalOnlyHint: '🔒 Solo en este dispositivo (sin metadatos EXIF y nunca se sube a la nube).',
+        avatarLoadError: 'No se pudo cargar esa imagen. Usa JPG, PNG o WebP (máx. 15 MB).',
+        backupIncludeAvatars: '🔒 Incluir {n} foto(s) locales en este archivo JSON (solo respaldo manual local)',
+        histCardAvatarsOpt: '🖼️ Mostrar fotos en tarjeta PNG',
         layoutModeAria: 'Modo de vista',
         layoutTable: '📋 Tabla',
         layoutCards: '🃏 Tarjetas',
@@ -2046,6 +2054,12 @@
         cloudToastPushedAll: '⬆️ Uploaded {n} local records to the cloud.',
         cloudConfirmReplaceLocal: 'Replace your local copy ({p0} players, {m0} matches) with the cloud copy ({p1} players, {m1} matches)?\n\nAn automatic local backup will be saved first.',
         cloudToastReplacedLocal: '⬇️ Local copy replaced from the cloud ({p} players, {g} groups, {m} matches).',
+        btnPickPhoto: '📷 Choose photo',
+        btnRemovePhoto: '🗑️ Remove',
+        avatarLocalOnlyHint: '🔒 Stored only on this device (EXIF metadata stripped, never uploaded to the cloud).',
+        avatarLoadError: 'Could not load that image. Use JPG, PNG, or WebP (max 15 MB).',
+        backupIncludeAvatars: '🔒 Include {n} local photo(s) in this JSON file (local manual backup only)',
+        histCardAvatarsOpt: '🖼️ Show photos on PNG card',
         layoutModeAria: 'Layout mode',
         layoutTable: '📋 Table',
         layoutCards: '🃏 Cards',
@@ -9421,6 +9435,9 @@
     const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
     const KEY_TO_SYNC_COL = { catan_players: 'players', catan_groups: 'groups', catan_games: 'games' };
     const SYNC_OUTBOX_KEY = 'catan_sync_outbox';
+    const LOCAL_AVATARS_KEY = 'catan_player_avatars_local';
+    const MAX_AVATAR_DATAURL_LEN = 160000;
+    const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
     const TOMBSTONES_KEY = 'catan_tombstones';
     const DEVICE_ID_LS_KEY = 'catan_device_id';
     const DEFAULT_LEGACY_UPDATED_AT = '1970-01-01T00:00:01.000Z';
@@ -10145,6 +10162,12 @@
       const rawGroups = await loadKey('catan_groups', []);
       const rawGames = await loadKey('catan_games', []);
       appState.lastBackup = await loadKey('catan_last_backup', null);
+      await loadLocalAvatars();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          appState.shareCardShowAvatars = localStorage.getItem('catan_share_card_avatars') === '1';
+        }
+      } catch (_) {}
       const rawTombstones = await loadKey(TOMBSTONES_KEY, null);
       const rawOutbox = await loadKey(SYNC_OUTBOX_KEY, []);
       const { tombstones: cleanTombs, purged } = purgeExpiredTombstones(rawTombstones);
@@ -10303,7 +10326,7 @@
       const games = reconcile('games', remappedLocGames, remGamesAll, migrateGame);
       const { tombstones } = purgeExpiredTombstones(outTombs);
 
-      return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts };
+      return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts, playerIdRemap: Object.fromEntries(playerIdRemap) };
     }
 
     async function applyRemoteSyncSnapshot({ players, groups, games, tombstones }) {
@@ -10331,6 +10354,135 @@
     }
 
 
+    // ---------- Avatares locales de jugadores (100 % IndexedDB local, nunca nube) ----------
+    function sanitizeAvatarDataUrl(val) {
+      if (typeof val !== 'string') return '';
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.length > MAX_AVATAR_DATAURL_LEN) return '';
+      if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return '';
+      return trimmed;
+    }
+
+    function _sanitizeAvatarsMap(raw) {
+      const clean = {};
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+      for (const [pid, val] of Object.entries(raw)) {
+        if (!pid || typeof pid !== 'string' || pid.length > 64) continue;
+        const safe = sanitizeAvatarDataUrl(val);
+        if (safe) clean[pid] = safe;
+      }
+      return clean;
+    }
+
+    async function _persistLocalAvatarsMap(map) {
+      const clean = _sanitizeAvatarsMap(map);
+      appState.playerAvatars = clean;
+      try {
+        const res = await idbSet(LOCAL_AVATARS_KEY, clean);
+        return !!(res && res.ok);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function loadLocalAvatars() {
+      try {
+        const raw = await idbGet(LOCAL_AVATARS_KEY);
+        const clean = _sanitizeAvatarsMap(raw);
+        appState.playerAvatars = clean;
+        return clean;
+      } catch (_) {
+        appState.playerAvatars = {};
+        return {};
+      }
+    }
+
+    function getPlayerAvatar(playerId) {
+      if (!playerId || !appState.playerAvatars) return '';
+      return appState.playerAvatars[playerId] || '';
+    }
+
+    async function savePlayerAvatar(playerId, dataUrl) {
+      if (!playerId) return false;
+      const safe = sanitizeAvatarDataUrl(dataUrl);
+      if (!safe) return false;
+      const next = { ...(appState.playerAvatars || {}), [playerId]: safe };
+      return _persistLocalAvatarsMap(next);
+    }
+
+    async function deletePlayerAvatar(playerId) {
+      if (!playerId || !appState.playerAvatars || !(playerId in appState.playerAvatars)) return true;
+      const next = { ...appState.playerAvatars };
+      delete next[playerId];
+      return _persistLocalAvatarsMap(next);
+    }
+
+    async function clearAllLocalAvatars() {
+      return _persistLocalAvatarsMap({});
+    }
+
+    async function remapLocalAvatars(idMap) {
+      if (!idMap || typeof idMap !== 'object') return false;
+      const cur = appState.playerAvatars || {};
+      let changed = false;
+      const next = { ...cur };
+      for (const [oldId, newId] of Object.entries(idMap)) {
+        if (!oldId || !newId || oldId === newId) continue;
+        if (next[oldId]) {
+          if (!next[newId]) next[newId] = next[oldId];
+          delete next[oldId];
+          changed = true;
+        }
+      }
+      if (!changed) return false;
+      return _persistLocalAvatarsMap(next);
+    }
+
+    /** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
+    async function processAvatarImageFile(file, { size = 192, quality = 0.82 } = {}) {
+      if (!file || typeof file !== 'object') throw new Error('Archivo inválido');
+      if (file.type && !ALLOWED_AVATAR_MIMES.has(file.type.toLowerCase())) {
+        throw new Error('Formato de imagen no soportado');
+      }
+      if (typeof file.size === 'number' && file.size > 15 * 1024 * 1024) {
+        throw new Error('Imagen demasiado grande (máx. 15 MB)');
+      }
+      const objUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('No se pudo leer la imagen'));
+          el.src = objUrl;
+        });
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('Dimensiones inválidas');
+        const side = Math.min(w, h);
+        const sx = Math.floor((w - side) / 2);
+        const sy = Math.floor((h - side) / 2);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas no disponible');
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        let dataUrl = '';
+        try {
+          const webp = canvas.toDataURL('image/webp', quality);
+          if (webp && webp.startsWith('data:image/webp;base64,')) dataUrl = webp;
+        } catch (_) {}
+        if (!dataUrl) {
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+        const safe = sanitizeAvatarDataUrl(dataUrl);
+        if (!safe) throw new Error('No se pudo comprimir la foto');
+        return safe;
+      } finally {
+        try { URL.revokeObjectURL(objUrl); } catch (_) {}
+      }
+    }
+
     function makeBoardSnapshot(board, inputSeed) {
       if (!board) return null;
       return {
@@ -10354,11 +10506,14 @@
       return appState.games.filter(g => !ids.has(g.id)).length;
     }
 
-    async function exportBackup() {
+    async function exportBackup({ includeLocalAvatars = false } = {}) {
       const payload = {
         app: 'Generador CATAN', appVersion: '6', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
       };
+      if (includeLocalAvatars && appState.playerAvatars && Object.keys(appState.playerAvatars).length > 0) {
+        payload.localAvatars = _sanitizeAvatarsMap(appState.playerAvatars);
+      }
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const d = new Date();
       const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -10395,6 +10550,7 @@
       const inGames = migrateCollection(data.games, migrateGame).out;
 
       let nextPlayers, nextGroups, nextGames, summary;
+      let avatarIdMap = null;
       const extraEntries = [];
       if (mode === 'replace') {
         if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return false;
@@ -10419,6 +10575,7 @@
           idMap[p.id] = match ? match.id : p.id;
           if (!match) newPlayers.push(p);
         });
+        avatarIdMap = idMap;
         const remap = id => idMap[id] || id;
         const groupIds = new Set(appState.groups.map(g => g.id));
         const newGroups = inGroups.filter(g => !groupIds.has(g.id)).map(g => ({ ...g, playerIds: [...new Set(g.playerIds.map(remap))] }));
@@ -10444,6 +10601,21 @@
       appState.players = nextPlayers;
       appState.groups = nextGroups;
       appState.games = nextGames;
+
+      // Importar avatares locales si venían en el JSON (solo IndexedDB local, nunca nube)
+      if (data.localAvatars && typeof data.localAvatars === 'object') {
+        const incomingAvatars = _sanitizeAvatarsMap(data.localAvatars);
+        const validIds = new Set(nextPlayers.map(p => p.id));
+        const mergedAvatars = mode === 'replace' ? {} : { ...(appState.playerAvatars || {}) };
+        for (const [srcId, url] of Object.entries(incomingAvatars)) {
+          const targetId = avatarIdMap ? (avatarIdMap[srcId] || srcId) : srcId;
+          if (validIds.has(targetId) && (mode === 'replace' || !mergedAvatars[targetId])) {
+            mergedAvatars[targetId] = url;
+          }
+        }
+        await _persistLocalAvatarsMap(mergedAvatars);
+      }
+
       showToast(summary, 'ok', 7000);
       renderBackupView();
       return true;
@@ -10463,6 +10635,7 @@
       if (backupSubBtn) backupSubBtn.textContent = since > 0 ? `${t('subBackup')} (${since})` : t('subBackup');
       const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
       const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
+      const avatarCount = Object.keys(appState.playerAvatars || {}).length;
       el.innerHTML = `
         <div id="cloudSyncCardHost"></div>
         <div class="game-card backup-card">
@@ -10475,6 +10648,7 @@
             <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>${escapeHtml(t('backupUnsaved'))}</span></div>
           </div>
           <p class="backup-text">${escapeHtml(t('backupLast'))}: <b>${escapeHtml(last)}</b> · ${escapeHtml(t('backupEngine'))}: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
+          ${avatarCount > 0 ? `<label class="checkbox-row backup-avatars-opt"><input type="checkbox" id="cbExportIncludeAvatars"> <span>${escapeHtml(t('backupIncludeAvatars', { n: avatarCount }))}</span></label>` : ''}
           <button class="btn btn-primary" id="btnExportData">${escapeHtml(t('btnExportBackup'))}</button>
         </div>
         <div class="game-card backup-card">
@@ -10486,7 +10660,11 @@
           <input type="file" id="importFile" accept=".json,application/json" hidden>
           <button class="btn btn-secondary" id="btnImportData">${escapeHtml(t('btnImportBackup'))}</button>
         </div>`;
-      document.getElementById('btnExportData').addEventListener('click', async () => { await exportBackup(); renderBackupView(); });
+      document.getElementById('btnExportData').addEventListener('click', async () => {
+        const includeLocalAvatars = !!document.getElementById('cbExportIncludeAvatars')?.checked;
+        await exportBackup({ includeLocalAvatars });
+        renderBackupView();
+      });
       const fileInput = document.getElementById('importFile');
       document.getElementById('btnImportData').addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', async () => {
@@ -11095,6 +11273,9 @@
 
         const applied = await applyRemoteSyncSnapshot(merged);
         if (!applied) throw new Error('No se pudo aplicar la fusión local.');
+        if (merged.playerIdRemap) {
+          await remapLocalAvatars(merged.playerIdRemap);
+        }
 
         const uploadOps = [];
         ['players', 'groups', 'games'].forEach(col => {
@@ -11545,6 +11726,7 @@
           games: [],
           tombstones: { players: {}, groups: {}, games: {} }
         });
+        await clearAllLocalAvatars();
         if (typeof _onDataUpdated === 'function') _onDataUpdated();
       }
       cloudSyncState.pendingCount = 0;
@@ -16188,6 +16370,19 @@
       };
     }
 
+    function renderPlayerAvatarHtml(player, { size = 'sm', emptyTitle = '' } = {}) {
+      const avatarUrl = player && player.id ? getPlayerAvatar(player.id) : '';
+      const colorHex = player && player.color ? sanitizeColor(player.color) : '';
+      if (avatarUrl) {
+        const borderStyle = colorHex ? ` style="border-color:${colorHex}"` : '';
+        return `<img class="player-avatar player-avatar--${size}" src="${avatarUrl}" alt=""${borderStyle} loading="lazy" decoding="async">`;
+      }
+      if (colorHex) {
+        return `<span class="color-dot" style="background:${colorHex}"></span>`;
+      }
+      return `<span class="color-dot piece-color-dot--empty"${emptyTitle ? ` title="${escapeHtml(emptyTitle)}"` : ''}></span>`;
+    }
+
     function renderPlayersView() {
       const el = document.getElementById('sub-players');
       const editPlayer = appState.editingPlayerId ? appState.players.find(p => p.id === appState.editingPlayerId) : null;
@@ -16204,6 +16399,17 @@
       ${editBanner}
       <div class="section-title">${escapeHtml(editPlayer ? t('editPlayerTitle') : t('addPlayerTitle'))}</div>
       <div class="form-row"><input type="text" id="newPlayerName" aria-label="${escapeHtml(t('playerNamePlaceholder'))}" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
+      <div class="player-avatar-picker" id="playerAvatarPicker">
+        <div class="player-avatar-preview" id="playerAvatarPreview"></div>
+        <div class="player-avatar-picker-body">
+          <div class="player-avatar-picker-actions">
+            <input type="file" id="playerAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
+            <button type="button" class="btn btn-secondary btn-avatar-action" id="btnPickPlayerAvatar">${escapeHtml(t('btnPickPhoto'))}</button>
+            <button type="button" class="btn btn-secondary btn-avatar-action" id="btnRemovePlayerAvatar" style="display:none">${escapeHtml(t('btnRemovePhoto'))}</button>
+          </div>
+          <div class="player-avatar-privacy-hint">${escapeHtml(t('avatarLocalOnlyHint'))}</div>
+        </div>
+      </div>
       <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
       <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
       <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
@@ -16219,6 +16425,50 @@
         ? CATAN_PIECE_COLORS.find(c => c.hex.toLowerCase() === selectedColor.toLowerCase())
         : null;
       if (matchedPieceColor) selectedColor = matchedPieceColor.hex;
+
+      let pendingAvatarDataUrl = editPlayer ? getPlayerAvatar(editPlayer.id) : '';
+      let avatarModified = false;
+      const avatarPreviewEl = document.getElementById('playerAvatarPreview');
+      const avatarInputEl = document.getElementById('playerAvatarInput');
+      const btnPickAvatar = document.getElementById('btnPickPlayerAvatar');
+      const btnRemoveAvatar = document.getElementById('btnRemovePlayerAvatar');
+      const renderAvatarPreview = () => {
+        if (!avatarPreviewEl) return;
+        const borderCol = selectedColor || '#94A3B8';
+        if (pendingAvatarDataUrl) {
+          avatarPreviewEl.innerHTML = `<img class="player-avatar player-avatar--xl" src="${pendingAvatarDataUrl}" alt="" style="border-color:${borderCol}">`;
+          if (btnRemoveAvatar) btnRemoveAvatar.style.display = '';
+        } else {
+          const initial = ((input.value || editPlayer?.name || '?').trim()[0] || '?').toUpperCase();
+          avatarPreviewEl.innerHTML = `<span class="player-avatar-placeholder" style="background:${borderCol}">${escapeHtml(initial)}</span>`;
+          if (btnRemoveAvatar) btnRemoveAvatar.style.display = 'none';
+        }
+      };
+      renderAvatarPreview();
+      input.addEventListener('input', () => {
+        if (!pendingAvatarDataUrl) renderAvatarPreview();
+      });
+      btnPickAvatar?.addEventListener('click', () => avatarInputEl?.click());
+      btnRemoveAvatar?.addEventListener('click', () => {
+        pendingAvatarDataUrl = '';
+        avatarModified = true;
+        if (avatarInputEl) avatarInputEl.value = '';
+        renderAvatarPreview();
+      });
+      avatarInputEl?.addEventListener('change', async () => {
+        const file = avatarInputEl.files && avatarInputEl.files[0];
+        if (!file) return;
+        clearInlineMessage('playerFormMsg');
+        try {
+          pendingAvatarDataUrl = await processAvatarImageFile(file);
+          avatarModified = true;
+          renderAvatarPreview();
+        } catch (_) {
+          showInlineMessage('playerFormMsg', t('avatarLoadError'));
+        } finally {
+          avatarInputEl.value = '';
+        }
+      });
       const colorPicker = document.getElementById('colorPicker');
       colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => {
         const isSel = Boolean(selectedColor) && c.hex.toLowerCase() === selectedColor.toLowerCase();
@@ -16235,6 +16485,7 @@
           elOpt.setAttribute('tabindex', isSel ? '0' : '-1');
           if (isSel && focusEl) elOpt.focus();
         });
+        renderAvatarPreview();
       };
       colorOpts.forEach((optEl, idx) => {
         optEl.addEventListener('click', () => updatePickerSelection(optEl.dataset.color || ''));
@@ -16268,6 +16519,7 @@
           return;
         }
         const nextPlayers = appState.players.map(p => ({ ...p }));
+        let savedPlayerId = appState.editingPlayerId || null;
         if (appState.editingPlayerId) {
           const idx = nextPlayers.findIndex(p => p.id === appState.editingPlayerId);
           if (idx !== -1) {
@@ -16275,12 +16527,20 @@
             nextPlayers[idx].color = selectedColor;
           }
         } else {
-          nextPlayers.push({ id: uid(), name, color: selectedColor });
+          savedPlayerId = uid();
+          nextPlayers.push({ id: savedPlayerId, name, color: selectedColor });
         }
         if (savePlayerBtn) savePlayerBtn.disabled = true;
         const ok = await saveKey('catan_players', nextPlayers);
         if (savePlayerBtn) savePlayerBtn.disabled = false;
         if (!ok) return;
+        if (savedPlayerId) {
+          if (pendingAvatarDataUrl && (!appState.editingPlayerId || avatarModified)) {
+            await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);
+          } else if (appState.editingPlayerId && avatarModified && !pendingAvatarDataUrl) {
+            await deletePlayerAvatar(savedPlayerId);
+          }
+        }
         appState.players = nextPlayers;
         appState.editingPlayerId = null;
         renderPlayersView();
@@ -16295,9 +16555,7 @@
       const playerSummaryMap = computeAllPlayerStatsMap(appState.games);
       listEl.innerHTML = appState.players.map(p => {
         const s = playerSummaryMap.get(p.id) || { gamesPlayed: 0, wins: 0 };
-        const dotHtml = p.color
-          ? `<span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>`
-          : `<span class="color-dot piece-color-dot--empty" title="${escapeHtml(t('noHabitualColorOpt'))}"></span>`;
+        const dotHtml = renderPlayerAvatarHtml(p, { size: 'md', emptyTitle: t('noHabitualColorOpt') });
         const subTxt = s.gamesPlayed > 0
           ? t('playerCardSummary', { g: s.gamesPlayed, w: s.wins })
           : t('playerCardNoGames');
@@ -16349,6 +16607,7 @@
             : await saveKey('catan_players', nextPlayers);
           if (!ok) return;
           if (appState.editingPlayerId === delId) appState.editingPlayerId = null;
+          await deletePlayerAvatar(delId);
           appState.players = nextPlayers;
           if (groupsChanged) appState.groups = nextGroups;
           renderPlayersView();
@@ -16371,7 +16630,7 @@
         ? `<div class="empty-state">${escapeHtml(t('addPlayersFirst'))}</div>`
         : appState.players.map(p => {
           const checked = editGroup ? editGroup.playerIds.includes(p.id) : false;
-          return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`;
+          return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}>${renderPlayerAvatarHtml(p, { size: 'sm' })}${escapeHtml(p.name)}</label>`;
         }).join('');
 
       el.innerHTML = `
@@ -16941,7 +17200,7 @@
 
       const pickerEl = document.getElementById('ngPlayerPicker');
       function renderPicker(selectedIds) {
-        pickerEl.innerHTML = appState.players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`).join('');
+        pickerEl.innerHTML = appState.players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}>${renderPlayerAvatarHtml(p, { size: 'sm' })}${escapeHtml(p.name)}</label>`).join('');
         pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
           syncNewGameRulesVisibility();
           renderStatsTable();
@@ -17252,7 +17511,7 @@
         const COLUMNS = [
           { key: 'player', label: t('colPlayer'), type: 'readonly',
             renderTh: () => `<th>${escapeHtml(t('colPlayer'))}</th>`,
-            renderTd: (p, id, eData) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>`
+            renderTd: (p, id, eData) => `<td>${renderPlayerAvatarHtml(p, { size: 'sm' })}${escapeHtml(p.name)}</td>`
           },
           { key: 'pieceColor', label: t('colColor'), type: 'readonly', title: t('habitualColorLabel'),
             renderTh: (col) => `<th title="${escapeHtml(col.title)}">${col.label}</th>`,
@@ -17376,7 +17635,7 @@
             return `<div class="ng-player-card" data-player-row="${escapeHtml(id)}">
               <div class="ng-card-head">
                 <div class="ng-card-player">
-                  <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
+                  ${renderPlayerAvatarHtml(p, { size: 'sm' })}
                   <strong>${escapeHtml(p.name)}</strong>
                 </div>
                 <div class="ng-card-score">
@@ -18064,6 +18323,7 @@
           </div>
           <div class="stats-filter-meta">
             <span class="stats-filter-count" id="histFilterCount">${t('showingGames', { shown: filtered.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+            ${Object.keys(appState.playerAvatars || {}).length > 0 ? `<label class="checkbox-row hist-card-avatars-opt"><input type="checkbox" id="cbHistCardAvatars" ${appState.shareCardShowAvatars ? 'checked' : ''}><span>${escapeHtml(t('histCardAvatarsOpt'))}</span></label>` : ''}
             ${hasActiveHFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearHistFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
           </div>
         </div>`;
@@ -18184,6 +18444,14 @@
         hFilters.expansion = '';
         hFilters.query = '';
         renderHistoryView();
+      });
+      document.getElementById('cbHistCardAvatars')?.addEventListener('change', (ev) => {
+        appState.shareCardShowAvatars = !!ev.target.checked;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('catan_share_card_avatars', appState.shareCardShowAvatars ? '1' : '0');
+          }
+        } catch (_) {}
       });
 
       el.querySelectorAll('[data-share-card]').forEach(btn => {
@@ -18912,7 +19180,7 @@
       const showBotaVieja = !isEpOnly && hasBotaVieja;
 
       const cols = [
-        { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><button type="button" class="stats-player-link" data-open-player-profile="${escapeHtml(p.id)}" title="${escapeHtml(t('profileOpenTitle', { name: p.name }))}"><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span><span>${escapeHtml(p.name)}</span></button></td>` },
+        { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><button type="button" class="stats-player-link" data-open-player-profile="${escapeHtml(p.id)}" title="${escapeHtml(t('profileOpenTitle', { name: p.name }))}">${renderPlayerAvatarHtml(p, { size: 'sm' })}<span>${escapeHtml(p.name)}</span></button></td>` },
         { key: 'favoriteColor', label: t('colFavColor'), sortable: false,
           render: (p, s) => {
             const fav = s.favoriteColor;
@@ -19354,7 +19622,7 @@
 
       _profilePrevFocus = document.activeElement;
       if (titleEl) {
-        titleEl.innerHTML = `<span class="color-dot" style="background:${sanitizeColor(profile.player.color)}"></span>${escapeHtml(profile.player.name)}`;
+        titleEl.innerHTML = `<span class="profile-title-wrap">${renderPlayerAvatarHtml(profile.player, { size: 'lg' })}<span>${escapeHtml(profile.player.name)}</span></span>`;
       }
 
       const s = profile.stats;
@@ -19369,10 +19637,10 @@
         ? `<strong>${escapeHtml(tExpansion(profile.bestExpansion.expansion))}</strong> <span class="profile-sub">(${profile.bestExpansion.wins}/${profile.bestExpansion.games} · ${profile.bestExpansion.winPct.toFixed(0)}%)</span>`
         : '—';
       const nemesisHtml = profile.nemesis
-        ? `<span class="color-dot" style="background:${sanitizeColor(profile.nemesis.color)}"></span><strong>${escapeHtml(profile.nemesis.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.nemesis.rivalWins, g: profile.nemesis.games })})</span>`
+        ? `${renderPlayerAvatarHtml(profile.nemesis, { size: 'sm' })}<strong>${escapeHtml(profile.nemesis.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.nemesis.rivalWins, g: profile.nemesis.games })})</span>`
         : '—';
       const favRivalHtml = profile.favoriteRival
-        ? `<span class="color-dot" style="background:${sanitizeColor(profile.favoriteRival.color)}"></span><strong>${escapeHtml(profile.favoriteRival.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.favoriteRival.playerWins, g: profile.favoriteRival.games })})</span>`
+        ? `${renderPlayerAvatarHtml(profile.favoriteRival, { size: 'sm' })}<strong>${escapeHtml(profile.favoriteRival.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.favoriteRival.playerWins, g: profile.favoriteRival.games })})</span>`
         : '—';
 
       const recentHtml = profile.recentGames.length
@@ -19442,6 +19710,7 @@
           if (e.botaVieja) tags.push('👢');
           return {
             rank: idx + 1,
+            playerId: e.playerId || '',
             name: e.name || (playerObj ? playerObj.name : 'Jugador'),
             points: e.points || 0,
             pct,
@@ -19549,6 +19818,22 @@
         });
       }
 
+      // Cargar avatares locales en la tarjeta PNG solo si el usuario activó la opción explícitamente
+      const cardAvatarImgs = new Map();
+      if (appState.shareCardShowAvatars) {
+        await Promise.all(data.entries.slice(0, 8).map(async (e) => {
+          const avUrl = e.playerId ? getPlayerAvatar(e.playerId) : '';
+          if (!avUrl) return;
+          const img = await new Promise((resolve) => {
+            const elImg = new Image();
+            elImg.onload = () => resolve(elImg);
+            elImg.onerror = () => resolve(null);
+            elImg.src = avUrl;
+          });
+          if (img) cardAvatarImgs.set(e.playerId, img);
+        }));
+      }
+
       // Fondo marino profundo + tarjeta de pergamino interior
       const bgGrad = ctx.createLinearGradient(0, 0, W, H);
       bgGrad.addColorStop(0, '#0B2E3B');
@@ -19615,20 +19900,38 @@
         ctx.strokeStyle = e.winner ? '#9E6E14' : 'rgba(42, 38, 32, 0.14)';
         ctx.stroke();
 
-        // Punto de color de ficha
-        ctx.beginPath();
-        ctx.arc(listX + 28, y + rowH / 2, 11, 0, Math.PI * 2);
-        ctx.fillStyle = e.colorHex;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
-        ctx.stroke();
+        // Avatar local opcional o punto de color de ficha
+        const avImg = e.playerId ? cardAvatarImgs.get(e.playerId) : null;
+        const cx = listX + 28;
+        const cy = y + rowH / 2;
+        if (avImg) {
+          const r = Math.min(18, Math.floor((rowH - 12) / 2));
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(avImg, cx - r, cy - r, r * 2, r * 2);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = e.colorHex;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+          ctx.fillStyle = e.colorHex;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
+          ctx.stroke();
+        }
 
         // Posición y nombre
         ctx.fillStyle = '#1F1B16';
         ctx.font = e.winner ? '800 22px Inter, system-ui, sans-serif' : '700 20px Inter, system-ui, sans-serif';
         const prefix = e.winner ? '🏆 ' : `#${e.rank} `;
-        ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + 52, y + rowH / 2 + 7);
+        ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + (avImg ? 56 : 52), cy + 7);
 
         // Puntos e insignias a la derecha
         ctx.textAlign = 'right';

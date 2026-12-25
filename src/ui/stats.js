@@ -6,7 +6,7 @@ import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
-import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap } from '../storage/persistence.js';
+import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, processAvatarImageFile } from '../storage/persistence.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
 import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget, mountTurnTimerWidget, getTabletopTimerSnapshot } from './tabletop.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
@@ -61,6 +61,19 @@ export function getScenarioScoringContext(boardId, expansion) {
   };
 }
 
+export function renderPlayerAvatarHtml(player, { size = 'sm', emptyTitle = '' } = {}) {
+  const avatarUrl = player && player.id ? getPlayerAvatar(player.id) : '';
+  const colorHex = player && player.color ? sanitizeColor(player.color) : '';
+  if (avatarUrl) {
+    const borderStyle = colorHex ? ` style="border-color:${colorHex}"` : '';
+    return `<img class="player-avatar player-avatar--${size}" src="${avatarUrl}" alt=""${borderStyle} loading="lazy" decoding="async">`;
+  }
+  if (colorHex) {
+    return `<span class="color-dot" style="background:${colorHex}"></span>`;
+  }
+  return `<span class="color-dot piece-color-dot--empty"${emptyTitle ? ` title="${escapeHtml(emptyTitle)}"` : ''}></span>`;
+}
+
 export function renderPlayersView() {
   const el = document.getElementById('sub-players');
   const editPlayer = appState.editingPlayerId ? appState.players.find(p => p.id === appState.editingPlayerId) : null;
@@ -77,6 +90,17 @@ export function renderPlayersView() {
   ${editBanner}
   <div class="section-title">${escapeHtml(editPlayer ? t('editPlayerTitle') : t('addPlayerTitle'))}</div>
   <div class="form-row"><input type="text" id="newPlayerName" aria-label="${escapeHtml(t('playerNamePlaceholder'))}" placeholder="${escapeHtml(t('playerNamePlaceholder'))}" maxlength="40"></div>
+  <div class="player-avatar-picker" id="playerAvatarPicker">
+    <div class="player-avatar-preview" id="playerAvatarPreview"></div>
+    <div class="player-avatar-picker-body">
+      <div class="player-avatar-picker-actions">
+        <input type="file" id="playerAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
+        <button type="button" class="btn btn-secondary btn-avatar-action" id="btnPickPlayerAvatar">${escapeHtml(t('btnPickPhoto'))}</button>
+        <button type="button" class="btn btn-secondary btn-avatar-action" id="btnRemovePlayerAvatar" style="display:none">${escapeHtml(t('btnRemovePhoto'))}</button>
+      </div>
+      <div class="player-avatar-privacy-hint">${escapeHtml(t('avatarLocalOnlyHint'))}</div>
+    </div>
+  </div>
   <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
   <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
   <button class="btn btn-primary" id="btnAddPlayer">${escapeHtml(editPlayer ? t('btnSaveChanges') : t('btnAddPlayer'))}</button>
@@ -92,6 +116,50 @@ export function renderPlayersView() {
     ? CATAN_PIECE_COLORS.find(c => c.hex.toLowerCase() === selectedColor.toLowerCase())
     : null;
   if (matchedPieceColor) selectedColor = matchedPieceColor.hex;
+
+  let pendingAvatarDataUrl = editPlayer ? getPlayerAvatar(editPlayer.id) : '';
+  let avatarModified = false;
+  const avatarPreviewEl = document.getElementById('playerAvatarPreview');
+  const avatarInputEl = document.getElementById('playerAvatarInput');
+  const btnPickAvatar = document.getElementById('btnPickPlayerAvatar');
+  const btnRemoveAvatar = document.getElementById('btnRemovePlayerAvatar');
+  const renderAvatarPreview = () => {
+    if (!avatarPreviewEl) return;
+    const borderCol = selectedColor || '#94A3B8';
+    if (pendingAvatarDataUrl) {
+      avatarPreviewEl.innerHTML = `<img class="player-avatar player-avatar--xl" src="${pendingAvatarDataUrl}" alt="" style="border-color:${borderCol}">`;
+      if (btnRemoveAvatar) btnRemoveAvatar.style.display = '';
+    } else {
+      const initial = ((input.value || editPlayer?.name || '?').trim()[0] || '?').toUpperCase();
+      avatarPreviewEl.innerHTML = `<span class="player-avatar-placeholder" style="background:${borderCol}">${escapeHtml(initial)}</span>`;
+      if (btnRemoveAvatar) btnRemoveAvatar.style.display = 'none';
+    }
+  };
+  renderAvatarPreview();
+  input.addEventListener('input', () => {
+    if (!pendingAvatarDataUrl) renderAvatarPreview();
+  });
+  btnPickAvatar?.addEventListener('click', () => avatarInputEl?.click());
+  btnRemoveAvatar?.addEventListener('click', () => {
+    pendingAvatarDataUrl = '';
+    avatarModified = true;
+    if (avatarInputEl) avatarInputEl.value = '';
+    renderAvatarPreview();
+  });
+  avatarInputEl?.addEventListener('change', async () => {
+    const file = avatarInputEl.files && avatarInputEl.files[0];
+    if (!file) return;
+    clearInlineMessage('playerFormMsg');
+    try {
+      pendingAvatarDataUrl = await processAvatarImageFile(file);
+      avatarModified = true;
+      renderAvatarPreview();
+    } catch (_) {
+      showInlineMessage('playerFormMsg', t('avatarLoadError'));
+    } finally {
+      avatarInputEl.value = '';
+    }
+  });
   const colorPicker = document.getElementById('colorPicker');
   colorPicker.innerHTML = CATAN_PIECE_COLORS.map(c => {
     const isSel = Boolean(selectedColor) && c.hex.toLowerCase() === selectedColor.toLowerCase();
@@ -108,6 +176,7 @@ export function renderPlayersView() {
       elOpt.setAttribute('tabindex', isSel ? '0' : '-1');
       if (isSel && focusEl) elOpt.focus();
     });
+    renderAvatarPreview();
   };
   colorOpts.forEach((optEl, idx) => {
     optEl.addEventListener('click', () => updatePickerSelection(optEl.dataset.color || ''));
@@ -141,6 +210,7 @@ export function renderPlayersView() {
       return;
     }
     const nextPlayers = appState.players.map(p => ({ ...p }));
+    let savedPlayerId = appState.editingPlayerId || null;
     if (appState.editingPlayerId) {
       const idx = nextPlayers.findIndex(p => p.id === appState.editingPlayerId);
       if (idx !== -1) {
@@ -148,12 +218,20 @@ export function renderPlayersView() {
         nextPlayers[idx].color = selectedColor;
       }
     } else {
-      nextPlayers.push({ id: uid(), name, color: selectedColor });
+      savedPlayerId = uid();
+      nextPlayers.push({ id: savedPlayerId, name, color: selectedColor });
     }
     if (savePlayerBtn) savePlayerBtn.disabled = true;
     const ok = await saveKey('catan_players', nextPlayers);
     if (savePlayerBtn) savePlayerBtn.disabled = false;
     if (!ok) return;
+    if (savedPlayerId) {
+      if (pendingAvatarDataUrl && (!appState.editingPlayerId || avatarModified)) {
+        await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);
+      } else if (appState.editingPlayerId && avatarModified && !pendingAvatarDataUrl) {
+        await deletePlayerAvatar(savedPlayerId);
+      }
+    }
     appState.players = nextPlayers;
     appState.editingPlayerId = null;
     renderPlayersView();
@@ -168,9 +246,7 @@ export function renderPlayersView() {
   const playerSummaryMap = computeAllPlayerStatsMap(appState.games);
   listEl.innerHTML = appState.players.map(p => {
     const s = playerSummaryMap.get(p.id) || { gamesPlayed: 0, wins: 0 };
-    const dotHtml = p.color
-      ? `<span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>`
-      : `<span class="color-dot piece-color-dot--empty" title="${escapeHtml(t('noHabitualColorOpt'))}"></span>`;
+    const dotHtml = renderPlayerAvatarHtml(p, { size: 'md', emptyTitle: t('noHabitualColorOpt') });
     const subTxt = s.gamesPlayed > 0
       ? t('playerCardSummary', { g: s.gamesPlayed, w: s.wins })
       : t('playerCardNoGames');
@@ -222,6 +298,7 @@ export function renderPlayersView() {
         : await saveKey('catan_players', nextPlayers);
       if (!ok) return;
       if (appState.editingPlayerId === delId) appState.editingPlayerId = null;
+      await deletePlayerAvatar(delId);
       appState.players = nextPlayers;
       if (groupsChanged) appState.groups = nextGroups;
       renderPlayersView();
@@ -244,7 +321,7 @@ export function renderGroupsView() {
     ? `<div class="empty-state">${escapeHtml(t('addPlayersFirst'))}</div>`
     : appState.players.map(p => {
       const checked = editGroup ? editGroup.playerIds.includes(p.id) : false;
-      return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`;
+      return `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}>${renderPlayerAvatarHtml(p, { size: 'sm' })}${escapeHtml(p.name)}</label>`;
     }).join('');
 
   el.innerHTML = `
@@ -814,7 +891,7 @@ export function renderNewGameView() {
 
   const pickerEl = document.getElementById('ngPlayerPicker');
   function renderPicker(selectedIds) {
-    pickerEl.innerHTML = appState.players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</label>`).join('');
+    pickerEl.innerHTML = appState.players.map(p => `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(p.id)}" ${selectedIds.includes(p.id) ? 'checked' : ''}>${renderPlayerAvatarHtml(p, { size: 'sm' })}${escapeHtml(p.name)}</label>`).join('');
     pickerEl.querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
       syncNewGameRulesVisibility();
       renderStatsTable();
@@ -1125,7 +1202,7 @@ export function renderNewGameView() {
     const COLUMNS = [
       { key: 'player', label: t('colPlayer'), type: 'readonly',
         renderTh: () => `<th>${escapeHtml(t('colPlayer'))}</th>`,
-        renderTd: (p, id, eData) => `<td><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>${escapeHtml(p.name)}</td>`
+        renderTd: (p, id, eData) => `<td>${renderPlayerAvatarHtml(p, { size: 'sm' })}${escapeHtml(p.name)}</td>`
       },
       { key: 'pieceColor', label: t('colColor'), type: 'readonly', title: t('habitualColorLabel'),
         renderTh: (col) => `<th title="${escapeHtml(col.title)}">${col.label}</th>`,
@@ -1249,7 +1326,7 @@ export function renderNewGameView() {
         return `<div class="ng-player-card" data-player-row="${escapeHtml(id)}">
           <div class="ng-card-head">
             <div class="ng-card-player">
-              <span class="color-dot" style="background:${sanitizeColor(p.color)}"></span>
+              ${renderPlayerAvatarHtml(p, { size: 'sm' })}
               <strong>${escapeHtml(p.name)}</strong>
             </div>
             <div class="ng-card-score">
@@ -1937,6 +2014,7 @@ export function renderHistoryView() {
       </div>
       <div class="stats-filter-meta">
         <span class="stats-filter-count" id="histFilterCount">${t('showingGames', { shown: filtered.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+        ${Object.keys(appState.playerAvatars || {}).length > 0 ? `<label class="checkbox-row hist-card-avatars-opt"><input type="checkbox" id="cbHistCardAvatars" ${appState.shareCardShowAvatars ? 'checked' : ''}><span>${escapeHtml(t('histCardAvatarsOpt'))}</span></label>` : ''}
         ${hasActiveHFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearHistFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
       </div>
     </div>`;
@@ -2057,6 +2135,14 @@ export function renderHistoryView() {
     hFilters.expansion = '';
     hFilters.query = '';
     renderHistoryView();
+  });
+  document.getElementById('cbHistCardAvatars')?.addEventListener('change', (ev) => {
+    appState.shareCardShowAvatars = !!ev.target.checked;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('catan_share_card_avatars', appState.shareCardShowAvatars ? '1' : '0');
+      }
+    } catch (_) {}
   });
 
   el.querySelectorAll('[data-share-card]').forEach(btn => {
@@ -2785,7 +2871,7 @@ export function getVisibleStatsColumns(filteredGames = [], filters = {}) {
   const showBotaVieja = !isEpOnly && hasBotaVieja;
 
   const cols = [
-    { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><button type="button" class="stats-player-link" data-open-player-profile="${escapeHtml(p.id)}" title="${escapeHtml(t('profileOpenTitle', { name: p.name }))}"><span class="color-dot" style="background:${sanitizeColor(p.color)}"></span><span>${escapeHtml(p.name)}</span></button></td>` },
+    { key: 'name', label: t('colPlayer'), sortable: true, render: (p) => `<td><button type="button" class="stats-player-link" data-open-player-profile="${escapeHtml(p.id)}" title="${escapeHtml(t('profileOpenTitle', { name: p.name }))}">${renderPlayerAvatarHtml(p, { size: 'sm' })}<span>${escapeHtml(p.name)}</span></button></td>` },
     { key: 'favoriteColor', label: t('colFavColor'), sortable: false,
       render: (p, s) => {
         const fav = s.favoriteColor;
@@ -3227,7 +3313,7 @@ export function openPlayerProfileModal(playerId, gamesSource = null) {
 
   _profilePrevFocus = document.activeElement;
   if (titleEl) {
-    titleEl.innerHTML = `<span class="color-dot" style="background:${sanitizeColor(profile.player.color)}"></span>${escapeHtml(profile.player.name)}`;
+    titleEl.innerHTML = `<span class="profile-title-wrap">${renderPlayerAvatarHtml(profile.player, { size: 'lg' })}<span>${escapeHtml(profile.player.name)}</span></span>`;
   }
 
   const s = profile.stats;
@@ -3242,10 +3328,10 @@ export function openPlayerProfileModal(playerId, gamesSource = null) {
     ? `<strong>${escapeHtml(tExpansion(profile.bestExpansion.expansion))}</strong> <span class="profile-sub">(${profile.bestExpansion.wins}/${profile.bestExpansion.games} · ${profile.bestExpansion.winPct.toFixed(0)}%)</span>`
     : '—';
   const nemesisHtml = profile.nemesis
-    ? `<span class="color-dot" style="background:${sanitizeColor(profile.nemesis.color)}"></span><strong>${escapeHtml(profile.nemesis.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.nemesis.rivalWins, g: profile.nemesis.games })})</span>`
+    ? `${renderPlayerAvatarHtml(profile.nemesis, { size: 'sm' })}<strong>${escapeHtml(profile.nemesis.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.nemesis.rivalWins, g: profile.nemesis.games })})</span>`
     : '—';
   const favRivalHtml = profile.favoriteRival
-    ? `<span class="color-dot" style="background:${sanitizeColor(profile.favoriteRival.color)}"></span><strong>${escapeHtml(profile.favoriteRival.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.favoriteRival.playerWins, g: profile.favoriteRival.games })})</span>`
+    ? `${renderPlayerAvatarHtml(profile.favoriteRival, { size: 'sm' })}<strong>${escapeHtml(profile.favoriteRival.name)}</strong> <span class="profile-sub">(${t('profileRivalScore', { w: profile.favoriteRival.playerWins, g: profile.favoriteRival.games })})</span>`
     : '—';
 
   const recentHtml = profile.recentGames.length
@@ -3315,6 +3401,7 @@ export function buildMatchCardData(game) {
       if (e.botaVieja) tags.push('👢');
       return {
         rank: idx + 1,
+        playerId: e.playerId || '',
         name: e.name || (playerObj ? playerObj.name : 'Jugador'),
         points: e.points || 0,
         pct,
@@ -3422,6 +3509,22 @@ export async function exportMatchCardPng(game) {
     });
   }
 
+  // Cargar avatares locales en la tarjeta PNG solo si el usuario activó la opción explícitamente
+  const cardAvatarImgs = new Map();
+  if (appState.shareCardShowAvatars) {
+    await Promise.all(data.entries.slice(0, 8).map(async (e) => {
+      const avUrl = e.playerId ? getPlayerAvatar(e.playerId) : '';
+      if (!avUrl) return;
+      const img = await new Promise((resolve) => {
+        const elImg = new Image();
+        elImg.onload = () => resolve(elImg);
+        elImg.onerror = () => resolve(null);
+        elImg.src = avUrl;
+      });
+      if (img) cardAvatarImgs.set(e.playerId, img);
+    }));
+  }
+
   // Fondo marino profundo + tarjeta de pergamino interior
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   bgGrad.addColorStop(0, '#0B2E3B');
@@ -3488,20 +3591,38 @@ export async function exportMatchCardPng(game) {
     ctx.strokeStyle = e.winner ? '#9E6E14' : 'rgba(42, 38, 32, 0.14)';
     ctx.stroke();
 
-    // Punto de color de ficha
-    ctx.beginPath();
-    ctx.arc(listX + 28, y + rowH / 2, 11, 0, Math.PI * 2);
-    ctx.fillStyle = e.colorHex;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
-    ctx.stroke();
+    // Avatar local opcional o punto de color de ficha
+    const avImg = e.playerId ? cardAvatarImgs.get(e.playerId) : null;
+    const cx = listX + 28;
+    const cy = y + rowH / 2;
+    if (avImg) {
+      const r = Math.min(18, Math.floor((rowH - 12) / 2));
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(avImg, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = e.colorHex;
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.fillStyle = e.colorHex;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
+      ctx.stroke();
+    }
 
     // Posición y nombre
     ctx.fillStyle = '#1F1B16';
     ctx.font = e.winner ? '800 22px Inter, system-ui, sans-serif' : '700 20px Inter, system-ui, sans-serif';
     const prefix = e.winner ? '🏆 ' : `#${e.rank} `;
-    ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + 52, y + rowH / 2 + 7);
+    ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + (avImg ? 56 : 52), cy + 7);
 
     // Puntos e insignias a la derecha
     ctx.textAlign = 'right';

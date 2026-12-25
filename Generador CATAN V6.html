@@ -4384,6 +4384,122 @@
       line-height: 1.4;
     }
 
+    /* V7.3: Avatares locales privados de jugadores */
+    .player-avatar {
+      display: inline-block;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--brass);
+      flex: 0 0 auto;
+      vertical-align: middle;
+      background: rgba(148, 163, 184, 0.2);
+    }
+
+    .player-avatar--sm {
+      width: 22px;
+      height: 22px;
+      border-width: 2px;
+    }
+
+    .player-avatar--md {
+      width: 34px;
+      height: 34px;
+      border-width: 2px;
+    }
+
+    .player-avatar--lg {
+      width: 40px;
+      height: 40px;
+      border-width: 2.5px;
+    }
+
+    .player-avatar--xl {
+      width: 56px;
+      height: 56px;
+      border-width: 2.5px;
+    }
+
+    .player-avatar-picker {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(244, 236, 216, 0.45);
+    }
+
+    .player-avatar-preview {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .player-avatar-placeholder {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 22px;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+    }
+
+    .player-avatar-picker-body {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .player-avatar-picker-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-avatar-action {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .player-avatar-privacy-hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .profile-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .backup-avatars-opt {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+    }
+
+    .hist-card-avatars-opt {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(244, 236, 216, 0.45);
+    }
+
+    body.dark-theme .player-avatar-picker,
+    body.dark-theme .hist-card-avatars-opt {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: #3B4657;
+    }
+
     body.dark-theme .cloud-compare-col,
     body.dark-theme .cloud-advanced-box {
       background: rgba(255, 255, 255, 0.05);

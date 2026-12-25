@@ -419,6 +419,21 @@ function createHarness() {
     assert.strictEqual(await s.applyRemoteSyncSnapshot(merged), true);
     assert.strictEqual(s.getSyncOutbox().length, 0, 'applyRemoteSyncSnapshot no debe generar bucle en outbox');
     assert.strictEqual(s.appState.players.some(p => p.id === 'rem-ana'), true);
+
+    // 8g. Avatares locales privados (solo IndexedDB, saneamiento estricto, sin localStorage ni outbox)
+    const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    assert.strictEqual(s.sanitizeAvatarDataUrl('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='), '', 'Debe rechazar SVG data URLs');
+    assert.strictEqual(s.sanitizeAvatarDataUrl('https://evil.example/a.png'), '', 'Debe rechazar URLs remotas');
+    assert.strictEqual(s.sanitizeAvatarDataUrl(samplePng), samplePng, 'Debe aceptar PNG base64 válido');
+    assert.strictEqual(await s.savePlayerAvatar('loc-ana', samplePng), true, 'savePlayerAvatar debe persistir en IDB');
+    assert.strictEqual(s.getPlayerAvatar('loc-ana'), samplePng, 'getPlayerAvatar debe devolver el avatar guardado');
+    assert.strictEqual(s.localStorage.getItem('catan_player_avatars_local'), null, 'Los avatares NO deben escribirse en localStorage');
+    assert.strictEqual(s.getSyncOutbox().length, 0, 'Guardar un avatar local NO debe encolar nada en catan_sync_outbox');
+    assert.strictEqual(await s.remapLocalAvatars({ 'loc-ana': 'rem-ana' }), true, 'remapLocalAvatars debe migrar avatar al nuevo ID');
+    assert.strictEqual(s.getPlayerAvatar('loc-ana'), '', 'ID anterior no debe conservar avatar tras remap');
+    assert.strictEqual(s.getPlayerAvatar('rem-ana'), samplePng, 'Nuevo ID debe conservar el avatar local');
+    assert.strictEqual(await s.deletePlayerAvatar('rem-ana'), true, 'deletePlayerAvatar debe borrar el avatar');
+    assert.strictEqual(s.getPlayerAvatar('rem-ana'), '', 'El avatar borrado no debe quedar huérfano');
   }
 
   console.log('✅ Pruebas de persistencia, fallos inyectados, migraciones y rendimiento del solver superadas.');

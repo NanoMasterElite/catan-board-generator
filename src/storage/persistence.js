@@ -103,6 +103,9 @@ const SYNC_CHANNEL_NAME = 'catan_storage_sync_v1';
 const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
 const KEY_TO_SYNC_COL = { catan_players: 'players', catan_groups: 'groups', catan_games: 'games' };
 const SYNC_OUTBOX_KEY = 'catan_sync_outbox';
+const LOCAL_AVATARS_KEY = 'catan_player_avatars_local';
+const MAX_AVATAR_DATAURL_LEN = 160000;
+const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
 const TOMBSTONES_KEY = 'catan_tombstones';
 const DEVICE_ID_LS_KEY = 'catan_device_id';
 const DEFAULT_LEGACY_UPDATED_AT = '1970-01-01T00:00:01.000Z';
@@ -827,6 +830,12 @@ export async function loadAllData() {
   const rawGroups = await loadKey('catan_groups', []);
   const rawGames = await loadKey('catan_games', []);
   appState.lastBackup = await loadKey('catan_last_backup', null);
+  await loadLocalAvatars();
+  try {
+    if (typeof localStorage !== 'undefined') {
+      appState.shareCardShowAvatars = localStorage.getItem('catan_share_card_avatars') === '1';
+    }
+  } catch (_) {}
   const rawTombstones = await loadKey(TOMBSTONES_KEY, null);
   const rawOutbox = await loadKey(SYNC_OUTBOX_KEY, []);
   const { tombstones: cleanTombs, purged } = purgeExpiredTombstones(rawTombstones);
@@ -985,7 +994,7 @@ export function mergeCollectionsForCloud(localState, remoteState, { mergePlayers
   const games = reconcile('games', remappedLocGames, remGamesAll, migrateGame);
   const { tombstones } = purgeExpiredTombstones(outTombs);
 
-  return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts };
+  return { players, groups, games, tombstones, toUpload, nameCollisions, conflicts, playerIdRemap: Object.fromEntries(playerIdRemap) };
 }
 
 export async function applyRemoteSyncSnapshot({ players, groups, games, tombstones }) {
@@ -1013,6 +1022,135 @@ export async function applyRemoteSyncSnapshot({ players, groups, games, tombston
 }
 
 
+// ---------- Avatares locales de jugadores (100 % IndexedDB local, nunca nube) ----------
+export function sanitizeAvatarDataUrl(val) {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.length > MAX_AVATAR_DATAURL_LEN) return '';
+  if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return '';
+  return trimmed;
+}
+
+function _sanitizeAvatarsMap(raw) {
+  const clean = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  for (const [pid, val] of Object.entries(raw)) {
+    if (!pid || typeof pid !== 'string' || pid.length > 64) continue;
+    const safe = sanitizeAvatarDataUrl(val);
+    if (safe) clean[pid] = safe;
+  }
+  return clean;
+}
+
+async function _persistLocalAvatarsMap(map) {
+  const clean = _sanitizeAvatarsMap(map);
+  appState.playerAvatars = clean;
+  try {
+    const res = await idbSet(LOCAL_AVATARS_KEY, clean);
+    return !!(res && res.ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+export async function loadLocalAvatars() {
+  try {
+    const raw = await idbGet(LOCAL_AVATARS_KEY);
+    const clean = _sanitizeAvatarsMap(raw);
+    appState.playerAvatars = clean;
+    return clean;
+  } catch (_) {
+    appState.playerAvatars = {};
+    return {};
+  }
+}
+
+export function getPlayerAvatar(playerId) {
+  if (!playerId || !appState.playerAvatars) return '';
+  return appState.playerAvatars[playerId] || '';
+}
+
+export async function savePlayerAvatar(playerId, dataUrl) {
+  if (!playerId) return false;
+  const safe = sanitizeAvatarDataUrl(dataUrl);
+  if (!safe) return false;
+  const next = { ...(appState.playerAvatars || {}), [playerId]: safe };
+  return _persistLocalAvatarsMap(next);
+}
+
+export async function deletePlayerAvatar(playerId) {
+  if (!playerId || !appState.playerAvatars || !(playerId in appState.playerAvatars)) return true;
+  const next = { ...appState.playerAvatars };
+  delete next[playerId];
+  return _persistLocalAvatarsMap(next);
+}
+
+export async function clearAllLocalAvatars() {
+  return _persistLocalAvatarsMap({});
+}
+
+export async function remapLocalAvatars(idMap) {
+  if (!idMap || typeof idMap !== 'object') return false;
+  const cur = appState.playerAvatars || {};
+  let changed = false;
+  const next = { ...cur };
+  for (const [oldId, newId] of Object.entries(idMap)) {
+    if (!oldId || !newId || oldId === newId) continue;
+    if (next[oldId]) {
+      if (!next[newId]) next[newId] = next[oldId];
+      delete next[oldId];
+      changed = true;
+    }
+  }
+  if (!changed) return false;
+  return _persistLocalAvatarsMap(next);
+}
+
+/** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
+export async function processAvatarImageFile(file, { size = 192, quality = 0.82 } = {}) {
+  if (!file || typeof file !== 'object') throw new Error('Archivo inválido');
+  if (file.type && !ALLOWED_AVATAR_MIMES.has(file.type.toLowerCase())) {
+    throw new Error('Formato de imagen no soportado');
+  }
+  if (typeof file.size === 'number' && file.size > 15 * 1024 * 1024) {
+    throw new Error('Imagen demasiado grande (máx. 15 MB)');
+  }
+  const objUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      el.src = objUrl;
+    });
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error('Dimensiones inválidas');
+    const side = Math.min(w, h);
+    const sx = Math.floor((w - side) / 2);
+    const sy = Math.floor((h - side) / 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas no disponible');
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    let dataUrl = '';
+    try {
+      const webp = canvas.toDataURL('image/webp', quality);
+      if (webp && webp.startsWith('data:image/webp;base64,')) dataUrl = webp;
+    } catch (_) {}
+    if (!dataUrl) {
+      dataUrl = canvas.toDataURL('image/jpeg', quality);
+    }
+    const safe = sanitizeAvatarDataUrl(dataUrl);
+    if (!safe) throw new Error('No se pudo comprimir la foto');
+    return safe;
+  } finally {
+    try { URL.revokeObjectURL(objUrl); } catch (_) {}
+  }
+}
+
 export function makeBoardSnapshot(board, inputSeed) {
   if (!board) return null;
   return {
@@ -1036,11 +1174,14 @@ export function gamesSinceBackup() {
   return appState.games.filter(g => !ids.has(g.id)).length;
 }
 
-export async function exportBackup() {
+export async function exportBackup({ includeLocalAvatars = false } = {}) {
   const payload = {
     app: 'Generador CATAN', appVersion: '6', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
   };
+  if (includeLocalAvatars && appState.playerAvatars && Object.keys(appState.playerAvatars).length > 0) {
+    payload.localAvatars = _sanitizeAvatarsMap(appState.playerAvatars);
+  }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1077,6 +1218,7 @@ export async function importBackup(file, mode) {
   const inGames = migrateCollection(data.games, migrateGame).out;
 
   let nextPlayers, nextGroups, nextGames, summary;
+  let avatarIdMap = null;
   const extraEntries = [];
   if (mode === 'replace') {
     if (!confirm(t('confirmReplaceBackup', { p0: appState.players.length, m0: appState.games.length, p1: inPlayers.length, m1: inGames.length }))) return false;
@@ -1101,6 +1243,7 @@ export async function importBackup(file, mode) {
       idMap[p.id] = match ? match.id : p.id;
       if (!match) newPlayers.push(p);
     });
+    avatarIdMap = idMap;
     const remap = id => idMap[id] || id;
     const groupIds = new Set(appState.groups.map(g => g.id));
     const newGroups = inGroups.filter(g => !groupIds.has(g.id)).map(g => ({ ...g, playerIds: [...new Set(g.playerIds.map(remap))] }));
@@ -1126,6 +1269,21 @@ export async function importBackup(file, mode) {
   appState.players = nextPlayers;
   appState.groups = nextGroups;
   appState.games = nextGames;
+
+  // Importar avatares locales si venían en el JSON (solo IndexedDB local, nunca nube)
+  if (data.localAvatars && typeof data.localAvatars === 'object') {
+    const incomingAvatars = _sanitizeAvatarsMap(data.localAvatars);
+    const validIds = new Set(nextPlayers.map(p => p.id));
+    const mergedAvatars = mode === 'replace' ? {} : { ...(appState.playerAvatars || {}) };
+    for (const [srcId, url] of Object.entries(incomingAvatars)) {
+      const targetId = avatarIdMap ? (avatarIdMap[srcId] || srcId) : srcId;
+      if (validIds.has(targetId) && (mode === 'replace' || !mergedAvatars[targetId])) {
+        mergedAvatars[targetId] = url;
+      }
+    }
+    await _persistLocalAvatarsMap(mergedAvatars);
+  }
+
   showToast(summary, 'ok', 7000);
   renderBackupView();
   return true;
@@ -1145,6 +1303,7 @@ export function renderBackupView() {
   if (backupSubBtn) backupSubBtn.textContent = since > 0 ? `${t('subBackup')} (${since})` : t('subBackup');
   const locale = getLang() === 'en' ? 'en-US' : 'es-MX';
   const last = appState.lastBackup?.date ? new Date(appState.lastBackup.date).toLocaleString(locale) : t('backupNever');
+  const avatarCount = Object.keys(appState.playerAvatars || {}).length;
   el.innerHTML = `
     <div id="cloudSyncCardHost"></div>
     <div class="game-card backup-card">
@@ -1157,6 +1316,7 @@ export function renderBackupView() {
         <div class="${since > 0 ? 'warn' : ''}"><b>${since}</b><span>${escapeHtml(t('backupUnsaved'))}</span></div>
       </div>
       <p class="backup-text">${escapeHtml(t('backupLast'))}: <b>${escapeHtml(last)}</b> · ${escapeHtml(t('backupEngine'))}: <b>${escapeHtml(getStorageBackendLabel())}</b></p>
+      ${avatarCount > 0 ? `<label class="checkbox-row backup-avatars-opt"><input type="checkbox" id="cbExportIncludeAvatars"> <span>${escapeHtml(t('backupIncludeAvatars', { n: avatarCount }))}</span></label>` : ''}
       <button class="btn btn-primary" id="btnExportData">${escapeHtml(t('btnExportBackup'))}</button>
     </div>
     <div class="game-card backup-card">
@@ -1168,7 +1328,11 @@ export function renderBackupView() {
       <input type="file" id="importFile" accept=".json,application/json" hidden>
       <button class="btn btn-secondary" id="btnImportData">${escapeHtml(t('btnImportBackup'))}</button>
     </div>`;
-  document.getElementById('btnExportData').addEventListener('click', async () => { await exportBackup(); renderBackupView(); });
+  document.getElementById('btnExportData').addEventListener('click', async () => {
+    const includeLocalAvatars = !!document.getElementById('cbExportIncludeAvatars')?.checked;
+    await exportBackup({ includeLocalAvatars });
+    renderBackupView();
+  });
   const fileInput = document.getElementById('importFile');
   document.getElementById('btnImportData').addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', async () => {

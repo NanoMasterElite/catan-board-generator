@@ -426,6 +426,26 @@ async function main() {
     assert.strictEqual(editPlayerCheck.hasEditingCard, true, 'La tarjeta editada debe marcarse con .is-editing');
     assert.strictEqual(editPlayerCheck.isFocused, true, 'El botón lápiz debe mover el foco al campo de nombre');
 
+    // Verificar fotos de perfil locales (picker, render en Jugadores/Backup opt-in y sin tocar localStorage)
+    const avatarUiCheck = await cdp.eval(`(async () => {
+      const samplePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+      const ana = appState.players.find(p => p.name === 'Ana E2E');
+      if (!ana) return { ok: false };
+      await savePlayerAvatar(ana.id, samplePng);
+      renderPlayersView();
+      const hasImgInList = Boolean(document.querySelector('#playersList img.player-avatar'));
+      const inLocalStorage = localStorage.getItem('catan_player_avatars_local') !== null;
+      document.querySelector('#statsSubnav button[data-sub="backup"]')?.click();
+      const backupOpt = document.getElementById('cbExportIncludeAvatars');
+      const backupOptDefaultUnchecked = Boolean(backupOpt && backupOpt.checked === false);
+      document.querySelector('#statsSubnav button[data-sub="players"]')?.click();
+      return { ok: true, hasImgInList, inLocalStorage, backupOptDefaultUnchecked };
+    })()`);
+    assert.strictEqual(avatarUiCheck.ok, true);
+    assert.strictEqual(avatarUiCheck.hasImgInList, true, 'La foto local debe mostrarse en la lista de Jugadores');
+    assert.strictEqual(avatarUiCheck.inLocalStorage, false, 'Las fotos locales nunca deben escribirse en localStorage');
+    assert.strictEqual(avatarUiCheck.backupOptDefaultUnchecked, true, 'La casilla de incluir fotos en respaldo JSON debe iniciar desmarcada por privacidad');
+
     // Verificar persistencia real en IndexedDB (catan_board_gen_db)
     const idbCheck = await cdp.eval(`(async () => {
       const db = await openPersistenceDb();

@@ -213,9 +213,16 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   devA.sandbox.appState.games = await devA.sandbox.loadKey('catan_games', []);
 
   await devA.sandbox.initCloudSync();
+  const localSampleAvatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  await devA.sandbox.savePlayerAvatar('loc-ana', localSampleAvatar);
   await devA.sandbox.signInCloudWithGoogle();
 
-  // Verificar fusión inicial en PC y subida a la nube
+  // Verificar fusión inicial en PC y subida a la nube (garantizando que el avatar local NUNCA sube a Firestore y se remapea localmente)
+  assert.strictEqual(devA.sandbox.getPlayerAvatar('rem-ana'), localSampleAvatar, 'El avatar local de loc-ana debe remapearse a rem-ana tras el merge');
+  assert.strictEqual(devA.sandbox.getPlayerAvatar('loc-ana'), '', 'loc-ana no debe dejar avatar huérfano');
+  for (const [, pDoc] of cloudUser.players.entries()) {
+    assert.strictEqual('avatar' in pDoc || 'photo' in pDoc || 'photoURL' in pDoc || 'localAvatars' in pDoc, false, 'Firestore NUNCA debe recibir campos de avatar/foto de jugador');
+  }
   assert.strictEqual(devA.sandbox.appState.players.length, 2, 'PC debe quedar con Ana unificada + Luis');
   assert.ok(devA.sandbox.appState.players.some(p => p.id === 'rem-ana'), 'loc-ana debe unificarse con rem-ana');
   assert.strictEqual(devA.sandbox.appState.games.length, 2, 'PC debe tener gm-rem y gm-loc');
@@ -345,10 +352,13 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   devA.sandbox.appState.games = savedGamesA;
 
   // 8. Cierre de sesión conservando vs. limpiando datos locales
+  await devB.sandbox.savePlayerAvatar('rem-ana', localSampleAvatar);
   await devB.sandbox.signOutCloud({ clearLocalData: false });
   assert.strictEqual(devB.sandbox.appState.games.length, replaceRes.games, 'Sign out sin limpiar debe conservar copia local');
+  assert.strictEqual(devB.sandbox.getPlayerAvatar('rem-ana'), localSampleAvatar, 'Sign out sin limpiar debe conservar avatares locales');
   await devB.sandbox.signOutCloud({ clearLocalData: true });
   assert.strictEqual(devB.sandbox.appState.games.length, 0, 'Sign out con limpieza debe vaciar copia local');
+  assert.strictEqual(devB.sandbox.getPlayerAvatar('rem-ana'), '', 'Sign out con limpieza debe borrar también los avatares locales');
 
   // 8. Eliminación completa de cuenta y documentos en nube conservando copia local en PC
   await devA.sandbox.deleteCloudAccountAndData();

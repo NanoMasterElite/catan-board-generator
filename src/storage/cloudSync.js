@@ -13,7 +13,9 @@ import {
   onLocalSyncOutboxChange,
   getTombstones,
   mergeCollectionsForCloud,
-  applyRemoteSyncSnapshot
+  applyRemoteSyncSnapshot,
+  remapLocalAvatars,
+  clearAllLocalAvatars
 } from './persistence.js';
 import {
   isCloudOriginSupported,
@@ -417,6 +419,9 @@ export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
 
     const applied = await applyRemoteSyncSnapshot(merged);
     if (!applied) throw new Error('No se pudo aplicar la fusión local.');
+    if (merged.playerIdRemap) {
+      await remapLocalAvatars(merged.playerIdRemap);
+    }
 
     const uploadOps = [];
     ['players', 'groups', 'games'].forEach(col => {
@@ -867,6 +872,7 @@ export async function signOutCloud({ clearLocalData = false } = {}) {
       games: [],
       tombstones: { players: {}, groups: {}, games: {} }
     });
+    await clearAllLocalAvatars();
     if (typeof _onDataUpdated === 'function') _onDataUpdated();
   }
   cloudSyncState.pendingCount = 0;
