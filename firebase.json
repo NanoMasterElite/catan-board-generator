@@ -9,6 +9,7 @@
       "googleSignIn": {
         "oAuthBrandDisplayName": "SettlerLab",
         "authorizedRedirectUris": [
+          "https://settlerlab.pages.dev/",
           "https://nanomasterelite.github.io/catan-board-generator/",
           "http://localhost:4173",
           "http://127.0.0.1:4173"
