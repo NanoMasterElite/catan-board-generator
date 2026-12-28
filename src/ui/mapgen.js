@@ -227,6 +227,13 @@ export function setActiveTopTab(tab) {
   if (statsEl) statsEl.style.display = tab === 'stats' ? '' : 'none';
 }
 
+function setBtnLabel(btn, text) {
+  if (!btn) return;
+  const label = btn.querySelector ? btn.querySelector('.btn-label') : null;
+  if (label) label.textContent = text;
+  else btn.textContent = text;
+}
+
 export function syncShortcutsToggleUI() {
   if (typeof document === 'undefined') return;
   const btn = document.getElementById('btnToggleShortcuts');
@@ -234,7 +241,7 @@ export function syncShortcutsToggleUI() {
   const on = appState.shortcutsEnabled !== false;
   btn.classList.toggle('active', on);
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.textContent = on ? t('tbShortcutsOn') : t('tbShortcutsOff');
+  setBtnLabel(btn, on ? t('tbShortcutsOn') : t('tbShortcutsOff'));
   btn.title = t('tbShortcutsTitle');
 }
 
@@ -1208,7 +1215,7 @@ export function applyDarkTheme(enabled, { persist = false, silent = true } = {})
     if (btn) {
       btn.classList.toggle('active', appState.darkTheme);
       btn.setAttribute('aria-pressed', appState.darkTheme ? 'true' : 'false');
-      btn.textContent = appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme');
+      setBtnLabel(btn, appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme'));
       btn.title = t('tbDarkThemeTitle');
     }
   }
@@ -1380,7 +1387,7 @@ export function syncBoardFocusUI() {
   if (btn) {
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    btn.textContent = active ? t('tbFocusExit') : t('tbFocus');
+    setBtnLabel(btn, active ? t('tbFocusExit') : t('tbFocus'));
     btn.title = active ? t('tbFocusExitTitle') : t('tbFocusTitle');
   }
 }
