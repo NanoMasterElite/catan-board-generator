@@ -761,15 +761,17 @@ async function main() {
     await waitFor(cdp, `document.documentElement.lang === 'en'`);
     const enCheck = await cdp.eval(`(() => {
       const h1 = document.querySelector('header h1')?.textContent?.trim() || '';
+      const title = document.title || '';
       const svgText = document.querySelector('#svgViewport svg')?.textContent || '';
       const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       document.querySelector('#topTabs button[data-tab="stats"]')?.click();
       document.querySelector('#statsSubnav button[data-sub="stats"]')?.click();
       const statsTabTxt = document.querySelector('#statsSubnav button[data-sub="stats"]')?.textContent?.trim() || '';
       const statsBody = document.getElementById('sub-stats')?.textContent || '';
-      return { h1, hasEnTerrain: /Forest|Hills|Pasture|Fields|Mountains/.test(svgText), overflow, statsTabTxt, hasEnStats: statsBody.includes('Matches') || statsBody.includes('Win Rate') };
+      return { h1, title, hasEnTerrain: /Forest|Hills|Pasture|Fields|Mountains/.test(svgText), overflow, statsTabTxt, hasEnStats: statsBody.includes('Matches') || statsBody.includes('Win Rate') };
     })()`);
-    assert.strictEqual(enCheck.h1, 'Catan Board Generator', `Título EN inesperado: ${enCheck.h1}`);
+    assert.strictEqual(enCheck.h1, 'SettlerLab', `Título EN inesperado: ${enCheck.h1}`);
+    assert.ok(enCheck.title.includes('Maps & Match Tracker'), `document.title EN inesperado: ${enCheck.title}`);
     assert.strictEqual(enCheck.hasEnTerrain, true, 'El SVG en inglés debe renderizar nombres de terrenos en inglés');
     assert.ok(enCheck.overflow <= 2, `Desbordamiento horizontal en inglés (390px): ${enCheck.overflow}px`);
     assert.strictEqual(enCheck.statsTabTxt, 'Statistics', 'La subpestaña de estadísticas debe traducirse a Statistics');

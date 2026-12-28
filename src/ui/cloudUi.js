@@ -140,7 +140,7 @@ export function renderCloudSyncCard() {
           <span class="${badge.cls}" aria-live="polite">${escapeHtml(badge.text)}</span>
         </div>
         <p class="backup-text">${escapeHtml(t('cloudUnconfiguredHint'))}</p>
-        <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+        <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
       </div>`;
     return;
   }
@@ -157,7 +157,7 @@ export function renderCloudSyncCard() {
           <button type="button" class="btn btn-primary" id="btnCloudGoogle">${escapeHtml(t('cloudBtnGoogle'))}</button>
           <button type="button" class="btn btn-secondary" id="btnCloudEmail">${escapeHtml(t('cloudBtnEmail'))}</button>
         </div>
-        <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+        <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
       </div>`;
 
     document.getElementById('btnCloudGoogle')?.addEventListener('click', async () => {
@@ -266,7 +266,7 @@ export function renderCloudSyncCard() {
           <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
         </div>
       </details>
-      <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+      <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
     </div>`;
 
   document.getElementById('cbCloudSyncPrefs')?.addEventListener('change', (ev) => {
@@ -334,11 +334,29 @@ export function renderCloudSyncCard() {
   });
   document.getElementById('btnCloudDeleteAccount')?.addEventListener('click', async () => {
     if (typeof confirm === 'function' && !confirm(t('cloudDeleteConfirm'))) return;
+    const clearLocal = typeof confirm === 'function' ? confirm(t('cloudDeleteClearLocalPrompt')) : false;
     try {
-      await deleteCloudAccountAndData();
-      showToast(t('cloudToastDeleted'), 'ok', 4500);
+      const res = await deleteCloudAccountAndData({
+        clearLocalData: clearLocal,
+        onRequestPassword: (email) => (
+          typeof prompt === 'function'
+            ? prompt(t('cloudDeletePasswordPrompt', { email: email || '' }))
+            : null
+        )
+      });
+      if (res && res.cancelled) {
+        showToast(t('cloudDeleteCancelled'), 'info', 3500);
+        return;
+      }
+      if (res && res.ok) {
+        showToast(t(clearLocal ? 'cloudToastDeletedAll' : 'cloudToastDeleted'), 'ok', 4500);
+      }
     } catch (err) {
-      showToast(t('cloudToastAuthErr', { msg: err?.message || '' }), 'error', 6500);
+      const code = err && err.code;
+      const msg = (code === 'auth/requires-recent-login')
+        ? t('cloudDeleteReauthHint')
+        : (err?.message || '');
+      showToast(t('cloudToastAuthErr', { msg }), 'error', 6500);
     }
   });
 }

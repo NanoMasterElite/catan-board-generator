@@ -3,24 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Política de Privacidad — Generador de Mapas de Catán</title>
+  <title>Política de Privacidad / Privacy Policy — SettlerLab</title>
   <style>
     :root {
       color-scheme: light dark;
       --bg: #FAF6EC;
       --card: #FFFFFF;
+      --card-soft: #F5EFE0;
       --ink: #2A2620;
       --soft: #5E5548;
       --accent: #123E4C;
+      --danger: #9E2B1F;
       --border: rgba(42, 38, 32, .14);
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0A2A35;
         --card: #12313E;
+        --card-soft: #0E2732;
         --ink: #F2ECDC;
         --soft: #B5C5CD;
         --accent: #F0C667;
+        --danger: #F87171;
         --border: rgba(255, 255, 255, .14);
       }
     }
@@ -33,47 +37,168 @@
       padding: 24px 16px 48px;
     }
     main {
-      max-width: 740px;
+      max-width: 780px;
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 28px 24px;
     }
-    h1, h2 { color: var(--accent); margin-top: 1.4em; }
-    h1 { margin-top: 0; font-size: 1.7rem; }
+    h1, h2, h3 { color: var(--accent); margin-top: 1.4em; }
+    h1 { margin-top: 0; font-size: 1.65rem; }
     h2 { font-size: 1.15rem; }
+    h3 { font-size: 1rem; margin-top: 1rem; }
     p, li { color: var(--ink); }
-    .meta { color: var(--soft); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .meta { color: var(--soft); font-size: 0.9rem; margin-bottom: 1.25rem; }
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 1.4rem;
+      font-size: 0.9rem;
+    }
+    .callout {
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-soft);
+      margin: 14px 0;
+    }
+    .callout--delete {
+      border-left: 4px solid var(--danger);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 28px 0;
+    }
     a { color: var(--accent); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9em;
+    }
   </style>
 </head>
 <body>
   <main>
     <h1>Política de Privacidad / Privacy Policy</h1>
-    <p class="meta">Última actualización / Last updated: 2026-12-25 · Generador de Mapas de Catán (herramienta complementaria no oficial)</p>
+    <p class="meta">Última actualización / Last updated: 2026-12-27 · <strong>SettlerLab</strong> (herramienta independiente compatible con Catán / unofficial companion tool)</p>
 
-    <h2>1. Modo 100 % Local (sin cuenta)</h2>
-    <p>La aplicación puede usarse completamente sin cuenta ni conexión a internet. En ese modo todos los jugadores, grupos, partidas y preferencias se almacenan únicamente en el almacenamiento local de tu navegador (IndexedDB y localStorage) y no se transmite ningún dato a servidores externos.</p>
+    <nav class="toc" aria-label="Navegación rápida / Quick navigation">
+      <a href="#es">🇪🇸 Español</a>
+      <span>·</span>
+      <a href="#en">🇬🇧 English</a>
+      <span>·</span>
+      <a href="#delete-account">🗑️ Eliminar cuenta y datos / Delete Account &amp; Data</a>
+      <span>·</span>
+      <a href="#data-safety">📋 Resumen Data Safety</a>
+    </nav>
 
-    <h2>2. Fotos de Perfil de Jugadores (100 % Locales)</h2>
-    <p>Si añades fotos a los perfiles de jugadores, cada imagen se recorta y re-codifica localmente en tu dispositivo (eliminando metadatos EXIF como ubicación GPS, cámara o fecha original) y se guarda únicamente en el almacenamiento local IndexedDB del navegador. <strong>Las fotos nunca se suben a Firebase ni a ningún servidor externo</strong>, incluso si activas la sincronización en la nube. Tampoco se incluyen en los respaldos JSON a menos que marques manualmente la casilla opcional en <em>💾 Respaldo</em>, y se eliminan automáticamente al borrar el jugador o limpiar los datos locales.</p>
+    <section id="es">
+      <h2>1. Modo 100 % Local (sin cuenta)</h2>
+      <p><strong>SettlerLab</strong> puede utilizarse completamente sin cuenta ni conexión a internet. En este modo, todos los jugadores, grupos, partidas, notas, registros de dados y preferencias se almacenan únicamente en tu dispositivo (IndexedDB y localStorage) y no se transmite ningún dato a servidores externos.</p>
 
-    <h2>3. Sincronización Opcional en la Nube (Firebase)</h2>
-    <p>Si decides iniciar sesión voluntariamente mediante Google o Correo/Contraseña (Firebase Authentication), sincronizamos exclusivamente tus datos de partida en Cloud Firestore bajo tu identificador privado (<code>users/{uid}</code>):</p>
-    <ul>
-      <li>Identificador de cuenta y correo electrónico proporcionado por Firebase Auth.</li>
-      <li>Jugadores, grupos, historial de partidas, registros de dados, instantáneas de tableros y preferencias de interfaz (si habilitas sincronizar preferencias).</li>
-    </ul>
-    <p>No recopilamos analítica de terceros, no mostramos publicidad, ni vendemos ni compartimos tus datos con terceros.</p>
+      <h2>2. Fotos de Perfil de Jugadores (100 % Locales)</h2>
+      <p>Si añades fotos a los perfiles de jugadores, cada imagen se recorta y re-codifica localmente en tu dispositivo (eliminando metadatos EXIF como ubicación GPS, cámara o fecha original) y se guarda únicamente en el almacenamiento local IndexedDB del navegador/app. <strong>Las fotos nunca se suben a Firebase ni a ningún servidor externo</strong>, incluso si activas la sincronización en la nube. Tampoco se incluyen en respaldos JSON a menos que marques manualmente la casilla opcional en <em>💾 Respaldo</em>, y se eliminan automáticamente al borrar el jugador o limpiar los datos locales.</p>
 
-    <h2>4. Exportación y Eliminación de Datos</h2>
-    <p>Puedes exportar una copia completa en formato JSON en cualquier momento desde <strong>💾 Respaldo y Nube</strong>. También puedes eliminar permanentemente tu cuenta y todos tus documentos almacenados en la nube en un solo paso mediante el botón <strong>🗑️ Eliminar cuenta y datos en la nube</strong> dentro de la aplicación.</p>
+      <h2>3. Sincronización Opcional en la Nube (Firebase)</h2>
+      <p>Si decides iniciar sesión voluntariamente mediante Google o Correo y Contraseña (Firebase Authentication), sincronizamos exclusivamente tus datos de partida en Cloud Firestore bajo tu identificador privado (<code>users/{uid}</code>):</p>
+      <ul>
+        <li>Identificador único de cuenta (UID) y dirección de correo electrónico proporcionados por Firebase Auth.</li>
+        <li>Jugadores (nombre y color), grupos, historial de partidas (puntuaciones, notas breves, etiquetas, tiradas de dados, instantáneas de tableros) y preferencias de interfaz (si mantienes activa la casilla de sincronizar preferencias).</li>
+      </ul>
+      <p>No vendemos ni compartimos tus datos con terceros, no usamos analítica de terceros y toda la comunicación con Firebase utiliza cifrado en tránsito (HTTPS/TLS).</p>
+    </section>
 
-    <h2>5. Aviso de Marca Registrada</h2>
-    <p>Esta aplicación es una herramienta complementaria no oficial creada por fans y no está afiliada ni respaldada por CATAN GmbH ni Asmodee.</p>
+    <section id="delete-account" class="callout callout--delete">
+      <h2>4. Eliminación de Cuenta y Datos / Account &amp; Data Deletion</h2>
+      <p><strong>Español — Cómo eliminar tu cuenta y todos tus datos en la nube:</strong></p>
+      <ol>
+        <li>Abre <strong>SettlerLab</strong> en la app o en la versión web (<a href="./index.html">nanomasterelite.github.io/catan-board-generator</a>) e inicia sesión con la cuenta que deseas eliminar.</li>
+        <li>Ve a <strong>👥 Jugadores y Partidas → 💾 Respaldo → ⚙️ Opciones avanzadas de nube</strong>.</li>
+        <li>Pulsa <strong>🗑️ Eliminar cuenta en nube</strong> y confirma tu identidad (re-autenticación reciente de Google o tu contraseña actual).</li>
+        <li>Podrás elegir si deseas conservar tu copia offline en el dispositivo o borrar también los datos y fotos locales.</li>
+      </ol>
+      <p><strong>Qué se elimina de inmediato (retención 0 días):</strong> tu cuenta de Firebase Authentication (correo y UID) y el 100 % de tus documentos en Cloud Firestore (<code>users/{uid}</code>, <code>players</code>, <code>groups</code> y <code>games</code>). Si ya desinstalaste la app móvil, puedes completar este mismo proceso al instante desde cualquier navegador web en el enlace anterior.</p>
 
-    <p><a href="./index.html">← Volver a la aplicación</a></p>
+      <h3>English — How to delete your account and cloud data</h3>
+      <ol>
+        <li>Open <strong>SettlerLab</strong> in the mobile app or web app (<a href="./index.html">nanomasterelite.github.io/catan-board-generator</a>) and sign in to the account you want to delete.</li>
+        <li>Navigate to <strong>👥 Players &amp; Matches → 💾 Backup → ⚙️ Advanced cloud options</strong>.</li>
+        <li>Tap <strong>🗑️ Delete cloud account</strong> and complete the security re-authentication prompt (Google sign-in or current password).</li>
+        <li>Choose whether to keep your offline copy on the device or wipe local data and local profile photos as well.</li>
+      </ol>
+      <p><strong>Deleted immediately (zero retention):</strong> your Firebase Authentication account (email and UID) and 100% of your Cloud Firestore documents (<code>users/{uid}</code>, <code>players</code>, <code>groups</code>, and <code>games</code>). If you already uninstalled the Android app, you can still delete your account anytime from the web app link above.</p>
+    </section>
+
+    <section id="data-safety">
+      <h2>5. Resumen de Seguridad de Datos / Data Safety Summary</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo de dato / Data type</th>
+            <th>¿Se recopila? / Collected?</th>
+            <th>Uso / Purpose</th>
+            <th>¿Compartido? / Shared?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Correo electrónico y UID (Firebase Auth)</td>
+            <td>Opcional (solo si activas la nube)</td>
+            <td>Autenticación y sincronización privada entre tus dispositivos</td>
+            <td>No</td>
+          </tr>
+          <tr>
+            <td>Datos de partidas, jugadores, grupos y preferencias</td>
+            <td>Opcional (solo si activas la nube)</td>
+            <td>Respaldo y sincronización multi-dispositivo en Firestore</td>
+            <td>No</td>
+          </tr>
+          <tr>
+            <td>Fotos de perfil de jugadores</td>
+            <td>No (100 % local en dispositivo, sin EXIF)</td>
+            <td>Personalización visual local</td>
+            <td>No</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <hr>
+
+    <section id="en">
+      <h2>English Summary — Privacy Policy</h2>
+      <p><strong>100% Local-First Mode:</strong> SettlerLab works completely offline without an account. All players, groups, matches, dice logs, and settings stay solely in your device storage (IndexedDB and localStorage).</p>
+      <p><strong>Local-Only Player Photos:</strong> Profile photos are cropped and re-encoded on-device (stripping all EXIF/GPS metadata) and stored strictly in local IndexedDB. Photos are never uploaded to Firebase or any remote server, and are only included in manual JSON backups if you explicitly opt in.</p>
+      <p><strong>Optional Cloud Sync (Firebase):</strong> If you choose to sign in with Google or Email/Password, only your account identifier/email and game records are synced over HTTPS to your private <code>users/{uid}</code> path in Cloud Firestore. We do not sell user data or share it with third parties.</p>
+    </section>
+
+    <h2>6. Aviso de Marca Registrada / Trademark Notice</h2>
+    <p><strong>SettlerLab</strong> es una herramienta complementaria independiente creada por aficionados y no está afiliada, patrocinada ni respaldada por CATAN GmbH, CATAN Studio ni Asmodee. «CATAN» es una marca registrada de CATAN GmbH.</p>
+    <p><em>SettlerLab is an independent, unofficial fan-made companion tool and is not affiliated with, sponsored by, or endorsed by CATAN GmbH, CATAN Studio, or Asmodee. "CATAN" is a registered trademark of CATAN GmbH.</em></p>
+
+    <p><a href="./index.html">← Volver a SettlerLab / Back to SettlerLab</a></p>
   </main>
 </body>
 </html>

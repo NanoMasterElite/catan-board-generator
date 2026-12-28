@@ -1,6 +1,6 @@
-# Generador de Mapas de Catán (V7.4 · 6.ª Edición 2025)
+# SettlerLab — Mapas y Partidas para Catán (V7.4.1 · 6.ª Edición 2025)
 
-![Catan](https://img.shields.io/badge/BoardGame-Catan-orange?style=flat-square)
+![SettlerLab](https://img.shields.io/badge/App-SettlerLab-123E4C?style=flat-square)
 ![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![SVG](https://img.shields.io/badge/Render-SVG-FFB13B?style=flat-square&logo=svg&logoColor=white)
 

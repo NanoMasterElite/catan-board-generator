@@ -46,11 +46,15 @@ export function isCloudConfigured() {
 
 function _mapAuthUser(u) {
   if (!u) return null;
+  const providerIds = Array.isArray(u.providerData)
+    ? u.providerData.map(p => p && p.providerId).filter(Boolean)
+    : [];
   return {
     uid: u.uid,
     email: u.email || '',
     displayName: u.displayName || '',
-    photoURL: u.photoURL || ''
+    photoURL: u.photoURL || '',
+    providerIds
   };
 }
 
@@ -178,6 +182,32 @@ export async function getFirebaseAdapter() {
         }
         ops.push({ col: '__profile', docId: uid, hardDelete: true });
         await commitOpsInChunks(uid, ops);
+      },
+      needsRecentLogin(maxAgeMs = 4 * 60 * 1000) {
+        const u = auth.currentUser;
+        if (!u || !u.metadata || !u.metadata.lastSignInTime) return true;
+        const ts = Date.parse(u.metadata.lastSignInTime);
+        if (!Number.isFinite(ts)) return true;
+        return (Date.now() - ts) > maxAgeMs;
+      },
+      async reauthenticate({ password = null } = {}) {
+        const u = auth.currentUser;
+        if (!u) throw new Error('No hay usuario autenticado.');
+        const providers = Array.isArray(u.providerData)
+          ? u.providerData.map(p => p && p.providerId).filter(Boolean)
+          : [];
+        if (providers.includes('password') || password) {
+          if (!password) {
+            const err = new Error('Se requiere tu contraseña actual para confirmar la eliminación.');
+            err.code = 'auth/missing-password';
+            throw err;
+          }
+          const cred = authMod.EmailAuthProvider.credential(u.email, password);
+          await authMod.reauthenticateWithCredential(u, cred);
+          return true;
+        }
+        await authMod.reauthenticateWithPopup(u, googleProvider);
+        return true;
       },
       async deleteAccount() {
         if (!auth.currentUser) throw new Error('No hay usuario autenticado.');

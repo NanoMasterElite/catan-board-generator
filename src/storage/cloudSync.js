@@ -882,17 +882,61 @@ export async function signOutCloud({ clearLocalData = false } = {}) {
   return true;
 }
 
-export async function deleteCloudAccountAndData() {
-  if (!cloudSyncState.user || !isCloudConfigured()) return false;
-  const uid = cloudSyncState.user.uid;
+export async function deleteCloudAccountAndData({ clearLocalData = false, onRequestPassword = null } = {}) {
+  if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false, reason: 'no_user' };
+  const user = cloudSyncState.user;
+  const uid = user.uid;
+  const usesPassword = Array.isArray(user.providerIds) && user.providerIds.includes('password');
   cloudSyncState.status = 'syncing';
+  cloudSyncState.lastError = null;
   _emitCloudState();
+
+  const tryReauthenticate = async (adapter) => {
+    if (typeof adapter.reauthenticate !== 'function') return { ok: true };
+    let password = null;
+    if (usesPassword) {
+      if (typeof onRequestPassword === 'function') {
+        password = await onRequestPassword(user.email || '');
+      }
+      if (!password) return { ok: false, cancelled: true };
+    }
+    await adapter.reauthenticate({ password });
+    return { ok: true };
+  };
+
   try {
     const adapter = await getFirebaseAdapter();
+    // Re-autenticar antes de borrar Firestore si la sesión no es reciente, evitando dejar cuentas huérfanas.
+    if (typeof adapter.needsRecentLogin === 'function' && adapter.needsRecentLogin()) {
+      const reauthRes = await tryReauthenticate(adapter);
+      if (!reauthRes.ok) {
+        cloudSyncState.status = getSyncOutbox().length > 0 ? 'pending' : 'idle';
+        _emitCloudState();
+        return { ok: false, cancelled: true };
+      }
+    }
+
     await adapter.deleteAllUserDocs(uid);
-    await adapter.deleteAccount();
-    await signOutCloud({ clearLocalData: false });
-    return true;
+    try {
+      await adapter.deleteAccount();
+    } catch (delErr) {
+      const code = delErr && delErr.code;
+      if (code === 'auth/requires-recent-login' && typeof adapter.reauthenticate === 'function') {
+        const retryReauth = await tryReauthenticate(adapter);
+        if (!retryReauth.ok) {
+          cloudSyncState.status = 'error';
+          cloudSyncState.lastError = delErr?.message || String(delErr);
+          _emitCloudState();
+          return { ok: false, cancelled: true };
+        }
+        await adapter.deleteAccount();
+      } else {
+        throw delErr;
+      }
+    }
+
+    await signOutCloud({ clearLocalData: !!clearLocalData });
+    return { ok: true, clearedLocal: !!clearLocalData };
   } catch (err) {
     cloudSyncState.lastError = err?.message || String(err);
     cloudSyncState.status = 'error';

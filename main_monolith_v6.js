@@ -802,9 +802,9 @@
 
     const I18N = {
       es: {
-        pageTitle: 'Generador de Mapas de Catán (6.ª Ed.) — Vista Previa Interactiva',
-        appTitle: 'Generador de Mapas de Catán',
-        appSubtitle: '5 expansiones oficiales 6.ª edición (76 plantillas exactas: Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros + combinaciones, Navegantes + M&B y Exploradores y Piratas + Ayudantes), semillas reproducibles y registro de partidas.',
+        pageTitle: 'SettlerLab — Mapas y Partidas para Catán (6.ª Ed.)',
+        appTitle: 'SettlerLab',
+        appSubtitle: 'Mapas y registro de partidas compatible con Catán (6.ª ed.): 76 plantillas exactas (Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros + combinaciones, Navegantes + M&B y Exploradores y Piratas + Ayudantes), semillas reproducibles y estadísticas.',
         btnInstallPwa: '📲 Instalar App',
         btnInstallPwaTitle: 'Instalar como aplicación offline en este dispositivo',
         tabMapgen: '🗺️ Generador & Mapa Interactivo',
@@ -960,8 +960,8 @@
         histShareCardTitle: 'Generar tarjeta PNG de resultado para compartir',
         toastCardExported: '🖼️ Tarjeta PNG de resultado generada.',
         toastCardError: '⚠️ No se pudo generar la tarjeta PNG.',
-        cardTitlePrefix: 'Resultado de Partida · Catán',
-        cardFooter: 'Generador de Mapas de Catán (6.ª Ed.) · 100 % Offline',
+        cardTitlePrefix: 'SettlerLab · Resultado de Partida',
+        cardFooter: 'SettlerLab (6.ª Ed.) · 100 % Offline',
         btnApplySeed: 'Cargar',
         btnApplySeedTitle: 'Cargar semilla (o enlace #seed=...)',
         recentMapsTitle: '🕘 Mapas recientes',
@@ -1053,7 +1053,7 @@
         swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Intercambio cancelado.',
         swapDone: '🔀 Hexágonos intercambiados.',
-        footerHtml: 'Generador de mapas de Catán con vista previa interactiva (V7.4 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas oficiales: Catán Básico, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes de Catán.<br>Generador no oficial, hecho como herramienta de aficionados — Catán es marca registrada de CATAN GmbH.',
+        footerHtml: 'SettlerLab — Mapas y registro de partidas compatible con Catán (V7.4.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas 6.ª ed.: Base, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes.<br>Herramienta complementaria independiente, no afiliada ni respaldada por CATAN GmbH — «CATAN» es marca registrada de CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Eliminar cuenta y datos</a>',
         subPlayers: 'Jugadores',
         subGroups: 'Grupos',
         subNewGame: 'Registrar Partida',
@@ -1317,6 +1317,7 @@
         cloudLastSync: 'Última sincronización',
         cloudSyncPrefsLabel: 'Sincronizar preferencias (idioma, tema nocturno, alto contraste)',
         cloudPrivacyLink: 'Política de privacidad',
+        cloudDeleteAccountLink: 'Eliminar cuenta y datos',
         cloudAuthSignInTitle: '✉️ Iniciar sesión con correo',
         cloudAuthSignUpTitle: '✉️ Crear cuenta con correo',
         cloudEmailLabel: 'Correo electrónico',
@@ -1335,9 +1336,14 @@
         cloudToastSignedOut: 'Sesión cerrada.',
         cloudToastResetSent: '✉️ Correo de recuperación enviado.',
         cloudToastDeleted: '🗑️ Cuenta y datos en la nube eliminados (tu copia local se conserva).',
+        cloudToastDeletedAll: '🗑️ Cuenta, datos en la nube y copia local eliminados.',
         cloudToastAuthErr: '⚠️ Error de cuenta/sincronización: {msg}',
         cloudSignOutClearPrompt: '¿Deseas LIMPIAR también los datos locales de este dispositivo al cerrar sesión?\n\nPulsa Aceptar para borrar los datos locales (PC compartida) o Cancelar para conservar tu copia local offline.',
-        cloudDeleteConfirm: '⚠️ Esto eliminará permanentemente tu cuenta y todos tus datos almacenados en la nube (tu copia local se conservará). ¿Continuar?',
+        cloudDeleteConfirm: '⚠️ Esto eliminará permanentemente tu cuenta y todos tus datos almacenados en la nube. ¿Continuar?',
+        cloudDeleteClearLocalPrompt: '¿Deseas borrar TAMBIÉN la copia local y las fotos guardadas en este dispositivo?\n\nPulsa Aceptar para borrar nube + local, o Cancelar para borrar solo la nube y conservar tu copia offline.',
+        cloudDeletePasswordPrompt: 'Por seguridad, confirma la contraseña actual de {email} para eliminar permanentemente tu cuenta:',
+        cloudDeleteCancelled: 'Eliminación de cuenta cancelada (no se borró ningún dato).',
+        cloudDeleteReauthHint: 'Por seguridad, vuelve a iniciar sesión para confirmar la eliminación de tu cuenta.',
         cloudMergeNameCollisionPrompt: 'Se encontraron jugadores con el mismo nombre en local y en la nube ({names}).\n\n¿Deseas unificarlos para evitar duplicados? (Aceptar = Unificar, Cancelar = Mantener separados)',
         cloudConflictsNote: 'Se guardaron {n} respaldo(s) de conflictos de sincronización en este dispositivo.',
         cloudConflictLocalLabel: 'Local',
@@ -1530,9 +1536,9 @@
         histRematchTitle: 'Revancha: precargar estos jugadores y escenario en una nueva partida'
       },
       en: {
-        pageTitle: 'Catan Board Generator (6th Ed.) — Interactive Preview',
-        appTitle: 'Catan Board Generator',
-        appSubtitle: '5 official 6th edition expansions (76 exact templates: Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians + internal combos, Seafarers + T&B, Explorers & Pirates + Helpers), shareable seeds & match tracker.',
+        pageTitle: 'SettlerLab — Maps & Match Tracker for Catan (6th Ed.)',
+        appTitle: 'SettlerLab',
+        appSubtitle: 'Unofficial board generator & match tracker compatible with Catan (6th ed.): 76 exact templates (Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians + combos, Seafarers + T&B, Explorers & Pirates & Helpers), shareable seeds & stats.',
         btnInstallPwa: '📲 Install App',
         btnInstallPwaTitle: 'Install as an offline app on this device',
         tabMapgen: '🗺️ Generator & Interactive Board',
@@ -1688,8 +1694,8 @@
         histShareCardTitle: 'Generate shareable PNG result card',
         toastCardExported: '🖼️ Match result PNG card exported.',
         toastCardError: '⚠️ Could not generate the PNG card.',
-        cardTitlePrefix: 'Match Result · Catan',
-        cardFooter: 'Catan Board Generator (6th Ed.) · 100% Offline',
+        cardTitlePrefix: 'SettlerLab · Match Result',
+        cardFooter: 'SettlerLab (6th Ed.) · 100% Offline',
         btnApplySeed: 'Load',
         btnApplySeedTitle: 'Load seed (or #seed=... link)',
         recentMapsTitle: '🕘 Recent boards',
@@ -1781,7 +1787,7 @@
         swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
-        footerHtml: 'Interactive Catan Board Generator (V7.4 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 official templates: Catan Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers of Catan.<br>Unofficial fan-made tool — CATAN is a registered trademark of CATAN GmbH.',
+        footerHtml: 'SettlerLab — Board Generator & Match Tracker compatible with Catan (V7.4.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 6th-ed. templates: Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers.<br>Independent unofficial companion tool, not affiliated with or endorsed by CATAN GmbH — "CATAN" is a registered trademark of CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Delete account &amp; data</a>',
         subPlayers: 'Players',
         subGroups: 'Groups',
         subNewGame: 'Log Match',
@@ -2045,6 +2051,7 @@
         cloudLastSync: 'Last sync',
         cloudSyncPrefsLabel: 'Sync preferences (language, dark theme, high contrast)',
         cloudPrivacyLink: 'Privacy Policy',
+        cloudDeleteAccountLink: 'Delete account & data',
         cloudAuthSignInTitle: '✉️ Sign in with Email',
         cloudAuthSignUpTitle: '✉️ Create account with Email',
         cloudEmailLabel: 'Email address',
@@ -2063,9 +2070,14 @@
         cloudToastSignedOut: 'Signed out.',
         cloudToastResetSent: '✉️ Password reset email sent.',
         cloudToastDeleted: '🗑️ Cloud account and cloud data deleted (local copy preserved).',
+        cloudToastDeletedAll: '🗑️ Cloud account, cloud data, and local copy deleted.',
         cloudToastAuthErr: '⚠️ Account/sync error: {msg}',
         cloudSignOutClearPrompt: 'Do you also want to CLEAR local data on this device on sign out?\n\nPress OK to clear local data (shared PC) or Cancel to keep your offline copy.',
-        cloudDeleteConfirm: '⚠️ This permanently deletes your cloud account and all cloud data (your local copy stays intact). Continue?',
+        cloudDeleteConfirm: '⚠️ This permanently deletes your cloud account and all cloud data. Continue?',
+        cloudDeleteClearLocalPrompt: 'Do you also want to DELETE the local copy and local photos on this device?\n\nPress OK to delete cloud + local data, or Cancel to delete only the cloud copy and keep your offline data.',
+        cloudDeletePasswordPrompt: 'For security, enter the current password for {email} to permanently delete your account:',
+        cloudDeleteCancelled: 'Account deletion cancelled (no data was removed).',
+        cloudDeleteReauthHint: 'For security, please sign in again to confirm account deletion.',
         cloudMergeNameCollisionPrompt: 'Players with the same name were found locally and in the cloud ({names}).\n\nMerge them to avoid duplicates? (OK = Merge, Cancel = Keep separate)',
         cloudConflictsNote: '{n} sync conflict backup(s) were saved on this device.',
         cloudConflictLocalLabel: 'Local',
@@ -10851,11 +10863,15 @@
 
     function _mapAuthUser(u) {
       if (!u) return null;
+      const providerIds = Array.isArray(u.providerData)
+        ? u.providerData.map(p => p && p.providerId).filter(Boolean)
+        : [];
       return {
         uid: u.uid,
         email: u.email || '',
         displayName: u.displayName || '',
-        photoURL: u.photoURL || ''
+        photoURL: u.photoURL || '',
+        providerIds
       };
     }
 
@@ -10983,6 +10999,32 @@
             }
             ops.push({ col: '__profile', docId: uid, hardDelete: true });
             await commitOpsInChunks(uid, ops);
+          },
+          needsRecentLogin(maxAgeMs = 4 * 60 * 1000) {
+            const u = auth.currentUser;
+            if (!u || !u.metadata || !u.metadata.lastSignInTime) return true;
+            const ts = Date.parse(u.metadata.lastSignInTime);
+            if (!Number.isFinite(ts)) return true;
+            return (Date.now() - ts) > maxAgeMs;
+          },
+          async reauthenticate({ password = null } = {}) {
+            const u = auth.currentUser;
+            if (!u) throw new Error('No hay usuario autenticado.');
+            const providers = Array.isArray(u.providerData)
+              ? u.providerData.map(p => p && p.providerId).filter(Boolean)
+              : [];
+            if (providers.includes('password') || password) {
+              if (!password) {
+                const err = new Error('Se requiere tu contraseña actual para confirmar la eliminación.');
+                err.code = 'auth/missing-password';
+                throw err;
+              }
+              const cred = authMod.EmailAuthProvider.credential(u.email, password);
+              await authMod.reauthenticateWithCredential(u, cred);
+              return true;
+            }
+            await authMod.reauthenticateWithPopup(u, googleProvider);
+            return true;
           },
           async deleteAccount() {
             if (!auth.currentUser) throw new Error('No hay usuario autenticado.');
@@ -11862,17 +11904,61 @@
       return true;
     }
 
-    async function deleteCloudAccountAndData() {
-      if (!cloudSyncState.user || !isCloudConfigured()) return false;
-      const uid = cloudSyncState.user.uid;
+    async function deleteCloudAccountAndData({ clearLocalData = false, onRequestPassword = null } = {}) {
+      if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false, reason: 'no_user' };
+      const user = cloudSyncState.user;
+      const uid = user.uid;
+      const usesPassword = Array.isArray(user.providerIds) && user.providerIds.includes('password');
       cloudSyncState.status = 'syncing';
+      cloudSyncState.lastError = null;
       _emitCloudState();
+
+      const tryReauthenticate = async (adapter) => {
+        if (typeof adapter.reauthenticate !== 'function') return { ok: true };
+        let password = null;
+        if (usesPassword) {
+          if (typeof onRequestPassword === 'function') {
+            password = await onRequestPassword(user.email || '');
+          }
+          if (!password) return { ok: false, cancelled: true };
+        }
+        await adapter.reauthenticate({ password });
+        return { ok: true };
+      };
+
       try {
         const adapter = await getFirebaseAdapter();
+        // Re-autenticar antes de borrar Firestore si la sesión no es reciente, evitando dejar cuentas huérfanas.
+        if (typeof adapter.needsRecentLogin === 'function' && adapter.needsRecentLogin()) {
+          const reauthRes = await tryReauthenticate(adapter);
+          if (!reauthRes.ok) {
+            cloudSyncState.status = getSyncOutbox().length > 0 ? 'pending' : 'idle';
+            _emitCloudState();
+            return { ok: false, cancelled: true };
+          }
+        }
+
         await adapter.deleteAllUserDocs(uid);
-        await adapter.deleteAccount();
-        await signOutCloud({ clearLocalData: false });
-        return true;
+        try {
+          await adapter.deleteAccount();
+        } catch (delErr) {
+          const code = delErr && delErr.code;
+          if (code === 'auth/requires-recent-login' && typeof adapter.reauthenticate === 'function') {
+            const retryReauth = await tryReauthenticate(adapter);
+            if (!retryReauth.ok) {
+              cloudSyncState.status = 'error';
+              cloudSyncState.lastError = delErr?.message || String(delErr);
+              _emitCloudState();
+              return { ok: false, cancelled: true };
+            }
+            await adapter.deleteAccount();
+          } else {
+            throw delErr;
+          }
+        }
+
+        await signOutCloud({ clearLocalData: !!clearLocalData });
+        return { ok: true, clearedLocal: !!clearLocalData };
       } catch (err) {
         cloudSyncState.lastError = err?.message || String(err);
         cloudSyncState.status = 'error';
@@ -20600,7 +20686,7 @@
               <span class="${badge.cls}" aria-live="polite">${escapeHtml(badge.text)}</span>
             </div>
             <p class="backup-text">${escapeHtml(t('cloudUnconfiguredHint'))}</p>
-            <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+            <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
           </div>`;
         return;
       }
@@ -20617,7 +20703,7 @@
               <button type="button" class="btn btn-primary" id="btnCloudGoogle">${escapeHtml(t('cloudBtnGoogle'))}</button>
               <button type="button" class="btn btn-secondary" id="btnCloudEmail">${escapeHtml(t('cloudBtnEmail'))}</button>
             </div>
-            <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+            <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
           </div>`;
 
         document.getElementById('btnCloudGoogle')?.addEventListener('click', async () => {
@@ -20726,7 +20812,7 @@
               <button type="button" class="btn btn-secondary cloud-danger-btn" id="btnCloudDeleteAccount">${escapeHtml(t('cloudBtnDeleteAccount'))}</button>
             </div>
           </details>
-          <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a></p>
+          <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
         </div>`;
 
       document.getElementById('cbCloudSyncPrefs')?.addEventListener('change', (ev) => {
@@ -20794,11 +20880,29 @@
       });
       document.getElementById('btnCloudDeleteAccount')?.addEventListener('click', async () => {
         if (typeof confirm === 'function' && !confirm(t('cloudDeleteConfirm'))) return;
+        const clearLocal = typeof confirm === 'function' ? confirm(t('cloudDeleteClearLocalPrompt')) : false;
         try {
-          await deleteCloudAccountAndData();
-          showToast(t('cloudToastDeleted'), 'ok', 4500);
+          const res = await deleteCloudAccountAndData({
+            clearLocalData: clearLocal,
+            onRequestPassword: (email) => (
+              typeof prompt === 'function'
+                ? prompt(t('cloudDeletePasswordPrompt', { email: email || '' }))
+                : null
+            )
+          });
+          if (res && res.cancelled) {
+            showToast(t('cloudDeleteCancelled'), 'info', 3500);
+            return;
+          }
+          if (res && res.ok) {
+            showToast(t(clearLocal ? 'cloudToastDeletedAll' : 'cloudToastDeleted'), 'ok', 4500);
+          }
         } catch (err) {
-          showToast(t('cloudToastAuthErr', { msg: err?.message || '' }), 'error', 6500);
+          const code = err && err.code;
+          const msg = (code === 'auth/requires-recent-login')
+            ? t('cloudDeleteReauthHint')
+            : (err?.message || '');
+          showToast(t('cloudToastAuthErr', { msg }), 'error', 6500);
         }
       });
     }

@@ -402,13 +402,67 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.strictEqual(devB.sandbox.getPlayerAvatar('rem-ana'), '', 'Sign out con limpieza debe borrar también los avatares locales');
 
   // 8. Eliminación completa de cuenta y documentos en nube conservando copia local en PC
-  await devA.sandbox.deleteCloudAccountAndData();
+  const delResA = await devA.sandbox.deleteCloudAccountAndData();
+  assert.strictEqual(delResA.ok, true, 'deleteCloudAccountAndData debe devolver ok: true');
   assert.strictEqual(cloud.isAccountDeleted(), true, 'Debe invocar deleteAccount');
   assert.strictEqual(cloudUser.players.size, 0, 'Debe borrar jugadores en nube');
   assert.strictEqual(cloudUser.games.size, 0, 'Debe borrar partidas en nube');
   assert.strictEqual(devA.sandbox.appState.games.length, 5, 'La copia local de PC debe permanecer intacta tras borrar cuenta en nube');
 
-  // 9. Verificación estática de firestore.rules y privacy.html
+  // 8.2. V7.4.1: Re-autenticación previa obligatoria antes de borrar Firestore (evita cuentas huérfanas)
+  const devReauth = createDeviceSandbox();
+  const reauthLog = [];
+  let reauthUser = { uid: 'uid-reauth', email: 'player@settlerlab.test', displayName: '', photoURL: '', providerIds: ['password'] };
+  let reauthDocs = new Map([['g1', { id: 'g1', date: '2026-12-27', expansion: 'Catán Estándar', targetVp: 10, entries: [] }]]);
+  let reauthDeleted = false;
+  let staleLogin = true;
+  devReauth.sandbox.setFirebaseAdapterOverride({
+    onAuthStateChanged(cb) { cb(reauthUser); return () => {}; },
+    async checkRedirectResult() { return null; },
+    async signInWithEmail() { return reauthUser; },
+    async signOut() { reauthUser = null; },
+    async fetchProfileDoc() { return null; },
+    async saveProfileDoc() {},
+    async fetchCollection() { return []; },
+    async batchWriteOps() {},
+    needsRecentLogin() { return staleLogin; },
+    async reauthenticate({ password }) {
+      reauthLog.push(`reauth:${password}`);
+      if (password !== 'secret123') throw new Error('auth/wrong-password');
+      staleLogin = false;
+      return true;
+    },
+    async deleteAllUserDocs() {
+      reauthLog.push('deleteDocs');
+      reauthDocs.clear();
+    },
+    async deleteAccount() {
+      reauthLog.push('deleteAccount');
+      reauthDeleted = true;
+      reauthUser = null;
+    }
+  });
+  await devReauth.sandbox.initCloudSync();
+  await devReauth.sandbox.signInCloudWithEmail('player@settlerlab.test', 'secret123');
+  await devReauth.sandbox.savePlayerAvatar('p-local', localSampleAvatar);
+  devReauth.sandbox.appState.games = [{ id: 'g1', date: '2026-12-27', expansion: 'Catán Estándar', targetVp: 10, entries: [] }];
+  // Si el usuario cancela el prompt de contraseña, NO debe borrar nada en Firestore ni Auth
+  const cancelledDel = await devReauth.sandbox.deleteCloudAccountAndData({ clearLocalData: true, onRequestPassword: () => null });
+  assert.strictEqual(cancelledDel.ok, false);
+  assert.strictEqual(cancelledDel.cancelled, true, 'Debe devolver cancelled: true cuando el usuario cancela contraseña');
+  assert.strictEqual(reauthDocs.size, 1, 'Si se cancela la re-autenticación no debe borrarse ningún documento de Firestore');
+  assert.strictEqual(reauthDeleted, false, 'No debe eliminarse la cuenta al cancelar');
+  // Al confirmar contraseña válida: reauthenticate -> deleteAllUserDocs -> deleteAccount + limpieza local y de avatares
+  const confirmedDel = await devReauth.sandbox.deleteCloudAccountAndData({ clearLocalData: true, onRequestPassword: () => 'secret123' });
+  assert.strictEqual(confirmedDel.ok, true);
+  assert.deepStrictEqual(reauthLog, ['reauth:secret123', 'deleteDocs', 'deleteAccount'], 'Re-autenticación debe ocurrir estrictamente antes de borrar Firestore y cuenta');
+  assert.strictEqual(reauthDocs.size, 0, 'Documentos de Firestore deben eliminarse');
+  assert.strictEqual(reauthDeleted, true, 'Cuenta Auth debe eliminarse');
+  assert.strictEqual(devReauth.sandbox.appState.games.length, 0, 'clearLocalData: true debe limpiar partidas locales');
+  assert.strictEqual(devReauth.sandbox.getPlayerAvatar('p-local'), '', 'clearLocalData: true debe limpiar avatares locales');
+  devReauth.sandbox.resetCloudSyncForTesting();
+
+  // 9. Verificación estática de firestore.rules, privacy.html (#delete-account) y manifest.json (SettlerLab)
   const rulesPath = path.join(ROOT, 'firestore.rules');
   assert.ok(fs.existsSync(rulesPath), 'Debe existir firestore.rules');
   const rulesRaw = fs.readFileSync(rulesPath, 'utf8');
@@ -416,7 +470,14 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   assert.ok(rulesRaw.includes('request.auth != null') && /request\.auth\.uid\s*==\s*(uid|userId)/.test(rulesRaw), 'firestore.rules debe exigir propietario autenticado');
   assert.ok(rulesRaw.includes('hasOnly('), 'firestore.rules debe validar listas blancas de campos con hasOnly');
   assert.ok(rulesRaw.includes("'note'") && rulesRaw.includes("'tags'"), 'firestore.rules debe permitir campos opcionales note y tags en games');
-  assert.ok(fs.existsSync(path.join(ROOT, 'privacy.html')), 'Debe existir privacy.html');
+  const privacyPath = path.join(ROOT, 'privacy.html');
+  assert.ok(fs.existsSync(privacyPath), 'Debe existir privacy.html');
+  const privacyRaw = fs.readFileSync(privacyPath, 'utf8');
+  assert.ok(privacyRaw.includes('id="delete-account"'), 'privacy.html debe exponer el ancla #delete-account para Play Console');
+  assert.ok(privacyRaw.includes('SettlerLab'), 'privacy.html debe reflejar la marca SettlerLab');
+  assert.ok(privacyRaw.includes('Data Safety') && privacyRaw.includes('CATAN GmbH'), 'privacy.html debe incluir tabla Data Safety y aviso de marca registrada');
+  const manifestJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.strictEqual(manifestJson.short_name, 'SettlerLab', 'manifest.json debe usar short_name SettlerLab');
 
   devA.sandbox.resetCloudSyncForTesting();
   devB.sandbox.resetCloudSyncForTesting();

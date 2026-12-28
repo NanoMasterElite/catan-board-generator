@@ -581,7 +581,8 @@ const BALANCED = {
   const bEs = generateBoard('base', { pipBalance: true }, 'CATAN-58-I18N');
   sandbox.setLang('en');
   assert.strictEqual(sandbox.getLang(), 'en');
-  assert.strictEqual(sandbox.t('appTitle'), 'Catan Board Generator');
+  assert.strictEqual(sandbox.t('appTitle'), 'SettlerLab');
+  assert.ok(sandbox.t('pageTitle').includes('Maps & Match Tracker'), 'pageTitle en inglés debe traducirse');
   assert.strictEqual(sandbox.tTerrain('wood'), 'Forest');
   assert.strictEqual(sandbox.tTerrain('brick'), 'Hills');
   assert.strictEqual(sandbox.tColor('red'), 'Red');
