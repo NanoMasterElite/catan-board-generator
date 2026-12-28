@@ -1,6 +1,22 @@
-# Registro de Cambios (Changelog) - Generador de Tableros Catán
+# Registro de Cambios (Changelog) — SettlerLab
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
+
+## [2026-12-28] - V7.5.0: App Android Nativa (Capacitor 6), Higiene de Marca, SEO/OpenGraph, i18n Completo y Licencia GPLv3
+- **Empaquetado Capacitor 6 Android (`package.json`, `capacitor.config.json`, `android/`, `src/storage/nativeBridge.js`, `scripts/build.js`):**
+  - Configurado `com.nanomasterelite.settlerlab` (`targetSdkVersion 35`, `minSdkVersion 23`, `versionName 7.5.0`) con 5 plugins nativos (`@capacitor/app`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/haptics`, `@capacitor-firebase/authentication`), iconos adaptativos y splash screens propios sin texto de marca de terceros.
+  - Cableado `nativeShareOrSaveFile()` también en exportación PNG/SVG del tablero (`src/ui/mapgen.js`) y añadida configuración condicional `signingConfigs.release` leyendo `android/keystore.properties` (ignorado en `.gitignore`) en `android/app/build.gradle`.
+  - Añadido modo `--mobile` en `scripts/build.js` para sincronizar `www/`.
+- **Higiene de marca SettlerLab y metadatos SEO/OpenGraph (`Generador CATAN V6.html`, `manifest.json`, `firebase.json`, `src/storage/persistence.js`, `src/ui/mapgen.js`):**
+  - Actualizado `oAuthBrandDisplayName` a `"SettlerLab"`, `manifest.json` neutral en inglés, `app: 'SettlerLab'` (`appVersion: '7.5.0'`) en respaldos JSON, nombres de archivo `settlerlab-map-*` en PNG/SVG y etiquetas `<meta name="description">`, `og:*` y `twitter:*` en `<head>`.
+- **Paridad i18n 100 % ES/EN (`src/i18n/i18n.js`, `src/storage/nativeBridge.js`, `Generador CATAN V6.html`, `privacy.html`):**
+  - Extendido `applyStaticTranslations()` para soportar `data-i18n-aria-label` y `data-i18n-placeholder`; añadidas 9 claves en `es` y `en` cubriendo `#topTabs`, `#seedInput`, `#buildGuideBar`, `#diceStrip`, `#statsSubnav`, `#langSwitcher`, `#btnGenerateTop`, `#btnToggleShortcuts` y el error nativo de Google Sign-In.
+  - Completadas en inglés las secciones 1–3 de `privacy.html` con el mismo nivel de detalle que español.
+- **Licencia y documentación (`LICENSE`, `package.json`, `README.md`, `ROADMAP.md`, `CHANGELOG.md`):**
+  - Añadido archivo oficial `LICENSE` bajo **GNU GPLv3 (`GPL-3.0-or-later`)** y sincronizada toda la documentación y footer a `V7.5.0`.
+
+## [2026-12-27] - V7.4.1: Identidad SettlerLab, Privacidad Play Store y Borrado Seguro de Cuenta
+- Rebranding a **SettlerLab**, política de privacidad bilingüe con sección de eliminación de cuenta y tabla *Data Safety* en `privacy.html`, y endurecimiento de re-autenticación previa obligatoria antes de borrar documentos en Firestore (`src/storage/cloudSync.js`, `tests/sync.test.js`).
 
 ## [2026-12-25] - V7.4: Notas/Etiquetas Rápidas de Partida, Tendencia SVG en Perfil, Exportación CSV y Encuadre Manual de Foto
 - **Notas breves y etiquetas rápidas de 1 toque (`src/config/constants.js`, `src/storage/persistence.js`, `src/storage/cloudSync.js`, `src/ui/stats.js`, `firestore.rules`):**

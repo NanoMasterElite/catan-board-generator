@@ -9,7 +9,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SettlerLab" />
-  <title>SettlerLab — Mapas y Partidas para Catán (6.ª Ed.)</title>
+  <title>SettlerLab — Mapas y Partidas (6.ª Ed.)</title>
+  <meta name="description" content="SettlerLab: generador determinista 100 % offline de mapas hexagonales, asistente de mesa y registro de partidas compatible con Catán (76 plantillas de 6.ª ed.)." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SettlerLab" />
+  <meta property="og:title" content="SettlerLab — Hex Maps &amp; Match Tracker (6th Ed.)" />
+  <meta property="og:description" content="Deterministic 100% offline hex map generator, tabletop assistant &amp; match tracker compatible with Catan (76 6th-Ed. scenarios)." />
+  <meta property="og:image" content="./icons/icon-512.png" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="SettlerLab — Hex Maps &amp; Match Tracker (6th Ed.)" />
+  <meta name="twitter:description" content="Deterministic 100% offline hex map generator, tabletop assistant &amp; match tracker compatible with Catan (76 6th-Ed. scenarios)." />
+  <meta name="twitter:image" content="./icons/icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
@@ -4831,8 +4843,8 @@
       <div class="header-actions">
         <button type="button" class="btn-hc-toggle" id="btnToggleDarkTheme" aria-pressed="false" data-i18n="tbDarkTheme" data-i18n-title="tbDarkThemeTitle" title="Alternar tema nocturno oscuro para partidas con poca luz">🌙 Oscuro</button>
         <button type="button" class="btn-hc-toggle" id="btnToggleHighContrast" aria-pressed="false" data-i18n="tbHighContrast" data-i18n-title="tbHighContrastTitle" title="Modo alto contraste y paleta segura para daltonismo (Atajo: C)">◐ Contraste</button>
-        <button type="button" class="btn-hc-toggle active" id="btnToggleShortcuts" aria-pressed="true" title="Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)">⌨️ Atajos</button>
-        <div class="lang-switcher" id="langSwitcher" role="group" aria-label="Idioma / Language">
+        <button type="button" class="btn-hc-toggle active" id="btnToggleShortcuts" aria-pressed="true" data-i18n-title="tbShortcutsTitle" title="Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)">⌨️ Atajos</button>
+        <div class="lang-switcher" id="langSwitcher" role="group" data-i18n-aria-label="ariaLangSwitcher" aria-label="Idioma / Language">
           <button type="button" data-lang="es" class="active" aria-pressed="true">ES</button>
           <button type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
@@ -4840,7 +4852,7 @@
       </div>
     </header>
 
-    <div class="tabbar" id="topTabs" role="tablist" aria-label="Vistas principales">
+    <div class="tabbar" id="topTabs" role="tablist" data-i18n-aria-label="ariaTopTabs" aria-label="Vistas principales">
       <button type="button" role="tab" aria-selected="true" aria-controls="view-mapgen" data-tab="mapgen" class="active" data-i18n="tabMapgen">🗺️ Generador & Mapa Interactivo</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="view-stats" data-tab="stats" data-i18n="tabStats">👥 Jugadores y Partidas</button>
     </div>
@@ -5026,7 +5038,7 @@
             <span class="badge edited badge-edited-seed" id="editedSeedTag" style="display:none" data-i18n="editedTag" data-i18n-title="editedTagTitle" title="Este mapa fue editado manualmente; la semilla regenera el mapa original">✏️ Editado</span>
           </div>
           <div class="seed-row">
-            <input type="text" id="seedInput" placeholder="CATAN-62-XXXX:base:3r" aria-label="Semilla de mapa">
+            <input type="text" id="seedInput" data-i18n-placeholder="seedInputPlaceholder" placeholder="CATAN-62-XXXX:base:3r" data-i18n-aria-label="ariaSeedInput" aria-label="Semilla de mapa">
             <button type="button" id="btnCopySeed" data-i18n-title="btnCopySeedTitle" title="Copiar semilla con escenario y opciones al portapapeles">📋</button>
             <button type="button" id="btnCopyLink" data-i18n-title="btnCopyLinkTitle" title="Copiar enlace directo (#seed=...) con escenario y opciones">🔗</button>
             <button type="button" id="btnShowQr" data-i18n-title="btnShowQrTitle" title="Mostrar código QR para escanear este mapa en la mesa">📱</button>
@@ -5069,7 +5081,7 @@
           <div class="board-wrap" id="boardWrap">
             <div class="board-toolbar">
               <div class="toolbar-group">
-                <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" data-i18n="tbNew" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
+                <button type="button" class="tb-btn tb-btn-primary" id="btnGenerateTop" data-i18n="tbNew" data-i18n-title="tbNewTitle" title="Generar nuevo mapa (Atajo: G)">🎲 Nuevo</button>
                 <button type="button" class="tb-btn" id="btnZoomIn" data-i18n-title="tbZoomInTitle" title="Acercar (+)">🔍+</button>
                 <button type="button" class="tb-btn" id="btnZoomOut" data-i18n-title="tbZoomOutTitle" title="Alejar (-)">🔍-</button>
                 <span class="zoom-readout" id="zoomReadout" aria-live="off">100%</span>
@@ -5090,7 +5102,7 @@
             </div>
 
             <div class="board-error-banner" id="boardErrorBanner" role="alert"></div>
-            <div class="build-guide-bar" id="buildGuideBar" role="region" aria-label="Modo armado paso a paso"></div>
+            <div class="build-guide-bar" id="buildGuideBar" role="region" data-i18n-aria-label="ariaBuildGuide" aria-label="Modo armado paso a paso"></div>
             <div class="swap-banner" id="swapBanner" role="status">
               <span id="swapBannerText"></span>
               <button type="button" id="btnCancelSwap" data-i18n="btnCancelSwap">Cancelar (Esc)</button>
@@ -5117,13 +5129,13 @@
           </div>
 
           <div class="legend" id="legend"></div>
-          <div class="dice-strip" id="diceStrip" role="group" aria-label="Resaltar tirada de dados"></div>
+          <div class="dice-strip" id="diceStrip" role="group" data-i18n-aria-label="ariaDiceStrip" aria-label="Resaltar tirada de dados"></div>
           <div class="print-sheet-footer" id="printSheetFooter"></div>
         </div>
       </div>
 
       <footer data-i18n-html="footerHtml">
-        SettlerLab — Mapas y registro de partidas compatible con Catán (V7.4.1 · 6.ª Edición 2025).<br>
+        SettlerLab — Mapas y registro de partidas compatible con Catán (V7.5.0 · 6.ª Edición 2025).<br>
         Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>
         76 plantillas 6.ª ed.: Base, Navegantes (1–9 + 27 combinaciones con M&amp;B), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + 6 combinaciones internas), Exploradores y Piratas (1–5) y Los Ayudantes.<br>
         Herramienta complementaria independiente, no afiliada ni respaldada por CATAN GmbH — «CATAN» es marca registrada de CATAN GmbH.<br>
@@ -5133,7 +5145,7 @@
 
     <!-- ================= VISTA: JUGADORES Y PARTIDAS ================= -->
     <div id="view-stats" role="tabpanel" style="display:none">
-      <div class="subnav" id="statsSubnav" role="tablist" aria-label="Secciones de jugadores y partidas">
+      <div class="subnav" id="statsSubnav" role="tablist" data-i18n-aria-label="ariaStatsSubnav" aria-label="Secciones de jugadores y partidas">
         <button type="button" role="tab" aria-selected="true" aria-controls="sub-players" data-sub="players" class="active" data-i18n="subPlayers">Jugadores</button>
         <button type="button" role="tab" aria-selected="false" aria-controls="sub-groups" data-sub="groups" data-i18n="subGroups">Grupos</button>
         <button type="button" role="tab" aria-selected="false" aria-controls="sub-newgame" data-sub="newgame" data-i18n="subNewGame">Registrar Partida</button>

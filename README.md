@@ -1,6 +1,7 @@
-# SettlerLab — Mapas y Partidas para Catán (V7.4.1 · 6.ª Edición 2025)
+# SettlerLab — Mapas y Partidas (V7.5.0 · 6.ª Edición 2025)
 
 ![SettlerLab](https://img.shields.io/badge/App-SettlerLab-123E4C?style=flat-square)
+![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)
 ![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![SVG](https://img.shields.io/badge/Render-SVG-FFB13B?style=flat-square&logo=svg&logoColor=white)
 
@@ -48,6 +49,10 @@ catan-board-generator/
 ├── firebase.json                   # Configuración de Firebase Firestore
 ├── icons/                          # Iconos propios SVG y PNG (192, 512, maskable, Apple)
 ├── fonts/                          # Fuentes variables locales Fraunces e Inter (.woff2)
+├── LICENSE                         # Licencia GNU GPLv3 (GPL-3.0-or-later)
+├── package.json                    # Metadatos npm, versión 7.5.0 y scripts Capacitor/Android
+├── capacitor.config.json           # Configuración Capacitor 6 (com.nanomasterelite.settlerlab)
+├── android/                        # Proyecto nativo Android (Gradle, iconos adaptativos y splash screens)
 ├── CHANGELOG.md                    # Historial detallado de cambios
 ├── ROADMAP.md                      # Análisis de mejoras de producto y evolución a App
 ├── src/
@@ -69,6 +74,7 @@ catan-board-generator/
 │   │   └── index.js                # Registro unificado BOARD_TEMPLATES (76 plantillas)
 │   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), CyC, zoom/pan rAF y tooltips
 │   ├── storage/
+│   │   ├── nativeBridge.js         # Puente nativo Capacitor Android (háptica, compartir, Auth y botón Atrás; no-op en web)
 │   │   ├── persistence.js          # IndexedDB + localStorage con sobres de revisión, avatares locales y respaldos
 │   │   ├── firebaseClient.js       # Adaptador perezoso de Firebase Auth + Firestore (0 red en file://)
 │   │   └── cloudSync.js            # Motor Local-First (outbox, delta pull, reconciliación adaptativa y conflictos)
@@ -98,6 +104,9 @@ Después de editar archivos en `src/`, recompila y verifica con:
 ```bash
 node scripts/build.js               # Recompila main_monolith_v6.js, index.html y sw.js
 node scripts/build.js --standalone  # Genera dist/Generador_CATAN_Movil_TodoEnUno.html (dist/ está en .gitignore)
+node scripts/build.js --mobile      # Sincroniza www/ para Capacitor Android (www/ está en .gitignore)
+npm run cap:sync                    # Ejecuta build --mobile + npx cap sync android
+npm run android:apk                 # Compila APK debug (android/app/build/outputs/apk/debug/app-debug.apk)
 node tests/run_all.js               # Ejecuta las 8 suites (bundle, huellas, edición, persistencia, sync, selftest, columnas y E2E)
 ```
 
@@ -113,5 +122,11 @@ Todas las plantillas están verificadas contra los reglamentos de **6.ª edició
 - [x] Arquitectura modular en `src/` con compilador sin dependencias (`scripts/build.js`) y versión todo-en-uno para móvil.
 - [x] Capas SVG semánticas (`<g id="layer-...">`), zoom centrado, experiencia móvil y columna fija en registro/estadísticas.
 - [x] Puertos oficiales vs. aleatorios por patrones, caladeros en muescas "V", variabilidad de islotes y variantes (*Entre Amigos*, M&B y *Los Ayudantes de Catán*).
+
+## 📄 Licencia
+
+El código fuente de **SettlerLab** se distribuye bajo la licencia **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — consulta el archivo [LICENSE](LICENSE). Como titular único de los derechos de autor, es posible publicar futuras versiones bajo otra licencia o licencia dual si se requiere (las copias ya distribuidas conservan la licencia con la que fueron publicadas).
+
+*SettlerLab es una herramienta complementaria independiente y no oficial, no afiliada ni respaldada por CATAN GmbH, CATAN Studio ni Asmodee. «CATAN» es marca registrada de CATAN GmbH.*
 
 Consulta el historial completo en [CHANGELOG.md](CHANGELOG.md).

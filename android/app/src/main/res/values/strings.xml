@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SettlerLab</string>
+    <string name="title_activity_main">SettlerLab</string>
+    <string name="package_name">com.nanomasterelite.settlerlab</string>
+    <string name="custom_url_scheme">com.nanomasterelite.settlerlab</string>
+</resources>

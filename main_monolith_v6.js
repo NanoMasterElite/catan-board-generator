@@ -802,7 +802,7 @@
 
     const I18N = {
       es: {
-        pageTitle: 'SettlerLab — Mapas y Partidas para Catán (6.ª Ed.)',
+        pageTitle: 'SettlerLab — Mapas y Partidas (6.ª Ed.)',
         appTitle: 'SettlerLab',
         appSubtitle: 'Mapas y registro de partidas compatible con Catán (6.ª ed.): 76 plantillas exactas (Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros + combinaciones, Navegantes + M&B y Exploradores y Piratas + Ayudantes), semillas reproducibles y estadísticas.',
         btnInstallPwa: '📲 Instalar App',
@@ -1053,7 +1053,16 @@
         swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Intercambio cancelado.',
         swapDone: '🔀 Hexágonos intercambiados.',
-        footerHtml: 'SettlerLab — Mapas y registro de partidas compatible con Catán (V7.4.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas 6.ª ed.: Base, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes.<br>Herramienta complementaria independiente, no afiliada ni respaldada por CATAN GmbH — «CATAN» es marca registrada de CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Eliminar cuenta y datos</a>',
+        footerHtml: 'SettlerLab — Mapas y registro de partidas compatible con Catán (V7.5.0 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas 6.ª ed.: Base, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes.<br>Herramienta complementaria independiente, no afiliada ni respaldada por CATAN GmbH — «CATAN» es marca registrada de CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Eliminar cuenta y datos</a>',
+        ariaTopTabs: 'Vistas principales',
+        ariaSeedInput: 'Semilla de mapa',
+        seedInputPlaceholder: 'CATAN-62-XXXX:base:3r',
+        ariaBuildGuide: 'Modo armado paso a paso',
+        ariaDiceStrip: 'Resaltar tirada de dados',
+        ariaStatsSubnav: 'Secciones de jugadores y partidas',
+        ariaLangSwitcher: 'Selector de idioma',
+        tbNewTitle: 'Generar nuevo mapa (Atajo: G)',
+        nativeGoogleNoToken: 'No se recibió token de Google nativo. Verifica google-services.json y la huella SHA-1 en Firebase.',
         subPlayers: 'Jugadores',
         subGroups: 'Grupos',
         subNewGame: 'Registrar Partida',
@@ -1536,7 +1545,7 @@
         histRematchTitle: 'Revancha: precargar estos jugadores y escenario en una nueva partida'
       },
       en: {
-        pageTitle: 'SettlerLab — Maps & Match Tracker for Catan (6th Ed.)',
+        pageTitle: 'SettlerLab — Hex Maps & Match Tracker (6th Ed.)',
         appTitle: 'SettlerLab',
         appSubtitle: 'Unofficial board generator & match tracker compatible with Catan (6th ed.): 76 exact templates (Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians + combos, Seafarers + T&B, Explorers & Pirates & Helpers), shareable seeds & stats.',
         btnInstallPwa: '📲 Install App',
@@ -1787,7 +1796,16 @@
         swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
-        footerHtml: 'SettlerLab — Board Generator & Match Tracker compatible with Catan (V7.4.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 6th-ed. templates: Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers.<br>Independent unofficial companion tool, not affiliated with or endorsed by CATAN GmbH — "CATAN" is a registered trademark of CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Delete account &amp; data</a>',
+        footerHtml: 'SettlerLab — Board Generator & Match Tracker compatible with Catan (V7.5.0 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 6th-ed. templates: Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers.<br>Independent unofficial companion tool, not affiliated with or endorsed by CATAN GmbH — "CATAN" is a registered trademark of CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Delete account &amp; data</a>',
+        ariaTopTabs: 'Main views',
+        ariaSeedInput: 'Map seed',
+        seedInputPlaceholder: 'CATAN-62-XXXX:base:3r',
+        ariaBuildGuide: 'Step-by-step build guide',
+        ariaDiceStrip: 'Highlight dice roll',
+        ariaStatsSubnav: 'Players and matches sections',
+        ariaLangSwitcher: 'Language selector',
+        tbNewTitle: 'Generate new board (Shortcut: G)',
+        nativeGoogleNoToken: 'No native Google token received. Verify google-services.json and SHA-1 fingerprint in Firebase.',
         subPlayers: 'Players',
         subGroups: 'Groups',
         subNewGame: 'Log Match',
@@ -2390,6 +2408,14 @@
       document.querySelectorAll('[data-i18n-title]').forEach(el => {
         const k = el.dataset.i18nTitle;
         if (k) el.title = t(k);
+      });
+      document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+        const k = el.dataset.i18nAriaLabel;
+        if (k) el.setAttribute('aria-label', t(k));
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const k = el.dataset.i18nPlaceholder;
+        if (k) el.placeholder = t(k);
       });
       document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
         const active = btn.dataset.lang === lang;
@@ -9403,6 +9429,191 @@
       }
     }
 
+    // >>> MODULE: src/storage/nativeBridge.js
+    // ============================================================
+    // PUENTE NATIVO CAPACITOR ANDROID (V7.5 · 0 dependencias en Web)
+    // Detecta window.Capacitor en tiempo de ejecución; en web/file:// es no-op.
+    // ============================================================
+
+    function isNativeCapacitor() {
+      try {
+        return typeof window !== 'undefined'
+          && !!window.Capacitor
+          && typeof window.Capacitor.isNativePlatform === 'function'
+          && window.Capacitor.isNativePlatform() === true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function getNativePlugin(name) {
+      if (!isNativeCapacitor()) return null;
+      try {
+        const plugins = window.Capacitor && window.Capacitor.Plugins;
+        return (plugins && plugins[name]) ? plugins[name] : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function nativeHaptic(pattern) {
+      const haptics = getNativePlugin('Haptics');
+      if (haptics) {
+        try {
+          if (Array.isArray(pattern)) {
+            const total = pattern.reduce((acc, v, idx) => acc + (idx % 2 === 0 ? (Number(v) || 0) : 0), 0);
+            if (typeof haptics.notification === 'function' && total >= 150) {
+              haptics.notification({ type: 'WARNING' }).catch(() => {});
+              return true;
+            }
+            if (typeof haptics.vibrate === 'function') {
+              haptics.vibrate({ duration: Math.min(400, Math.max(25, total || 40)) }).catch(() => {});
+              return true;
+            }
+          }
+          const ms = Number(pattern) || 20;
+          if (typeof haptics.impact === 'function' && ms <= 40) {
+            haptics.impact({ style: ms <= 18 ? 'LIGHT' : 'MEDIUM' }).catch(() => {});
+            return true;
+          }
+          if (typeof haptics.vibrate === 'function') {
+            haptics.vibrate({ duration: Math.min(400, Math.max(20, ms)) }).catch(() => {});
+            return true;
+          }
+        } catch (_) {}
+      }
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function _blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = typeof reader.result === 'string' ? reader.result : '';
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = () => reject(reader.error || new Error('FileReader error'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    /**
+     * En Android nativo (Capacitor), escribe el archivo en caché y abre la hoja nativa de compartir/guardar.
+     * Devuelve true si lo manejó de forma nativa; false en web para usar descarga normal.
+     */
+    async function nativeShareOrSaveFile({ filename, blob = null, textContent = null, title = 'SettlerLab' } = {}) {
+      if (!isNativeCapacitor()) return false;
+      const fsPlugin = getNativePlugin('Filesystem');
+      const sharePlugin = getNativePlugin('Share');
+      if (!fsPlugin || !sharePlugin) return false;
+      try {
+        const safeName = String(filename || 'settlerlab-export.txt').replace(/[^a-zA-Z0-9._-]/g, '_');
+        let writeRes;
+        if (blob) {
+          const b64 = await _blobToBase64(blob);
+          writeRes = await fsPlugin.writeFile({
+            path: safeName,
+            data: b64,
+            directory: 'CACHE'
+          });
+        } else {
+          writeRes = await fsPlugin.writeFile({
+            path: safeName,
+            data: String(textContent || ''),
+            directory: 'CACHE',
+            encoding: 'utf8'
+          });
+        }
+        const uri = writeRes && writeRes.uri;
+        if (!uri) return false;
+        await sharePlugin.share({
+          title: String(title || 'SettlerLab'),
+          files: [uri],
+          dialogTitle: String(title || 'SettlerLab')
+        });
+        return true;
+      } catch (err) {
+        // Si el usuario canceló la hoja de compartir nativa, lo tratamos como manejado sin error.
+        const msg = String(err && err.message || '');
+        if (/cancel/i.test(msg)) return true;
+        console.warn('nativeShareOrSaveFile fallback:', err);
+        return false;
+      }
+    }
+
+    async function nativeSignInWithGoogle() {
+      const fbAuth = getNativePlugin('FirebaseAuthentication');
+      if (!fbAuth || typeof fbAuth.signInWithGoogle !== 'function') return null;
+      const result = await fbAuth.signInWithGoogle();
+      const idToken = result && result.credential && result.credential.idToken;
+      if (!idToken) {
+        throw new Error(t('nativeGoogleNoToken'));
+      }
+      return { idToken, user: result.user || null };
+    }
+
+    async function nativeSignOut() {
+      const fbAuth = getNativePlugin('FirebaseAuthentication');
+      if (!fbAuth || typeof fbAuth.signOut !== 'function') return;
+      try { await fbAuth.signOut(); } catch (_) {}
+    }
+
+    let _nativeBackInit = false;
+
+    function initNativeAndroidHooks() {
+      if (_nativeBackInit || !isNativeCapacitor()) return;
+      const appPlugin = getNativePlugin('App');
+      if (!appPlugin || typeof appPlugin.addListener !== 'function') return;
+      _nativeBackInit = true;
+      try {
+        appPlugin.addListener('backButton', () => {
+          if (typeof document === 'undefined') return;
+          // 1. Cerrar cualquier modal o modo foco abierto antes de salir
+          const modalCloseMap = [
+            ['playerProfileModalOverlay', 'btnClosePlayerProfileModal'],
+            ['cloudAuthModalOverlay', 'btnCloseCloudAuthModal'],
+            ['tabletopModalOverlay', 'btnCloseTabletopModal'],
+            ['qrModalOverlay', 'btnCloseQrModal']
+          ];
+          for (const [overlayId, closeBtnId] of modalCloseMap) {
+            const ov = document.getElementById(overlayId);
+            if (ov && ov.style.display && ov.style.display !== 'none') {
+              document.getElementById(closeBtnId)?.click();
+              return;
+            }
+          }
+          const editModal = document.getElementById('editModal');
+          if (editModal && editModal.classList.contains('open')) {
+            document.getElementById('btnCloseEditModal')?.click();
+            return;
+          }
+          if (document.body && document.body.classList.contains('board-focus-mode')) {
+            document.getElementById('btnBoardFullscreen')?.click();
+            return;
+          }
+          // 2. Si está en Jugadores/Partidas, regresar al Generador de mapas
+          const statsView = document.getElementById('view-stats');
+          if (statsView && statsView.style.display !== 'none') {
+            document.querySelector('#topTabs button[data-tab="mapgen"]')?.click();
+            return;
+          }
+          // 3. Minimizar / salir de la app en pantalla raíz
+          if (typeof appPlugin.minimizeApp === 'function') {
+            appPlugin.minimizeApp();
+          } else if (typeof appPlugin.exitApp === 'function') {
+            appPlugin.exitApp();
+          }
+        });
+      } catch (_) {}
+    }
+
     // >>> MODULE: src/storage/persistence.js
     // ============================================================
     // UTILIDADES, PERSISTENCIA, MIGRACIONES Y RESPALDOS JSON
@@ -10632,7 +10843,7 @@
 
     async function exportBackup({ includeLocalAvatars = false } = {}) {
       const payload = {
-        app: 'Generador CATAN', appVersion: '7.4', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+        app: 'SettlerLab', appVersion: '7.5.0', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
       };
       if (includeLocalAvatars && appState.playerAvatars) {
@@ -10645,16 +10856,21 @@
           payload.localAvatars = filteredAvatars;
         }
       }
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const jsonText = JSON.stringify(payload, null, 2);
       const d = new Date();
       const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const a = document.createElement('a');
-      a.download = `catan-respaldo-${stamp}.json`;
-      a.href = URL.createObjectURL(blob);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      const filename = `settlerlab-respaldo-${stamp}.json`;
+      const sharedNative = await nativeShareOrSaveFile({ filename, textContent: jsonText, title: 'SettlerLab Backup' });
+      if (!sharedNative) {
+        const blob = new Blob([jsonText], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.download = filename;
+        a.href = URL.createObjectURL(blob);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      }
       appState.lastBackup = { date: payload.exportedAt, gameIds: appState.games.map(g => g.id) };
       await saveKey('catan_last_backup', appState.lastBackup);
       showToast(t('toastBackupExported', { p: appState.players.length, g: appState.groups.length, m: appState.games.length }), 'ok');
@@ -10940,6 +11156,14 @@
             }
           },
           async signInWithGoogle() {
+            if (isNativeCapacitor()) {
+              const nativeRes = await nativeSignInWithGoogle();
+              if (nativeRes && nativeRes.idToken) {
+                const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
+                const res = await authMod.signInWithCredential(auth, cred);
+                return _mapAuthUser(res.user);
+              }
+            }
             try {
               const res = await authMod.signInWithPopup(auth, googleProvider);
               return _mapAuthUser(res.user);
@@ -10965,6 +11189,7 @@
             await authMod.sendPasswordResetEmail(auth, email);
           },
           async signOut() {
+            await nativeSignOut();
             await authMod.signOut(auth);
           },
           async fetchProfileDoc(uid) {
@@ -11022,6 +11247,14 @@
               const cred = authMod.EmailAuthProvider.credential(u.email, password);
               await authMod.reauthenticateWithCredential(u, cred);
               return true;
+            }
+            if (isNativeCapacitor()) {
+              const nativeRes = await nativeSignInWithGoogle();
+              if (nativeRes && nativeRes.idToken) {
+                const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
+                await authMod.reauthenticateWithCredential(u, cred);
+                return true;
+              }
             }
             await authMod.reauthenticateWithPopup(u, googleProvider);
             return true;
@@ -13112,11 +13345,7 @@
 
     function triggerHaptic(pattern) {
       if (!tabletopState.timerSound) return;
-      try {
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          navigator.vibrate(pattern);
-        }
-      } catch (_) {}
+      nativeHaptic(pattern);
     }
 
     function playTimerChime(kind = 'warn') {
@@ -16468,17 +16697,21 @@
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            canvas.toBlob(function (blob) {
+            canvas.toBlob(async function (blob) {
               if (!blob) {
                 showToast(t('toastPngBlobErr'), 'error', 4000);
                 return;
               }
-              const pngUrl = URL.createObjectURL(blob);
-              const link = document.createElement('a');
-              link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
-              link.href = pngUrl;
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+              const filename = `settlerlab-map-${appState.currentBoard?.seed || 'custom'}.png`;
+              const sharedNative = await nativeShareOrSaveFile({ filename, blob, title: 'SettlerLab Map PNG' });
+              if (!sharedNative) {
+                const pngUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = pngUrl;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+              }
             });
           } finally {
             URL.revokeObjectURL(url);
@@ -16487,17 +16720,21 @@
         img.src = url;
       });
 
-      document.getElementById('btnDownloadSvg')?.addEventListener('click', () => {
+      document.getElementById('btnDownloadSvg')?.addEventListener('click', async () => {
         const svgEl = document.getElementById('catanSvg');
         const standalone = buildStandaloneBoardSvg(svgEl);
         if (!standalone) return;
-        const blob = new Blob([standalone], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.svg`;
-        link.href = url;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const filename = `settlerlab-map-${appState.currentBoard?.seed || 'custom'}.svg`;
+        const sharedNative = await nativeShareOrSaveFile({ filename, textContent: standalone, title: 'SettlerLab Map SVG' });
+        if (!sharedNative) {
+          const blob = new Blob([standalone], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
         showToast(t('toastSvgDownloaded'), 'ok', 2200);
       });
 
@@ -20071,15 +20308,18 @@
 
     function downloadCsvFile(filename, csvContent) {
       if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      nativeShareOrSaveFile({ filename, textContent: csvContent, title: 'SettlerLab CSV' }).then((handled) => {
+        if (handled) return;
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      });
       return true;
     }
 
@@ -20475,7 +20715,13 @@
             resolve(false);
             return;
           }
-          const filename = `partida-catan-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+          const filename = `settlerlab-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+          const handledNative = await nativeShareOrSaveFile({ filename, blob, title: headline });
+          if (handledNative) {
+            showToast(t('toastCardExported'), 'ok', 2800);
+            resolve(true);
+            return;
+          }
           const isTouch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
           if (isTouch && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof File === 'function') {
             try {
@@ -21050,7 +21296,8 @@
         }
       }
 
-      if (isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const isNative = isNativeCapacitor();
+      if (!isNative && isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         let hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
           console.warn('No se pudo registrar el Service Worker:', err);
@@ -21178,6 +21425,7 @@
         applyStaticTranslations();
         initLanguageSwitcher();
         initPwaSupport();
+        initNativeAndroidHooks();
         const savedHc = await loadKey('catan_high_contrast', false);
         applyHighContrast(!!savedHc, { persist: false, silent: true });
         const savedDark = await loadKey('catan_dark_mode', false);

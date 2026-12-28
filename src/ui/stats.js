@@ -7,6 +7,7 @@ import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
 import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, renderCroppedAvatarFromImage } from '../storage/persistence.js';
+import { nativeShareOrSaveFile } from '../storage/nativeBridge.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
 import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget, mountTurnTimerWidget, getTabletopTimerSnapshot } from './tabletop.js';
 import { t, getLang, tColor, tColorAbbr, tExpansion, tExpansionTab, tTemplateLabel } from '../i18n/i18n.js';
@@ -3548,15 +3549,18 @@ export function buildStatsCsv(playerStatsRows = []) {
 
 function downloadCsvFile(filename, csvContent) {
   if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  nativeShareOrSaveFile({ filename, textContent: csvContent, title: 'SettlerLab CSV' }).then((handled) => {
+    if (handled) return;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  });
   return true;
 }
 
@@ -3952,7 +3956,13 @@ export async function exportMatchCardPng(game) {
         resolve(false);
         return;
       }
-      const filename = `partida-catan-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+      const filename = `settlerlab-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+      const handledNative = await nativeShareOrSaveFile({ filename, blob, title: headline });
+      if (handledNative) {
+        showToast(t('toastCardExported'), 'ok', 2800);
+        resolve(true);
+        return;
+      }
       const isTouch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
       if (isTouch && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof File === 'function') {
         try {

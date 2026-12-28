@@ -7,6 +7,7 @@ import { detectInitialLang, setLang, applyStaticTranslations, t } from './i18n/i
 import { generateBoard, validateTemplates } from './engine/solver.js';
 import { setupInteractiveControls, renderCurrentBoard } from './renderer/svg.js';
 import { loadAllData, showToast, loadKey, saveKey, initCrossTabSync } from './storage/persistence.js';
+import { isNativeCapacitor, initNativeAndroidHooks } from './storage/nativeBridge.js';
 import { schedulePrefsSync } from './storage/cloudSync.js';
 import { handleBoardHexClick, initBoardEditor, updateEditToolbarUI } from './ui/boardEditor.js';
 import { initQrModal } from './ui/qr.js';
@@ -100,7 +101,8 @@ export function initPwaSupport() {
     }
   }
 
-  if (isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  const isNative = isNativeCapacitor();
+  if (!isNative && isPwaOrigin && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     let hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
       console.warn('No se pudo registrar el Service Worker:', err);
@@ -228,6 +230,7 @@ export function initLanguageSwitcher() {
     applyStaticTranslations();
     initLanguageSwitcher();
     initPwaSupport();
+    initNativeAndroidHooks();
     const savedHc = await loadKey('catan_high_contrast', false);
     applyHighContrast(!!savedHc, { persist: false, silent: true });
     const savedDark = await loadKey('catan_dark_mode', false);

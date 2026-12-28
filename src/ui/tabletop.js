@@ -4,6 +4,7 @@
 import { appState } from '../state/appState.js';
 import { shuffle, CATAN_PIECE_COLORS } from '../config/constants.js';
 import { escapeHtml, sanitizeColor, showToast, saveKey, handleModalFocusTrap } from '../storage/persistence.js';
+import { nativeHaptic } from '../storage/nativeBridge.js';
 import { schedulePrefsSync } from '../storage/cloudSync.js';
 import { applyBoardHighlights, renderCurrentBoard } from '../renderer/svg.js';
 import { t, getLang, tExpansion, tTemplateLabel } from '../i18n/i18n.js';
@@ -175,11 +176,7 @@ function restoreTimerPrefs() {
 
 function triggerHaptic(pattern) {
   if (!tabletopState.timerSound) return;
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(pattern);
-    }
-  } catch (_) {}
+  nativeHaptic(pattern);
 }
 
 function playTimerChime(kind = 'warn') {

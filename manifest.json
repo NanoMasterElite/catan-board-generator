@@ -1,8 +1,8 @@
 {
-  "name": "SettlerLab — Mapas para Catán (6.ª Ed.)",
+  "name": "SettlerLab — Hex Maps & Match Tracker",
   "short_name": "SettlerLab",
-  "description": "Generador determinista 100 % offline de mapas, registro de partidas y estadísticas compatible con Catán (76 plantillas 6.ª ed.).",
-  "lang": "es",
+  "description": "Deterministic 100% offline hex map generator, tabletop assistant & match tracker compatible with Catan (76 6th-Ed. scenarios).",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

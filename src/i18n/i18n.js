@@ -304,7 +304,7 @@ const RULE_VIOLATION_EN = {
 
 export const I18N = {
   es: {
-    pageTitle: 'SettlerLab — Mapas y Partidas para Catán (6.ª Ed.)',
+    pageTitle: 'SettlerLab — Mapas y Partidas (6.ª Ed.)',
     appTitle: 'SettlerLab',
     appSubtitle: 'Mapas y registro de partidas compatible con Catán (6.ª ed.): 76 plantillas exactas (Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros + combinaciones, Navegantes + M&B y Exploradores y Piratas + Ayudantes), semillas reproducibles y estadísticas.',
     btnInstallPwa: '📲 Instalar App',
@@ -555,7 +555,16 @@ export const I18N = {
     swapBanner: '🔀 Modo Intercambiar: toca o haz clic en otro hexágono para intercambiarlo con {icon} {terrain}{num}{coord}.',
     swapCancelled: 'Intercambio cancelado.',
     swapDone: '🔀 Hexágonos intercambiados.',
-    footerHtml: 'SettlerLab — Mapas y registro de partidas compatible con Catán (V7.4.1 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas 6.ª ed.: Base, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes.<br>Herramienta complementaria independiente, no afiliada ni respaldada por CATAN GmbH — «CATAN» es marca registrada de CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Eliminar cuenta y datos</a>',
+    footerHtml: 'SettlerLab — Mapas y registro de partidas compatible con Catán (V7.5.0 · 6.ª Edición 2025).<br>Atajos de teclado: <b>G</b> nuevo mapa · <b>H</b> calor · <b>P</b> pips · <b>R</b> rotar · <b>F</b> foco · <b>C</b> contraste · <b>E</b> editar · <b>Flechas</b>/<b>Enter</b> hexágonos · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> deshacer/rehacer · <b>Esc</b> cerrar.<br>76 plantillas 6.ª ed.: Base, Navegantes (1–9), Ciudades y Caballeros, Mercaderes y Bárbaros (1–5 + combinaciones internas y con Navegantes), Exploradores y Piratas (1–5) y Los Ayudantes.<br>Herramienta complementaria independiente, no afiliada ni respaldada por CATAN GmbH — «CATAN» es marca registrada de CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Política de privacidad</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Eliminar cuenta y datos</a>',
+    ariaTopTabs: 'Vistas principales',
+    ariaSeedInput: 'Semilla de mapa',
+    seedInputPlaceholder: 'CATAN-62-XXXX:base:3r',
+    ariaBuildGuide: 'Modo armado paso a paso',
+    ariaDiceStrip: 'Resaltar tirada de dados',
+    ariaStatsSubnav: 'Secciones de jugadores y partidas',
+    ariaLangSwitcher: 'Selector de idioma',
+    tbNewTitle: 'Generar nuevo mapa (Atajo: G)',
+    nativeGoogleNoToken: 'No se recibió token de Google nativo. Verifica google-services.json y la huella SHA-1 en Firebase.',
     subPlayers: 'Jugadores',
     subGroups: 'Grupos',
     subNewGame: 'Registrar Partida',
@@ -1038,7 +1047,7 @@ export const I18N = {
     histRematchTitle: 'Revancha: precargar estos jugadores y escenario en una nueva partida'
   },
   en: {
-    pageTitle: 'SettlerLab — Maps & Match Tracker for Catan (6th Ed.)',
+    pageTitle: 'SettlerLab — Hex Maps & Match Tracker (6th Ed.)',
     appTitle: 'SettlerLab',
     appSubtitle: 'Unofficial board generator & match tracker compatible with Catan (6th ed.): 76 exact templates (Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians + combos, Seafarers + T&B, Explorers & Pirates & Helpers), shareable seeds & stats.',
     btnInstallPwa: '📲 Install App',
@@ -1289,7 +1298,16 @@ export const I18N = {
     swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
     swapCancelled: 'Swap cancelled.',
     swapDone: '🔀 Hexes swapped.',
-    footerHtml: 'SettlerLab — Board Generator & Match Tracker compatible with Catan (V7.4.1 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 6th-ed. templates: Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers.<br>Independent unofficial companion tool, not affiliated with or endorsed by CATAN GmbH — "CATAN" is a registered trademark of CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Delete account &amp; data</a>',
+    footerHtml: 'SettlerLab — Board Generator & Match Tracker compatible with Catan (V7.5.0 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 6th-ed. templates: Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers.<br>Independent unofficial companion tool, not affiliated with or endorsed by CATAN GmbH — "CATAN" is a registered trademark of CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Delete account &amp; data</a>',
+    ariaTopTabs: 'Main views',
+    ariaSeedInput: 'Map seed',
+    seedInputPlaceholder: 'CATAN-62-XXXX:base:3r',
+    ariaBuildGuide: 'Step-by-step build guide',
+    ariaDiceStrip: 'Highlight dice roll',
+    ariaStatsSubnav: 'Players and matches sections',
+    ariaLangSwitcher: 'Language selector',
+    tbNewTitle: 'Generate new board (Shortcut: G)',
+    nativeGoogleNoToken: 'No native Google token received. Verify google-services.json and SHA-1 fingerprint in Firebase.',
     subPlayers: 'Players',
     subGroups: 'Groups',
     subNewGame: 'Log Match',
@@ -1892,6 +1910,14 @@ export function applyStaticTranslations() {
   document.querySelectorAll('[data-i18n-title]').forEach(el => {
     const k = el.dataset.i18nTitle;
     if (k) el.title = t(k);
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+    const k = el.dataset.i18nAriaLabel;
+    if (k) el.setAttribute('aria-label', t(k));
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const k = el.dataset.i18nPlaceholder;
+    if (k) el.placeholder = t(k);
   });
   document.querySelectorAll('#langSwitcher button[data-lang]').forEach(btn => {
     const active = btn.dataset.lang === lang;

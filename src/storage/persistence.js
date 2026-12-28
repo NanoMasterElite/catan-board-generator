@@ -6,6 +6,7 @@ import { BOARD_TEMPLATES } from '../templates/index.js';
 import { getEffectiveTargetVp } from '../engine/solver.js';
 import { appState } from '../state/appState.js';
 import { t, getLang } from '../i18n/i18n.js';
+import { nativeShareOrSaveFile } from './nativeBridge.js';
 
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
@@ -1231,7 +1232,7 @@ export function gamesSinceBackup() {
 
 export async function exportBackup({ includeLocalAvatars = false } = {}) {
   const payload = {
-    app: 'Generador CATAN', appVersion: '7.4', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
+    app: 'SettlerLab', appVersion: '7.5.0', generatorVersion: GENERATOR_VERSION, schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(), players: appState.players, groups: appState.groups, games: appState.games
   };
   if (includeLocalAvatars && appState.playerAvatars) {
@@ -1244,16 +1245,21 @@ export async function exportBackup({ includeLocalAvatars = false } = {}) {
       payload.localAvatars = filteredAvatars;
     }
   }
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const jsonText = JSON.stringify(payload, null, 2);
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const a = document.createElement('a');
-  a.download = `catan-respaldo-${stamp}.json`;
-  a.href = URL.createObjectURL(blob);
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  const filename = `settlerlab-respaldo-${stamp}.json`;
+  const sharedNative = await nativeShareOrSaveFile({ filename, textContent: jsonText, title: 'SettlerLab Backup' });
+  if (!sharedNative) {
+    const blob = new Blob([jsonText], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = URL.createObjectURL(blob);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
   appState.lastBackup = { date: payload.exportedAt, gameIds: appState.games.map(g => g.id) };
   await saveKey('catan_last_backup', appState.lastBackup);
   showToast(t('toastBackupExported', { p: appState.players.length, g: appState.groups.length, m: appState.games.length }), 'ok');

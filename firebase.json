@@ -7,7 +7,7 @@
     "providers": {
       "emailPassword": true,
       "googleSignIn": {
-        "oAuthBrandDisplayName": "Generador de Mapas de Catan",
+        "oAuthBrandDisplayName": "SettlerLab",
         "authorizedRedirectUris": [
           "https://nanomasterelite.github.io/catan-board-generator/",
           "http://localhost:4173",

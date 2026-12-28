@@ -11,6 +11,7 @@ import { openQrModal } from './qr.js';
 import { openTabletopModal } from './tabletop.js';
 import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
 import { schedulePrefsSync } from '../storage/cloudSync.js';
+import { nativeShareOrSaveFile } from '../storage/nativeBridge.js';
 import { t, getLang, tTerrain, tExpansionTab, tFamily, tTemplateLabel, tTemplateNote, tTemplateFog, tHelper, tRuleViolation } from '../i18n/i18n.js';
 
 const GEN_PREFS_KEY = 'catan_gen_prefs';
@@ -2056,17 +2057,21 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#0d3542'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob(function (blob) {
+        canvas.toBlob(async function (blob) {
           if (!blob) {
             showToast(t('toastPngBlobErr'), 'error', 4000);
             return;
           }
-          const pngUrl = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.png`;
-          link.href = pngUrl;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+          const filename = `settlerlab-map-${appState.currentBoard?.seed || 'custom'}.png`;
+          const sharedNative = await nativeShareOrSaveFile({ filename, blob, title: 'SettlerLab Map PNG' });
+          if (!sharedNative) {
+            const pngUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = pngUrl;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+          }
         });
       } finally {
         URL.revokeObjectURL(url);
@@ -2075,17 +2080,21 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
     img.src = url;
   });
 
-  document.getElementById('btnDownloadSvg')?.addEventListener('click', () => {
+  document.getElementById('btnDownloadSvg')?.addEventListener('click', async () => {
     const svgEl = document.getElementById('catanSvg');
     const standalone = buildStandaloneBoardSvg(svgEl);
     if (!standalone) return;
-    const blob = new Blob([standalone], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = `mapa-catan-${appState.currentBoard?.seed || 'custom'}.svg`;
-    link.href = url;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const filename = `settlerlab-map-${appState.currentBoard?.seed || 'custom'}.svg`;
+    const sharedNative = await nativeShareOrSaveFile({ filename, textContent: standalone, title: 'SettlerLab Map SVG' });
+    if (!sharedNative) {
+      const blob = new Blob([standalone], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
     showToast(t('toastSvgDownloaded'), 'ok', 2200);
   });
 

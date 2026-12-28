@@ -102,7 +102,7 @@
 <body>
   <main>
     <h1>Política de Privacidad / Privacy Policy</h1>
-    <p class="meta">Última actualización / Last updated: 2026-12-27 · <strong>SettlerLab</strong> (herramienta independiente compatible con Catán / unofficial companion tool)</p>
+    <p class="meta">Última actualización / Last updated: 2026-12-28 · <strong>SettlerLab</strong> (herramienta independiente compatible con Catán / unofficial companion tool)</p>
 
     <nav class="toc" aria-label="Navegación rápida / Quick navigation">
       <a href="#es">🇪🇸 Español</a>
@@ -188,10 +188,20 @@
     <hr>
 
     <section id="en">
-      <h2>English Summary — Privacy Policy</h2>
-      <p><strong>100% Local-First Mode:</strong> SettlerLab works completely offline without an account. All players, groups, matches, dice logs, and settings stay solely in your device storage (IndexedDB and localStorage).</p>
-      <p><strong>Local-Only Player Photos:</strong> Profile photos are cropped and re-encoded on-device (stripping all EXIF/GPS metadata) and stored strictly in local IndexedDB. Photos are never uploaded to Firebase or any remote server, and are only included in manual JSON backups if you explicitly opt in.</p>
-      <p><strong>Optional Cloud Sync (Firebase):</strong> If you choose to sign in with Google or Email/Password, only your account identifier/email and game records are synced over HTTPS to your private <code>users/{uid}</code> path in Cloud Firestore. We do not sell user data or share it with third parties.</p>
+      <h2>Privacy Policy — English</h2>
+      <h3>1. 100% Local Mode (No Account)</h3>
+      <p><strong>SettlerLab</strong> can be used completely without an account or internet connection. In this mode, all players, groups, matches, notes, dice logs, and preferences are stored solely on your device (IndexedDB and localStorage), and no data is transmitted to external servers.</p>
+
+      <h3>2. Player Profile Photos (100% Local)</h3>
+      <p>If you add photos to player profiles, each image is cropped and re-encoded locally on your device (stripping EXIF metadata such as GPS location, camera model, or original capture date) and stored strictly in the browser/app's local IndexedDB storage. <strong>Photos are never uploaded to Firebase or any external server</strong>, even if you enable cloud sync. They are also excluded from JSON backups unless you manually check the optional box under <em>💾 Backup</em>, and are deleted automatically when you remove the player or wipe local data.</p>
+
+      <h3>3. Optional Cloud Sync (Firebase)</h3>
+      <p>If you voluntarily sign in with Google or Email and Password (Firebase Authentication), we sync exclusively your game data in Cloud Firestore under your private identifier (<code>users/{uid}</code>):</p>
+      <ul>
+        <li>Unique account identifier (UID) and email address provided by Firebase Auth.</li>
+        <li>Players (name and color), groups, match history (scores, short notes, tags, dice logs, board snapshots), and interface preferences (if you keep the sync-preferences checkbox enabled).</li>
+      </ul>
+      <p>We do not sell or share your data with third parties, we use no third-party analytics, and all communication with Firebase uses encryption in transit (HTTPS/TLS).</p>
     </section>
 
     <h2>6. Aviso de Marca Registrada / Trademark Notice</h2>

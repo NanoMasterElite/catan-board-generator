@@ -1,0 +1,28 @@
+{
+  "name": "settlerlab",
+  "version": "7.5.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "SettlerLab — Deterministic offline hex map generator & match tracker compatible with Catan (6th Ed.)",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "build:standalone": "node scripts/build.js --standalone",
+    "build:mobile": "node scripts/build.js --mobile",
+    "test": "node tests/run_all.js",
+    "cap:sync": "node scripts/build.js --mobile && npx cap sync android",
+    "android:apk": "node scripts/build.js --mobile && npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:aab": "node scripts/build.js --mobile && npx cap sync android && cd android && gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^6.3.1",
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/filesystem": "^6.0.2",
+    "@capacitor/haptics": "^6.0.2",
+    "@capacitor/share": "^6.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4"
+  }
+}

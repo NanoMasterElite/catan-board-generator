@@ -2,6 +2,7 @@
 // ADAPTADOR PEREZOSO DE FIREBASE AUTH + CLOUD FIRESTORE (V7)
 // Carga el SDK modular solo bajo https/localhost y cuando el usuario activa nube.
 // ============================================================
+import { isNativeCapacitor, nativeSignInWithGoogle, nativeSignOut } from './nativeBridge.js';
 
 const FIREBASE_SDK_VERSION = '11.4.0';
 
@@ -123,6 +124,14 @@ export async function getFirebaseAdapter() {
         }
       },
       async signInWithGoogle() {
+        if (isNativeCapacitor()) {
+          const nativeRes = await nativeSignInWithGoogle();
+          if (nativeRes && nativeRes.idToken) {
+            const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
+            const res = await authMod.signInWithCredential(auth, cred);
+            return _mapAuthUser(res.user);
+          }
+        }
         try {
           const res = await authMod.signInWithPopup(auth, googleProvider);
           return _mapAuthUser(res.user);
@@ -148,6 +157,7 @@ export async function getFirebaseAdapter() {
         await authMod.sendPasswordResetEmail(auth, email);
       },
       async signOut() {
+        await nativeSignOut();
         await authMod.signOut(auth);
       },
       async fetchProfileDoc(uid) {
@@ -205,6 +215,14 @@ export async function getFirebaseAdapter() {
           const cred = authMod.EmailAuthProvider.credential(u.email, password);
           await authMod.reauthenticateWithCredential(u, cred);
           return true;
+        }
+        if (isNativeCapacitor()) {
+          const nativeRes = await nativeSignInWithGoogle();
+          if (nativeRes && nativeRes.idToken) {
+            const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
+            await authMod.reauthenticateWithCredential(u, cred);
+            return true;
+          }
         }
         await authMod.reauthenticateWithPopup(u, googleProvider);
         return true;

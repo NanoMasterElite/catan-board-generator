@@ -21,6 +21,7 @@ const INDEX_FILE = path.join(ROOT, 'index.html');
 const SW_FILE = path.join(ROOT, 'sw.js');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const DIST_DIR = path.join(ROOT, 'dist');
+const WWW_DIR = path.join(ROOT, 'www');
 const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.html');
 
 const MODULE_ORDER = [
@@ -39,6 +40,7 @@ const MODULE_ORDER = [
   'src/engine/fisheries.js',
   'src/engine/solver.js',
   'src/renderer/svg.js',
+  'src/storage/nativeBridge.js',
   'src/storage/persistence.js',
   'src/storage/firebaseClient.js',
   'src/storage/cloudSync.js',
@@ -234,4 +236,22 @@ if (process.argv.includes('--standalone')) {
   fs.writeFileSync(STANDALONE_FILE, standaloneHtml, 'utf8');
   const standaloneKb = (Buffer.byteLength(standaloneHtml, 'utf8') / 1024).toFixed(1);
   console.log(`✅ Versión móvil todo-en-uno generada (con fuentes incrustadas): dist/Generador_CATAN_Movil_TodoEnUno.html (${standaloneKb} KB)`);
+}
+
+if (process.argv.includes('--mobile')) {
+  fs.rmSync(WWW_DIR, { recursive: true, force: true });
+  fs.mkdirSync(WWW_DIR, { recursive: true });
+  const copyAsset = (rel) => {
+    const src = path.join(ROOT, rel);
+    const dst = path.join(WWW_DIR, rel);
+    if (!fs.existsSync(src)) return;
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+  };
+  for (const url of PRECACHE_URLS) {
+    if (url === './') continue;
+    copyAsset(url.replace(/^\.\//, ''));
+  }
+  copyAsset('_headers');
+  console.log(`✅ Carpeta Capacitor www/ sincronizada (${PRECACHE_URLS.length - 1} archivos + _headers listos para cap sync android / Cloudflare Pages).`);
 }
