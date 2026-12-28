@@ -253,5 +253,6 @@ if (process.argv.includes('--mobile')) {
     copyAsset(url.replace(/^\.\//, ''));
   }
   copyAsset('_headers');
-  console.log(`✅ Carpeta Capacitor www/ sincronizada (${PRECACHE_URLS.length - 1} archivos + _headers listos para cap sync android / Cloudflare Pages).`);
+  copyAsset('icons/og-preview.png');
+  console.log(`✅ Carpeta Capacitor www/ sincronizada (${PRECACHE_URLS.length - 1} archivos + _headers + og-preview.png listos para cap sync android / Cloudflare Pages).`);
 }

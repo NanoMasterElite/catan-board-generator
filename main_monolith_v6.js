@@ -804,11 +804,12 @@
       es: {
         pageTitle: 'SettlerLab — Mapas y Partidas (6.ª Ed.)',
         appTitle: 'SettlerLab',
-        appSubtitle: 'Mapas y registro de partidas compatible con Catán (6.ª ed.): 76 plantillas exactas (Base, Navegantes 1–9, Ciudades y Caballeros, Mercaderes y Bárbaros + combinaciones, Navegantes + M&B y Exploradores y Piratas + Ayudantes), semillas reproducibles y estadísticas.',
-        btnInstallPwa: '📲 Instalar App',
+        headerBadge: '76 · 6.ª Ed.',
+        appSubtitle: 'Generador personalizable 100 % offline, asistente de mesa y registro de partidas compatible con Catán (76 escenarios 6.ª ed.).',
+        btnInstallPwa: 'Instalar App',
         btnInstallPwaTitle: 'Instalar como aplicación offline en este dispositivo',
-        tabMapgen: '🗺️ Generador & Mapa Interactivo',
-        tabStats: '👥 Jugadores y Partidas',
+        tabMapgen: 'Generador & Mapa',
+        tabStats: 'Jugadores y Partidas',
         secExpansion: 'Expansión / Modo',
         secScenario: 'Escenario / Variante',
         secPlayers: 'Jugadores',
@@ -865,8 +866,8 @@
         optCapVertexPipsHint: 'Prioriza tableros sin intersecciones de 13–15 pips (ej. 6-5-9 o 6-8-5)',
         optNoMatchingPort: '⚓ Sin puerto 2:1 junto a su recurso',
         optNoMatchingPortHint: 'Evita puertos 2:1 tocando su mismo recurso (y avisa al editar manualmente)',
-        tbDarkTheme: '🌙 Oscuro',
-        tbLightTheme: '☀️ Claro',
+        tbDarkTheme: 'Oscuro',
+        tbLightTheme: 'Claro',
         tbDarkThemeTitle: 'Alternar tema nocturno oscuro para partidas con poca luz',
         toastDarkThemeOn: '🌙 Tema nocturno activado.',
         toastDarkThemeOff: '☀️ Tema pergamino clásico activado.',
@@ -883,7 +884,7 @@
         qrHintUrl: 'Escanea desde otro celular para abrir exactamente este mapa y sus reglas.',
         qrHintFile: 'En modo archivo local el QR contiene la semilla exacta (cárgala en "Semilla de Mapa"). En GitHub Pages abre el mapa directo.',
         qrTooLongErr: '⚠️ La URL es demasiado larga para codificarla en QR.',
-        tbTabletop: '🎲 Mesa',
+        tbTabletop: 'Mesa',
         tbTabletopTitle: 'Asistente de mesa: sorteo serpiente de turnos, dados, cartas de evento y temporizador',
         ttModalTitle: '🎲 Asistente de Mesa',
         ttTabTurn: '🐍 Orden de turno',
@@ -967,34 +968,34 @@
         recentMapsTitle: '🕘 Mapas recientes',
         btnClearRecent: 'Limpiar historial',
         recentEmpty: 'Los mapas que generes aparecerán aquí.',
-        btnGenerate: '🎲 Generar nuevo mapa',
-        btnDownloadPng: '⤓ PNG',
+        btnGenerate: 'Generar nuevo mapa',
+        btnDownloadPng: 'PNG',
         btnDownloadPngTitle: 'Descargar imagen PNG en alta resolución (1600×1200)',
-        btnDownloadSvg: '⤓ SVG',
+        btnDownloadSvg: 'SVG',
         btnDownloadSvgTitle: 'Descargar mapa vectorial limpio en formato SVG',
-        btnPrintBoard: '🖨️ Imprimir',
+        btnPrintBoard: 'Imprimir',
         btnPrintBoardTitle: 'Imprimir hoja de mesa o guardar como PDF',
-        btnRegisterFromSeed: '📝 Registrar partida con este mapa',
+        btnRegisterFromSeed: 'Registrar partida con este mapa',
         btnRegisterFromSeedTitle: 'Registrar partida usando este escenario y semilla',
         generating: 'Generando…',
-        tbNew: '🎲 Nuevo',
+        tbNew: 'Nuevo',
         tbZoomInTitle: 'Acercar (+)',
         tbZoomOutTitle: 'Alejar (-)',
-        tbReset: '⟲ Ajustar',
+        tbReset: 'Ajustar',
         tbResetTitle: 'Restablecer vista (0)',
-        tbRotate: '↻ Rotar',
+        tbRotate: 'Rotar',
         tbRotateTitle: 'Rotar tablero 60° manteniendo números derechos (Atajo: R)',
-        tbHeatmap: '🔥 Calor',
+        tbHeatmap: 'Calor',
         tbHeatmapTitle: 'Mapa de calor de probabilidad (Atajo: H)',
-        tbPips: '🎯 Pips',
+        tbPips: 'Pips',
         tbPipsTitle: 'Pips en intersecciones y Top 4 (Atajo: P)',
-        tbBuildGuide: '🧩 Armar',
+        tbBuildGuide: 'Armar',
         tbBuildGuideTitle: 'Modo armado físico paso a paso en mesa',
-        tbWakeLock: '☀️ Pantalla',
+        tbWakeLock: 'Pantalla',
         tbWakeLockTitle: 'Mantener la pantalla encendida mientras armas el tablero',
-        tbHighContrast: '◐ Contraste',
+        tbHighContrast: 'Contraste',
         tbHighContrastTitle: 'Modo alto contraste y paleta segura para daltonismo (Atajo: C)',
-        tbEdit: '✏️ Editar',
+        tbEdit: 'Editar',
         tbEditTitle: 'Modo edición manual (Atajo: E · Esc)',
         editCloseTitle: 'Cerrar (Esc)',
         diceStripLabel: '🎲 Resaltar tirada:',
@@ -1281,8 +1282,8 @@
         colWinner: '🏆 Ganador',
         stepDecAria: 'Disminuir valor',
         stepIncAria: 'Aumentar valor',
-        tbShortcutsOn: '⌨️ Atajos',
-        tbShortcutsOff: '⌨️ Sin atajos',
+        tbShortcutsOn: 'Atajos',
+        tbShortcutsOff: 'Sin atajos',
         tbShortcutsTitle: 'Activar o desactivar atajos de teclado de una tecla (G, H, P, R, C, E)',
         toastShortcutsOn: '⌨️ Atajos de teclado activados',
         toastShortcutsOff: '⌨️ Atajos de una tecla desactivados',
@@ -1407,9 +1408,9 @@
         layoutModeAria: 'Modo de vista',
         layoutTable: '📋 Tabla',
         layoutCards: '🃏 Tarjetas',
-        tbFocus: '⛶ Foco',
+        tbFocus: 'Foco',
         tbFocusTitle: 'Pantalla completa / foco del tablero (F · Esc)',
-        tbFocusExit: '✕ Salir',
+        tbFocusExit: 'Salir',
         tbFocusExitTitle: 'Salir del modo foco (Esc)',
         profileOpenTitle: 'Ver perfil de {name}',
         profileStreakLabel: 'Racha act. / mejor',
@@ -1547,11 +1548,12 @@
       en: {
         pageTitle: 'SettlerLab — Hex Maps & Match Tracker (6th Ed.)',
         appTitle: 'SettlerLab',
-        appSubtitle: 'Unofficial board generator & match tracker compatible with Catan (6th ed.): 76 exact templates (Base, Seafarers 1–9, Cities & Knights, Traders & Barbarians + combos, Seafarers + T&B, Explorers & Pirates & Helpers), shareable seeds & stats.',
-        btnInstallPwa: '📲 Install App',
+        headerBadge: '76 · 6th Ed.',
+        appSubtitle: 'Customizable 100% offline hex map generator, tabletop assistant & match tracker compatible with Catan (76 6th-Ed. scenarios).',
+        btnInstallPwa: 'Install App',
         btnInstallPwaTitle: 'Install as an offline app on this device',
-        tabMapgen: '🗺️ Generator & Interactive Board',
-        tabStats: '👥 Players & Matches',
+        tabMapgen: 'Generator & Board',
+        tabStats: 'Players & Matches',
         secExpansion: 'Expansion / Mode',
         secScenario: 'Scenario / Variant',
         secPlayers: 'Players',
@@ -1608,8 +1610,8 @@
         optCapVertexPipsHint: 'Prioritizes boards without 13–15 pip intersections (e.g. 6-5-9 or 6-8-5)',
         optNoMatchingPort: '⚓ No 2:1 harbor on its resource',
         optNoMatchingPortHint: 'Avoids placing a 2:1 harbor next to its matching resource (and warns on manual edits)',
-        tbDarkTheme: '🌙 Dark',
-        tbLightTheme: '☀️ Light',
+        tbDarkTheme: 'Dark',
+        tbLightTheme: 'Light',
         tbDarkThemeTitle: 'Toggle full dark night theme for low-light sessions',
         toastDarkThemeOn: '🌙 Dark night theme enabled.',
         toastDarkThemeOff: '☀️ Classic parchment theme enabled.',
@@ -1626,7 +1628,7 @@
         qrHintUrl: 'Scan from another phone to open this exact board and rules.',
         qrHintFile: 'In local file mode the QR encodes the exact seed (paste it in "Board Seed"). On GitHub Pages it opens the map directly.',
         qrTooLongErr: '⚠️ Payload is too long to encode as a QR code.',
-        tbTabletop: '🎲 Table',
+        tbTabletop: 'Table',
         tbTabletopTitle: 'Tabletop assistant: snake turn-order draw, dice roller, event deck & turn timer',
         ttModalTitle: '🎲 Tabletop Assistant',
         ttTabTurn: '🐍 Turn Order',
@@ -1710,34 +1712,34 @@
         recentMapsTitle: '🕘 Recent boards',
         btnClearRecent: 'Clear history',
         recentEmpty: 'Boards you generate will appear here.',
-        btnGenerate: '🎲 Generate new board',
-        btnDownloadPng: '⤓ PNG',
+        btnGenerate: 'Generate new board',
+        btnDownloadPng: 'PNG',
         btnDownloadPngTitle: 'Download high-resolution PNG image (1600×1200)',
-        btnDownloadSvg: '⤓ SVG',
+        btnDownloadSvg: 'SVG',
         btnDownloadSvgTitle: 'Download clean vector SVG file',
-        btnPrintBoard: '🖨️ Print',
+        btnPrintBoard: 'Print',
         btnPrintBoardTitle: 'Print tabletop sheet or save as PDF',
-        btnRegisterFromSeed: '📝 Log match with this board',
+        btnRegisterFromSeed: 'Log match with this board',
         btnRegisterFromSeedTitle: 'Log a match using this scenario and seed',
         generating: 'Generating…',
-        tbNew: '🎲 New',
+        tbNew: 'New',
         tbZoomInTitle: 'Zoom in (+)',
         tbZoomOutTitle: 'Zoom out (-)',
-        tbReset: '⟲ Fit',
+        tbReset: 'Fit',
         tbResetTitle: 'Reset view (0)',
-        tbRotate: '↻ Rotate',
+        tbRotate: 'Rotate',
         tbRotateTitle: 'Rotate board 60° keeping numbers upright (Shortcut: R)',
-        tbHeatmap: '🔥 Heat',
+        tbHeatmap: 'Heat',
         tbHeatmapTitle: 'Probability heatmap (Shortcut: H)',
-        tbPips: '🎯 Pips',
+        tbPips: 'Pips',
         tbPipsTitle: 'Vertex pips & Top 4 spots (Shortcut: P)',
-        tbBuildGuide: '🧩 Setup',
+        tbBuildGuide: 'Setup',
         tbBuildGuideTitle: 'Step-by-step tabletop physical setup mode',
-        tbWakeLock: '☀️ Awake',
+        tbWakeLock: 'Awake',
         tbWakeLockTitle: 'Keep screen awake while setting up the physical board',
-        tbHighContrast: '◐ Contrast',
+        tbHighContrast: 'Contrast',
         tbHighContrastTitle: 'High-contrast & colorblind-safe mode (Shortcut: C)',
-        tbEdit: '✏️ Edit',
+        tbEdit: 'Edit',
         tbEditTitle: 'Manual edit mode (Shortcut: E · Esc)',
         editCloseTitle: 'Close (Esc)',
         diceStripLabel: '🎲 Highlight roll:',
@@ -2024,8 +2026,8 @@
         colWinner: '🏆 Winner',
         stepDecAria: 'Decrease value',
         stepIncAria: 'Increase value',
-        tbShortcutsOn: '⌨️ Keys',
-        tbShortcutsOff: '⌨️ Keys Off',
+        tbShortcutsOn: 'Keys',
+        tbShortcutsOff: 'Keys Off',
         tbShortcutsTitle: 'Enable or disable single-key shortcuts (G, H, P, R, C, E)',
         toastShortcutsOn: '⌨️ Keyboard shortcuts enabled',
         toastShortcutsOff: '⌨️ Single-key shortcuts disabled',
@@ -2150,9 +2152,9 @@
         layoutModeAria: 'Layout mode',
         layoutTable: '📋 Table',
         layoutCards: '🃏 Cards',
-        tbFocus: '⛶ Focus',
+        tbFocus: 'Focus',
         tbFocusTitle: 'Fullscreen / board focus mode (F · Esc)',
-        tbFocusExit: '✕ Exit',
+        tbFocusExit: 'Exit',
         tbFocusExitTitle: 'Exit focus mode (Esc)',
         profileOpenTitle: 'View profile for {name}',
         profileStreakLabel: 'Curr. / best streak',
@@ -14867,6 +14869,13 @@
       if (statsEl) statsEl.style.display = tab === 'stats' ? '' : 'none';
     }
 
+    function setBtnLabel(btn, text) {
+      if (!btn) return;
+      const label = btn.querySelector ? btn.querySelector('.btn-label') : null;
+      if (label) label.textContent = text;
+      else btn.textContent = text;
+    }
+
     function syncShortcutsToggleUI() {
       if (typeof document === 'undefined') return;
       const btn = document.getElementById('btnToggleShortcuts');
@@ -14874,7 +14883,7 @@
       const on = appState.shortcutsEnabled !== false;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      btn.textContent = on ? t('tbShortcutsOn') : t('tbShortcutsOff');
+      setBtnLabel(btn, on ? t('tbShortcutsOn') : t('tbShortcutsOff'));
       btn.title = t('tbShortcutsTitle');
     }
 
@@ -15848,7 +15857,7 @@
         if (btn) {
           btn.classList.toggle('active', appState.darkTheme);
           btn.setAttribute('aria-pressed', appState.darkTheme ? 'true' : 'false');
-          btn.textContent = appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme');
+          setBtnLabel(btn, appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme'));
           btn.title = t('tbDarkThemeTitle');
         }
       }
@@ -16020,7 +16029,7 @@
       if (btn) {
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.textContent = active ? t('tbFocusExit') : t('tbFocus');
+        setBtnLabel(btn, active ? t('tbFocusExit') : t('tbFocus'));
         btn.title = active ? t('tbFocusExitTitle') : t('tbFocusTitle');
       }
     }
