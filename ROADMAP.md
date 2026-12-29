@@ -100,10 +100,16 @@ La base actual en Vanilla JS + SVG (~1 030 KB sin minificar / ~226 KB gzip, 0 de
    - Localmente verificadas en `tests/sync.test.js`; `npx firebase-tools@16.0.1` confirmó que **no hay sesión CLI activa** en esta máquina. Para publicar manualmente tras iniciar sesión:
      `npx firebase-tools login && npx firebase-tools deploy --only firestore:rules --project catan-board-gensync`
    - Evaluación técnica de **Firebase App Check** completada en `AUDIT.md` (reCAPTCHA v3 en Web + Play Integrity en Android vía `@capacitor-firebase/app-check`, despliegue recomendado *Monitor → Enforce*, impacto nulo offline/`file://`).
-2. **Sincronización y firma de producción Android (Capacitor):** ✅ *(listo para instalar por USB — `7.5.5` / `versionCode 2`)*
+2. **Sincronización y firma de producción Android (Capacitor):** ✅ *(instalado `7.5.5` / `versionCode 2` en dispositivo físico — migración a `release` pendiente)*
    - `npm run cap:sync` ejecutado (5 plugins nativos + `styles.css`, `solver.worker.js`, `vendor/firebase-sdk.js`, `sw.js`, `_headers`).
    - Compilados y listos: `app-release.apk` (firmado), `app-debug.apk` y `app-release.aab` (`android/app/build/outputs/`). Añadido script `npm run android:apk:release`.
-   - *Pendiente de campo:* instalar por cable (`adb install -r`) y probar en dispositivo físico Android (safe areas edge-to-edge, botón/gesto *Atrás*, Web Worker en WebView, editor interactivo de avatar y Google Sign-In).
+   - **Estado instalado (`SM_S721U1` / 2026-12-29):** se instaló `app-debug.apk` (`7.5.5`, `versionCode 2`) vía `adb install -r` para conservar el historial local de `7.5.0` (que tenía firma distinta al APK `release`).
+   - **Migración futura a `release` firmado (`app-release.apk`):**
+     1. Exportar respaldo JSON dentro de la app (y/o confirmar que la sincronización con Firebase está al día).
+     2. Desinstalar la compilación `debug`: `adb uninstall com.nanomasterelite.settlerlab`.
+     3. Instalar el APK firmado: `adb install android/app/build/outputs/apk/release/app-release.apk`.
+     4. Importar el respaldo JSON o iniciar sesión para restaurar los datos.
+   - *Pendiente de campo:* probar en dispositivo físico Android (safe areas edge-to-edge, botón/gesto *Atrás*, Web Worker en WebView, editor interactivo de avatar y Google Sign-In).
 3. **Fase Futura Técnica (registrada en `AUDIT.md`):**
    - ~~**Web Worker del solver (`#6`):**~~ ✅ *(completado — `solver.worker.js`, 12 módulos puros, minificado `170.2 KB / 42.1 KB gzip`, fallback síncrono en `file://`/Node y `worker-src 'self'` en `_headers`, sin `timeBudgetMs` por reloj para preservar determinismo multi-dispositivo).*
    - ~~**Firebase SDK local + Evaluación minificación/splitting (`#4` / `#7`):**~~ ✅ *(completado — `vendor/firebase-sdk.js` `355.7 KB min / 109.7 KB gzip`, `gstatic.com` eliminado de `firebaseClient.js` y `_headers`; benchmark `P1 #7` y `npm audit` registrados en `AUDIT.md`).*
