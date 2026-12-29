@@ -14,9 +14,9 @@ Un generador avanzado, determinista y 100 % offline de mapas para el juego de me
 * **UX de Armado Físico en Mesa, Asistente y Exportación:** Marco físico tipo rompecabezas con caché (sin `feDropShadow` repetidos ni `backdrop-filter` sobre el tablero), **capas perezosas (`Heatmap`/`Pips`)**, resaltado instantáneo sin rebuild para **leyenda y tiradas de dados (`2–12`)**, **barra de herramientas compacta** (controles secundarios plegados en **Más** bajo `1080 px` y targets táctiles `≥ 44 px`), **Modo Foco / Pantalla Completa (`Foco` / `F` / `Esc`)**, zoom `rAF` con indicador `%` (`0.65x`–`2.5x`), **rotación `60°` (`R`)** con contra-rotación, **Modo Armado por Pasos** (mostrando puertos impresos desde el Paso 1 en marco físico), **Asistente de Mesa (`Mesa`)** con orden serpiente `1→N→1` (aleatorio o manual reordenable), lanzador de 2 dados / mazo de 37 Cartas de Evento M&B / **modo manual para dados físicos (`2–12` + deshacer + autoguardado)** vinculado al registro de partidas y a la **Distribución Acumulada de Dados** en Estadísticas, **Temporizador opcional por turno (`60/90/120/180 s` o personalizado, `+30 s`, avance de jugador, aviso sonoro + vibración suave y atajos `Espacio`/`N` en Mesa, sincronizado también dentro de *Registrar Partida*)**, **Wake Lock**, **Tema Nocturno completo (`Oscuro`)**, **Modo Alto Contraste / Daltonismo** (*Okabe-Ito* con piezas del marco resaltadas), Top 4 vértices en capa `P`, exportación en **PNG proporcional**, **SVG vectorial**, **hoja de impresión / PDF** y **Tarjeta PNG de resultado de partida**.
 * **Semillas Autocontenidas, Código QR e Historial Reciente:** Semillas compartibles `v62` (ej. `CATAN-62-XXXX:desierto4:3r`), botones para copiar semilla (`📋`), compartir enlace (`🔗 #seed=...`, con Web Share en móvil) o mostrar **Código QR en SVG (`📱`)** 100 % offline, historial de 12 mapas recientes y compatibilidad con semillas antiguas.
 * **Edición Manual, Atajos y Accesibilidad:** Edición de terrenos, fichas, ladrón o intercambio con historial de 40 pasos (`Ctrl+Z`/`Ctrl+Y`), validación en vivo, protección de atajos (confirmación con `G` si hay ediciones, ignorados en modales, y toggle `⌨️ Atajos` WCAG 2.1.4), modal con `aria-modal`/trampa/preservación de foco, selector de color en `radiogroup` y cabeceras ordenables por teclado (`aria-sort`).
-* **PWA Instalable, Seguridad, Multiidioma (`ES` / `EN`) y Sincronización Local-First (`Schema v4`):** `index.html`, `manifest.json`, `sw.js` con estrategia **Stale-While-Revalidate** (incluido en `www/` para Cloudflare Pages), cabeceras de seguridad/CSP en `_headers`, saneamiento estricto de `boardSnapshot`, IndexedDB + `localStorage` con sobres de revisión (`{ _catanEnv: 1, rev, data }`), transacciones atómicas (`tx.onabort`), importación todo-o-nada, sincronización entre pestañas (`BroadcastChannel`) y **sincronización multi-dispositivo opcional con cuenta (Firebase Auth Google/Correo + Cloud Firestore `users/{uid}`)** con carga perezosa (0 tráfico en `file://` o sin cuenta), cola offline secuencial por `updatedAt`, propagación de tombstones, auto-sync de preferencias, visor/restauración de conflictos, reautenticación modal (`#reauthModalOverlay`), `firestore.rules` endurecidas y política de privacidad (`privacy.html`).
+* **PWA Instalable, Seguridad, Multiidioma (`ES` / `EN`) y Sincronización Local-First (`Schema v4`):** `index.html` (`467` líneas), `styles.css` (compilado desde 5 archivos en `styles/`), `solver.worker.js` (Web Worker determinista minificado), `manifest.json`, `sw.js` con estrategia **Stale-While-Revalidate** (incluido en `www/` para Cloudflare Pages), cabeceras de seguridad/CSP sin `gstatic.com` en `_headers`, saneamiento estricto de `boardSnapshot`, IndexedDB + `localStorage` con sobres de revisión (`{ _catanEnv: 1, rev, data }`), transacciones atómicas (`tx.onabort`), importación todo-o-nada, sincronización entre pestañas (`BroadcastChannel`) y **sincronización multi-dispositivo opcional con cuenta (Firebase SDK local `vendor/firebase-sdk.js` Auth Google/Correo + Cloud Firestore `users/{uid}`)** con carga perezosa (0 tráfico en `file://` o sin cuenta), cola offline secuencial por `updatedAt`, propagación de tombstones, auto-sync de preferencias, visor/restauración de conflictos, reautenticación modal (`#reauthModalOverlay`), `firestore.rules` endurecidas y política de privacidad (`privacy.html`).
 * **Preferencias Guardadas y Acceso Móvil / Android:** Recuerda tu última expansión, escenario, módulos, atajos y restricciones; soporte `env(safe-area-inset-*)`, manejo completo del botón *Atrás* nativo en Capacitor Android (`#editModal`, intercambio, edición, guía de armado, foco y modales), targets táctiles `≥ 44 px` bajo `(pointer: coarse)` y vista móvil sin desborde desde 320 px.
-* **Registro de Partidas y Estadísticas con Gráficas:** Selector simplificado **Expansión/Reglas → Tableros compatibles**, **fotos de perfil locales de jugadores** (encuadre manual con zoom/posición en `192×192` sin metadatos EXIF en IndexedDB, nunca subidas a la nube, con inclusión opcional en respaldos JSON y tarjetas PNG), vista **📋 Tabla / 🃏 Tarjetas** (automática en móvil `≤ 640 px`) con controles táctiles `▼`/`▲`, **notas breves (`≤ 280` car.) y etiquetas rápidas de 1 toque** buscables en *Historial*, límites físicos reales en vivo y al guardar (**máx. 5 poblados, 4 piezas de ciudad incluyendo metrópolis, 3 metrópolis globales y 5 cartas PV de desarrollo**), auto-descuento `ciudades → poblados` en todos los escenarios y `metrópolis → ciudades` en CyC, columna `+ Esc.` / `± Esc.` estrictamente contextual, preservación de borrador, modo **⚡ Rápida / 📊 Detallada**, `+ Jugador rápido`, ganador exclusivo, **Historial filtrable con `🔁 Revancha` y `📥 CSV`**, filtros combinables, tabla con ordenamiento instantáneo en sitio y **exportación `📥 CSV` (Excel)**, **Perfil individual de Jugador** (rachas, **gráfica SVG de evolución `% Meta PV`**, mejor expansión, némesis, rival favorable y últimas partidas), `Tasa de Victoria` enfocada en ganadores, **Matriz Jugador × Color**, **Cara a cara** con historial de duelos recientes y respaldos JSON atómicos.
+* **Registro de Partidas y Estadísticas con Gráficas:** Selector simplificado **Expansión/Reglas → Tableros compatibles**, **fotos de perfil locales de jugadores** (editor interactivo con arrastre, pinch táctil, rueda, zoom `1×–3×`, rotación `90°` y reajuste de fotos ya guardadas en `192×192` sin metadatos EXIF en IndexedDB, nunca subidas a la nube, con inclusión opcional en respaldos JSON y tarjetas PNG), vista **📋 Tabla / 🃏 Tarjetas** (automática en móvil `≤ 640 px`) con controles táctiles `▼`/`▲`, **notas breves (`≤ 280` car.) y etiquetas rápidas de 1 toque** buscables en *Historial*, límites físicos reales en vivo y al guardar (**máx. 5 poblados, 4 piezas de ciudad incluyendo metrópolis, 3 metrópolis globales y 5 cartas PV de desarrollo**), auto-descuento `ciudades → poblados` en todos los escenarios y `metrópolis → ciudades` en CyC, columna `+ Esc.` / `± Esc.` estrictamente contextual, preservación de borrador, modo **⚡ Rápida / 📊 Detallada**, `+ Jugador rápido`, ganador exclusivo, **Historial filtrable con `🔁 Revancha` y `📥 CSV`**, filtros combinables, tabla con ordenamiento instantáneo en sitio y **exportación `📥 CSV` (Excel)**, **Perfil individual de Jugador** (rachas, **gráfica SVG de evolución `% Meta PV`**, mejor expansión, némesis, rival favorable y últimas partidas), `Tasa de Victoria` enfocada en ganadores, **Matriz Jugador × Color**, **Cara a cara** con historial de duelos recientes y respaldos JSON atómicos.
 
 ## 🧠 Arquitectura y Algoritmos
 
@@ -39,11 +39,15 @@ Construido en **Vanilla JavaScript (ES6+)** sin dependencias externas:
 
 ```text
 catan-board-generator/
-├── index.html                      # Fuente de verdad HTML/CSS y entrada offline/PWA/Capacitor
-├── main_monolith_v6.js             # Bundle autogenerado desde src/ (no editar a mano)
+├── index.html                      # Fuente de verdad HTML (467 L) y entrada offline/PWA/Capacitor
+├── styles.css                      # CSS compilado desde styles/ (no editar a mano)
+├── styles/                         # 5 hojas CSS modulares ordenadas por cascada
+├── main_monolith_v6.js             # Bundle autogenerado desde src/ (32 módulos, no editar a mano)
+├── solver.worker.js                # Web Worker puro y minificado del solver (12 módulos)
+├── vendor/firebase-sdk.js          # Firebase SDK v11 local tree-shaken (carga perezosa, sin CDN)
 ├── manifest.json                   # Web App Manifest (PWA standalone)
-├── sw.js                           # Service Worker offline (SWR + precaché de app, privacy.html, fuentes e iconos)
-├── _headers                        # Cabeceras HTTP de caché y seguridad (CSP, HSTS, X-Frame-Options, Permissions-Policy)
+├── sw.js                           # Service Worker offline (SWR + precaché de app, worker, CSS, Firebase local, privacy.html, fuentes e iconos)
+├── _headers                        # Cabeceras HTTP de caché y seguridad (CSP sin gstatic.com, worker-src 'self', HSTS, X-Frame-Options)
 ├── privacy.html                    # Política de privacidad (precacheadas offline)
 ├── firestore.rules                 # Reglas de seguridad Firestore endurecidas por propietario (users/{uid})
 ├── firebase.json                   # Configuración de Firebase Firestore
@@ -76,19 +80,26 @@ catan-board-generator/
 │   ├── renderer/svg.js             # Render SVG por capas (<g id="layer-*">), CyC, zoom/pan rAF y tooltips
 │   ├── storage/
 │   │   ├── nativeBridge.js         # Puente nativo Capacitor Android (háptica, compartir, Auth y botón Atrás; no-op en web)
-│   │   ├── persistence.js          # IndexedDB + localStorage con sobres de revisión, avatares locales y respaldos
-│   │   ├── firebaseClient.js       # Adaptador perezoso de Firebase Auth + Firestore (0 red en file://)
+│   │   ├── persistence.js          # IndexedDB + localStorage con sobres de revisión, outbox, tombstones y migraciones
+│   │   ├── avatars.js              # Avatares locales privados (sin EXIF, recorte/zoom/rotación 90°)
+│   │   ├── backup.js               # Exportación, importación y vista de respaldos JSON
+│   │   ├── firebaseClient.js       # Adaptador perezoso de Firebase SDK local (0 red en file://)
 │   │   └── cloudSync.js            # Motor Local-First (outbox, delta pull, reconciliación adaptativa y conflictos)
 │   ├── ui/
 │   │   ├── boardEditor.js          # Edición manual, historial Deshacer/Rehacer, modal accesible e intercambio
 │   │   ├── cloudUi.js              # Tarjeta de sincronización Local vs. Nube y modal de inicio de sesión
 │   │   ├── qr.js                   # Generador QR ISO/IEC 18004 puro en SVG (0 dependencias) y modal QR
 │   │   ├── tabletop.js             # Asistente de mesa (sorteo serpiente, dados 2d6/CyC, mazo 37 cartas M&B y temporizador)
-│   │   ├── mapgen.js               # Controles del generador, modo foco, leyenda y resaltador de tiradas (2–12)
-│   │   └── stats.js                # Jugadores (fotos locales), grupos, tarjetas/tabla, perfil, estadísticas y Tarjeta PNG
+│   │   ├── mapgen.js               # Controles del generador, Web Worker async, modo foco, leyenda y tiradas (2–12)
+│   │   ├── statsPlayers.js         # Jugadores (editor interactivo de foto), grupos y contexto de puntuación
+│   │   ├── statsNewGame.js         # Formulario de registro y edición de partidas (Tabla / Tarjetas)
+│   │   ├── statsHistory.js         # Historial filtrable y Tarjeta PNG compartible
+│   │   ├── statsMetrics.js         # Métricas, gráficas SVG, Matriz, Cara a Cara y exportación CSV
+│   │   └── stats.js                # Vista agregada de Estadísticas, perfil individual de jugador y listeners
 │   └── main.js                     # Autodiagnóstico, PWA, sincronización entre pestañas e inicialización
 ├── scripts/
-│   ├── build.js                    # Compilador sin dependencias (--check, --standalone y --mobile con sw.js)
+│   ├── build.js                    # Compilador (--check, --standalone, --mobile, CSS, worker y Firebase local con esbuild)
+│   ├── firebase-sdk-entry.js       # Entry point tree-shaken para vendor/firebase-sdk.js
 │   └── serve_local.js              # Servidor HTTP local ligero (puerto 4173) para probar nube/PWA en local
 └── tests/
     ├── run_all.js                  # Ejecuta las 8 verificaciones en orden
@@ -103,11 +114,12 @@ catan-board-generator/
 
 Después de editar archivos en `src/`, recompila y verifica con:
 ```bash
-node scripts/build.js               # Recompila main_monolith_v6.js, index.html y sw.js
+node scripts/build.js               # Recompila main_monolith_v6.js, styles.css, solver.worker.js, vendor/firebase-sdk.js y sw.js
 node scripts/build.js --standalone  # Genera dist/Generador_CATAN_Movil_TodoEnUno.html (dist/ está en .gitignore)
 node scripts/build.js --mobile      # Sincroniza www/ para Capacitor Android (www/ está en .gitignore)
 npm run cap:sync                    # Ejecuta build --mobile + npx cap sync android
 npm run android:apk                 # Compila APK debug (android/app/build/outputs/apk/debug/app-debug.apk)
+npm run android:aab                 # Compila AAB release firmado (android/app/build/outputs/bundle/release/app-release.aab)
 node tests/run_all.js               # Ejecuta las 8 suites (bundle, huellas, edición, persistencia, sync, selftest, columnas y E2E)
 ```
 

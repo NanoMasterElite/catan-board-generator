@@ -1,8 +1,8 @@
 # Auditoría Integral Solo-Lectura — SettlerLab (`catan-board-generator`)
 
 > **Estado (2026-12-28):** Fase 1 (seguridad P0/P1, `firestore.rules`, outbox/tombstones, `sw.js` en `--mobile`, `backButton`/`safe-area`, `index.html` como fuente única y limpieza) y Fase 2 (tratamiento Anti-Slop `light`: `#toolbarMore`, targets `≥ 44 px`, 12 `aria-label`, tokens CSS y purga de emojis de chrome) **aplicadas en `main` (`438299b`)** con `8/8` suites en verde.  
-> **Avance (2026-12-29, `main`):** **Web Worker del solver (`P1 #6`)** (`solver.worker.js`, minificado **170.2 KB min / 42.1 KB gzip**), **Editor interactivo de fotos de perfil (`V7.5.2`)**, **Firebase SDK local (`P0 #4` cerrado)** (`vendor/firebase-sdk.js`, **355.7 KB min / 109.7 KB gzip**, sin `gstatic.com`; benchmark `P1 #7` abajo) y **Modularización progresiva (`P1 #14` completado)** (`styles/` en 5 archivos → `styles.css` `122.5 KB`, `index.html` `5 513 → 467 L`; `persistence.js` dividido en 3 módulos y `stats.js` en 5 módulos → **32 módulos en `src/`**).  
-> **Pendiente (Bloque C):** despliegue de `firestore.rules`, evaluación/activación de Firebase App Check y `cap:sync` + AAB release Android.
+> **Avance (2026-12-29, `main`):** **Web Worker del solver (`P1 #6`)** (`solver.worker.js`, **170.2 KB min / 42.1 KB gzip**), **Editor interactivo de fotos de perfil (`V7.5.2`)**, **Firebase SDK local (`P0 #4` cerrado)** (`vendor/firebase-sdk.js`, **355.7 KB min / 109.7 KB gzip**, sin `gstatic.com`; benchmark `P1 #7` abajo), **Modularización progresiva (`P1 #14` completado)** (`styles/` en 5 archivos → `styles.css` `122.5 KB`, `index.html` `39.2 KB / 467 L`, **32 módulos en `src/`**) y **Bloque C** (evaluación App Check documentada abajo, `cap:sync` y **AAB release firmado `app-release.aab` `6.35 MB`**).  
+> **Pendiente manual (requiere tu sesión/dispositivo):** autenticar Firebase CLI y publicar `firestore.rules` (`npx firebase-tools login` → `npx firebase-tools deploy --only firestore:rules --project catan-board-gensync`), activar App Check en modo *Monitor* si se decide adoptarlo, y prueba en dispositivo físico Android.
 
 - **Alcance auditado**: `src/`, `index.html`, `scripts/`, `sw.js`, `manifest.json`, `_headers`, `capacitor.config.json`, `firestore.rules`, `firestore.indexes.json`, `package.json`, `firebase.json` (ignorando `dist/`, `www/`, `node_modules/`, `android/app/build/`; archivos legacy en raíz verificados solo por referencias activas).
 - **Estado del repo**: `node scripts/build.js --check` verde; `firebase-security-rules-auditor`: **4 / 5**; clasificación Anti-Slop: **`light`**.
@@ -182,6 +182,22 @@
 - **Resultado `npm audit` (2026-12-29, tras instalar `firebase@11` + `esbuild@0.28.2`)**:
   - Producción (`--omit=dev`): `5 high` transitivas en `@grpc/grpc-js <= 1.13.5` (transporte gRPC Node.js de `@firebase/firestore`, **excluido** del bundle de navegador `vendor/firebase-sdk.js`; fix exige `firebase@13.5.1`, breaking change incompatible con `@capacitor-firebase/authentication@6.3.1`).
   - Solo desarrollo: `@capacitor/cli` arrastra `rimraf`/`glob`/`minimatch` (`moderate`) y `tar` (`critical`), no incluidos en builds web ni Android.
+- **Estado de `firestore.rules` (Bloque C, 2026-12-29)**:
+  - Reglas locales endurecidas y verificadas por `tests/sync.test.js` (`rules_version = '2'`, `isOwner(uid)`, `hasOnly`, ISO 8601, `#RRGGBB`, esquemas `diceLog`/`boardSnapshot`/`tags`/`friendlyRobber`).
+  - `npx firebase-tools@16.0.1 projects:list --non-interactive` confirmó que **no hay sesión Firebase CLI autenticada** en esta máquina (sin despliegue remoto automático).
+  - Comando listo para publicar tras autenticar:
+    `npx firebase-tools login` → `npx firebase-tools deploy --only firestore:rules --project catan-board-gensync`
+- **Evaluación técnica de Firebase App Check (Plan Spark · Web + Capacitor Android)**:
+  - **Objetivo**: proteger cuotas gratuitas de Spark (Auth email/password y escrituras/lecturas Firestore) frente a clientes automatizados o fuera de la app oficial.
+  - **Proveedores recomendados**:
+    - **Web (`settlerlab.pages.dev` y GitHub Pages)**: **reCAPTCHA v3** (gratis hasta 10 000 evaluaciones/mes en reCAPTCHA Enterprise o cuota estándar v3; invisible al usuario). *Matiz CSP:* exigiría volver a permitir `https://www.google.com/recaptcha/` y `https://www.gstatic.com/recaptcha/` en `script-src`/`frame-src` de `_headers`.
+    - **Android Capacitor (`com.nanomasterelite.settlerlab`)**: **Play Integrity API** (incluida sin coste extra con cuenta Google Play Console; requiere `@capacitor-firebase/app-check` y SHA-256 de firma release registrado en Firebase Console).
+  - **Impacto en modo Local-First / Offline / `file://`**: **nulo** para usuarios sin cuenta o en `file://`, porque Firebase SDK (`vendor/firebase-sdk.js`) ni siquiera se carga hasta que el usuario abre Nube. Los usuarios offline con sesión activa dependen del caché local (IndexedDB + outbox) hasta recuperar red para obtener token App Check.
+  - **Plan de despliegue seguro (sin romper clientes existentes)**:
+    1. Registrar ambos proveedores (Web + Play Integrity) en Firebase Console.
+    2. Activar primero en modo **Monitor (Unenforced)** durante 1–2 semanas y revisar métricas de *Verified* vs *Unverified* en Auth y Firestore.
+    3. Solo cuando >98 % de tráfico legítimo (web + AAB) esté verificado, activar **Enforce** en Firestore y luego en Auth.
+  - **Limitación en plan Spark**: el riesgo principal sin App Check es el abuso de creación masiva de cuentas/escrituras; las reglas actuales ya aíslan por `uid` y acotan tamaños de documento y campos permitidos.
 
 ---
 

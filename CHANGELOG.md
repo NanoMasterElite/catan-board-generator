@@ -2,6 +2,16 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-29] - V7.5.5 (Bloque C: App Check, `cap:sync`, AAB Release Firmado y Cierre Documental)
+- **Evaluación de `firestore.rules` y Firebase App Check (`AUDIT.md`, `ROADMAP.md`):**
+  - Verificado `npx firebase-tools@16.0.1`: sin sesión autenticada en esta máquina (sin despliegue remoto automático); documentado comando exacto listo para publicar `firestore.rules`.
+  - Añadida evaluación técnica de **Firebase App Check** (reCAPTCHA v3 Web + Play Integrity Android, impacto nulo offline/`file://`, despliegue gradual *Monitor → Enforce* e implicaciones CSP en `_headers`).
+- **Sincronización Capacitor y Release Android (`cap:sync`, `android:aab`):**
+  - Propagados los nuevos artefactos (`styles.css`, `solver.worker.js`, `vendor/firebase-sdk.js`, `sw.js`, `_headers` y 5 plugins nativos) a `android/`.
+  - Compilado y firmado `:app:signReleaseBundle` → `android/app/build/outputs/bundle/release/app-release.aab` (`6.35 MB`, `6 659 475` bytes).
+- **Documentación sincronizada (`README.md`, `AUDIT.md`, `ROADMAP.md`, `CHANGELOG.md`):**
+  - Actualizado árbol de proyecto y contadores (`32` módulos en `src/`, `5` hojas en `styles/`, `index.html` de `467 L`, tamaños exactos de `main_monolith_v6.js`, `solver.worker.js`, `vendor/firebase-sdk.js` y `styles.css`).
+
 ## [2026-12-29] - V7.5.4 (Modularización Progresiva `P1 #14`: `styles/` + Split de Monolitos)
 - **CSS externo modular (`styles/`, `styles.css`, `index.html`, `scripts/build.js`, `sw.js`):**
   - Extraídas las `5 045` líneas de `<style>` de `index.html` (de `5 513` a **`467` líneas**) a 5 hojas ordenadas por cascada (`styles/00-tokens-fonts.css`, `10-layout-board.css`, `20-tabletop-stats.css`, `30-modals-cloud.css`, `40-themes-responsive.css`), compiladas en `styles.css` (`122.5 KB`), precacheadas en `sw.js`/`www/` y re-incrustadas automáticamente (con fuentes `.woff2` en base64) en `build:standalone`.

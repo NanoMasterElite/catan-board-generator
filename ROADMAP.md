@@ -89,7 +89,7 @@ La base actual en Vanilla JS + SVG (~1 030 KB sin minificar / ~226 KB gzip, 0 de
 9. ~~**V6.6 · Temporizador opcional por turno y endurecimiento integral**~~ ✅ *(completado: pestaña `⏱️ Temporizador` en `🎲 Mesa` con presets `60/90/120/180 s`, rotación de jugadores y aviso suave Web Audio, más las 4 tandas de auditoría en persistencia, motor, rendimiento y pruebas estrictas)*.
 10. **V6.7 *(opcional)* · Extensiones 5–6j en combinaciones Navegantes + M&B** *(sujeto a publicación de reglamentos oficiales 5–6j)*.
 11. ~~**V7.0–V7.3.1 · Sincronización Local-First, UX Móvil/Mesa, Fotos Locales Privadas y Endurecimiento Post-Auditoría**~~ ✅ *(completado: Firebase Auth Google/Correo + Cloud Firestore `nam5` con `firestore.rules`, Schema `v4`, tombstones, outbox offline, reconciliación adaptativa, cuadro Local vs. Nube, Vista de Tarjetas, Modo Foco, Perfil de Jugador, fotos locales sin EXIF con purga de huérfanos, layout 0 desborde verificado con `clientWidth`, impresión limpia y `privacy.html` offline)*.
-12. ~~**V7.5.0 · Empaquetado Capacitor Android + Preparación de Lanzamiento**~~ ✅ *(APK debug compilado `com.nanomasterelite.settlerlab`; falta registrar `google-services.json` en Firebase y generar keystore release en `android/keystore.properties` para distribución firmada).*
+12. ~~**V7.5.0 · Empaquetado Capacitor Android + Preparación de Lanzamiento**~~ ✅ *(APK debug y AAB release firmado `app-release.aab` `6.35 MB` compilados para `com.nanomasterelite.settlerlab`).*
 13. ~~**V7.5.0 · Hardening Post-Auditoría & Pulido UI Anti-Slop (`light`)**~~ ✅ *(completado en `438299b`: XSS `boardSnapshot`, `firestore.rules` endurecidas, CSP/`_headers`, outbox por `updatedAt` + tombstones, `sw.js` en `www/`, `backButton` + `safe-area`, `index.html` como fuente única, `#toolbarMore`, targets `≥ 44 px`, 12 `aria-label`, purga de emojis de chrome y tokens CSS).*
 
 ---
@@ -97,12 +97,13 @@ La base actual en Vanilla JS + SVG (~1 030 KB sin minificar / ~226 KB gzip, 0 de
 ## 5. Siguientes Pasos (Pendientes)
 
 1. **Publicar `firestore.rules` endurecidas y evaluar App Check:**
-   - Revisar y desplegar manualmente `firebase deploy --only firestore:rules` (requiere tu confirmación; no se ejecutó automáticamente).
-   - Evaluar activar **Firebase App Check** (Play Integrity / reCAPTCHA) para proteger cuotas Spark frente a altas automatizadas por correo/contraseña.
-2. **Sincronización y firma de producción Android (Capacitor):**
-   - Ejecutar `npm run cap:sync` para propagar el nuevo `www/` (incluidos `sw.js`, `_headers` y fixes de `backButton`/`safe-area`) al proyecto `android/`.
-   - Añadir `android/app/google-services.json` (Firebase Console) y configurar firma release (`android/keystore.properties`, ignorado en `.gitignore`) para compilar AAB/APK de producción (`npm run android:aab`).
-   - Probar en dispositivo físico Android: safe areas edge-to-edge, botón/gesto *Atrás*, háptica nativa y Google Sign-In.
+   - Localmente verificadas en `tests/sync.test.js`; `npx firebase-tools@16.0.1` confirmó que **no hay sesión CLI activa** en esta máquina. Para publicar manualmente tras iniciar sesión:
+     `npx firebase-tools login && npx firebase-tools deploy --only firestore:rules --project catan-board-gensync`
+   - Evaluación técnica de **Firebase App Check** completada en `AUDIT.md` (reCAPTCHA v3 en Web + Play Integrity en Android vía `@capacitor-firebase/app-check`, despliegue recomendado *Monitor → Enforce*, impacto nulo offline/`file://`).
+2. **Sincronización y firma de producción Android (Capacitor):** ✅ *(AAB release compilado — 2026-12-29)*
+   - `npm run cap:sync` ejecutado (5 plugins nativos + `styles.css`, `solver.worker.js`, `vendor/firebase-sdk.js`, `sw.js`, `_headers`).
+   - `npm run android:aab` ejecutado y firmado (`:app:signReleaseBundle`): **`android/app/build/outputs/bundle/release/app-release.aab` (`6.35 MB`)**.
+   - *Pendiente de campo:* probar en dispositivo físico Android (safe areas edge-to-edge, botón/gesto *Atrás*, Web Worker en WebView, editor interactivo de avatar y Google Sign-In).
 3. **Fase Futura Técnica (registrada en `AUDIT.md`):**
    - ~~**Web Worker del solver (`#6`):**~~ ✅ *(completado — `solver.worker.js`, 12 módulos puros, minificado `170.2 KB / 42.1 KB gzip`, fallback síncrono en `file://`/Node y `worker-src 'self'` en `_headers`, sin `timeBudgetMs` por reloj para preservar determinismo multi-dispositivo).*
    - ~~**Firebase SDK local + Evaluación minificación/splitting (`#4` / `#7`):**~~ ✅ *(completado — `vendor/firebase-sdk.js` `355.7 KB min / 109.7 KB gzip`, `gstatic.com` eliminado de `firebaseClient.js` y `_headers`; benchmark `P1 #7` y `npm audit` registrados en `AUDIT.md`).*
