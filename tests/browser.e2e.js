@@ -1220,6 +1220,28 @@ async function main() {
         zoomEl.value = '2';
         zoomEl.dispatchEvent(new Event('input', { bubbles: true }));
       }
+      // Simular arrastre fino de 1-2 px por evento hasta el tope superior/inferior sin quedar atascado
+      const stageEl = document.getElementById('avatarCropStage');
+      const yEl = document.getElementById('avatarCropY');
+      let panReachedBottom = false;
+      let panReachedTop = false;
+      if (stageEl && yEl) {
+        const r = stageEl.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        stageEl.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy, bubbles: true }));
+        for (let step = 1; step <= 210; step++) {
+          stageEl.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy - step * 1.5, bubbles: true }));
+        }
+        stageEl.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy - 315, bubbles: true }));
+        panReachedBottom = parseFloat(yEl.value) >= 0.99;
+        stageEl.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy, bubbles: true }));
+        for (let step = 1; step <= 410; step++) {
+          stageEl.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy + step * 1.5, bubbles: true }));
+        }
+        stageEl.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy + 615, bubbles: true }));
+        panReachedTop = parseFloat(yEl.value) <= -0.99;
+      }
       const afterEditPreview = document.querySelector('#playerAvatarPreview img')?.getAttribute('src') || '';
       const zoomReadout = document.getElementById('avatarCropZoomVal')?.textContent || '';
       document.getElementById('btnAddPlayer')?.click();
@@ -1235,6 +1257,8 @@ async function main() {
         hasRotateBtns: Boolean(btnRotL && btnRotR),
         previewChanged: Boolean(afterEditPreview && afterEditPreview !== beforeSavePreview),
         zoomReadout,
+        panReachedBottom,
+        panReachedTop,
         persistedUpdated: persistedUrl === afterEditPreview && persistedUrl !== origUrl,
         inLocalStorage
       };
@@ -1245,6 +1269,8 @@ async function main() {
     assert.strictEqual(avatarAdjustCheck.hasRotateBtns, true, 'Deben mostrarse los botones de rotación 90°');
     assert.strictEqual(avatarAdjustCheck.previewChanged, true, 'Rotar y hacer zoom debe regenerar el avatar en vivo');
     assert.strictEqual(avatarAdjustCheck.zoomReadout, '200%', 'El indicador de zoom debe mostrar 200%');
+    assert.strictEqual(avatarAdjustCheck.panReachedBottom, true, 'Arrastre suave de 1.5 px/evento debe alcanzar el tope inferior (panY = 1)');
+    assert.strictEqual(avatarAdjustCheck.panReachedTop, true, 'Arrastre suave de 1.5 px/evento debe alcanzar el tope superior (panY = -1)');
     assert.strictEqual(avatarAdjustCheck.persistedUpdated, true, 'Guardar jugador debe persistir el avatar reajustado en IndexedDB');
     assert.strictEqual(avatarAdjustCheck.inLocalStorage, false, 'El avatar reajustado nunca debe escribirse en localStorage');
 

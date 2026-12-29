@@ -448,17 +448,28 @@ function createHarness() {
     assert.strictEqual(failSaveAv, false, 'savePlayerAvatar debe devolver false si falla IndexedDB');
     assert.strictEqual(hFailAv.sandbox.getPlayerAvatar('p-quota'), '', 'Tras fallo IDB debe revertirse appState.playerAvatars');
 
-    // 8i. Parámetros de encuadre/rotación de avatar (V7.5.2) y validación de loadImageFromDataUrl
+    // 8i. Parámetros de encuadre/rotación de avatar (V7.5.2+) y validación de loadImageFromDataUrl
     assert.deepStrictEqual(
       { ...s.normalizeAvatarCropParams({ zoom: 5, panX: -2, panY: 3, rotation: -90 }) },
-      { zoom: 3, panX: -1, panY: 1, rotation: 270 },
-      'normalizeAvatarCropParams debe acotar zoom 1..3, pan -1..1 y normalizar rotación negativa'
+      { zoom: 4, panX: -1, panY: 1, rotation: 270 },
+      'normalizeAvatarCropParams debe acotar zoom 1..4, pan -1..1 y normalizar rotación negativa'
     );
     assert.deepStrictEqual(
       { ...s.normalizeAvatarCropParams({ zoom: 0.2, panX: NaN, panY: 0.25, rotation: 450 }) },
       { zoom: 1, panX: 0, panY: 0.25, rotation: 90 },
       'normalizeAvatarCropParams debe ajustar zoom mínimo, NaN y rotaciones > 360°'
     );
+    const mPortraitTop = s.computeAvatarCropMetrics({ naturalWidth: 1000, naturalHeight: 2000 }, { zoom: 1, panX: 0, panY: -1, rotation: 0 });
+    assert.strictEqual(mPortraitTop.maxOffX, 0, 'Foto vertical en zoom 1× tiene maxOffX = 0');
+    assert.strictEqual(mPortraitTop.maxOffY, 500, 'Foto vertical 1000×2000 en zoom 1× tiene maxOffY = 500');
+    assert.strictEqual(mPortraitTop.centerY, 500, 'panY = -1 debe alinear exactamente con el borde superior');
+    const mPortraitBot = s.computeAvatarCropMetrics({ naturalWidth: 1000, naturalHeight: 2000 }, { zoom: 1, panX: 0, panY: 1, rotation: 0 });
+    assert.strictEqual(mPortraitBot.centerY, 1500, 'panY = 1 debe alinear exactamente con el borde inferior');
+    const mRotZoom = s.computeAvatarCropMetrics({ naturalWidth: 2000, naturalHeight: 1000 }, { zoom: 2, panX: 0, panY: -1, rotation: 90 });
+    assert.strictEqual(mRotZoom.effW, 1000);
+    assert.strictEqual(mRotZoom.effH, 2000);
+    assert.strictEqual(mRotZoom.cropSide, 500);
+    assert.strictEqual(mRotZoom.centerY, 250, 'Con rotación 90° y zoom 2×, panY = -1 debe alcanzar el tope superior');
     let svgRejected = false;
     try { await s.loadImageFromDataUrl('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='); } catch (_) { svgRejected = true; }
     assert.strictEqual(svgRejected, true, 'loadImageFromDataUrl debe rechazar SVG data URLs');

@@ -7,7 +7,7 @@ import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
 import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, handleModalFocusTrap, setBodyModalScrollLock } from '../storage/persistence.js';
-import { getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, loadImageFromDataUrl, normalizeAvatarCropParams, renderCroppedAvatarFromImage } from '../storage/avatars.js';
+import { getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, loadImageFromDataUrl, normalizeAvatarCropParams, computeAvatarCropMetrics, renderAvatarCropPreview, renderCroppedAvatarFromImage, AVATAR_CROP_MIN_ZOOM, AVATAR_CROP_MAX_ZOOM, AVATAR_PREVIEW_CIRCLE_RATIO } from '../storage/avatars.js';
 import { gamesSinceBackup, renderBackupView } from '../storage/backup.js';
 import { nativeShareOrSaveFile } from '../storage/nativeBridge.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
@@ -108,22 +108,26 @@ export function renderPlayersView() {
   <div class="avatar-crop-controls" id="playerAvatarCropControls" style="display:none">
     <div class="avatar-crop-stage-wrap">
       <div class="avatar-crop-stage" id="avatarCropStage" tabindex="0" role="application" aria-label="${escapeHtml(t('avatarCropStageAria'))}">
-        <canvas id="avatarCropCanvas" width="192" height="192"></canvas>
+        <canvas id="avatarCropCanvas" width="220" height="220"></canvas>
         <div class="avatar-crop-mask" aria-hidden="true"></div>
       </div>
       <div class="avatar-crop-hint">${escapeHtml(t('avatarCropDragHint'))} · <strong id="avatarCropZoomVal">100%</strong></div>
+      <div class="avatar-crop-axis-hint" id="avatarCropAxisHint" aria-live="polite"></div>
     </div>
     <div class="avatar-crop-row">
       <label for="avatarCropZoom">${escapeHtml(t('avatarCropZoom'))}</label>
-      <input type="range" id="avatarCropZoom" min="1" max="3" step="0.05" value="1">
+      <input type="range" id="avatarCropZoom" min="${AVATAR_CROP_MIN_ZOOM}" max="${AVATAR_CROP_MAX_ZOOM}" step="0.01" value="1">
+      <span class="avatar-crop-row-val" id="avatarCropZoomRowVal">100%</span>
     </div>
-    <div class="avatar-crop-row">
+    <div class="avatar-crop-row" id="avatarCropXRow">
       <label for="avatarCropX">${escapeHtml(t('avatarCropX'))}</label>
-      <input type="range" id="avatarCropX" min="-1" max="1" step="0.05" value="0">
+      <input type="range" id="avatarCropX" min="-1" max="1" step="0.01" value="0">
+      <span class="avatar-crop-row-val" id="avatarCropXVal">0%</span>
     </div>
-    <div class="avatar-crop-row">
+    <div class="avatar-crop-row" id="avatarCropYRow">
       <label for="avatarCropY">${escapeHtml(t('avatarCropY'))}</label>
-      <input type="range" id="avatarCropY" min="-1" max="1" step="0.05" value="0">
+      <input type="range" id="avatarCropY" min="-1" max="1" step="0.01" value="0">
+      <span class="avatar-crop-row-val" id="avatarCropYVal">0%</span>
     </div>
     <div class="avatar-crop-toolbar">
       <button type="button" class="btn btn-secondary btn-avatar-action" id="btnAvatarRotateLeft" aria-label="${escapeHtml(t('avatarCropRotateLeft'))}">${escapeHtml(t('avatarCropRotateLeft'))}</button>
@@ -150,7 +154,9 @@ export function renderPlayersView() {
   let pendingAvatarDataUrl = editPlayer ? getPlayerAvatar(editPlayer.id) : '';
   let pendingSourceImg = null;
   let avatarModified = false;
-  let cropRotation = 0;
+  let cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
+  let cropExportCanvas = null;
+  let cropDirtyDataUrl = false;
   const avatarPreviewEl = document.getElementById('playerAvatarPreview');
   const avatarInputEl = document.getElementById('playerAvatarInput');
   const btnPickAvatar = document.getElementById('btnPickPlayerAvatar');
@@ -159,19 +165,59 @@ export function renderPlayersView() {
   const cropBoxEl = document.getElementById('playerAvatarCropControls');
   const cropStageEl = document.getElementById('avatarCropStage');
   const cropCanvasEl = document.getElementById('avatarCropCanvas');
+  const cropAxisHintEl = document.getElementById('avatarCropAxisHint');
   const cropZoomEl = document.getElementById('avatarCropZoom');
   const cropZoomValEl = document.getElementById('avatarCropZoomVal');
+  const cropZoomRowValEl = document.getElementById('avatarCropZoomRowVal');
   const cropXEl = document.getElementById('avatarCropX');
+  const cropXRowEl = document.getElementById('avatarCropXRow');
+  const cropXValEl = document.getElementById('avatarCropXVal');
   const cropYEl = document.getElementById('avatarCropY');
+  const cropYRowEl = document.getElementById('avatarCropYRow');
+  const cropYValEl = document.getElementById('avatarCropYVal');
   const btnRotateLeft = document.getElementById('btnAvatarRotateLeft');
   const btnRotateRight = document.getElementById('btnAvatarRotateRight');
   const btnResetCrop = document.getElementById('btnResetAvatarCrop');
 
-  const syncCropReadouts = ({ zoom, panX, panY }) => {
-    if (cropZoomEl) cropZoomEl.value = String(Math.round(zoom * 100) / 100);
-    if (cropXEl) cropXEl.value = String(Math.round(panX * 100) / 100);
-    if (cropYEl) cropYEl.value = String(Math.round(panY * 100) / 100);
-    if (cropZoomValEl) cropZoomValEl.textContent = `${Math.round(zoom * 100)}%`;
+  const syncCropReadouts = (metrics) => {
+    const zoomPct = Math.round(metrics.zoom * 100);
+    const canPanX = metrics.maxOffX > 0.5;
+    const canPanY = metrics.maxOffY > 0.5;
+    const panXVal = canPanX ? metrics.panX : 0;
+    const panYVal = canPanY ? metrics.panY : 0;
+    const panXPct = Math.round(panXVal * 100);
+    const panYPct = Math.round(panYVal * 100);
+    if (cropZoomEl) {
+      cropZoomEl.value = String(Math.round(metrics.zoom * 100) / 100);
+      cropZoomEl.setAttribute('aria-valuetext', `${zoomPct}%`);
+    }
+    if (cropZoomValEl) cropZoomValEl.textContent = `${zoomPct}%`;
+    if (cropZoomRowValEl) cropZoomRowValEl.textContent = `${zoomPct}%`;
+    if (cropXEl) {
+      cropXEl.disabled = !canPanX;
+      cropXEl.value = String(Math.round(panXVal * 100) / 100);
+      cropXEl.setAttribute('aria-valuetext', canPanX ? `${panXPct}%` : '0%');
+    }
+    if (cropXRowEl) cropXRowEl.classList.toggle('is-disabled', !canPanX);
+    if (cropXValEl) cropXValEl.textContent = canPanX ? `${panXPct}%` : '—';
+    if (cropYEl) {
+      cropYEl.disabled = !canPanY;
+      cropYEl.value = String(Math.round(panYVal * 100) / 100);
+      cropYEl.setAttribute('aria-valuetext', canPanY ? `${panYPct}%` : '0%');
+    }
+    if (cropYRowEl) cropYRowEl.classList.toggle('is-disabled', !canPanY);
+    if (cropYValEl) cropYValEl.textContent = canPanY ? `${panYPct}%` : '—';
+    if (cropAxisHintEl) {
+      if (!canPanX && !canPanY) {
+        cropAxisHintEl.textContent = t('avatarCropZoomToPan', { axis: t('avatarCropAxisBoth') });
+      } else if (!canPanY) {
+        cropAxisHintEl.textContent = t('avatarCropZoomToPan', { axis: t('avatarCropAxisY') });
+      } else if (!canPanX) {
+        cropAxisHintEl.textContent = t('avatarCropZoomToPan', { axis: t('avatarCropAxisX') });
+      } else {
+        cropAxisHintEl.textContent = '';
+      }
+    }
   };
   const renderAvatarPreview = () => {
     if (!avatarPreviewEl) return;
@@ -187,28 +233,62 @@ export function renderPlayersView() {
       if (btnRemoveAvatar) btnRemoveAvatar.style.display = 'none';
     }
   };
-  const applyCropParams = (overrides = {}, { markModified = true } = {}) => {
+  const commitCroppedAvatarDataUrl = ({ markModified = true } = {}) => {
     if (!pendingSourceImg) return;
-    const norm = normalizeAvatarCropParams({
-      zoom: overrides.zoom !== undefined ? overrides.zoom : parseFloat(cropZoomEl?.value || '1'),
-      panX: overrides.panX !== undefined ? overrides.panX : parseFloat(cropXEl?.value || '0'),
-      panY: overrides.panY !== undefined ? overrides.panY : parseFloat(cropYEl?.value || '0'),
-      rotation: overrides.rotation !== undefined ? overrides.rotation : cropRotation
-    });
-    cropRotation = norm.rotation;
-    syncCropReadouts(norm);
     try {
+      if (!cropExportCanvas) cropExportCanvas = document.createElement('canvas');
       pendingAvatarDataUrl = renderCroppedAvatarFromImage(pendingSourceImg, {
-        ...norm,
-        targetCanvas: cropCanvasEl || null
+        ...cropState,
+        targetCanvas: cropExportCanvas
       });
+      cropDirtyDataUrl = false;
       if (markModified) avatarModified = true;
       renderAvatarPreview();
     } catch (_) {
       showInlineMessage('playerFormMsg', t('avatarLoadError'));
     }
   };
-  const applyCropSliders = () => applyCropParams({}, { markModified: true });
+  const applyCropParams = (overrides = {}, { markModified = true, commitDataUrl = true } = {}) => {
+    if (!pendingSourceImg) return;
+    const norm = normalizeAvatarCropParams({
+      zoom: overrides.zoom !== undefined ? overrides.zoom : cropState.zoom,
+      panX: overrides.panX !== undefined ? overrides.panX : cropState.panX,
+      panY: overrides.panY !== undefined ? overrides.panY : cropState.panY,
+      rotation: overrides.rotation !== undefined ? overrides.rotation : cropState.rotation
+    });
+    let metrics;
+    try {
+      metrics = computeAvatarCropMetrics(pendingSourceImg, norm);
+    } catch (_) {
+      showInlineMessage('playerFormMsg', t('avatarLoadError'));
+      return;
+    }
+    cropState = {
+      zoom: metrics.zoom,
+      panX: metrics.maxOffX > 0.5 ? metrics.panX : 0,
+      panY: metrics.maxOffY > 0.5 ? metrics.panY : 0,
+      rotation: metrics.rotation
+    };
+    const stageRect = cropStageEl ? cropStageEl.getBoundingClientRect() : null;
+    const stageCss = stageRect && stageRect.width > 0 ? Math.round(Math.min(stageRect.width, stageRect.height || stageRect.width)) : 220;
+    try {
+      const renderedMetrics = renderAvatarCropPreview(cropCanvasEl, pendingSourceImg, {
+        ...cropState,
+        circleRatio: AVATAR_PREVIEW_CIRCLE_RATIO,
+        cssSize: stageCss
+      }) || metrics;
+      syncCropReadouts(renderedMetrics);
+    } catch (_) {
+      showInlineMessage('playerFormMsg', t('avatarLoadError'));
+      return;
+    }
+    if (commitDataUrl) {
+      commitCroppedAvatarDataUrl({ markModified });
+    } else {
+      cropDirtyDataUrl = true;
+      if (markModified) avatarModified = true;
+    }
+  };
   renderAvatarPreview();
   input.addEventListener('input', () => {
     if (!pendingAvatarDataUrl) renderAvatarPreview();
@@ -224,24 +304,26 @@ export function renderPlayersView() {
         showInlineMessage('playerFormMsg', t('avatarLoadError'));
         return;
       }
-      cropRotation = 0;
-      syncCropReadouts({ zoom: 1, panX: 0, panY: 0 });
+      cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
     }
     if (cropBoxEl) cropBoxEl.style.display = 'flex';
-    applyCropParams({}, { markModified: false });
+    applyCropParams({}, { markModified: false, commitDataUrl: true });
   });
   btnRemoveAvatar?.addEventListener('click', () => {
     pendingAvatarDataUrl = '';
     pendingSourceImg = null;
-    cropRotation = 0;
+    cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
+    cropDirtyDataUrl = false;
     avatarModified = true;
     if (avatarInputEl) avatarInputEl.value = '';
     if (cropBoxEl) cropBoxEl.style.display = 'none';
     renderAvatarPreview();
   });
-  [cropZoomEl, cropXEl, cropYEl].forEach(sl => sl?.addEventListener('input', applyCropSliders));
-  btnRotateLeft?.addEventListener('click', () => applyCropParams({ rotation: cropRotation - 90 }));
-  btnRotateRight?.addEventListener('click', () => applyCropParams({ rotation: cropRotation + 90 }));
+  cropZoomEl?.addEventListener('input', () => applyCropParams({ zoom: parseFloat(cropZoomEl.value) }));
+  cropXEl?.addEventListener('input', () => applyCropParams({ panX: parseFloat(cropXEl.value) }));
+  cropYEl?.addEventListener('input', () => applyCropParams({ panY: parseFloat(cropYEl.value) }));
+  btnRotateLeft?.addEventListener('click', () => applyCropParams({ rotation: cropState.rotation - 90 }));
+  btnRotateRight?.addEventListener('click', () => applyCropParams({ rotation: cropState.rotation + 90 }));
   btnResetCrop?.addEventListener('click', () => {
     applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 });
   });
@@ -251,73 +333,109 @@ export function renderPlayersView() {
     let dragLast = null;
     let pinchStartDist = 0;
     let pinchStartZoom = 1;
-    const getPinchDist = () => {
+    let pinchLastMid = null;
+    const getPinchMetrics = () => {
       const pts = [...activePointers.values()];
-      if (pts.length < 2) return 0;
-      return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (pts.length < 2) return null;
+      return {
+        dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2
+      };
+    };
+    const computeNextPanFromDelta = (dx, dy, targetZoom = cropState.zoom) => {
+      const m = computeAvatarCropMetrics(pendingSourceImg, { ...cropState, zoom: targetZoom });
+      const rect = cropStageEl.getBoundingClientRect();
+      const stageSpan = Math.max(80, Math.min(rect.width || 220, rect.height || 220));
+      const circlePx = stageSpan * AVATAR_PREVIEW_CIRCLE_RATIO;
+      const imgPxPerCssPx = m.cropSide / circlePx;
+      return {
+        panX: m.maxOffX > 0.5 ? cropState.panX - (dx * imgPxPerCssPx) / m.maxOffX : 0,
+        panY: m.maxOffY > 0.5 ? cropState.panY - (dy * imgPxPerCssPx) / m.maxOffY : 0
+      };
     };
     cropStageEl.addEventListener('pointerdown', (e) => {
       if (!pendingSourceImg) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cropStageEl.setPointerCapture(e.pointerId); } catch (_) {}
       cropStageEl.classList.add('is-dragging');
       if (activePointers.size === 1) {
         dragLast = { x: e.clientX, y: e.clientY };
+        pinchLastMid = null;
       } else if (activePointers.size === 2) {
         dragLast = null;
-        pinchStartDist = getPinchDist();
-        pinchStartZoom = parseFloat(cropZoomEl?.value || '1');
+        const pm = getPinchMetrics();
+        pinchStartDist = pm ? pm.dist : 0;
+        pinchStartZoom = cropState.zoom;
+        pinchLastMid = pm ? { x: pm.midX, y: pm.midY } : null;
       }
     });
     cropStageEl.addEventListener('pointermove', (e) => {
       if (!pendingSourceImg || !activePointers.has(e.pointerId)) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activePointers.size >= 2 && pinchStartDist > 10) {
-        const dist = getPinchDist();
-        applyCropParams({ zoom: pinchStartZoom * (dist / pinchStartDist) });
+        const pm = getPinchMetrics();
+        if (!pm) return;
+        const nextZoom = Math.max(AVATAR_CROP_MIN_ZOOM, Math.min(AVATAR_CROP_MAX_ZOOM, pinchStartZoom * (pm.dist / pinchStartDist)));
+        const dx = pinchLastMid ? (pm.midX - pinchLastMid.x) : 0;
+        const dy = pinchLastMid ? (pm.midY - pinchLastMid.y) : 0;
+        pinchLastMid = { x: pm.midX, y: pm.midY };
+        const { panX, panY } = computeNextPanFromDelta(dx, dy, nextZoom);
+        applyCropParams({ zoom: nextZoom, panX, panY }, { markModified: true, commitDataUrl: false });
         return;
       }
       if (dragLast && activePointers.size === 1) {
         const dx = e.clientX - dragLast.x;
         const dy = e.clientY - dragLast.y;
         dragLast = { x: e.clientX, y: e.clientY };
-        const rect = cropStageEl.getBoundingClientRect();
-        const span = Math.max(80, Math.min(rect.width || 168, rect.height || 168));
-        const curZ = parseFloat(cropZoomEl?.value || '1');
-        const sensitivity = 2 / (span * Math.max(0.75, curZ * 0.65));
-        const nextX = parseFloat(cropXEl?.value || '0') - dx * sensitivity;
-        const nextY = parseFloat(cropYEl?.value || '0') - dy * sensitivity;
-        applyCropParams({ panX: nextX, panY: nextY });
+        if (dx === 0 && dy === 0) return;
+        const { panX, panY } = computeNextPanFromDelta(dx, dy);
+        applyCropParams({ panX, panY }, { markModified: true, commitDataUrl: false });
       }
     });
     const endPointer = (e) => {
+      if (!activePointers.has(e.pointerId) && activePointers.size === 0) return;
       activePointers.delete(e.pointerId);
-      if (activePointers.size < 2) pinchStartDist = 0;
+      if (activePointers.size < 2) {
+        pinchStartDist = 0;
+        pinchLastMid = null;
+      }
       if (activePointers.size === 1) {
         const rem = [...activePointers.values()][0];
         dragLast = { x: rem.x, y: rem.y };
       } else if (activePointers.size === 0) {
         dragLast = null;
         cropStageEl.classList.remove('is-dragging');
+        if (cropDirtyDataUrl) commitCroppedAvatarDataUrl({ markModified: true });
       }
     };
     cropStageEl.addEventListener('pointerup', endPointer);
     cropStageEl.addEventListener('pointercancel', endPointer);
+    cropStageEl.addEventListener('lostpointercapture', endPointer);
+    cropStageEl.addEventListener('dblclick', (e) => {
+      if (!pendingSourceImg) return;
+      e.preventDefault();
+      if (cropState.zoom < 1.5) applyCropParams({ zoom: 2 });
+      else applyCropParams({ zoom: 1, panX: 0, panY: 0 });
+    });
     cropStageEl.addEventListener('wheel', (e) => {
       if (!pendingSourceImg) return;
       e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.1 : -0.1;
-      applyCropParams({ zoom: parseFloat(cropZoomEl?.value || '1') + delta });
+      const delta = e.deltaY < 0 ? 0.15 : -0.15;
+      applyCropParams({ zoom: cropState.zoom + delta });
     }, { passive: false });
     cropStageEl.addEventListener('keydown', (e) => {
       if (!pendingSourceImg) return;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); applyCropParams({ panX: parseFloat(cropXEl?.value || '0') - 0.05 }); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); applyCropParams({ panX: parseFloat(cropXEl?.value || '0') + 0.05 }); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); applyCropParams({ panY: parseFloat(cropYEl?.value || '0') - 0.05 }); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); applyCropParams({ panY: parseFloat(cropYEl?.value || '0') + 0.05 }); }
-      else if (e.key === '+' || e.key === '=') { e.preventDefault(); applyCropParams({ zoom: parseFloat(cropZoomEl?.value || '1') + 0.1 }); }
-      else if (e.key === '-') { e.preventDefault(); applyCropParams({ zoom: parseFloat(cropZoomEl?.value || '1') - 0.1 }); }
-      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyCropParams({ rotation: cropRotation + 90 }); }
+      const step = e.shiftKey ? 0.15 : 0.05;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); applyCropParams({ panX: cropState.panX - step }); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); applyCropParams({ panX: cropState.panX + step }); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); applyCropParams({ panY: cropState.panY - step }); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); applyCropParams({ panY: cropState.panY + step }); }
+      else if (e.key === 'Home') { e.preventDefault(); applyCropParams({ panX: 0, panY: 0 }); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); applyCropParams({ zoom: cropState.zoom + 0.15 }); }
+      else if (e.key === '-') { e.preventDefault(); applyCropParams({ zoom: cropState.zoom - 0.15 }); }
+      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyCropParams({ rotation: cropState.rotation + 90 }); }
     });
   }
 
@@ -327,12 +445,13 @@ export function renderPlayersView() {
     clearInlineMessage('playerFormMsg');
     try {
       pendingSourceImg = await loadImageFromAvatarFile(file);
-      cropRotation = 0;
+      cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
       if (cropBoxEl) cropBoxEl.style.display = 'flex';
-      applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 }, { markModified: true });
+      applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 }, { markModified: true, commitDataUrl: true });
     } catch (_) {
       pendingSourceImg = null;
-      cropRotation = 0;
+      cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
+      cropDirtyDataUrl = false;
       if (cropBoxEl) cropBoxEl.style.display = 'none';
       showInlineMessage('playerFormMsg', t('avatarLoadError'));
     } finally {
@@ -405,6 +524,7 @@ export function renderPlayersView() {
     if (savePlayerBtn) savePlayerBtn.disabled = false;
     if (!ok) return;
     if (savedPlayerId) {
+      if (pendingSourceImg && cropDirtyDataUrl) commitCroppedAvatarDataUrl({ markModified: true });
       let avatarOk = true;
       if (pendingAvatarDataUrl && (!appState.editingPlayerId || avatarModified)) {
         avatarOk = await savePlayerAvatar(savedPlayerId, pendingAvatarDataUrl);

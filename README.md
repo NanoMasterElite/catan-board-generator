@@ -32,7 +32,7 @@ Construido en **Vanilla JavaScript (ES6+)** sin dependencias externas:
 `index.html` es la única entrada y fuente de verdad del proyecto: carga el bundle compilado (`main_monolith_v6.js`) y las fuentes locales en `fonts/`, por lo que **no requiere Node.js ni servidor** y funciona **100 % sin conexión** con tipografía idéntica:
 
 1. **Uso local (`file://`):** Clona este repositorio y abre `index.html` directamente en cualquier navegador moderno.
-2. **Como App instalable (GitHub Pages / Cloudflare Pages / PWA):** Activa **GitHub Pages** en *Settings → Pages → Deploy from a branch → `main` / `(root)`* (o despliega `www/` generado con `npm run build:mobile`, que ya incluye `sw.js` y `_headers`) y abre la URL desde Android, iOS o escritorio para instalarla con el botón `Instalar App` (o *Compartir → Añadir a pantalla de inicio* en Safari iOS).
+2. **Como App instalable (GitHub Pages / Cloudflare Pages / PWA):** Activa **GitHub Pages** en *Settings → Pages → Deploy from a branch → `main` / `(root)`* (o despliega `www/` generado con `bun run build:mobile`, que ya incluye `sw.js` y `_headers`) y abre la URL desde Android, iOS o escritorio para instalarla con el botón `Instalar App` (o *Compartir → Añadir a pantalla de inicio* en Safari iOS).
 3. *(Opcional)*: Abre con `?debug` para ejecutar `validateTemplates()` en consola o `?selftest` para probar las 76 plantillas en el navegador.
 
 ## 🧩 Estructura del Proyecto y Compilación
@@ -117,10 +117,11 @@ Después de editar archivos en `src/`, recompila y verifica con:
 node scripts/build.js               # Recompila main_monolith_v6.js, styles.css, solver.worker.js, vendor/firebase-sdk.js y sw.js
 node scripts/build.js --standalone  # Genera dist/Generador_CATAN_Movil_TodoEnUno.html (dist/ está en .gitignore)
 node scripts/build.js --mobile      # Sincroniza www/ para Capacitor Android (www/ está en .gitignore)
-npm run cap:sync                    # Ejecuta build --mobile + npx cap sync android
-npm run android:apk                 # Compila APK debug (android/app/build/outputs/apk/debug/app-debug.apk)
-npm run android:aab                 # Compila AAB release firmado (android/app/build/outputs/bundle/release/app-release.aab)
-node tests/run_all.js               # Ejecuta las 8 suites (bundle, huellas, edición, persistencia, sync, selftest, columnas y E2E)
+bun run cap:sync                    # Ejecuta build --mobile + bun x cap sync android
+bun run android:apk                 # Compila APK debug (android/app/build/outputs/apk/debug/app-debug.apk)
+bun run android:apk:release         # Compila APK release firmado (android/app/build/outputs/apk/release/app-release.apk)
+bun run android:aab                 # Compila AAB release firmado (android/app/build/outputs/bundle/release/app-release.aab)
+bun run test                        # Ejecuta las 8 suites (bundle, huellas, edición, persistencia, sync, selftest, columnas y E2E)
 ```
 
 ## 🧭 Compatibilidad con 5.ª Edición (2015–2024)
