@@ -447,6 +447,21 @@ function createHarness() {
     const failSaveAv = await hFailAv.sandbox.savePlayerAvatar('p-quota', samplePng);
     assert.strictEqual(failSaveAv, false, 'savePlayerAvatar debe devolver false si falla IndexedDB');
     assert.strictEqual(hFailAv.sandbox.getPlayerAvatar('p-quota'), '', 'Tras fallo IDB debe revertirse appState.playerAvatars');
+
+    // 8i. Parámetros de encuadre/rotación de avatar (V7.5.2) y validación de loadImageFromDataUrl
+    assert.deepStrictEqual(
+      { ...s.normalizeAvatarCropParams({ zoom: 5, panX: -2, panY: 3, rotation: -90 }) },
+      { zoom: 3, panX: -1, panY: 1, rotation: 270 },
+      'normalizeAvatarCropParams debe acotar zoom 1..3, pan -1..1 y normalizar rotación negativa'
+    );
+    assert.deepStrictEqual(
+      { ...s.normalizeAvatarCropParams({ zoom: 0.2, panX: NaN, panY: 0.25, rotation: 450 }) },
+      { zoom: 1, panX: 0, panY: 0.25, rotation: 90 },
+      'normalizeAvatarCropParams debe ajustar zoom mínimo, NaN y rotaciones > 360°'
+    );
+    let svgRejected = false;
+    try { await s.loadImageFromDataUrl('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='); } catch (_) { svgRejected = true; }
+    assert.strictEqual(svgRejected, true, 'loadImageFromDataUrl debe rechazar SVG data URLs');
   }
 
   console.log('✅ Pruebas de persistencia, fallos inyectados, migraciones y rendimiento del solver superadas.');

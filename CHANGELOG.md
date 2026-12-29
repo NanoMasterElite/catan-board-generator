@@ -2,6 +2,12 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-29] - V7.5.2 (Editor Interactivo de Fotos de Perfil)
+- **Avatares ajustables (`src/storage/persistence.js`, `src/ui/stats.js`, `src/i18n/i18n.js`, `index.html`, `tests/`):**
+  - Añadidos `normalizeAvatarCropParams()` (`zoom 1..3`, `panX/panY -1..1`, `rotation` ajustada a `0°/90°/180°/270°`), `loadImageFromDataUrl()` (con saneamiento estricto anti-SVG) y soporte de `rotation` + `targetCanvas` en `renderCroppedAvatarFromImage()` (mantiene 100 % eliminación de EXIF/GPS y almacenamiento exclusivo en IndexedDB).
+  - Sustituidos los 3 sliders aislados por un visor interactivo `#avatarCropStage` (`168×168 px`, máscara circular, indicador `#avatarCropZoomVal`) con **arrastre ratón/táctil (pointer drag)**, **pellizco táctil (pinch-to-zoom)**, **rueda de ratón**, **atajos de teclado** (flechas, `+`/`-`, `R`), botones de rotación `↶ 90°` / `↷ 90°` y botón **`Ajustar foto`** disponible tanto sobre fotos recién cargadas como sobre avatares ya guardados (y acceso rápido desde el modal de perfil de jugador).
+  - Añadidas pruebas unitarias (`tests/persistence.test.js` §8i) y E2E en navegador real (`tests/browser.e2e.js`: reajuste, rotación, zoom `200%` y persistencia en IndexedDB).
+
 ## [2026-12-29] - V7.5.1 (Web Worker del Solver `P1 #6` y Limpieza)
 - **Solver en Web Worker (`solver.worker.js`, `src/ui/mapgen.js`, `scripts/build.js`, `sw.js`, `_headers`, `tests/browser.e2e.js`):**
   - Generado `solver.worker.js` (12 módulos puros sin DOM) desde `scripts/build.js` e incluido explícitamente en `PRECACHE_URLS`, `www/` (`--mobile`) y en el hash SHA-256 de `sw.js` (`workerBundle`), garantizando invalidación de caché si cambia el wrapper `self.onmessage`.

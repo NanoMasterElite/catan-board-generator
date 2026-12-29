@@ -6,7 +6,7 @@ import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
-import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, setBodyModalScrollLock, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, renderCroppedAvatarFromImage } from '../storage/persistence.js';
+import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, setBodyModalScrollLock, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, loadImageFromDataUrl, normalizeAvatarCropParams, renderCroppedAvatarFromImage } from '../storage/persistence.js';
 import { nativeShareOrSaveFile } from '../storage/nativeBridge.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
 import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget, mountTurnTimerWidget, getTabletopTimerSnapshot } from './tabletop.js';
@@ -97,15 +97,23 @@ export function renderPlayersView() {
       <div class="player-avatar-picker-actions">
         <input type="file" id="playerAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
         <button type="button" class="btn btn-secondary btn-avatar-action" id="btnPickPlayerAvatar">${escapeHtml(t('btnPickPhoto'))}</button>
+        <button type="button" class="btn btn-secondary btn-avatar-action" id="btnAdjustPlayerAvatar" style="display:none">${escapeHtml(t('btnAdjustPhoto'))}</button>
         <button type="button" class="btn btn-secondary btn-avatar-action" id="btnRemovePlayerAvatar" style="display:none">${escapeHtml(t('btnRemovePhoto'))}</button>
       </div>
       <div class="player-avatar-privacy-hint">${escapeHtml(t('avatarLocalOnlyHint'))}</div>
     </div>
   </div>
   <div class="avatar-crop-controls" id="playerAvatarCropControls" style="display:none">
+    <div class="avatar-crop-stage-wrap">
+      <div class="avatar-crop-stage" id="avatarCropStage" tabindex="0" role="application" aria-label="${escapeHtml(t('avatarCropStageAria'))}">
+        <canvas id="avatarCropCanvas" width="192" height="192"></canvas>
+        <div class="avatar-crop-mask" aria-hidden="true"></div>
+      </div>
+      <div class="avatar-crop-hint">${escapeHtml(t('avatarCropDragHint'))} · <strong id="avatarCropZoomVal">100%</strong></div>
+    </div>
     <div class="avatar-crop-row">
       <label for="avatarCropZoom">${escapeHtml(t('avatarCropZoom'))}</label>
-      <input type="range" id="avatarCropZoom" min="1" max="2.5" step="0.05" value="1">
+      <input type="range" id="avatarCropZoom" min="1" max="3" step="0.05" value="1">
     </div>
     <div class="avatar-crop-row">
       <label for="avatarCropX">${escapeHtml(t('avatarCropX'))}</label>
@@ -115,7 +123,11 @@ export function renderPlayersView() {
       <label for="avatarCropY">${escapeHtml(t('avatarCropY'))}</label>
       <input type="range" id="avatarCropY" min="-1" max="1" step="0.05" value="0">
     </div>
-    <button type="button" class="btn btn-secondary btn-avatar-action" id="btnResetAvatarCrop">${escapeHtml(t('avatarCropReset'))}</button>
+    <div class="avatar-crop-toolbar">
+      <button type="button" class="btn btn-secondary btn-avatar-action" id="btnAvatarRotateLeft" aria-label="${escapeHtml(t('avatarCropRotateLeft'))}">${escapeHtml(t('avatarCropRotateLeft'))}</button>
+      <button type="button" class="btn btn-secondary btn-avatar-action" id="btnAvatarRotateRight" aria-label="${escapeHtml(t('avatarCropRotateRight'))}">${escapeHtml(t('avatarCropRotateRight'))}</button>
+      <button type="button" class="btn btn-secondary btn-avatar-action" id="btnResetAvatarCrop">${escapeHtml(t('avatarCropReset'))}</button>
+    </div>
   </div>
   <div class="section-title section-title-compact" id="habitualColorLabel">${escapeHtml(t('habitualColorLabel'))}</div>
   <div class="color-picker mb-14" id="colorPicker" role="radiogroup" aria-labelledby="habitualColorLabel"></div>
@@ -136,74 +148,189 @@ export function renderPlayersView() {
   let pendingAvatarDataUrl = editPlayer ? getPlayerAvatar(editPlayer.id) : '';
   let pendingSourceImg = null;
   let avatarModified = false;
+  let cropRotation = 0;
   const avatarPreviewEl = document.getElementById('playerAvatarPreview');
   const avatarInputEl = document.getElementById('playerAvatarInput');
   const btnPickAvatar = document.getElementById('btnPickPlayerAvatar');
+  const btnAdjustAvatar = document.getElementById('btnAdjustPlayerAvatar');
   const btnRemoveAvatar = document.getElementById('btnRemovePlayerAvatar');
   const cropBoxEl = document.getElementById('playerAvatarCropControls');
+  const cropStageEl = document.getElementById('avatarCropStage');
+  const cropCanvasEl = document.getElementById('avatarCropCanvas');
   const cropZoomEl = document.getElementById('avatarCropZoom');
+  const cropZoomValEl = document.getElementById('avatarCropZoomVal');
   const cropXEl = document.getElementById('avatarCropX');
   const cropYEl = document.getElementById('avatarCropY');
+  const btnRotateLeft = document.getElementById('btnAvatarRotateLeft');
+  const btnRotateRight = document.getElementById('btnAvatarRotateRight');
   const btnResetCrop = document.getElementById('btnResetAvatarCrop');
+
+  const syncCropReadouts = ({ zoom, panX, panY }) => {
+    if (cropZoomEl) cropZoomEl.value = String(Math.round(zoom * 100) / 100);
+    if (cropXEl) cropXEl.value = String(Math.round(panX * 100) / 100);
+    if (cropYEl) cropYEl.value = String(Math.round(panY * 100) / 100);
+    if (cropZoomValEl) cropZoomValEl.textContent = `${Math.round(zoom * 100)}%`;
+  };
   const renderAvatarPreview = () => {
     if (!avatarPreviewEl) return;
     const borderCol = selectedColor || '#94A3B8';
     if (pendingAvatarDataUrl) {
       avatarPreviewEl.innerHTML = `<img class="player-avatar player-avatar--xl" src="${pendingAvatarDataUrl}" alt="" style="border-color:${borderCol}">`;
+      if (btnAdjustAvatar) btnAdjustAvatar.style.display = '';
       if (btnRemoveAvatar) btnRemoveAvatar.style.display = '';
     } else {
       const initial = ((input.value || editPlayer?.name || '?').trim()[0] || '?').toUpperCase();
       avatarPreviewEl.innerHTML = `<span class="player-avatar-placeholder" style="background:${borderCol}">${escapeHtml(initial)}</span>`;
+      if (btnAdjustAvatar) btnAdjustAvatar.style.display = 'none';
       if (btnRemoveAvatar) btnRemoveAvatar.style.display = 'none';
     }
   };
-  const applyCropSliders = () => {
+  const applyCropParams = (overrides = {}, { markModified = true } = {}) => {
     if (!pendingSourceImg) return;
+    const norm = normalizeAvatarCropParams({
+      zoom: overrides.zoom !== undefined ? overrides.zoom : parseFloat(cropZoomEl?.value || '1'),
+      panX: overrides.panX !== undefined ? overrides.panX : parseFloat(cropXEl?.value || '0'),
+      panY: overrides.panY !== undefined ? overrides.panY : parseFloat(cropYEl?.value || '0'),
+      rotation: overrides.rotation !== undefined ? overrides.rotation : cropRotation
+    });
+    cropRotation = norm.rotation;
+    syncCropReadouts(norm);
     try {
       pendingAvatarDataUrl = renderCroppedAvatarFromImage(pendingSourceImg, {
-        zoom: parseFloat(cropZoomEl?.value || '1'),
-        panX: parseFloat(cropXEl?.value || '0'),
-        panY: parseFloat(cropYEl?.value || '0')
+        ...norm,
+        targetCanvas: cropCanvasEl || null
       });
-      avatarModified = true;
+      if (markModified) avatarModified = true;
       renderAvatarPreview();
     } catch (_) {
       showInlineMessage('playerFormMsg', t('avatarLoadError'));
     }
   };
+  const applyCropSliders = () => applyCropParams({}, { markModified: true });
   renderAvatarPreview();
   input.addEventListener('input', () => {
     if (!pendingAvatarDataUrl) renderAvatarPreview();
   });
   btnPickAvatar?.addEventListener('click', () => avatarInputEl?.click());
+  btnAdjustAvatar?.addEventListener('click', async () => {
+    if (!pendingAvatarDataUrl) return;
+    clearInlineMessage('playerFormMsg');
+    if (!pendingSourceImg) {
+      try {
+        pendingSourceImg = await loadImageFromDataUrl(pendingAvatarDataUrl);
+      } catch (_) {
+        showInlineMessage('playerFormMsg', t('avatarLoadError'));
+        return;
+      }
+      cropRotation = 0;
+      syncCropReadouts({ zoom: 1, panX: 0, panY: 0 });
+    }
+    if (cropBoxEl) cropBoxEl.style.display = 'flex';
+    applyCropParams({}, { markModified: false });
+  });
   btnRemoveAvatar?.addEventListener('click', () => {
     pendingAvatarDataUrl = '';
     pendingSourceImg = null;
+    cropRotation = 0;
     avatarModified = true;
     if (avatarInputEl) avatarInputEl.value = '';
     if (cropBoxEl) cropBoxEl.style.display = 'none';
     renderAvatarPreview();
   });
   [cropZoomEl, cropXEl, cropYEl].forEach(sl => sl?.addEventListener('input', applyCropSliders));
+  btnRotateLeft?.addEventListener('click', () => applyCropParams({ rotation: cropRotation - 90 }));
+  btnRotateRight?.addEventListener('click', () => applyCropParams({ rotation: cropRotation + 90 }));
   btnResetCrop?.addEventListener('click', () => {
-    if (cropZoomEl) cropZoomEl.value = '1';
-    if (cropXEl) cropXEl.value = '0';
-    if (cropYEl) cropYEl.value = '0';
-    applyCropSliders();
+    applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 });
   });
+
+  if (cropStageEl) {
+    const activePointers = new Map();
+    let dragLast = null;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+    const getPinchDist = () => {
+      const pts = [...activePointers.values()];
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    };
+    cropStageEl.addEventListener('pointerdown', (e) => {
+      if (!pendingSourceImg) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { cropStageEl.setPointerCapture(e.pointerId); } catch (_) {}
+      cropStageEl.classList.add('is-dragging');
+      if (activePointers.size === 1) {
+        dragLast = { x: e.clientX, y: e.clientY };
+      } else if (activePointers.size === 2) {
+        dragLast = null;
+        pinchStartDist = getPinchDist();
+        pinchStartZoom = parseFloat(cropZoomEl?.value || '1');
+      }
+    });
+    cropStageEl.addEventListener('pointermove', (e) => {
+      if (!pendingSourceImg || !activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size >= 2 && pinchStartDist > 10) {
+        const dist = getPinchDist();
+        applyCropParams({ zoom: pinchStartZoom * (dist / pinchStartDist) });
+        return;
+      }
+      if (dragLast && activePointers.size === 1) {
+        const dx = e.clientX - dragLast.x;
+        const dy = e.clientY - dragLast.y;
+        dragLast = { x: e.clientX, y: e.clientY };
+        const rect = cropStageEl.getBoundingClientRect();
+        const span = Math.max(80, Math.min(rect.width || 168, rect.height || 168));
+        const curZ = parseFloat(cropZoomEl?.value || '1');
+        const sensitivity = 2 / (span * Math.max(0.75, curZ * 0.65));
+        const nextX = parseFloat(cropXEl?.value || '0') - dx * sensitivity;
+        const nextY = parseFloat(cropYEl?.value || '0') - dy * sensitivity;
+        applyCropParams({ panX: nextX, panY: nextY });
+      }
+    });
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchStartDist = 0;
+      if (activePointers.size === 1) {
+        const rem = [...activePointers.values()][0];
+        dragLast = { x: rem.x, y: rem.y };
+      } else if (activePointers.size === 0) {
+        dragLast = null;
+        cropStageEl.classList.remove('is-dragging');
+      }
+    };
+    cropStageEl.addEventListener('pointerup', endPointer);
+    cropStageEl.addEventListener('pointercancel', endPointer);
+    cropStageEl.addEventListener('wheel', (e) => {
+      if (!pendingSourceImg) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      applyCropParams({ zoom: parseFloat(cropZoomEl?.value || '1') + delta });
+    }, { passive: false });
+    cropStageEl.addEventListener('keydown', (e) => {
+      if (!pendingSourceImg) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); applyCropParams({ panX: parseFloat(cropXEl?.value || '0') - 0.05 }); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); applyCropParams({ panX: parseFloat(cropXEl?.value || '0') + 0.05 }); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); applyCropParams({ panY: parseFloat(cropYEl?.value || '0') - 0.05 }); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); applyCropParams({ panY: parseFloat(cropYEl?.value || '0') + 0.05 }); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); applyCropParams({ zoom: parseFloat(cropZoomEl?.value || '1') + 0.1 }); }
+      else if (e.key === '-') { e.preventDefault(); applyCropParams({ zoom: parseFloat(cropZoomEl?.value || '1') - 0.1 }); }
+      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyCropParams({ rotation: cropRotation + 90 }); }
+    });
+  }
+
   avatarInputEl?.addEventListener('change', async () => {
     const file = avatarInputEl.files && avatarInputEl.files[0];
     if (!file) return;
     clearInlineMessage('playerFormMsg');
     try {
       pendingSourceImg = await loadImageFromAvatarFile(file);
-      if (cropZoomEl) cropZoomEl.value = '1';
-      if (cropXEl) cropXEl.value = '0';
-      if (cropYEl) cropYEl.value = '0';
+      cropRotation = 0;
       if (cropBoxEl) cropBoxEl.style.display = 'flex';
-      applyCropSliders();
+      applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 }, { markModified: true });
     } catch (_) {
       pendingSourceImg = null;
+      cropRotation = 0;
       if (cropBoxEl) cropBoxEl.style.display = 'none';
       showInlineMessage('playerFormMsg', t('avatarLoadError'));
     } finally {
@@ -3589,7 +3716,18 @@ export function openPlayerProfileModal(playerId, gamesSource = null) {
 
   _profilePrevFocus = document.activeElement;
   if (titleEl) {
-    titleEl.innerHTML = `<span class="profile-title-wrap">${renderPlayerAvatarHtml(profile.player, { size: 'lg' })}<span>${escapeHtml(profile.player.name)}</span></span>`;
+    titleEl.innerHTML = `<span class="profile-title-wrap">${renderPlayerAvatarHtml(profile.player, { size: 'lg' })}<span>${escapeHtml(profile.player.name)}</span><button type="button" class="btn btn-secondary btn-avatar-action profile-edit-photo-btn" id="btnProfileAdjustAvatar">${escapeHtml(t('profileEditPhotoBtn'))}</button></span>`;
+    document.getElementById('btnProfileAdjustAvatar')?.addEventListener('click', () => {
+      const hasPhoto = Boolean(getPlayerAvatar(profile.player.id));
+      closePlayerProfileModal();
+      appState.editingPlayerId = profile.player.id;
+      switchStatsSub('players');
+      if (hasPhoto) {
+        document.getElementById('btnAdjustPlayerAvatar')?.click();
+      } else {
+        document.getElementById('btnPickPlayerAvatar')?.focus?.({ preventScroll: true });
+      }
+    });
   }
 
   const s = profile.stats;

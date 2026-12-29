@@ -1190,6 +1190,64 @@ async function main() {
     assert.strictEqual(v74Check.hasStatsCsv, true, 'Estadísticas debe mostrar botón de exportación CSV');
     assert.strictEqual(v74Check.hasCropControls, true, 'Jugadores debe incluir controles de encuadre/zoom de foto');
 
+    // V7.5.2: Reajustar foto guardada desde el editor interactivo (visor canvas + rotación + zoom + persistencia)
+    const avatarAdjustCheck = await cdp.eval(`(async () => {
+      const ana = appState.players.find(p => p.name === 'Ana E2E');
+      if (!ana) return { ok: false, reason: 'no-ana' };
+      const c = document.createElement('canvas');
+      c.width = 40; c.height = 20;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#C83E2B'; ctx.fillRect(0, 0, 20, 20);
+      ctx.fillStyle = '#1E4E79'; ctx.fillRect(20, 0, 20, 20);
+      const origUrl = c.toDataURL('image/png');
+      await savePlayerAvatar(ana.id, origUrl);
+      appState.editingPlayerId = ana.id;
+      renderPlayersView();
+      const btnAdj = document.getElementById('btnAdjustPlayerAvatar');
+      const adjustVisible = Boolean(btnAdj && btnAdj.style.display !== 'none');
+      btnAdj?.click();
+      for (let i = 0; i < 40; i++) {
+        if (document.getElementById('playerAvatarCropControls')?.style.display === 'flex') break;
+        await new Promise(r => setTimeout(r, 25));
+      }
+      const hasStage = Boolean(document.getElementById('avatarCropStage') && document.getElementById('avatarCropCanvas'));
+      const btnRotL = document.getElementById('btnAvatarRotateLeft');
+      const btnRotR = document.getElementById('btnAvatarRotateRight');
+      const beforeSavePreview = document.querySelector('#playerAvatarPreview img')?.getAttribute('src') || '';
+      btnRotR?.click();
+      const zoomEl = document.getElementById('avatarCropZoom');
+      if (zoomEl) {
+        zoomEl.value = '2';
+        zoomEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      const afterEditPreview = document.querySelector('#playerAvatarPreview img')?.getAttribute('src') || '';
+      const zoomReadout = document.getElementById('avatarCropZoomVal')?.textContent || '';
+      document.getElementById('btnAddPlayer')?.click();
+      for (let i = 0; i < 40 && appState.editingPlayerId !== null; i++) {
+        await new Promise(r => setTimeout(r, 25));
+      }
+      const persistedUrl = getPlayerAvatar(ana.id);
+      const inLocalStorage = localStorage.getItem('catan_player_avatars_local') !== null;
+      return {
+        ok: true,
+        adjustVisible,
+        hasStage,
+        hasRotateBtns: Boolean(btnRotL && btnRotR),
+        previewChanged: Boolean(afterEditPreview && afterEditPreview !== beforeSavePreview),
+        zoomReadout,
+        persistedUpdated: persistedUrl === afterEditPreview && persistedUrl !== origUrl,
+        inLocalStorage
+      };
+    })()`);
+    assert.strictEqual(avatarAdjustCheck.ok, true, 'Debe existir Ana E2E para probar reajuste de avatar');
+    assert.strictEqual(avatarAdjustCheck.adjustVisible, true, 'Debe mostrarse el botón Ajustar foto al editar un jugador con avatar');
+    assert.strictEqual(avatarAdjustCheck.hasStage, true, 'El visor interactivo #avatarCropStage y su canvas deben existir');
+    assert.strictEqual(avatarAdjustCheck.hasRotateBtns, true, 'Deben mostrarse los botones de rotación 90°');
+    assert.strictEqual(avatarAdjustCheck.previewChanged, true, 'Rotar y hacer zoom debe regenerar el avatar en vivo');
+    assert.strictEqual(avatarAdjustCheck.zoomReadout, '200%', 'El indicador de zoom debe mostrar 200%');
+    assert.strictEqual(avatarAdjustCheck.persistedUpdated, true, 'Guardar jugador debe persistir el avatar reajustado en IndexedDB');
+    assert.strictEqual(avatarAdjustCheck.inLocalStorage, false, 'El avatar reajustado nunca debe escribirse en localStorage');
+
     // Verificar ciclo offline real con Service Worker activo (V7.1 + privacy.html offline V7.3.1)
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {

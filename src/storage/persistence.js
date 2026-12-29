@@ -1258,26 +1258,65 @@ export async function loadImageFromAvatarFile(file) {
   }
 }
 
-/** Recorta con zoom/encuadre manual en canvas local (destruye 100 % EXIF/GPS). */
-export function renderCroppedAvatarFromImage(img, { zoom = 1, panX = 0, panY = 0, size = 192, quality = 0.82 } = {}) {
+/** Normaliza los parámetros de encuadre del avatar (zoom 1..3, pan -1..1, rotación 0/90/180/270). */
+export function normalizeAvatarCropParams({ zoom = 1, panX = 0, panY = 0, rotation = 0 } = {}) {
+  const zNum = Number(zoom);
+  const pxNum = Number(panX);
+  const pyNum = Number(panY);
+  const rNum = Number(rotation);
+  const z = Math.max(1, Math.min(3, Number.isFinite(zNum) ? zNum : 1));
+  const px = Math.max(-1, Math.min(1, Number.isFinite(pxNum) ? pxNum : 0));
+  const py = Math.max(-1, Math.min(1, Number.isFinite(pyNum) ? pyNum : 0));
+  const snapped = Number.isFinite(rNum) ? Math.round(rNum / 90) * 90 : 0;
+  const rot = ((snapped % 360) + 360) % 360;
+  return { zoom: z, panX: px, panY: py, rotation: rot };
+}
+
+/** Valida y decodifica un data URL de avatar local a HTMLImageElement. */
+export async function loadImageFromDataUrl(dataUrl) {
+  const safe = sanitizeAvatarDataUrl(dataUrl);
+  if (!safe) throw new Error('Imagen inválida');
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    el.src = safe;
+  });
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) throw new Error('Dimensiones inválidas');
+  return img;
+}
+
+/** Recorta con zoom/encuadre/rotación manual en canvas local (destruye 100 % EXIF/GPS). */
+export function renderCroppedAvatarFromImage(img, { zoom = 1, panX = 0, panY = 0, rotation = 0, size = 192, quality = 0.82, targetCanvas = null } = {}) {
   const w = img && (img.naturalWidth || img.width);
   const h = img && (img.naturalHeight || img.height);
   if (!w || !h) throw new Error('Dimensiones inválidas');
-  const z = Math.max(1, Math.min(2.5, Number(zoom) || 1));
-  const px = Math.max(-1, Math.min(1, Number(panX) || 0));
-  const py = Math.max(-1, Math.min(1, Number(panY) || 0));
-  const cropSide = Math.min(w, h) / z;
-  const maxOffX = Math.max(0, (w - cropSide) / 2);
-  const maxOffY = Math.max(0, (h - cropSide) / 2);
-  const sx = Math.max(0, Math.min(w - cropSide, (w - cropSide) / 2 + px * maxOffX));
-  const sy = Math.max(0, Math.min(h - cropSide, (h - cropSide) / 2 + py * maxOffY));
+  const { zoom: z, panX: px, panY: py, rotation: rot } = normalizeAvatarCropParams({ zoom, panX, panY, rotation });
+  const effW = (rot % 180 === 0) ? w : h;
+  const effH = (rot % 180 === 0) ? h : w;
+  const cropSide = Math.min(effW, effH) / z;
+  const maxOffX = Math.max(0, (effW - cropSide) / 2);
+  const maxOffY = Math.max(0, (effH - cropSide) / 2);
+  const centerX = effW / 2 + px * maxOffX;
+  const centerY = effH / 2 + py * maxOffY;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  const canvas = targetCanvas || document.createElement('canvas');
+  if (canvas.width !== size) canvas.width = size;
+  if (canvas.height !== size) canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas no disponible');
-  ctx.drawImage(img, sx, sy, cropSide, cropSide, 0, 0, size, size);
+  ctx.clearRect(0, 0, size, size);
+  ctx.save();
+  const scale = size / cropSide;
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-centerX, -centerY);
+  ctx.translate(effW / 2, effH / 2);
+  ctx.rotate((rot * Math.PI) / 180);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.restore();
   let dataUrl = '';
   try {
     const webp = canvas.toDataURL('image/webp', quality);
