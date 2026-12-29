@@ -1677,7 +1677,7 @@ export function renderDiceStrip(board) {
   el.style.display = 'flex';
   const nums = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].filter(v => present.has(v));
   const active = appState.highlightedNumber;
-  el.setAttribute('aria-label', t('diceStripLabel').replace(/[:🎲\s]+$/g, '').trim());
+  el.setAttribute('aria-label', t('diceStripLabel').replace(/[:🎲\s]+$/gu, '').trim());
   el.innerHTML = `<span class="dice-strip-label">${escapeHtml(t('diceStripLabel'))}</span>`
     + nums.map(v => {
       const isRed = v === 6 || v === 8;
