@@ -430,13 +430,13 @@ const BALANCED = {
   assert.ok(downHex && downHex.y > centerHex.y, 'ArrowDown debe mover al hexágono inferior');
   assert.ok(upHex && upHex.y < centerHex.y, 'ArrowUp debe mover al hexágono superior');
 
-  // Verificar que Generador CATAN V6.html solo conserva style="display:none" en elementos conmutados por JS
-  const htmlText = fs.readFileSync(path.join(ROOT, 'Generador CATAN V6.html'), 'utf8');
+  // Verificar que index.html solo conserva style="display:none" en elementos conmutados por JS
+  const htmlText = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const bodyOnly = htmlText.slice(htmlText.indexOf('<body>'));
   const nonDisplayInline = [...bodyOnly.matchAll(/style="([^"]+)"/g)]
     .map(m => m[1].trim())
     .filter(s => s !== 'display:none');
-  assert.deepStrictEqual(nonDisplayInline, [], `No debe haber estilos inline estáticos en Generador CATAN V6.html: ${nonDisplayInline.join(' | ')}`);
+  assert.deepStrictEqual(nonDisplayInline, [], `No debe haber estilos inline estáticos en index.html: ${nonDisplayInline.join(' | ')}`);
 }
 
 // 8. Bloque D: exportación SVG limpia, hoja de impresión y gráficas SVG de estadísticas
@@ -571,7 +571,7 @@ const BALANCED = {
   ['fraunces-latin.woff2', 'fraunces-latin-ext.woff2', 'inter-latin.woff2', 'inter-latin-ext.woff2'].forEach(f => {
     assert.ok(fs.existsSync(path.join(ROOT, 'fonts', f)), `Falta fuente local: fonts/${f}`);
   });
-  const htmlRaw = fs.readFileSync(path.join(ROOT, 'Generador CATAN V6.html'), 'utf8');
+  const htmlRaw = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(!htmlRaw.includes('fonts.googleapis.com'), 'El HTML no debe depender de fonts.googleapis.com');
   assert.ok(fs.existsSync(path.join(ROOT, 'index.html')), 'Debe existir index.html sincronizado para GitHub Pages');
   assert.match(swText, /catan-pwa-v6-\d+-[0-9a-f]{8}/, 'sw.js debe incluir hash automático de caché generado por build.js');

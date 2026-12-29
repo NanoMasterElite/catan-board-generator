@@ -37,11 +37,24 @@ function openBrowser(targetUrl) {
 
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  let rel = decodeURIComponent(urlPath);
+  let rel;
+  try {
+    rel = decodeURIComponent(urlPath);
+  } catch (_) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('URL inválida');
+    return;
+  }
   if (rel === '/' || rel === '') rel = '/index.html';
-  const filePath = path.resolve(ROOT, '.' + rel);
+  const normalizedParts = rel.replace(/\\/g, '/').split('/').filter(Boolean);
+  if (normalizedParts.some(seg => seg.startsWith('.'))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Acceso denegado');
+    return;
+  }
+  const filePath = path.resolve(ROOT, '.' + path.sep + normalizedParts.join(path.sep));
 
-  if (!filePath.startsWith(ROOT)) {
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Acceso denegado');
     return;

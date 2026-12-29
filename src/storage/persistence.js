@@ -1,7 +1,7 @@
 // ============================================================
 // UTILIDADES, PERSISTENCIA, MIGRACIONES Y RESPALDOS JSON
 // ============================================================
-import { GENERATOR_VERSION, SCHEMA_VERSION, ENTRY_NUM_FIELDS, ENTRY_BOOL_FIELDS, getPieceColorMeta } from '../config/constants.js';
+import { GENERATOR_VERSION, SCHEMA_VERSION, ENTRY_NUM_FIELDS, ENTRY_BOOL_FIELDS, RESOURCE_META, getPieceColorMeta } from '../config/constants.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { getEffectiveTargetVp } from '../engine/solver.js';
 import { appState } from '../state/appState.js';
@@ -207,10 +207,101 @@ export function onLocalSyncOutboxChange(listener) {
   return () => _syncOutboxListeners.delete(listener);
 }
 
-export async function clearOutboxEntries(keys) {
-  const toRemove = new Set(Array.isArray(keys) ? keys : []);
-  if (toRemove.size === 0) return true;
-  const next = _syncOutbox.filter(op => !toRemove.has(op.key));
+const ALLOWED_PORT_TYPES = new Set(['generic', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
+const DUAL_NUM_RE = /^(?:[2-6]|8|9|10|11|12)\/(?:[2-6]|8|9|10|11|12)$/;
+const VALID_NUMS = new Set([2, 3, 4, 5, 6, 8, 9, 10, 11, 12]);
+const ALLOWED_SNAP_OPT_TYPES = new Set(['boolean', 'number', 'string']);
+
+export function sanitizeBoardSnapshot(snap) {
+  if (!snap || typeof snap !== 'object' || Array.isArray(snap)) return null;
+  const tplId = typeof snap.templateId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(snap.templateId)
+    ? snap.templateId
+    : null;
+  if (!tplId) return null;
+  const out = { templateId: tplId };
+  if (typeof snap.seed === 'string') out.seed = snap.seed.slice(0, 160);
+  else if (snap.seed === null) out.seed = null;
+  if (typeof snap.shareSeed === 'string') out.shareSeed = snap.shareSeed.slice(0, 200);
+  else if (snap.shareSeed === null) out.shareSeed = null;
+  if (typeof snap.inputSeed === 'string') out.inputSeed = snap.inputSeed.slice(0, 200);
+  else if (snap.inputSeed === null) out.inputSeed = null;
+  if (typeof snap.v === 'string') out.v = snap.v.slice(0, 16);
+  else if (typeof snap.v === 'number' && Number.isFinite(snap.v)) out.v = Math.max(0, Math.min(10000, Math.round(snap.v)));
+  else if (snap.v === null) out.v = null;
+  if (typeof snap.edited === 'boolean') out.edited = snap.edited;
+  if (typeof snap.approx === 'boolean') out.approx = snap.approx;
+  if (Number.isInteger(snap.robberHexId) && snap.robberHexId >= 0 && snap.robberHexId <= 200) {
+    out.robberHexId = snap.robberHexId;
+  } else if (snap.robberHexId === null) {
+    out.robberHexId = null;
+  }
+  if (snap.opts && typeof snap.opts === 'object' && !Array.isArray(snap.opts)) {
+    const cleanOpts = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(snap.opts)) {
+      if (count >= 24) break;
+      if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)) continue;
+      if (v === null || ALLOWED_SNAP_OPT_TYPES.has(typeof v)) {
+        cleanOpts[k] = typeof v === 'string' ? v.slice(0, 48) : v;
+        count++;
+      }
+    }
+    out.opts = cleanOpts;
+  } else if (snap.opts === null) {
+    out.opts = null;
+  }
+  if (Array.isArray(snap.res)) {
+    out.res = snap.res.slice(0, 128).map(v => (
+      typeof v === 'string' && Object.prototype.hasOwnProperty.call(RESOURCE_META, v) ? v : null
+    ));
+  }
+  if (Array.isArray(snap.num)) {
+    out.num = snap.num.slice(0, 128).map(v => {
+      if (v === null || v === undefined) return null;
+      if (typeof v === 'number' && Number.isInteger(v) && VALID_NUMS.has(v)) return v;
+      if (typeof v === 'string' && DUAL_NUM_RE.test(v)) return v;
+      return null;
+    });
+  }
+  if (Array.isArray(snap.ports)) {
+    out.ports = snap.ports.slice(0, 32).map(v => (
+      typeof v === 'string' && ALLOWED_PORT_TYPES.has(v) ? v : 'generic'
+    ));
+  }
+  return out;
+}
+
+export function setBodyModalScrollLock() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const ids = ['qrModalOverlay', 'tabletopModalOverlay', 'cloudAuthModalOverlay', 'reauthModalOverlay', 'playerProfileModalOverlay'];
+  const anyOpen = ids.some(id => {
+    const el = document.getElementById(id);
+    return !!(el && el.style.display && el.style.display !== 'none');
+  });
+  document.body.classList.toggle('modal-open', anyOpen);
+}
+
+export async function clearOutboxEntries(entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length === 0) return true;
+  const ackMap = new Map();
+  for (const item of list) {
+    if (typeof item === 'string') {
+      ackMap.set(item, null);
+    } else if (item && item.key) {
+      const prev = ackMap.get(item.key);
+      if (prev === undefined || (prev !== null && item.updatedAt && item.updatedAt > prev)) {
+        ackMap.set(item.key, item.updatedAt || null);
+      }
+    }
+  }
+  if (ackMap.size === 0) return true;
+  const next = _syncOutbox.filter(op => {
+    if (!ackMap.has(op.key)) return true;
+    const ackTs = ackMap.get(op.key);
+    if (!ackTs || !op.updatedAt) return false;
+    return op.updatedAt > ackTs;
+  });
   if (next.length === _syncOutbox.length) return true;
   _syncOutbox = next;
   return saveKeysAtomic([[SYNC_OUTBOX_KEY, _syncOutbox]], {
@@ -391,10 +482,6 @@ function _unwrapEnvelope(raw) {
   return { rev: 0, data: raw, wrapped: false };
 }
 
-export function resetPersistenceDbHandle() {
-  _idbPromise = null;
-}
-
 export function openPersistenceDb() {
   if (_idbPromise !== null) return _idbPromise;
   if (typeof indexedDB === 'undefined') {
@@ -487,7 +574,7 @@ export function getStorageBackendLabel() {
   if (appState.storagePersisted === false) {
     return getLang() === 'en' ? `${base} (best-effort, not guaranteed)` : `${base} (mejor esfuerzo, no garantizada)`;
   }
-  return getLang() === 'en' ? `${base} (local)` : `${base} (local)`;
+  return `${base} (local)`;
 }
 
 export async function loadKey(key, fallback) {
@@ -716,7 +803,7 @@ export function migrateGame(g) {
   out.seed = out.seed || null;
   out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain, out.botaVieja);
   out.entries = Array.isArray(out.entries) ? out.entries.map(migrateEntry) : [];
-  out.boardSnapshot = (out.boardSnapshot && typeof out.boardSnapshot === 'object' && !Array.isArray(out.boardSnapshot)) ? out.boardSnapshot : null;
+  out.boardSnapshot = sanitizeBoardSnapshot(out.boardSnapshot);
   if (g.diceLog && typeof g.diceLog === 'object' && g.diceLog.counts && typeof g.diceLog.counts === 'object') {
     const counts = {};
     let total = 0;
@@ -839,18 +926,21 @@ export function migrateCollection(list, fn) {
 }
 
 export async function loadAllData() {
-  const rawPlayers = await loadKey('catan_players', []);
-  const rawGroups = await loadKey('catan_groups', []);
-  const rawGames = await loadKey('catan_games', []);
-  appState.lastBackup = await loadKey('catan_last_backup', null);
-  await loadLocalAvatars();
+  const [rawPlayers, rawGroups, rawGames, lastBackupVal, rawTombstones, rawOutbox] = await Promise.all([
+    loadKey('catan_players', []),
+    loadKey('catan_groups', []),
+    loadKey('catan_games', []),
+    loadKey('catan_last_backup', null),
+    loadKey(TOMBSTONES_KEY, null),
+    loadKey(SYNC_OUTBOX_KEY, []),
+    loadLocalAvatars()
+  ]);
+  appState.lastBackup = lastBackupVal;
   try {
     if (typeof localStorage !== 'undefined') {
       appState.shareCardShowAvatars = localStorage.getItem('catan_share_card_avatars') === '1';
     }
   } catch (_) {}
-  const rawTombstones = await loadKey(TOMBSTONES_KEY, null);
-  const rawOutbox = await loadKey(SYNC_OUTBOX_KEY, []);
   const { tombstones: cleanTombs, purged } = purgeExpiredTombstones(rawTombstones);
   _tombstones = cleanTombs;
   _syncOutbox = Array.isArray(rawOutbox) ? rawOutbox.filter(o => o && o.key && o.col && o.docId) : [];
@@ -1201,12 +1291,6 @@ export function renderCroppedAvatarFromImage(img, { zoom = 1, panX = 0, panY = 0
   return safe;
 }
 
-/** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
-export async function processAvatarImageFile(file, { size = 192, quality = 0.82, zoom = 1, panX = 0, panY = 0 } = {}) {
-  const img = await loadImageFromAvatarFile(file);
-  return renderCroppedAvatarFromImage(img, { zoom, panX, panY, size, quality });
-}
-
 export function makeBoardSnapshot(board, inputSeed) {
   if (!board) return null;
   return {
@@ -1302,7 +1386,7 @@ export async function importBackup(file, mode) {
     summary = t('toastBackupReplaced', { p: nextPlayers.length, g: nextGroups.length, m: nextGames.length });
   } else {
     // Combinar: los jugadores con el mismo id o el mismo nombre se unifican.
-    const idMap = {};
+    const idMap = Object.create(null);
     const newPlayers = [];
     inPlayers.forEach(p => {
       const byId = appState.players.find(x => x.id === p.id);
@@ -1312,7 +1396,7 @@ export async function importBackup(file, mode) {
       if (!match) newPlayers.push(p);
     });
     avatarIdMap = idMap;
-    const remap = id => idMap[id] || id;
+    const remap = id => (id && idMap[id]) ? idMap[id] : id;
     const groupIds = new Set(appState.groups.map(g => g.id));
     const newGroups = inGroups.filter(g => !groupIds.has(g.id)).map(g => ({ ...g, playerIds: [...new Set(g.playerIds.map(remap))] }));
     const gameIds = new Set(appState.games.map(g => g.id));
@@ -1331,7 +1415,7 @@ export async function importBackup(file, mode) {
     ['catan_players', nextPlayers],
     ['catan_groups', nextGroups],
     ['catan_games', nextGames]
-  ], { forceTouchTimestamp: true });
+  ], { forceTouchTimestamp: mode === 'replace' });
   if (!ok) return false;
 
   appState.players = nextPlayers;
@@ -1342,7 +1426,10 @@ export async function importBackup(file, mode) {
   const validIds = new Set(nextPlayers.map(p => p.id));
   if (data.localAvatars && typeof data.localAvatars === 'object') {
     const incomingAvatars = _sanitizeAvatarsMap(data.localAvatars);
-    const mergedAvatars = mode === 'replace' ? {} : { ...(appState.playerAvatars || {}) };
+    const mergedAvatars = Object.create(null);
+    if (mode !== 'replace' && appState.playerAvatars) {
+      for (const [k, v] of Object.entries(appState.playerAvatars)) mergedAvatars[k] = v;
+    }
     for (const [srcId, url] of Object.entries(incomingAvatars)) {
       const targetId = avatarIdMap ? (avatarIdMap[srcId] || srcId) : srcId;
       if (validIds.has(targetId) && (mode === 'replace' || !mergedAvatars[targetId])) {

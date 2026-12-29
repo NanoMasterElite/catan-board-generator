@@ -14,7 +14,8 @@ import {
   getTombstones,
   mergeCollectionsForCloud,
   applyRemoteSyncSnapshot,
-  clearAllLocalAvatars
+  clearAllLocalAvatars,
+  sanitizeBoardSnapshot
 } from './persistence.js';
 import {
   isCloudOriginSupported,
@@ -57,7 +58,23 @@ let _prefsDebounceTimer = null;
 let _retryTimer = null;
 let _retryAttempt = 0;
 let _syncInFlight = null;
+let _cloudOpQueue = Promise.resolve();
 let _lastVisibilityPullAt = 0;
+
+function _enqueueCloudOp(fn) {
+  const run = _cloudOpQueue.then(fn, fn);
+  _cloudOpQueue = run.catch(() => {});
+  return run;
+}
+
+function _safeId(val, fallback = '') {
+  const s = typeof val === 'string' ? val.trim() : '';
+  return (s || fallback).slice(0, 64);
+}
+
+function _safeHexColor(val) {
+  return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim()) ? val.trim() : '';
+}
 let _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
 
 export function shouldRunAdaptiveFullReconcile(nowMs = Date.now()) {
@@ -115,34 +132,38 @@ function _maxUpdatedAt(records, currentCursor) {
 
 function _sanitizeForFirestore(col, rec) {
   if (!rec) return null;
+  const docId = _safeId(rec.id);
+  const devId = _safeId(rec.deviceId || getDeviceId());
   if (rec.deletedAt) {
     return {
-      id: rec.id,
+      id: docId,
       deletedAt: rec.deletedAt,
       updatedAt: rec.updatedAt || rec.deletedAt,
-      deviceId: rec.deviceId || getDeviceId(),
+      deviceId: devId,
       schemaVersion: SCHEMA_VERSION
     };
   }
   if (col === 'players') {
     return {
-      id: rec.id,
+      id: docId,
       name: String(rec.name || 'Jugador').slice(0, 40),
-      color: String(rec.color || '').slice(0, 16),
+      color: _safeHexColor(rec.color),
       updatedAt: rec.updatedAt,
       deletedAt: null,
-      deviceId: rec.deviceId || getDeviceId(),
+      deviceId: devId,
       schemaVersion: SCHEMA_VERSION
     };
   }
   if (col === 'groups') {
     return {
-      id: rec.id,
+      id: docId,
       name: String(rec.name || 'Grupo').slice(0, 60),
-      playerIds: Array.isArray(rec.playerIds) ? rec.playerIds.slice(0, 30) : [],
+      playerIds: Array.isArray(rec.playerIds)
+        ? rec.playerIds.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 64)).slice(0, 30)
+        : [],
       updatedAt: rec.updatedAt,
       deletedAt: null,
-      deviceId: rec.deviceId || getDeviceId(),
+      deviceId: devId,
       schemaVersion: SCHEMA_VERSION
     };
   }
@@ -151,29 +172,32 @@ function _sanitizeForFirestore(col, rec) {
     const cleanTags = Array.isArray(rec.tags)
       ? [...new Set(rec.tags.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 32)))].slice(0, 6)
       : [];
+    const safeTargetVp = Math.max(1, Math.min(40, Math.round(Number(rec.targetVp) || 10)));
+    const safeSnap = sanitizeBoardSnapshot(rec.boardSnapshot);
     const out = {
-      id: rec.id,
+      id: docId,
       date: String(rec.date || '').slice(0, 20),
-      groupId: rec.groupId || null,
-      boardId: rec.boardId || null,
+      groupId: rec.groupId ? _safeId(rec.groupId) : null,
+      boardId: rec.boardId ? _safeId(rec.boardId) : null,
       boardLabel: rec.boardLabel ? String(rec.boardLabel).slice(0, 120) : null,
       expansion: String(rec.expansion || 'Catán Estándar').slice(0, 80),
       seed: rec.seed ? String(rec.seed).slice(0, 160) : null,
-      targetVp: Number.isFinite(rec.targetVp) ? rec.targetVp : 10,
+      targetVp: safeTargetVp,
       portCaptain: !!rec.portCaptain,
       entreAmigos: !!rec.entreAmigos,
       botaVieja: !!rec.botaVieja,
       eventCards: !!rec.eventCards,
       catanForTwo: !!rec.catanForTwo,
       helpersOfCatan: !!rec.helpersOfCatan,
+      friendlyRobber: !!rec.friendlyRobber,
       entries: Array.isArray(rec.entries) ? rec.entries.slice(0, 12) : [],
       diceLog: rec.diceLog || null,
-      boardSnapshot: rec.boardSnapshot || null,
+      boardSnapshot: safeSnap,
       ...(cleanNote ? { note: cleanNote } : {}),
       ...(cleanTags.length ? { tags: cleanTags } : {}),
       updatedAt: rec.updatedAt,
       deletedAt: null,
-      deviceId: rec.deviceId || getDeviceId(),
+      deviceId: devId,
       schemaVersion: SCHEMA_VERSION
     };
     return out;
@@ -297,6 +321,10 @@ export async function dismissSyncConflict(conflictIndex) {
 }
 
 export async function pushOutboxNow() {
+  return _enqueueCloudOp(_pushOutboxNowImpl);
+}
+
+async function _pushOutboxNowImpl() {
   if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false, pushed: 0 };
   if (!_isOnline()) {
     cloudSyncState.pendingCount = getSyncOutbox().length;
@@ -321,7 +349,7 @@ export async function pushOutboxNow() {
   };
 
   const ops = [];
-  const ackKeys = [];
+  const ackEntries = [];
   for (const item of outbox) {
     if (item.op === 'delete') {
       const tomb = (tombs[item.col] && tombs[item.col][item.docId]) || {
@@ -331,13 +359,13 @@ export async function pushOutboxNow() {
         deviceId: item.deviceId || getDeviceId()
       };
       ops.push({ col: item.col, docId: item.docId, data: _sanitizeForFirestore(item.col, tomb) });
-      ackKeys.push(item.key);
+      ackEntries.push({ key: item.key, updatedAt: item.updatedAt });
     } else {
       const rec = activeMaps[item.col]?.get(item.docId);
       if (rec) {
         ops.push({ col: item.col, docId: item.docId, data: _sanitizeForFirestore(item.col, rec) });
       }
-      ackKeys.push(item.key);
+      ackEntries.push({ key: item.key, updatedAt: item.updatedAt });
     }
   }
 
@@ -350,7 +378,7 @@ export async function pushOutboxNow() {
     if (ops.length > 0) {
       await adapter.batchWriteOps(uid, ops);
     }
-    await clearOutboxEntries(ackKeys);
+    await clearOutboxEntries(ackEntries);
     _retryAttempt = 0;
     clearTimeout(_retryTimer);
     const nowIso = new Date().toISOString();
@@ -378,8 +406,13 @@ export async function pushOutboxNow() {
 }
 
 export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
+  return _enqueueCloudOp(() => _runFirstLoginMergeImpl({ mergePlayersByName }));
+}
+
+async function _runFirstLoginMergeImpl({ mergePlayersByName = true } = {}) {
   if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
   const uid = cloudSyncState.user.uid;
+  const capturedOutboxAcks = getSyncOutbox().map(o => ({ key: o.key, updatedAt: o.updatedAt }));
   cloudSyncState.status = 'syncing';
   cloudSyncState.lastError = null;
   _emitCloudState();
@@ -443,8 +476,7 @@ export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
       }
     }
 
-    const allOutboxKeys = getSyncOutbox().map(o => o.key);
-    if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+    if (capturedOutboxAcks.length) await clearOutboxEntries(capturedOutboxAcks);
     await _recordConflicts(merged.conflicts);
 
     const nowIso = new Date().toISOString();
@@ -487,6 +519,10 @@ export async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
 }
 
 export async function pullDeltaNow({ force = false, fullReconcile = false } = {}) {
+  return _enqueueCloudOp(() => _pullDeltaNowImpl({ force, fullReconcile }));
+}
+
+async function _pullDeltaNowImpl({ force = false, fullReconcile = false } = {}) {
   if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return { ok: false, pulled: 0 };
   const uid = cloudSyncState.user.uid;
   if (_cursors.uid !== uid || (!_cursors.players && !_cursors.groups && !_cursors.games)) {
@@ -611,9 +647,14 @@ export async function fetchCloudSummary() {
 }
 
 export async function pushAllLocalToCloud() {
+  return _enqueueCloudOp(_pushAllLocalToCloudImpl);
+}
+
+async function _pushAllLocalToCloudImpl() {
   if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
   if (!_isOnline()) return { ok: false, offline: true };
   const uid = cloudSyncState.user.uid;
+  const capturedOutboxAcks = getSyncOutbox().map(o => ({ key: o.key, updatedAt: o.updatedAt }));
   cloudSyncState.status = 'syncing';
   cloudSyncState.lastError = null;
   _emitCloudState();
@@ -631,11 +672,19 @@ export async function pushAllLocalToCloud() {
     const nextPlayers = stampList(appState.players);
     const nextGroups = stampList(appState.groups);
     const nextGames = stampList(appState.games);
+    const localTombs = getTombstones();
 
     const ops = [];
     [['players', nextPlayers], ['groups', nextGroups], ['games', nextGames]].forEach(([col, list]) => {
       list.forEach(rec => {
         ops.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+      });
+      const colTombs = localTombs && localTombs[col] ? Object.values(localTombs[col]) : [];
+      colTombs.forEach(tomb => {
+        if (!tomb || !tomb.id) return;
+        const alreadyActive = list.some(r => r && r.id === tomb.id);
+        if (alreadyActive) return;
+        ops.push({ col, docId: tomb.id, data: _sanitizeForFirestore(col, { ...tomb, deletedAt: tomb.deletedAt || nowIso, updatedAt: tomb.updatedAt || nowIso, deviceId: tomb.deviceId || devId }) });
       });
     });
     if (ops.length > 0) {
@@ -645,10 +694,9 @@ export async function pushAllLocalToCloud() {
       players: nextPlayers,
       groups: nextGroups,
       games: nextGames,
-      tombstones: getTombstones()
+      tombstones: localTombs
     });
-    const allOutboxKeys = getSyncOutbox().map(o => o.key);
-    if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+    if (capturedOutboxAcks.length) await clearOutboxEntries(capturedOutboxAcks);
 
     const [remPlayers, remGroups, remGames] = await Promise.all([
       adapter.fetchCollection(uid, 'players', null),
@@ -685,9 +733,14 @@ export async function pushAllLocalToCloud() {
 }
 
 export async function replaceLocalWithCloud() {
+  return _enqueueCloudOp(_replaceLocalWithCloudImpl);
+}
+
+async function _replaceLocalWithCloudImpl() {
   if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
   if (!_isOnline()) return { ok: false, offline: true };
   const uid = cloudSyncState.user.uid;
+  const capturedOutboxAcks = getSyncOutbox().map(o => ({ key: o.key, updatedAt: o.updatedAt }));
   cloudSyncState.status = 'syncing';
   cloudSyncState.lastError = null;
   _emitCloudState();
@@ -732,8 +785,7 @@ export async function replaceLocalWithCloud() {
     });
     if (!applied) throw new Error('No se pudo aplicar la copia de la nube.');
 
-    const allOutboxKeys = getSyncOutbox().map(o => o.key);
-    if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+    if (capturedOutboxAcks.length) await clearOutboxEntries(capturedOutboxAcks);
 
     const nowIso = new Date().toISOString();
     const replacedCounts = {
@@ -753,7 +805,7 @@ export async function replaceLocalWithCloud() {
     await _persistCursors();
     cloudSyncState.cloudCounts = { ...replacedCounts };
     cloudSyncState.lastSyncAt = nowIso;
-    cloudSyncState.pendingCount = 0;
+    cloudSyncState.pendingCount = getSyncOutbox().length;
     cloudSyncState.status = 'idle';
     _emitCloudState();
     if (typeof _onDataUpdated === 'function') _onDataUpdated();
@@ -906,8 +958,8 @@ export async function deleteCloudAccountAndData({ clearLocalData = false, onRequ
 
   try {
     const adapter = await getFirebaseAdapter();
-    // Re-autenticar antes de borrar Firestore si la sesión no es reciente, evitando dejar cuentas huérfanas.
-    if (typeof adapter.needsRecentLogin === 'function' && adapter.needsRecentLogin()) {
+    // Re-autenticar siempre antes de borrar Firestore si el adaptador lo soporta, evitando pérdida de datos si se cancela o falla.
+    if (typeof adapter.reauthenticate === 'function' && (typeof adapter.needsRecentLogin !== 'function' || adapter.needsRecentLogin(60 * 1000))) {
       const reauthRes = await tryReauthenticate(adapter);
       if (!reauthRes.ok) {
         cloudSyncState.status = getSyncOutbox().length > 0 ? 'pending' : 'idle';
@@ -954,9 +1006,12 @@ export async function initCloudSync({ onDataUpdated = null, onPrefsUpdated = nul
   cloudSyncState.configured = isCloudConfigured();
   cloudSyncState.pendingCount = getSyncOutbox().length;
 
-  const savedPrefsFlag = await loadKey(SYNC_PREFS_ENABLED_KEY, true);
+  const [savedPrefsFlag, savedCursors, savedConflicts] = await Promise.all([
+    loadKey(SYNC_PREFS_ENABLED_KEY, true),
+    loadKey(SYNC_CURSORS_KEY, null),
+    loadKey(SYNC_CONFLICTS_KEY, [])
+  ]);
   cloudSyncState.syncPrefs = savedPrefsFlag !== false;
-  const savedCursors = await loadKey(SYNC_CURSORS_KEY, null);
   if (savedCursors && typeof savedCursors === 'object') {
     _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null, ...savedCursors };
     cloudSyncState.lastSyncAt = _cursors.lastSyncAt || null;
@@ -964,7 +1019,6 @@ export async function initCloudSync({ onDataUpdated = null, onPrefsUpdated = nul
       cloudSyncState.cloudCounts = { ..._cursors.cloudCounts };
     }
   }
-  const savedConflicts = await loadKey(SYNC_CONFLICTS_KEY, []);
   cloudSyncState.conflicts = Array.isArray(savedConflicts) ? savedConflicts.slice(0, 10) : [];
 
   if (!_cloudInitDone) {
@@ -1030,6 +1084,7 @@ export function resetCloudSyncForTesting() {
   _cloudInitDone = false;
   _retryAttempt = 0;
   _syncInFlight = null;
+  _cloudOpQueue = Promise.resolve();
   _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
   cloudSyncState.user = null;
   cloudSyncState.lastSyncAt = null;

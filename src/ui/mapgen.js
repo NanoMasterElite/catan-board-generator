@@ -1,17 +1,17 @@
 // ============================================================
 // INTERFAZ DEL GENERADOR DE MAPAS Y CONTROLES DE ESCENARIO
 // ============================================================
-import { NO_NUMBER_TYPES, EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
+import { EXPANSIONS, FAMILIES, RESOURCE_META, GENERATOR_VERSION, OPT_CHECKBOXES, HELPERS_OF_CATAN, RESTRICTION_PRESETS, FISHERMEN_MODES, generateRandomSeed, parseSeedVersion, extractBaseSeed, encodeShareSeed, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
-import { generateBoard, getForeignIslandVp, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness, isDualToken, parseTokenNumbers } from '../engine/solver.js';
+import { generateBoard, getEffectiveTargetVp, evaluateBoardRules, computeRobberHexId, computeBoardFairness, isDualToken, parseTokenNumbers } from '../engine/solver.js';
 import { templateHasResource, renderCurrentBoard, applyBoardHighlights, getBoardRows, rotateBoard } from '../renderer/svg.js';
 import { clearEditHistory, cancelSwapMode, closeEditModal } from './boardEditor.js';
 import { openQrModal } from './qr.js';
 import { openTabletopModal } from './tabletop.js';
-import { showToast, makeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
+import { showToast, makeBoardSnapshot, sanitizeBoardSnapshot, escapeHtml, loadKey, saveKey } from '../storage/persistence.js';
 import { schedulePrefsSync } from '../storage/cloudSync.js';
-import { nativeShareOrSaveFile } from '../storage/nativeBridge.js';
+import { nativeShareOrSaveFile, nativeHaptic } from '../storage/nativeBridge.js';
 import { t, getLang, tTerrain, tExpansionTab, tFamily, tTemplateLabel, tTemplateNote, tTemplateFog, tHelper, tRuleViolation } from '../i18n/i18n.js';
 
 const GEN_PREFS_KEY = 'catan_gen_prefs';
@@ -822,7 +822,6 @@ export function getOpts() {
   const tpl = BOARD_TEMPLATES[currentTemplateId()];
   const isEP = !!(tpl && tpl.explorersPirates);
   const is56p = appState.currentPlayerCount === '6';
-  const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
   const ckCompatible = !fam || isCkCompatibleFamily(fam.id);
   const checked = id => !!(document.getElementById(id) && document.getElementById(id).checked);
   return {
@@ -847,13 +846,6 @@ export function getOpts() {
     fishermenMode: appState.currentFishermenMode,
     pipAttempts: 30
   };
-}
-
-export function qualityBadge(score, hasWater) {
-  const good = hasWater ? 6 : 4, mid = hasWater ? 10 : 7;
-  if (score < good) return `<span class="badge good">${t('qualityGood')}</span>`;
-  if (score < mid) return `<span class="badge mid">${t('qualityMid')}</span>`;
-  return `<span class="badge low">${t('qualityLow')}</span>`;
 }
 
 export function countConnectedGroups(hexIds, adjacency) {
@@ -1218,6 +1210,8 @@ export function applyDarkTheme(enabled, { persist = false, silent = true } = {})
       setBtnLabel(btn, appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme'));
       btn.title = t('tbDarkThemeTitle');
     }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', appState.darkTheme ? '#091C24' : '#123E4C');
   }
   if (persist) {
     saveKey('catan_dark_mode', appState.darkTheme, { silent: true });
@@ -1450,7 +1444,10 @@ export function doGenerate(customSeed, { skipHistory = false } = {}) {
   renderLegend(board);
   renderDiceStrip(board);
   renderBuildGuideBar();
-  if (!skipHistory) recordRecentMap(board);
+  if (!skipHistory) {
+    recordRecentMap(board);
+    nativeHaptic(12);
+  }
   return true;
 }
 
@@ -1645,26 +1642,76 @@ export function applySeedInput(rawInput, { fromUrl = false } = {}) {
   return ok;
 }
 
-export function restoreBoardSnapshot(snap, label) {
-  if (!applyTemplateAndOpts(snap.templateId, snap.opts)) {
-    showToast('❌ El escenario de esta partida ya no existe en el generador.', 'error');
+export function restoreBoardSnapshot(rawSnap, label) {
+  const snap = sanitizeBoardSnapshot(rawSnap) || (rawSnap && rawSnap.approx ? { templateId: rawSnap.templateId, seed: rawSnap.seed, opts: rawSnap.opts, approx: true } : null);
+  if (!snap || !applyTemplateAndOpts(snap.templateId, snap.opts)) {
+    showToast(t('toastSnapMissingScenario'), 'error');
     return;
   }
 
   setActiveTopTab('mapgen');
+  const title = label ? ` (${label})` : '';
+  const hasExact = !snap.approx && Array.isArray(snap.res) && Array.isArray(snap.num);
+
+  if (hasExact) {
+    hideBoardError();
+    clearEditHistory();
+    cancelSwapMode();
+    closeEditModal();
+    appState.selectedHexId = null;
+    const baseSeed = snap.seed ? extractBaseSeed(snap.seed) : generateRandomSeed();
+    const geomOpts = { ...(snap.opts || getOpts()), pipAttempts: 1, noRedAdjacent: false, noSameAdjacent: false, noTwoTwelveAdjacent: false, pipBalance: false, resourcePipBalance: false };
+    let board;
+    try {
+      board = generateBoard(snap.templateId, geomOpts, baseSeed);
+    } catch (_) {
+      board = null;
+    }
+    if (board && board.hexes.length === snap.res.length) {
+      const realOpts = snap.opts || getOpts();
+      board.templateId = snap.templateId;
+      board.opts = realOpts;
+      board.shareSeed = encodeShareSeed(baseSeed, snap.templateId, realOpts);
+      board.resourceAssignment = [...snap.res];
+      board.numberAssignment = [...snap.num];
+      if (Array.isArray(snap.ports) && snap.ports.length === board.ports.length) {
+        board.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
+      }
+      board.robberHexId = snap.robberHexId !== undefined ? snap.robberHexId : computeRobberHexId(board);
+      board.isEdited = !!snap.edited;
+      board.ruleViolations = evaluateBoardRules(board);
+      board.pipScore = board.ruleViolations.pipScore;
+      board.fairness = computeBoardFairness(board);
+      appState.currentBoard = board;
+      appState.buildGuideRow = null;
+      appState.highlightedNumber = null;
+      const seedInputEl = document.getElementById('seedInput');
+      if (seedInputEl) seedInputEl.value = board.shareSeed;
+      renderCurrentBoard();
+      renderBoardStats(board);
+      renderLegend(board);
+      renderDiceStrip(board);
+      renderBuildGuideBar();
+      if (snap.v !== GENERATOR_VERSION) {
+        showToast(t('toastSnapOldVersionRestored', { title, v: snap.v || '?', cur: GENERATOR_VERSION }), 'warn', 8000);
+      } else {
+        showToast(t('toastExactRestored', { title }), 'ok');
+      }
+      return;
+    }
+  }
 
   doGenerate(snap.seed, { skipHistory: true });
-  const title = label ? ` (${label})` : '';
   if (!appState.currentBoard || appState.currentBoard.templateId !== snap.templateId) {
-    showToast('❌ No se pudo regenerar el mapa de esta partida.', 'error');
+    showToast(t('toastSnapRegenFailed'), 'error');
     return;
   }
   if (snap.approx || !Array.isArray(snap.res)) {
-    showToast(`🗺️ Mapa regenerado desde la semilla${title}. Si se usaron otras restricciones o se editó a mano, puede diferir.`, 'warn', 7000);
+    showToast(t('toastSnapApproxRegen', { title }), 'warn', 7000);
     return;
   }
   if (appState.currentBoard.hexes.length !== snap.res.length) {
-    showToast(`⚠️ El generador cambió de geometría desde que se registró esta partida${title}; se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
+    showToast(t('toastSnapGeomChanged', { title }), 'warn', 8000);
     return;
   }
   appState.currentBoard.resourceAssignment = [...snap.res];
@@ -1682,7 +1729,7 @@ export function restoreBoardSnapshot(snap, label) {
   renderBoardStats(appState.currentBoard);
   renderLegend(appState.currentBoard);
   if (snap.v !== GENERATOR_VERSION) {
-    showToast(`🗺️ Terrenos y números restaurados exactamente${title} (versión ${snap.v || '?'} → ${GENERATOR_VERSION}; puertos o caladeros podrían variar).`, 'warn', 8000);
+    showToast(t('toastSnapOldVersionRestored', { title, v: snap.v || '?', cur: GENERATOR_VERSION }), 'warn', 8000);
   } else {
     showToast(t('toastExactRestored', { title }), 'ok');
   }
@@ -2131,4 +2178,26 @@ export function initMapgenListeners({ onSwitchStatsSub } = {}) {
       setActiveTopTab(btn.dataset.tab);
     });
   });
+
+  const toolbarMore = document.getElementById('toolbarMore');
+  if (toolbarMore && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const mqDesktop = window.matchMedia('(min-width: 1080px)');
+    const syncToolbarMore = () => { toolbarMore.open = !!mqDesktop.matches; };
+    syncToolbarMore();
+    if (typeof mqDesktop.addEventListener === 'function') {
+      mqDesktop.addEventListener('change', syncToolbarMore);
+    } else if (typeof mqDesktop.addListener === 'function') {
+      mqDesktop.addListener(syncToolbarMore);
+    }
+    document.addEventListener('click', (e) => {
+      if (mqDesktop.matches || !toolbarMore.open) return;
+      if (toolbarMore.contains(e.target)) return;
+      toolbarMore.open = false;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !mqDesktop.matches && toolbarMore.open) {
+        toolbarMore.open = false;
+      }
+    });
+  }
 }

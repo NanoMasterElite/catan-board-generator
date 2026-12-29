@@ -225,22 +225,23 @@ export function initLanguageSwitcher() {
 // ============================================================
 (async function init() {
   try {
-    const savedLang = await loadKey('catan_lang', null);
+    const [savedLang, savedHc, savedDark, savedShortcuts] = await Promise.all([
+      loadKey('catan_lang', null),
+      loadKey('catan_high_contrast', false),
+      loadKey('catan_dark_mode', false),
+      loadKey('catan_shortcuts_enabled', true)
+    ]);
     setLang(savedLang || detectInitialLang());
     applyStaticTranslations();
     initLanguageSwitcher();
     initPwaSupport();
     initNativeAndroidHooks();
-    const savedHc = await loadKey('catan_high_contrast', false);
     applyHighContrast(!!savedHc, { persist: false, silent: true });
-    const savedDark = await loadKey('catan_dark_mode', false);
     applyDarkTheme(!!savedDark, { persist: false, silent: true });
-    const savedShortcuts = await loadKey('catan_shortcuts_enabled', true);
     appState.shortcutsEnabled = savedShortcuts !== false;
     if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
     if (window.location.search.includes('selftest')) { await runSelftest(); }
-    await loadGeneratorPrefs();
-    await loadRecentMaps();
+    await Promise.all([loadGeneratorPrefs(), loadRecentMaps()]);
     renderExpansionSeg();
     renderFamilySeg();
     renderPlayerCountSeg();

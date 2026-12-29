@@ -51,7 +51,6 @@ export const appState = {
   newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
   newGameLayoutMode: null,     // null = auto (tarjetas en móvil <=640px, tabla en escritorio) | 'table' | 'cards'
   boardFocusMode: false,       // true = modo pantalla completa / foco del tablero
-  lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
   statsSortKey: 'gamesPlayed',
   statsSortDir: 'desc',
   statsFilters: { groupId: '', expansion: '', dateFrom: '', dateTo: '' },

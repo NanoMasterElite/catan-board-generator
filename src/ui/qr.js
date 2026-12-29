@@ -1,7 +1,7 @@
 // ============================================================
 // GENERADOR DE CÓDIGO QR EN SVG (ISO/IEC 18004 · 0 DEPENDENCIAS)
 // ============================================================
-import { escapeHtml, showToast, handleModalFocusTrap } from '../storage/persistence.js';
+import { escapeHtml, showToast, handleModalFocusTrap, setBodyModalScrollLock } from '../storage/persistence.js';
 import { t } from '../i18n/i18n.js';
 
 // GF(256) con polinomio primitivo x^8 + x^4 + x^3 + x^2 + 1 (0x11D)
@@ -355,6 +355,7 @@ export function closeQrModal() {
   const overlay = document.getElementById('qrModalOverlay');
   if (!overlay) return;
   overlay.style.display = 'none';
+  setBodyModalScrollLock();
   if (_qrPrevFocus && typeof _qrPrevFocus.focus === 'function') {
     try { _qrPrevFocus.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -382,6 +383,7 @@ export function openQrModal(payloadText, seedDisplay = '') {
     hintEl.textContent = isFile ? t('qrHintFile') : t('qrHintUrl');
   }
   overlay.style.display = 'flex';
+  setBodyModalScrollLock();
   const closeBtn = document.getElementById('btnCloseQrModal');
   if (closeBtn) closeBtn.focus({ preventScroll: true });
   return true;

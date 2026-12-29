@@ -1,7 +1,7 @@
 // ============================================================
 // EDITOR INTERACTIVO DE TABLERO (HISTORIAL, MODAL, INTERCAMBIO)
 // ============================================================
-import { NO_NUMBER_TYPES, isNoNumberHex, RESOURCE_META } from '../config/constants.js';
+import { isNoNumberHex, RESOURCE_META } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { t, tTerrain } from '../i18n/i18n.js';
 import { formatNumberToken, evaluateBoardRules } from '../engine/solver.js';
@@ -278,7 +278,9 @@ export function openEditModal(hexId, { focus = true, focusSelector = null } = {}
     const classes = [isActive ? 'active' : '', isRedTok ? 'num-red' : ''].filter(Boolean).join(' ');
     const classAttr = classes ? ` class="${classes}"` : '';
     const label = n === null ? t('editNoNum') : formatNumberToken(n, board.template);
-    return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
+    const safeKey = String(key).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeLabel = String(label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<button type="button" data-edit-num="${safeKey}"${classAttr}${disabledAttr}>${safeLabel}</button>`;
   }).join('');
 
   modal.style.display = 'block';
@@ -428,16 +430,19 @@ export function initBoardEditor({ onBoardEdited } = {}) {
       const modal = document.getElementById('editModal');
       if (modal && modal.style.display === 'block') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         const lastHexId = appState.selectedHexId;
         appState.selectedHexId = null;
         renderCurrentBoard();
         closeEditModal({ restoreFocus: true, hexId: lastHexId });
       } else if (appState.swapHexId !== null) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         cancelSwapMode();
         showToast(t('swapCancelled'), 'info', 1800);
       } else if (appState.activeEditMode) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         appState.activeEditMode = false;
         appState.selectedHexId = null;
         const toggleBtn = document.getElementById('btnToggleEdit');

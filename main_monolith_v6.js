@@ -489,7 +489,6 @@
       newGameQuickMode: false,     // true = captura rápida (oculta desglose opcional de desarrollo)
       newGameLayoutMode: null,     // null = auto (tarjetas en móvil <=640px, tabla en escritorio) | 'table' | 'cards'
       boardFocusMode: false,       // true = modo pantalla completa / foco del tablero
-      lastStatsSub: null,          // recuerda la última subpestaña visitada en Jugadores y Partidas
       statsSortKey: 'gamesPlayed',
       statsSortDir: 'desc',
       statsFilters: { groupId: '', expansion: '', dateFrom: '', dateTo: '' },
@@ -813,25 +812,21 @@
         secExpansion: 'Expansión / Modo',
         secScenario: 'Escenario / Variante',
         secPlayers: 'Jugadores',
-        secModules: '🎛️ Módulos y Puertos',
-        secCk: '⚔️ Módulo Ciudades y Caballeros',
-        optCkLabel: 'Combinar con Ciudades y Caballeros',
-        optCkHint: '6.ª ed.: Ladrón/Pirata inician fuera del tablero (pista bárbara) · +2 PV en Navegantes',
-        secFishermen: '🐟 Módulo Pescadores de Catán',
-        secPorts: '⚓ Ubicación de Puertos',
-        secVariants: '🧩 Variantes M&B y Mini-expansiones',
-        variantsNoRegenHint: 'Solo reglas de mesa y meta PV — activarlas conserva tu mapa actual.',
-        optEntreAmigos: '🤝 Entre Amigos (Frenemies)',
+        secModules: 'Módulos y Puertos',
+        secFishermen: 'Módulo Pescadores de Catán',
+        secPorts: 'Ubicación de Puertos',
+        secVariants: 'Variantes M&B y Mini-expansiones',
+        variantsNoRegenHint: 'Solo reglas de mesa y meta PV: activarlas conserva tu mapa actual.',
+        optEntreAmigos: 'Entre Amigos (Frenemies)',
         optEntreAmigosHint: '+1 PV a la meta · fichas de favor por acciones amistosas (0–2 PV / ventajas)',
-        optHarbormaster: '⚓ Capitán de Puerto (Harbors)',
+        optHarbormaster: 'Capitán de Puerto (Harbors)',
         optHarbormasterHint: '+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos',
         optFriendlyRobber: '🤝 Ladrón Amigable',
-        optFriendlyRobberHint: 'No puede moverse junto a jugadores con 2 PV o menos',
-        optEventCards: '🃏 Cartas de Evento (M&B)',
+        optEventCards: 'Cartas de Evento (M&B)',
         optEventCardsHint: 'Mazo de 37 cartas reemplaza a los dados (5 cartas bajo Año Nuevo)',
-        optCatanForTwo: '👥 Catán para Dos (M&B)',
+        optCatanForTwo: 'Catán para Dos (M&B)',
         optCatanForTwoHint: '2 jugadores + 2 neutrales + 20 fichas de comercio (solo tableros 3–4j)',
-        optHelpers: '🧑‍🤝‍🧑 Los Ayudantes de Catán',
+        optHelpers: 'Los Ayudantes de Catán',
         optHelpersHint: '10 cartas reversibles A/B (A1–A6 inicial + 4 expositor) con guía rápida',
         secRestrictions: 'Restricciones',
         presetOfficial: 'Oficial',
@@ -841,7 +836,7 @@
         presetChaotic: 'Caótico',
         presetChaoticTitle: 'Sin restricciones de adyacencia ni balanceo (azar total)',
         presetCustom: 'Personalizado',
-        secAdvRestrictions: '⚙️ Restricciones avanzadas',
+        secAdvRestrictions: 'Restricciones avanzadas',
         restrGroupAdjacency: 'Adyacencia (Reglas del mapa)',
         restrGroupBalance: 'Equilibrio (Puntuación)',
         optNoSameAdj: 'Sin recursos iguales adyacentes',
@@ -859,12 +854,12 @@
         optResourcePipBalance: 'Equilibrar pips por recurso',
         optResourcePipBalanceHint: 'Evita escasez severa repartiendo pips de forma pareja entre madera, arcilla, oveja, trigo y mineral',
         optResourcePipBalanceAutoHint: 'Incluido automáticamente en Exploradores y Piratas cuando el equilibrio de pips está activo',
-        restrGroupHouse: '🏠 Reglas caseras (opcionales)',
-        optCenterDesert: '🏜️ Desierto al centro',
+        restrGroupHouse: 'Reglas caseras (opcionales)',
+        optCenterDesert: 'Desierto al centro',
         optCenterDesertHint: 'Fija el desierto en el hexágono más cercano al centro de la isla principal',
-        optCapVertexPips: '⚖️ Tope de pips por vértice (≤ 12)',
+        optCapVertexPips: 'Tope de pips por vértice (≤ 12)',
         optCapVertexPipsHint: 'Prioriza tableros sin intersecciones de 13–15 pips (ej. 6-5-9 o 6-8-5)',
-        optNoMatchingPort: '⚓ Sin puerto 2:1 junto a su recurso',
+        optNoMatchingPort: 'Sin puerto 2:1 junto a su recurso',
         optNoMatchingPortHint: 'Evita puertos 2:1 tocando su mismo recurso (y avisa al editar manualmente)',
         tbDarkTheme: 'Oscuro',
         tbLightTheme: 'Claro',
@@ -879,17 +874,17 @@
         btnCopySeedTitle: 'Copiar semilla con escenario y opciones al portapapeles',
         btnCopyLinkTitle: 'Copiar enlace directo (#seed=...) con escenario y opciones',
         btnShowQrTitle: 'Mostrar código QR para escanear este mapa en la mesa',
-        qrModalTitle: '📱 Código QR del Mapa',
+        qrModalTitle: 'Código QR del Mapa',
         qrAriaLabel: 'Código QR de la semilla del mapa',
         qrHintUrl: 'Escanea desde otro celular para abrir exactamente este mapa y sus reglas.',
         qrHintFile: 'En modo archivo local el QR contiene la semilla exacta (cárgala en "Semilla de Mapa"). En GitHub Pages abre el mapa directo.',
         qrTooLongErr: '⚠️ La URL es demasiado larga para codificarla en QR.',
         tbTabletop: 'Mesa',
         tbTabletopTitle: 'Asistente de mesa: sorteo serpiente de turnos, dados, cartas de evento y temporizador',
-        ttModalTitle: '🎲 Asistente de Mesa',
-        ttTabTurn: '🐍 Orden de turno',
-        ttTabDice: '🎲 Dados y Eventos',
-        ttTabTimer: '⏱️ Temporizador',
+        ttModalTitle: 'Asistente de Mesa',
+        ttTabTurn: 'Orden de turno',
+        ttTabDice: 'Dados y Eventos',
+        ttTabTimer: 'Temporizador',
         ttTimerStart: '▶️ Iniciar',
         ttTimerPause: '⏸️ Pausar',
         ttTimerReset: 'Reiniciar temporizador',
@@ -941,7 +936,7 @@
         ttDistLegend: 'Barras = real · línea = esperada',
         ttDistAria: 'Distribución de tiradas de 2 a 12',
         ngDiceSectionTitle: '🎲 Tiradas de dados de la partida (opcional)',
-        ngTimerSectionTitle: '⏱️ Temporizador por turno (opcional)',
+        ngTimerSectionTitle: 'Temporizador por turno (opcional)',
         ngTimerSelectPlayersHint: 'Selecciona jugadores arriba para seguir el turno activo.',
         ngAttachDiceSession: 'Adjuntar las {n} tiradas registradas en el Asistente de Mesa',
         ngDiceNumAria: 'Cantidad de veces que salió el {n}',
@@ -965,7 +960,7 @@
         cardFooter: 'SettlerLab (6.ª Ed.) · 100 % Offline',
         btnApplySeed: 'Cargar',
         btnApplySeedTitle: 'Cargar semilla (o enlace #seed=...)',
-        recentMapsTitle: '🕘 Mapas recientes',
+        recentMapsTitle: 'Mapas recientes',
         btnClearRecent: 'Limpiar historial',
         recentEmpty: 'Los mapas que generes aparecerán aquí.',
         btnGenerate: 'Generar nuevo mapa',
@@ -1033,15 +1028,15 @@
         toastHighContrastOn: '◐ Modo alto contraste / daltonismo activado (paleta Okabe-Ito).',
         toastHighContrastOff: '◐ Modo alto contraste desactivado.',
         toastRotated: '↻ Tablero rotado a {deg}° (números derechos).',
-        edCompatSummary: 'ℹ️ Compatibilidad 5.ª vs. 6.ª Edición',
+        edCompatSummary: 'Compatibilidad 5.ª vs. 6.ª Edición',
         edCompatHtml: '<b>¿Tienes la 5.ª edición (2015–2024)?</b> Este generador sigue las 76 plantillas exactas de la <b>6.ª edición (2025)</b>, pero es ~95 % compatible con cajas anteriores:<ul class="compat-list"><li><b>Catán Básico / 5–6j:</b> En 6.ª ed. los puertos vienen impresos en las piezas del marco: usa <i>Marco oficial</i> o <i>Barajar piezas</i>. Si tu caja antigua trae fichas de puerto sueltas, puedes mezclarlas a mano sobre las posiciones indicadas.</li><li><b>Navegantes:</b> En 6.ª ed. el barco pirata inicia sobre el marco en varios escenarios; en 5.ª ed. colócalo en una casilla de mar y usa <i>Mezclar tipos de puertos</i> / <i>Puertos aleatorios</i> si tus fichas son sueltas.</li><li><b>Mercaderes y Bárbaros:</b> Los componentes son equivalentes (carromatos grises en 6.ª ed. = camellos/caravanas de 5.ª ed.).</li><li><b>Ciudades y Caballeros / E&amp;P:</b> La geometría del mapa y las metas de PV funcionan igual en mesa.</li></ul>',
         btnCancelSwap: 'Cancelar (Esc)',
         editModalDefaultTitle: 'Editar Hexágono',
         editModalTerrain: 'CAMBIAR TERRENO',
         editModalNumber: 'CAMBIAR NÚMERO',
-        btnMoveRobber: '🥷 Mover Ladrón',
-        btnRobberHere: '🥷 Ladrón aquí ✓',
-        btnStartSwap: '🔀 Intercambiar',
+        btnMoveRobber: 'Mover Ladrón',
+        btnRobberHere: 'Ladrón aquí ✓',
+        btnStartSwap: 'Intercambiar',
         editShowAll: 'Mostrar todos los terrenos ({n})',
         editShowOnlyTpl: 'Mostrar solo del escenario ({n})',
         editNoNum: 'Sin n°',
@@ -1069,7 +1064,7 @@
         subNewGame: 'Registrar Partida',
         subHistory: 'Historial',
         subStats: 'Estadísticas',
-        subBackup: '💾 Respaldo',
+        subBackup: 'Respaldo',
         players3: '3 jugadores',
         players4: '4 jugadores',
         players34: '3–4 jugadores',
@@ -1092,10 +1087,8 @@
         summaryShuffleFrame: 'Piezas barajadas',
         summaryOfficialPorts: 'Puertos oficiales',
         summaryRandomPorts: 'Puertos aleatorios',
-        summaryNoPorts: 'Comercio 3:1',
         summaryActiveCount: '{n} activas',
         summaryActiveOne: '1 activa',
-        summaryNone: 'Ninguna',
         scenarioNoteLead: '📜 Notas del escenario:',
         tooltipToken: 'Ficha',
         tooltipPips: 'pips',
@@ -1127,7 +1120,6 @@
         statsCkNotRec: '⚠ C&K no recomendado aquí',
         statsEntreAmigosBadge: '🤝 Entre Amigos (+1 PV)',
         statsHarborBadge: '⚓ Capitán (+1 PV)',
-        statsFriendlyRobberBadge: '🤝 Ladrón Amigable',
         statsEventCardsBadge: '🃏 Cartas de Evento',
         statsCatanForTwoBadge: '👥 Catán para Dos',
         statsHelpersBadge: '🧑‍🤝‍🧑 Ayudantes',
@@ -1151,11 +1143,7 @@
         statsPortSuffixFrameRnd: ' (piezas barajadas)',
         statsPortSuffixOff: ' (oficiales)',
         statsPortSuffixRnd: ' (aleatorios)',
-        statsBalance: 'Equilibrio',
         statsSeedLabel: 'Semilla',
-        statsScoreGood: 'Excelente ({n})',
-        statsScoreMid: 'Bueno ({n})',
-        statsScoreLow: 'Irregular ({n})',
         printGoal: 'Meta: {vp} PV',
         printSummaryLead: 'Resumen:',
         printRulesLead: 'Reglas del escenario:',
@@ -1233,6 +1221,8 @@
         chartWinRateSubSome: 'Solo jugadores con ≥1 victoria · {n} sin victorias aún',
         chartWinRateSubAll: 'Ordenado por % de victorias (todos con ≥1 victoria)',
         chartWinRateEmpty: 'Ningún jugador tiene victorias registradas con estos filtros.',
+        chartWinPct: 'Porcentaje de victorias por jugador',
+        chartGoalPct: 'Porcentaje de meta de PV por jugador',
         chartAvgGoal: '🎯 Rendimiento Promedio (% Meta · PV)',
         chartColorWins: '🎨 Victorias por Color de Ficha',
         chartColorLeader: 'Ordenado por % victorias · Líder: <b>{name}</b> ({pct}%)',
@@ -1300,7 +1290,7 @@
         initErrorMsg: 'Ocurrió un error al inicializar la aplicación. Intenta recargar la página.',
         errSaveDraftPreserved: 'No se pudo guardar la partida. Tu borrador se conserva — reintenta o exporta un respaldo.',
         chartBarFallbackTitle: 'Gráfica de barras',
-        backupTitle: '💾 Respaldo de datos',
+        backupTitle: 'Respaldo de datos',
         backupDesc: 'Tus jugadores, grupos y partidas se guardan solo en este navegador. Si se borra la caché o cambias de equipo, se pierden. Exporta un respaldo de vez en cuando y guárdalo en la nube o en tu correo.',
         backupUnsaved: 'Sin respaldar',
         backupLast: 'Último respaldo',
@@ -1328,8 +1318,8 @@
         cloudSyncPrefsLabel: 'Sincronizar preferencias (idioma, tema nocturno, alto contraste)',
         cloudPrivacyLink: 'Política de privacidad',
         cloudDeleteAccountLink: 'Eliminar cuenta y datos',
-        cloudAuthSignInTitle: '✉️ Iniciar sesión con correo',
-        cloudAuthSignUpTitle: '✉️ Crear cuenta con correo',
+        cloudAuthSignInTitle: 'Iniciar sesión con correo',
+        cloudAuthSignUpTitle: 'Crear cuenta con correo',
         cloudEmailLabel: 'Correo electrónico',
         cloudPasswordLabel: 'Contraseña (mín. 6 caracteres)',
         cloudBtnSignInEmail: 'Iniciar sesión',
@@ -1430,11 +1420,9 @@
         ckHintBarbarianAttack: 'Sin pista ni barco bárbaro de C&K · Caballeros C&K en castillo · 3 prisioneros = 1 PV · Meta: 13 PV',
         ckHintTradersBarbarians: '3–4j: retira 1 bosque en vez de 1 campo · Con pista bárbara · Sin cartas de desarrollo · Meta: 15 PV',
         ckHintCaravans: 'Votación con ladrillo/madera · Ladrón entra tras 1.er ataque bárbaro · Meta: 15 PV',
-        ckHintTbDefault: 'Reglas oficiales M&B + C&K (6.ª ed.) · Ladrón en pista bárbara · Meta: 13 PV',
         qualityGood: 'Excelente',
         qualityMid: 'Buena',
         qualityLow: 'Irregular',
-        qualityUneval: 'No evaluado',
         numbersDualLabel: '{n} fichas numéricas (con fichas dobles)',
         navTbGroupBase: '⛵ Solo Navegantes',
         navTbGroupRios: '🏞️ + Ríos',
@@ -1478,15 +1466,32 @@
         toastSeedLoaded: '🗺️ Escenario, opciones y semilla cargados.',
         toastUnknownTpl: '⚠️ El escenario "{id}" de esta semilla no existe en el generador.',
         toastOldSeedVer: '⚠️ Esta semilla se creó con la versión {v} del generador (actual: {cur}). El mapa puede no ser idéntico al original.',
-        toastExactRestored: '🗺️ Mapa exacto restaurado{title}.',
+        toastExactRestored: 'Mapa exacto restaurado{title}.',
+        toastSnapMissingScenario: 'El escenario de esta partida ya no existe en el generador.',
+        toastSnapRegenFailed: 'No se pudo regenerar el mapa de esta partida.',
+        toastSnapApproxRegen: 'Mapa regenerado desde la semilla{title}. Si se usaron otras restricciones o se editó a mano, puede diferir.',
+        toastSnapGeomChanged: 'El generador cambió de geometría desde que se registró esta partida{title}; se muestra el mapa regenerado desde la semilla.',
+        toastSnapOldVersionRestored: 'Terrenos y números restaurados exactamente{title} (versión {v} → {cur}; puertos o caladeros podrían variar).',
+        tbMore: 'Más',
+        tbMoreTitle: 'Más herramientas del tablero',
+        reauthModalTitle: 'Confirmar identidad',
+        reauthBtnConfirm: 'Confirmar',
+        reauthBtnCancel: 'Cancelar',
+        ariaCloseModal: 'Cerrar diálogo',
+        ariaCopySeed: 'Copiar semilla',
+        ariaCopyLink: 'Copiar enlace del mapa',
+        ariaShowQr: 'Mostrar código QR',
+        ariaZoomIn: 'Acercar tablero',
+        ariaZoomOut: 'Alejar tablero',
+        ariaUndoEdit: 'Deshacer edición',
+        ariaRedoEdit: 'Rehacer edición',
         addPlayerBeforeGame: 'Añade al menos un jugador antes de registrar una partida.',
         ngOptPortCaptain: '⚓ Capitán de Puerto (+1 PV a la meta, vale 2 PV)',
         ngOptEntreAmigos: '🤝 Miniexpansión Entre amigos (+1 PV)',
         ngOptBotaVieja: '🐟 Pescadores de Catán (incluye Bota Vieja)',
-        ngOptFriendlyRobber: '🤝 Ladrón Amigable (M&B)',
-        ngOptEventCards: '🃏 Cartas de Evento (M&B)',
-        ngOptCatanForTwo: '👥 Catán para Dos (M&B)',
-        ngOptHelpers: '🧑‍🤝‍🧑 Los Ayudantes de Catán',
+        ngOptEventCards: 'Cartas de Evento (M&B)',
+        ngOptCatanForTwo: 'Catán para Dos (M&B)',
+        ngOptHelpers: 'Los Ayudantes de Catán',
         colCitiesNoMet: 'Ciudades (sin metrópoli)',
         colMissionVp: '🧭 PV Misiones',
         colMissionBonuses: '🏅 Bonos Misión',
@@ -1510,7 +1515,7 @@
         histFriendlyRobber: '🤝 Ladrón Amigable',
         statsClickToSort: 'Haz clic para ordenar',
         statsNoColorsYet: 'Sin colores registrados aún en partidas',
-        toastBackupReminder: '💾 Llevas {n} partidas sin respaldar. Exporta un respaldo en la pestaña 💾 Respaldo.',
+        toastBackupReminder: '💾 Llevas {n} partidas sin respaldar. Exporta un respaldo en la pestaña Respaldo.',
         toastBackupExported: '✅ Respaldo exportado: {p} jugadores, {g} grupos y {m} partidas.',
         toastInvalidJson: '❌ El archivo no es un JSON válido.',
         toastInvalidBackup: '❌ El archivo no parece un respaldo del Generador CATAN.',
@@ -1557,25 +1562,21 @@
         secExpansion: 'Expansion / Mode',
         secScenario: 'Scenario / Variant',
         secPlayers: 'Players',
-        secModules: '🎛️ Modules & Harbors',
-        secCk: '⚔️ Cities & Knights Module',
-        optCkLabel: 'Combine with Cities & Knights',
-        optCkHint: '6th ed.: Robber/Pirate start off-board (barbarian track) · +2 VP in Seafarers',
-        secFishermen: '🐟 Fishermen of Catan Module',
-        secPorts: '⚓ Harbor Placement',
-        secVariants: '🧩 T&B Variants & Mini-expansions',
+        secModules: 'Modules & Harbors',
+        secFishermen: 'Fishermen of Catan Module',
+        secPorts: 'Harbor Placement',
+        secVariants: 'T&B Variants & Mini-expansions',
         variantsNoRegenHint: 'Tabletop & VP rules only — toggling these keeps your current board intact.',
-        optEntreAmigos: '🤝 Frenemies',
+        optEntreAmigos: 'Frenemies',
         optEntreAmigosHint: '+1 VP to goal · favor tokens for friendly actions (0–2 VP / perks)',
-        optHarbormaster: '⚓ Harbormaster',
+        optHarbormaster: 'Harbormaster',
         optHarbormasterHint: '+1 VP to goal · +2 VP tile for holding ≥3 harbor VP',
         optFriendlyRobber: '🤝 Friendly Robber',
-        optFriendlyRobberHint: 'Cannot be placed next to players with 2 VP or less',
-        optEventCards: '🃏 Event Cards (T&B)',
+        optEventCards: 'Event Cards (T&B)',
         optEventCardsHint: '37-card deck replaces dice (5 cards under New Year)',
-        optCatanForTwo: '👥 Catan for Two (T&B)',
+        optCatanForTwo: 'Catan for Two (T&B)',
         optCatanForTwoHint: '2 players + 2 neutrals + 20 trade tokens (3–4p boards only)',
-        optHelpers: '🧑‍🤝‍🧑 Helpers of Catan',
+        optHelpers: 'Helpers of Catan',
         optHelpersHint: '10 reversible A/B cards (A1–A6 starting + 4 display) with quick guide',
         secRestrictions: 'Constraints',
         presetOfficial: 'Official',
@@ -1585,7 +1586,7 @@
         presetChaotic: 'Chaotic',
         presetChaoticTitle: 'No adjacency constraints or balancing (pure random)',
         presetCustom: 'Custom',
-        secAdvRestrictions: '⚙️ Advanced constraints',
+        secAdvRestrictions: 'Advanced constraints',
         restrGroupAdjacency: 'Adjacency (Map rules)',
         restrGroupBalance: 'Balance (Scoring)',
         optNoSameAdj: 'No adjacent matching resources',
@@ -1603,12 +1604,12 @@
         optResourcePipBalance: 'Balance pips per resource',
         optResourcePipBalanceHint: 'Prevents resource starvation by evening pip averages across wood, brick, sheep, wheat, and ore',
         optResourcePipBalanceAutoHint: 'Automatically included in Explorers & Pirates when pip balance is enabled',
-        restrGroupHouse: '🏠 House Rules (optional)',
-        optCenterDesert: '🏜️ Center desert',
+        restrGroupHouse: 'House Rules (optional)',
+        optCenterDesert: 'Center desert',
         optCenterDesertHint: 'Places the desert on the hex closest to the center of the main island',
-        optCapVertexPips: '⚖️ Cap vertex pips (≤ 12)',
+        optCapVertexPips: 'Cap vertex pips (≤ 12)',
         optCapVertexPipsHint: 'Prioritizes boards without 13–15 pip intersections (e.g. 6-5-9 or 6-8-5)',
-        optNoMatchingPort: '⚓ No 2:1 harbor on its resource',
+        optNoMatchingPort: 'No 2:1 harbor on its resource',
         optNoMatchingPortHint: 'Avoids placing a 2:1 harbor next to its matching resource (and warns on manual edits)',
         tbDarkTheme: 'Dark',
         tbLightTheme: 'Light',
@@ -1623,17 +1624,17 @@
         btnCopySeedTitle: 'Copy seed with scenario & options to clipboard',
         btnCopyLinkTitle: 'Copy direct link (#seed=...) with scenario & options',
         btnShowQrTitle: 'Show QR code to scan this board at the table',
-        qrModalTitle: '📱 Board QR Code',
+        qrModalTitle: 'Board QR Code',
         qrAriaLabel: 'Board seed QR code',
         qrHintUrl: 'Scan from another phone to open this exact board and rules.',
         qrHintFile: 'In local file mode the QR encodes the exact seed (paste it in "Board Seed"). On GitHub Pages it opens the map directly.',
         qrTooLongErr: '⚠️ Payload is too long to encode as a QR code.',
         tbTabletop: 'Table',
         tbTabletopTitle: 'Tabletop assistant: snake turn-order draw, dice roller, event deck & turn timer',
-        ttModalTitle: '🎲 Tabletop Assistant',
-        ttTabTurn: '🐍 Turn Order',
-        ttTabDice: '🎲 Dice & Events',
-        ttTabTimer: '⏱️ Turn Timer',
+        ttModalTitle: 'Tabletop Assistant',
+        ttTabTurn: 'Turn Order',
+        ttTabDice: 'Dice & Events',
+        ttTabTimer: 'Turn Timer',
         ttTimerStart: '▶️ Start',
         ttTimerPause: '⏸️ Pause',
         ttTimerReset: 'Reset timer',
@@ -1709,7 +1710,7 @@
         cardFooter: 'SettlerLab (6th Ed.) · 100% Offline',
         btnApplySeed: 'Load',
         btnApplySeedTitle: 'Load seed (or #seed=... link)',
-        recentMapsTitle: '🕘 Recent boards',
+        recentMapsTitle: 'Recent boards',
         btnClearRecent: 'Clear history',
         recentEmpty: 'Boards you generate will appear here.',
         btnGenerate: 'Generate new board',
@@ -1777,15 +1778,15 @@
         toastHighContrastOn: '◐ High-contrast / colorblind-safe mode enabled (Okabe-Ito palette).',
         toastHighContrastOff: '◐ High-contrast mode disabled.',
         toastRotated: '↻ Board rotated to {deg}° (numbers upright).',
-        edCompatSummary: 'ℹ️ 5th vs. 6th Edition Compatibility',
+        edCompatSummary: '5th vs. 6th Edition Compatibility',
         edCompatHtml: '<b>Own the 5th edition (2015–2024)?</b> This generator models all 76 exact <b>6th edition (2025)</b> templates, and remains ~95% compatible with older sets:<ul class="compat-list"><li><b>Base / 5–6p:</b> In 6th ed. harbors are printed on the border frame pieces: use <i>Official frame</i> or <i>Shuffle pieces</i>. If your older set uses loose harbor tokens, shuffle them on the marked coastal spots.</li><li><b>Seafarers:</b> In 6th ed. the Pirate starts on the outer frame in several scenarios; on 5th ed. place it on an open sea hex and use <i>Shuffle harbor types</i> / <i>Random harbors</i> for loose tokens.</li><li><b>Traders &amp; Barbarians:</b> Components are functionally identical (6th ed. grey wagons = 5th ed. camels/caravans).</li><li><b>Cities &amp; Knights / E&amp;P:</b> Board geometry and VP goals play identically on the table.</li></ul>',
         btnCancelSwap: 'Cancel (Esc)',
         editModalDefaultTitle: 'Edit Hex',
         editModalTerrain: 'CHANGE TERRAIN',
         editModalNumber: 'CHANGE NUMBER',
-        btnMoveRobber: '🥷 Move Robber',
-        btnRobberHere: '🥷 Robber here ✓',
-        btnStartSwap: '🔀 Swap',
+        btnMoveRobber: 'Move Robber',
+        btnRobberHere: 'Robber here ✓',
+        btnStartSwap: 'Swap',
         editShowAll: 'Show all terrains ({n})',
         editShowOnlyTpl: 'Show scenario terrains only ({n})',
         editNoNum: 'No #',
@@ -1795,7 +1796,7 @@
         undoEmptyTitle: 'Nothing to undo (Ctrl+Z)',
         redoTitle: 'Redo edit ({n}) · Ctrl+Y',
         redoEmptyTitle: 'Nothing to redo (Ctrl+Y)',
-        swapBanner: '🔀 Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
+        swapBanner: 'Swap Mode: tap or click another hex to swap it with {icon} {terrain}{num}{coord}.',
         swapCancelled: 'Swap cancelled.',
         swapDone: '🔀 Hexes swapped.',
         footerHtml: 'SettlerLab — Board Generator & Match Tracker compatible with Catan (V7.5.0 · 6th Edition 2025).<br>Shortcuts: <b>G</b> new board · <b>H</b> heatmap · <b>P</b> pips · <b>R</b> rotate · <b>F</b> focus · <b>C</b> contrast · <b>E</b> edit · <b>Arrows</b>/<b>Enter</b> hexes · <b>+</b>/<b>-</b>/<b>0</b> zoom · <b>Ctrl+Z</b>/<b>Y</b> undo/redo · <b>Esc</b> close.<br>76 6th-ed. templates: Base, Seafarers (1–9), Cities & Knights, Traders & Barbarians (1–5 + internal & Seafarers combos), Explorers & Pirates (1–5) & Helpers.<br>Independent unofficial companion tool, not affiliated with or endorsed by CATAN GmbH — "CATAN" is a registered trademark of CATAN GmbH.<br><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">Delete account &amp; data</a>',
@@ -1813,7 +1814,7 @@
         subNewGame: 'Log Match',
         subHistory: 'History',
         subStats: 'Statistics',
-        subBackup: '💾 Backup',
+        subBackup: 'Backup',
         players3: '3 players',
         players4: '4 players',
         players34: '3–4 players',
@@ -1836,10 +1837,8 @@
         summaryShuffleFrame: 'Shuffled pieces',
         summaryOfficialPorts: 'Official harbors',
         summaryRandomPorts: 'Random harbors',
-        summaryNoPorts: '3:1 trade',
         summaryActiveCount: '{n} active',
         summaryActiveOne: '1 active',
-        summaryNone: 'None',
         scenarioNoteLead: '📜 Scenario notes:',
         tooltipToken: 'Token',
         tooltipPips: 'pips',
@@ -1869,9 +1868,8 @@
         statsRobberOnly: 'Robber',
         statsCkRec: '✅ Recommended for C&K',
         statsCkNotRec: '⚠ C&K not recommended here',
-        statsEntreAmigosBadge: '🤝 Frenemies (+1 VP)',
-        statsHarborBadge: '⚓ Harbormaster (+1 VP)',
-        statsFriendlyRobberBadge: '🤝 Friendly Robber',
+        statsEntreAmigosBadge: 'Frenemies (+1 VP)',
+        statsHarborBadge: 'Harbormaster (+1 VP)',
         statsEventCardsBadge: '🃏 Event Cards',
         statsCatanForTwoBadge: '👥 Catan for Two',
         statsHelpersBadge: '🧑‍🤝‍🧑 Helpers',
@@ -1895,11 +1893,7 @@
         statsPortSuffixFrameRnd: ' (shuffled pieces)',
         statsPortSuffixOff: ' (official)',
         statsPortSuffixRnd: ' (random)',
-        statsBalance: 'Balance',
         statsSeedLabel: 'Seed',
-        statsScoreGood: 'Excellent ({n})',
-        statsScoreMid: 'Good ({n})',
-        statsScoreLow: 'Uneven ({n})',
         printGoal: 'Goal: {vp} VP',
         printSummaryLead: 'Summary:',
         printRulesLead: 'Scenario rules:',
@@ -1977,6 +1971,8 @@
         chartWinRateSubSome: 'Players with ≥1 win only · {n} without wins yet',
         chartWinRateSubAll: 'Sorted by win % (all active players have ≥1 win)',
         chartWinRateEmpty: 'No player has logged a win under the current filters.',
+        chartWinPct: 'Win percentage by player',
+        chartGoalPct: 'VP goal percentage by player',
         chartAvgGoal: '🎯 Average Performance (Goal % · VP)',
         chartColorWins: '🎨 Wins by Piece Color',
         chartColorLeader: 'Sorted by win % · Leader: <b>{name}</b> ({pct}%)',
@@ -2011,7 +2007,7 @@
         colSettlements: 'Settlements',
         colMetropolis: '🏛️ Metrop.',
         colCampeador: '🛡️ Defender',
-        colEntreAmigos: '🤝 Frenemies',
+        colEntreAmigos: 'Frenemies',
         colForeignIslands: '🏝️ Foreign Isl.',
         colMerchants: '💼 Merch.',
         colImprenta: '📜 Printer',
@@ -2064,7 +2060,7 @@
         cloudStatusPending: '⏳ {n} pending',
         cloudStatusError: '⚠️ Sync error',
         cloudBtnGoogle: '🔵 Continue with Google',
-        cloudBtnEmail: '✉️ Sign in with Email',
+        cloudBtnEmail: 'Sign in with Email',
         cloudBtnSyncNow: '🔄 Sync now',
         cloudBtnSignOut: 'Sign out',
         cloudBtnDeleteAccount: '🗑️ Delete cloud account',
@@ -2072,8 +2068,8 @@
         cloudSyncPrefsLabel: 'Sync preferences (language, dark theme, high contrast)',
         cloudPrivacyLink: 'Privacy Policy',
         cloudDeleteAccountLink: 'Delete account & data',
-        cloudAuthSignInTitle: '✉️ Sign in with Email',
-        cloudAuthSignUpTitle: '✉️ Create account with Email',
+        cloudAuthSignInTitle: 'Sign in with Email',
+        cloudAuthSignUpTitle: 'Create account with Email',
         cloudEmailLabel: 'Email address',
         cloudPasswordLabel: 'Password (min. 6 characters)',
         cloudBtnSignInEmail: 'Sign in',
@@ -2174,11 +2170,9 @@
         ckHintBarbarianAttack: 'No C&K barbarian track/ship · C&K knights at castle · 3 prisoners = 1 VP · Goal: 13 VP',
         ckHintTradersBarbarians: '3–4p: remove 1 forest instead of 1 field · Uses barbarian track · No dev cards · Goal: 15 VP',
         ckHintCaravans: 'Vote with brick/wood · Robber enters after 1st barbarian attack · Goal: 15 VP',
-        ckHintTbDefault: 'Official T&B + C&K (6th ed.) · Robber on barbarian track · Goal: 13 VP',
         qualityGood: 'Excellent',
         qualityMid: 'Good',
         qualityLow: 'Uneven',
-        qualityUneval: 'Not evaluated',
         numbersDualLabel: '{n} number tokens (with dual tokens)',
         navTbGroupBase: '⛵ Seafarers only',
         navTbGroupRios: '🏞️ + Rivers',
@@ -2222,15 +2216,32 @@
         toastSeedLoaded: '🗺️ Scenario, options, and seed loaded.',
         toastUnknownTpl: '⚠️ Scenario "{id}" in this seed does not exist in this generator.',
         toastOldSeedVer: '⚠️ This seed was created with generator version {v} (current: {cur}). The board may differ from the original.',
-        toastExactRestored: '🗺️ Exact board restored{title}.',
+        toastExactRestored: 'Exact board restored{title}.',
+        toastSnapMissingScenario: 'The scenario from this match no longer exists in the generator.',
+        toastSnapRegenFailed: 'Could not regenerate the board for this match.',
+        toastSnapApproxRegen: 'Board regenerated from seed{title}. It may differ if other restrictions or manual edits were used.',
+        toastSnapGeomChanged: 'The generator geometry changed since this match was saved{title}; showing the map regenerated from seed.',
+        toastSnapOldVersionRestored: 'Terrain and numbers restored exactly{title} (version {v} → {cur}; ports or fisheries may differ).',
+        tbMore: 'More',
+        tbMoreTitle: 'More board tools',
+        reauthModalTitle: 'Confirm identity',
+        reauthBtnConfirm: 'Confirm',
+        reauthBtnCancel: 'Cancel',
+        ariaCloseModal: 'Close dialog',
+        ariaCopySeed: 'Copy seed',
+        ariaCopyLink: 'Copy map link',
+        ariaShowQr: 'Show QR code',
+        ariaZoomIn: 'Zoom in board',
+        ariaZoomOut: 'Zoom out board',
+        ariaUndoEdit: 'Undo edit',
+        ariaRedoEdit: 'Redo edit',
         addPlayerBeforeGame: 'Add at least one player before logging a match.',
-        ngOptPortCaptain: '⚓ Harbormaster (+1 VP to goal, worth 2 VP)',
-        ngOptEntreAmigos: '🤝 Frenemies mini-expansion (+1 VP)',
+        ngOptPortCaptain: 'Harbormaster (+1 VP to goal, worth 2 VP)',
+        ngOptEntreAmigos: 'Frenemies mini-expansion (+1 VP)',
         ngOptBotaVieja: '🐟 Fishermen of Catan (includes Old Boot)',
-        ngOptFriendlyRobber: '🤝 Friendly Robber (T&B)',
-        ngOptEventCards: '🃏 Event Cards (T&B)',
-        ngOptCatanForTwo: '👥 Catan for Two (T&B)',
-        ngOptHelpers: '🧑‍🤝‍🧑 Helpers of Catan',
+        ngOptEventCards: 'Event Cards (T&B)',
+        ngOptCatanForTwo: 'Catan for Two (T&B)',
+        ngOptHelpers: 'Helpers of Catan',
         colCitiesNoMet: 'Cities (no metrop.)',
         colMissionVp: '🧭 Mission VP',
         colMissionBonuses: '🏅 Mission Bonuses',
@@ -2240,7 +2251,7 @@
         colBootCellWinsTitle: 'Finished with the Old Boot {n} time(s) ({w} win(s) while holding it)',
         colLongestRoad: '🛣️ Longest Road',
         colLargestArmy: '⚔️ Largest Army',
-        colPortCaptain: '⚓ Harbormaster',
+        colPortCaptain: 'Harbormaster',
         colGoalPctShort: 'Goal %',
         histEditGame: 'Edit match',
         histViewExactMap: 'View the exact board from this match',
@@ -2250,11 +2261,11 @@
         histEvents: '🃏 Events',
         histForTwo: '👥 For Two',
         histHelpers: '🧑‍🤝‍🧑 Helpers',
-        histFrenemies: '🤝 Frenemies',
+        histFrenemies: 'Frenemies',
         histFriendlyRobber: '🤝 Friendly Robber',
         statsClickToSort: 'Click to sort',
         statsNoColorsYet: 'No piece colors logged in matches yet',
-        toastBackupReminder: '💾 You have {n} unbacked-up matches. Export a backup in the 💾 Backup tab.',
+        toastBackupReminder: '💾 You have {n} unbacked-up matches. Export a backup in the Backup tab.',
         toastBackupExported: '✅ Backup exported: {p} players, {g} groups, and {m} matches.',
         toastInvalidJson: '❌ File is not valid JSON.',
         toastInvalidBackup: '❌ File does not look like a Catan Generator backup.',
@@ -2297,8 +2308,15 @@
 
     function detectInitialLang() {
       try {
-        const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('catan_lang') : null;
-        if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('catan_lang') : null;
+        if (raw) {
+          if (SUPPORTED_LANGS.includes(raw)) return raw;
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && SUPPORTED_LANGS.includes(parsed.data)) return parsed.data;
+            if (typeof parsed === 'string' && SUPPORTED_LANGS.includes(parsed)) return parsed;
+          } catch (_) {}
+        }
       } catch (_) {}
       try {
         if (typeof navigator !== 'undefined' && typeof navigator.language === 'string') {
@@ -2312,7 +2330,21 @@
       const next = SUPPORTED_LANGS.includes(lang) ? lang : 'es';
       appState.lang = next;
       try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem('catan_lang', next);
+        if (typeof localStorage !== 'undefined') {
+          const existing = localStorage.getItem('catan_lang');
+          if (existing && existing.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(existing);
+              if (parsed && typeof parsed === 'object' && parsed._catanEnv) {
+                parsed.data = next;
+                parsed.rev = (Number(parsed.rev) || 0) + 1;
+                localStorage.setItem('catan_lang', JSON.stringify(parsed));
+                return next;
+              }
+            } catch (_) {}
+          }
+          localStorage.setItem('catan_lang', next);
+        }
       } catch (_) {}
       return next;
     }
@@ -8436,7 +8468,7 @@
         const tx = startX;
         // Placa de la Pista de la Llegada de los Bárbaros (8 casillas: inicio + 6 avance + ataque)
         inner += `<g class="ck-barbarian-track">`;
-        inner += `<rect x="${tx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${trackW}" height="${h}" rx="10" fill="${bgCol}" stroke="${borderCol}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+        inner += `<rect x="${tx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${trackW}" height="${h}" rx="10" fill="${bgCol}" stroke="${borderCol}" stroke-width="${hc ? '2.2' : '1.6'}"/>`;
         inner += `<rect x="${(tx + 3).toFixed(1)}" y="${(trayY - h / 2 + 3).toFixed(1)}" width="${trackW - 6}" height="${h - 6}" rx="7.5" fill="none" stroke="rgba(224,182,90,0.28)" stroke-width="0.9"/>`;
         inner += `<text x="${(tx + trackW / 2).toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.5" font-weight="800" letter-spacing="0.8" fill="${hc ? '#FFFFFF' : '#F3D683'}">⚔️ ${t('ckBarbarianTrackTitle')}</text>`;
 
@@ -8477,7 +8509,7 @@
       const merchFill = hc ? '#0072B2' : '#7C3AED';
       const merchDark = hc ? '#004E7A' : '#4C1D95';
       inner += `<g class="ck-merchant-piece">`;
-      inner += `<rect x="${mx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${merchW}" height="${h}" rx="10" fill="${bgCol}" stroke="${hc ? '#FFFFFF' : '#C084FC'}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+      inner += `<rect x="${mx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${merchW}" height="${h}" rx="10" fill="${bgCol}" stroke="${hc ? '#FFFFFF' : '#C084FC'}" stroke-width="${hc ? '2.2' : '1.6'}"/>`;
       inner += `<text x="${mcx.toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="6.8" font-weight="800" letter-spacing="0.5" fill="${hc ? '#FFFFFF' : '#E9D5FF'}">${t('ckMerchantLabel')}</text>`;
       // Cono 3D estilizado del Comerciante + insignia +1 PV
       inner += `<g transform="translate(${(mcx - 16).toFixed(1)},${(trayY + 6).toFixed(1)})">
@@ -8635,7 +8667,7 @@
         if (res === 'water') {
           const wStroke = isSelected ? '#E0B65A' : (hc ? '#E2E8F0' : '#0A2A35');
           const wStrokeW = isSelected ? '3.2' : (hc ? '1.5' : '1');
-          const wLabel = buildHexAriaLabel(hex, res, null);
+          const wLabel = escapeHtml(buildHexAriaLabel(hex, res, null));
           const wDim = (appState.highlightedTerrain && appState.highlightedTerrain !== 'water') || hlNum !== null;
           waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${wDim ? .25 : .9}" data-hex-id="${hex.id}" data-res="water" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
           return;
@@ -8652,8 +8684,9 @@
         const baseStroke = hc ? '#FFFFFF' : '#1c1712';
         const strokeColor = (isSelected || isRowActive) ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : baseStroke))));
         const strokeWidth = (isSelected || isRowActive) ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : (hc ? '2.8' : '2.2'))));
-        const ariaLabel = buildHexAriaLabel(hex, res, num);
-        hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" data-res="${res}" data-nums="${tokenNums.join(',')}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
+        const ariaLabel = escapeHtml(buildHexAriaLabel(hex, res, num));
+        const safeRes = escapeHtml(res);
+        hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" data-res="${safeRes}" data-nums="${tokenNums.join(',')}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
         hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
 
         if (res === 'gold') {
@@ -8683,7 +8716,7 @@
           const badgeW = Math.min(78, Math.max(60, Math.round(hexLabel.length * 5.2 + 12)));
           hexesSvg += `<rect x="${(hex.x - badgeW / 2).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="${badgeW}" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
         }
-        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.4" fill="${labelFill}"${labelHalo} pointer-events="none">${hexLabel}</text>`;
+        hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.4" fill="${labelFill}"${labelHalo} pointer-events="none">${escapeHtml(hexLabel)}</text>`;
 
         if (res === 'council') {
           hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -8729,12 +8762,13 @@
             const isRed = isRedNumber(num);
             const cyTok = hex.y + 22;
             const labelTxt = formatNumberToken(num, board.template);
-            const fontSize = isDual ? (labelTxt.length >= 5 ? '10.5' : '12') : '17';
+            const safeLabelTxt = escapeHtml(labelTxt);
+            const fontSize = isDual ? (String(labelTxt).length >= 5 ? '10.5' : '12') : '17';
             const redColor = hc ? '#B91C1C' : '#9E2B1F';
             const tokFill = hc ? '#FFFFFF' : 'url(#grad-token)';
             const tokStroke = isRed ? redColor : (hc ? '#111827' : '#8a7539');
             hexesSvg += `<circle cx="${hex.x}" cy="${cyTok}" r="16" fill="${tokFill}" stroke="${tokStroke}" stroke-width="${isRed ? (hc ? '2.6' : '2') : (hc ? '1.8' : '1.3')}" pointer-events="none"/>`;
-            hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${fontSize}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
+            hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${fontSize}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${safeLabelTxt}</text>`;
             const pips = effectivePipCount(num, board.template);
             const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
             for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cyTok + 11.5}" r="${hc ? '1.35' : '1.15'}" fill="${isRed ? redColor : '#111827'}" pointer-events="none"/>`;
@@ -8791,7 +8825,7 @@
           }
 
           fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})${rot ? ` rotate(${-rot})` : ''}" pointer-events="none">
-            <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}" filter="${fishFilter}"/>
+            <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}"${fishFilter && fishFilter !== 'url(#hexShadow)' ? ` filter="${fishFilter}"` : ''}/>
             <text x="0" y="-4" text-anchor="middle" font-size="12">🐟</text>
             <circle cx="0" cy="8" r="9.5" fill="#FAF6EC" stroke="${isRed ? '#9E2B1F' : '#8A7539'}" stroke-width="1.2"/>
             <text x="0" y="12" text-anchor="middle" font-family="Inter,sans-serif" font-size="10.5" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}">${f.num}</text>
@@ -8813,18 +8847,20 @@
             : p.type === hl);
         const isPortDimmed = !!hl && !isPortMatch;
         const portOpacity = isPortDimmed ? '0.22' : '1';
-        const badgeFilter = isPortMatch ? 'url(#glowSelect)' : 'url(#hexShadow)';
+        const badgeFilterAttr = isPortMatch ? ' filter="url(#glowSelect)"' : '';
         const badgeStroke = isPortMatch ? '#E0B65A' : '#1c1712';
         const badgeStrokeW = isPortMatch ? '2.6' : '1.6';
+        const safePortType = escapeHtml(p.type);
+        const portIcon = PORT_ICONS[p.type] || '⚓';
 
-        portsSvg += `<g opacity="${portOpacity}" class="port-group" data-port-type="${p.type}">`;
+        portsSvg += `<g opacity="${portOpacity}" class="port-group" data-port-type="${safePortType}">`;
         if (p.p1 && p.p2) {
           portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
           portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
         }
         portsSvg += `<g${rot ? ` transform="rotate(${-rot} ${bx.toFixed(1)} ${by.toFixed(1)})"` : ''}>`;
-        portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}" filter="${badgeFilter}"/>`;
-        portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
+        portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor || '#C0912E'}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}"${badgeFilterAttr}/>`;
+        portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${portIcon}</text>`;
         const portTextFill = (hc || p.type === 'wood' || p.type === 'brick' || p.type === 'ore') ? '#FAF4E2' : '#1c1712';
         portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${portTextFill}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
         portsSvg += `</g></g>`;
@@ -8843,7 +8879,7 @@
           positions.forEach(({ n, dy }) => {
             const isRed = (n === 6 || n === 8);
             scenarioOverlaySvg += `<g transform="translate(${hx.x.toFixed(1)},${(hx.y + dy).toFixed(1)})" pointer-events="none">
-              <circle cx="0" cy="0" r="12.5" fill="#FBF3DC" stroke="${isRed ? '#9E2B1F' : '#8a7539'}" stroke-width="${isRed ? '2' : '1.4'}" filter="url(#hexShadow)"/>
+              <circle cx="0" cy="0" r="12.5" fill="#FBF3DC" stroke="${isRed ? '#9E2B1F' : '#8a7539'}" stroke-width="${isRed ? '2' : '1.4'}"/>
               <text x="0" y="4.2" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}">${n}</text>
               <text x="14" y="3.5" text-anchor="middle" font-size="10">🧵</text>
             </g>`;
@@ -8892,7 +8928,7 @@
           const hx = hexByRc.get(`${wm.r},${wm.c}`);
           if (!hx) return;
           scenarioOverlaySvg += `<g transform="translate(${(hx.x + 24).toFixed(1)},${(hx.y - 22).toFixed(1)})" pointer-events="none">
-            <circle cx="0" cy="0" r="11" fill="#FBF3DC" stroke="#8F6A1E" stroke-width="1.5" filter="url(#hexShadow)"/>
+            <circle cx="0" cy="0" r="11" fill="#FBF3DC" stroke="#8F6A1E" stroke-width="1.5"/>
             <text x="0" y="4" text-anchor="middle" font-size="11">${wm.icon}</text>
           </g>`;
         });
@@ -9034,11 +9070,12 @@
           const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
           const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
             .filter(v => v.hexIds.includes(hexId));
-          let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
-          if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
-          if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
-          if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
-          html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
+          const meta = RESOURCE_META[res] || { icon: '⬡' };
+          let html = `<b>${meta.icon} ${escapeHtml(tTerrain(res))}</b><br>`;
+          if (num) html += `${escapeHtml(t('tooltipToken'))}: <b>${escapeHtml(formatNumberToken(num, appState.currentBoard.template))}</b> (${pips} ${escapeHtml(t('tooltipPips'))})<br>`;
+          if (isRobber) html += `<b>${escapeHtml(t('tooltipRobber'))}</b><br>`;
+          if (hexViolations.length) html += `<span class="tooltip-violation">${escapeHtml(hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · '))}</span><br>`;
+          html += `<span class="tooltip-axial">${escapeHtml(t('tooltipAxial'))}: (${hex.q}, ${hex.r})</span>`;
           tooltip.innerHTML = html;
           _lastTipHexId = hexId;
           _lastTipBoard = appState.currentBoard;
@@ -9105,6 +9142,7 @@
             longPressTimer = setTimeout(() => {
               longPressTriggered = true;
               appState.viewState.isDragging = false;
+              nativeHaptic(15);
               showHexTooltip(hexId, cx, cy);
             }, 320);
           }
@@ -9116,13 +9154,19 @@
           pinchStartZoom = appState.viewState.zoom;
           const mid = pointerMidpoint();
           pinchStartMidSvg = clientToSvgPoint(mid.x, mid.y);
+          pinchStartCtm = document.getElementById('catanSvg')?.getScreenCTM?.() || null;
           pinchStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
           tooltip.style.display = 'none';
         }
       });
 
       let dragScale = 1;
+      let pinchStartCtm = null;
       let _rafTransformId = 0;
+      let _rafHoverId = 0;
+      let _pendingHover = null;
+      let _pendingWheel = null;
+      let _rafWheelId = 0;
       function scheduleViewportTransform() {
         if (typeof requestAnimationFrame !== 'function') {
           updateViewportTransform();
@@ -9141,7 +9185,16 @@
         if (activePointers.size >= 2 && pinchStartDist > 0) {
           const newZoom = clampZoom(pinchStartZoom * (pointerDistance() / pinchStartDist));
           const mid = pointerMidpoint();
-          const curMidSvg = clientToSvgPoint(mid.x, mid.y);
+          let curMidSvg = null;
+          const svg = document.getElementById('catanSvg');
+          if (pinchStartCtm && svg && svg.createSVGPoint) {
+            const pt = svg.createSVGPoint();
+            pt.x = mid.x;
+            pt.y = mid.y;
+            curMidSvg = pt.matrixTransform(pinchStartCtm.inverse());
+          } else {
+            curMidSvg = clientToSvgPoint(mid.x, mid.y);
+          }
           if (pinchStartMidSvg && curMidSvg) {
             const ratio = newZoom / pinchStartZoom;
             appState.viewState.panX = curMidSvg.x - (pinchStartMidSvg.x - pinchStartPan.x) * ratio;
@@ -9188,20 +9241,49 @@
       window.addEventListener('pointerup', endPointer);
       window.addEventListener('pointercancel', endPointer);
 
-      // Zoom con rueda centrado en el cursor (rango 0.65x a 2.5x)
+      // Zoom con rueda centrado en el cursor (rango 0.65x a 2.5x) agrupado en rAF
       viewport.addEventListener('wheel', (e) => {
         e.preventDefault();
         const zoomFactor = e.deltaY < 0 ? 1.1 : 0.91;
-        zoomAtClientPoint(appState.viewState.zoom * zoomFactor, e.clientX, e.clientY);
+        _pendingWheel = {
+          factor: (_pendingWheel ? _pendingWheel.factor * zoomFactor : zoomFactor),
+          x: e.clientX,
+          y: e.clientY
+        };
+        if (typeof requestAnimationFrame !== 'function') {
+          const pw = _pendingWheel; _pendingWheel = null;
+          zoomAtClientPoint(appState.viewState.zoom * pw.factor, pw.x, pw.y);
+          return;
+        }
+        if (_rafWheelId) return;
+        _rafWheelId = requestAnimationFrame(() => {
+          _rafWheelId = 0;
+          if (!_pendingWheel) return;
+          const pw = _pendingWheel; _pendingWheel = null;
+          zoomAtClientPoint(appState.viewState.zoom * pw.factor, pw.x, pw.y);
+        });
       }, { passive: false });
 
-      // Hover & Tooltip (ratón)
+      // Hover & Tooltip (ratón) agrupado en rAF
       viewport.addEventListener('mousemove', (e) => {
         if (appState.viewState.isDragging) return;
         const hexGroup = e.target.closest('[data-hex-id]');
         if (hexGroup && appState.currentBoard) {
-          showHexTooltip(parseInt(hexGroup.dataset.hexId, 10), e.clientX, e.clientY);
+          _pendingHover = { hexId: parseInt(hexGroup.dataset.hexId, 10), x: e.clientX, y: e.clientY };
+          if (typeof requestAnimationFrame !== 'function') {
+            const ph = _pendingHover; _pendingHover = null;
+            showHexTooltip(ph.hexId, ph.x, ph.y);
+            return;
+          }
+          if (_rafHoverId) return;
+          _rafHoverId = requestAnimationFrame(() => {
+            _rafHoverId = 0;
+            if (!_pendingHover) return;
+            const ph = _pendingHover; _pendingHover = null;
+            showHexTooltip(ph.hexId, ph.x, ph.y);
+          });
         } else {
+          _pendingHover = null;
           tooltip.style.display = 'none';
         }
       });
@@ -9485,7 +9567,11 @@
         } catch (_) {}
       }
       try {
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        if (
+          typeof navigator !== 'undefined'
+          && typeof navigator.vibrate === 'function'
+          && (!navigator.userActivation || navigator.userActivation.hasBeenActive)
+        ) {
           navigator.vibrate(pattern);
           return true;
         }
@@ -9579,6 +9665,7 @@
           if (typeof document === 'undefined') return;
           // 1. Cerrar cualquier modal o modo foco abierto antes de salir
           const modalCloseMap = [
+            ['reauthModalOverlay', 'btnCloseReauthModal'],
             ['playerProfileModalOverlay', 'btnClosePlayerProfileModal'],
             ['cloudAuthModalOverlay', 'btnCloseCloudAuthModal'],
             ['tabletopModalOverlay', 'btnCloseTabletopModal'],
@@ -9592,8 +9679,23 @@
             }
           }
           const editModal = document.getElementById('editModal');
-          if (editModal && editModal.classList.contains('open')) {
+          if (editModal && editModal.style.display === 'block') {
             document.getElementById('btnCloseEditModal')?.click();
+            return;
+          }
+          const swapBanner = document.getElementById('swapBanner');
+          if (swapBanner && swapBanner.style.display && swapBanner.style.display !== 'none') {
+            document.getElementById('btnCancelSwap')?.click();
+            return;
+          }
+          const editToggle = document.getElementById('btnToggleEdit');
+          if (editToggle && editToggle.classList.contains('active')) {
+            editToggle.click();
+            return;
+          }
+          const buildGuideBtn = document.getElementById('btnBuildGuide');
+          if (buildGuideBtn && buildGuideBtn.classList.contains('active')) {
+            buildGuideBtn.click();
             return;
           }
           if (document.body && document.body.classList.contains('board-focus-mode')) {
@@ -9820,10 +9922,101 @@
       return () => _syncOutboxListeners.delete(listener);
     }
 
-    async function clearOutboxEntries(keys) {
-      const toRemove = new Set(Array.isArray(keys) ? keys : []);
-      if (toRemove.size === 0) return true;
-      const next = _syncOutbox.filter(op => !toRemove.has(op.key));
+    const ALLOWED_PORT_TYPES = new Set(['generic', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
+    const DUAL_NUM_RE = /^(?:[2-6]|8|9|10|11|12)\/(?:[2-6]|8|9|10|11|12)$/;
+    const VALID_NUMS = new Set([2, 3, 4, 5, 6, 8, 9, 10, 11, 12]);
+    const ALLOWED_SNAP_OPT_TYPES = new Set(['boolean', 'number', 'string']);
+
+    function sanitizeBoardSnapshot(snap) {
+      if (!snap || typeof snap !== 'object' || Array.isArray(snap)) return null;
+      const tplId = typeof snap.templateId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(snap.templateId)
+        ? snap.templateId
+        : null;
+      if (!tplId) return null;
+      const out = { templateId: tplId };
+      if (typeof snap.seed === 'string') out.seed = snap.seed.slice(0, 160);
+      else if (snap.seed === null) out.seed = null;
+      if (typeof snap.shareSeed === 'string') out.shareSeed = snap.shareSeed.slice(0, 200);
+      else if (snap.shareSeed === null) out.shareSeed = null;
+      if (typeof snap.inputSeed === 'string') out.inputSeed = snap.inputSeed.slice(0, 200);
+      else if (snap.inputSeed === null) out.inputSeed = null;
+      if (typeof snap.v === 'string') out.v = snap.v.slice(0, 16);
+      else if (typeof snap.v === 'number' && Number.isFinite(snap.v)) out.v = Math.max(0, Math.min(10000, Math.round(snap.v)));
+      else if (snap.v === null) out.v = null;
+      if (typeof snap.edited === 'boolean') out.edited = snap.edited;
+      if (typeof snap.approx === 'boolean') out.approx = snap.approx;
+      if (Number.isInteger(snap.robberHexId) && snap.robberHexId >= 0 && snap.robberHexId <= 200) {
+        out.robberHexId = snap.robberHexId;
+      } else if (snap.robberHexId === null) {
+        out.robberHexId = null;
+      }
+      if (snap.opts && typeof snap.opts === 'object' && !Array.isArray(snap.opts)) {
+        const cleanOpts = {};
+        let count = 0;
+        for (const [k, v] of Object.entries(snap.opts)) {
+          if (count >= 24) break;
+          if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)) continue;
+          if (v === null || ALLOWED_SNAP_OPT_TYPES.has(typeof v)) {
+            cleanOpts[k] = typeof v === 'string' ? v.slice(0, 48) : v;
+            count++;
+          }
+        }
+        out.opts = cleanOpts;
+      } else if (snap.opts === null) {
+        out.opts = null;
+      }
+      if (Array.isArray(snap.res)) {
+        out.res = snap.res.slice(0, 128).map(v => (
+          typeof v === 'string' && Object.prototype.hasOwnProperty.call(RESOURCE_META, v) ? v : null
+        ));
+      }
+      if (Array.isArray(snap.num)) {
+        out.num = snap.num.slice(0, 128).map(v => {
+          if (v === null || v === undefined) return null;
+          if (typeof v === 'number' && Number.isInteger(v) && VALID_NUMS.has(v)) return v;
+          if (typeof v === 'string' && DUAL_NUM_RE.test(v)) return v;
+          return null;
+        });
+      }
+      if (Array.isArray(snap.ports)) {
+        out.ports = snap.ports.slice(0, 32).map(v => (
+          typeof v === 'string' && ALLOWED_PORT_TYPES.has(v) ? v : 'generic'
+        ));
+      }
+      return out;
+    }
+
+    function setBodyModalScrollLock() {
+      if (typeof document === 'undefined' || !document.body) return;
+      const ids = ['qrModalOverlay', 'tabletopModalOverlay', 'cloudAuthModalOverlay', 'reauthModalOverlay', 'playerProfileModalOverlay'];
+      const anyOpen = ids.some(id => {
+        const el = document.getElementById(id);
+        return !!(el && el.style.display && el.style.display !== 'none');
+      });
+      document.body.classList.toggle('modal-open', anyOpen);
+    }
+
+    async function clearOutboxEntries(entries) {
+      const list = Array.isArray(entries) ? entries : [];
+      if (list.length === 0) return true;
+      const ackMap = new Map();
+      for (const item of list) {
+        if (typeof item === 'string') {
+          ackMap.set(item, null);
+        } else if (item && item.key) {
+          const prev = ackMap.get(item.key);
+          if (prev === undefined || (prev !== null && item.updatedAt && item.updatedAt > prev)) {
+            ackMap.set(item.key, item.updatedAt || null);
+          }
+        }
+      }
+      if (ackMap.size === 0) return true;
+      const next = _syncOutbox.filter(op => {
+        if (!ackMap.has(op.key)) return true;
+        const ackTs = ackMap.get(op.key);
+        if (!ackTs || !op.updatedAt) return false;
+        return op.updatedAt > ackTs;
+      });
       if (next.length === _syncOutbox.length) return true;
       _syncOutbox = next;
       return saveKeysAtomic([[SYNC_OUTBOX_KEY, _syncOutbox]], {
@@ -10004,10 +10197,6 @@
       return { rev: 0, data: raw, wrapped: false };
     }
 
-    function resetPersistenceDbHandle() {
-      _idbPromise = null;
-    }
-
     function openPersistenceDb() {
       if (_idbPromise !== null) return _idbPromise;
       if (typeof indexedDB === 'undefined') {
@@ -10100,7 +10289,7 @@
       if (appState.storagePersisted === false) {
         return getLang() === 'en' ? `${base} (best-effort, not guaranteed)` : `${base} (mejor esfuerzo, no garantizada)`;
       }
-      return getLang() === 'en' ? `${base} (local)` : `${base} (local)`;
+      return `${base} (local)`;
     }
 
     async function loadKey(key, fallback) {
@@ -10329,7 +10518,7 @@
       out.seed = out.seed || null;
       out.targetVp = toInt(out.targetVp) || getEffectiveTargetVp(out.boardId, out.expansion, out.entreAmigos, out.portCaptain, out.botaVieja);
       out.entries = Array.isArray(out.entries) ? out.entries.map(migrateEntry) : [];
-      out.boardSnapshot = (out.boardSnapshot && typeof out.boardSnapshot === 'object' && !Array.isArray(out.boardSnapshot)) ? out.boardSnapshot : null;
+      out.boardSnapshot = sanitizeBoardSnapshot(out.boardSnapshot);
       if (g.diceLog && typeof g.diceLog === 'object' && g.diceLog.counts && typeof g.diceLog.counts === 'object') {
         const counts = {};
         let total = 0;
@@ -10452,18 +10641,21 @@
     }
 
     async function loadAllData() {
-      const rawPlayers = await loadKey('catan_players', []);
-      const rawGroups = await loadKey('catan_groups', []);
-      const rawGames = await loadKey('catan_games', []);
-      appState.lastBackup = await loadKey('catan_last_backup', null);
-      await loadLocalAvatars();
+      const [rawPlayers, rawGroups, rawGames, lastBackupVal, rawTombstones, rawOutbox] = await Promise.all([
+        loadKey('catan_players', []),
+        loadKey('catan_groups', []),
+        loadKey('catan_games', []),
+        loadKey('catan_last_backup', null),
+        loadKey(TOMBSTONES_KEY, null),
+        loadKey(SYNC_OUTBOX_KEY, []),
+        loadLocalAvatars()
+      ]);
+      appState.lastBackup = lastBackupVal;
       try {
         if (typeof localStorage !== 'undefined') {
           appState.shareCardShowAvatars = localStorage.getItem('catan_share_card_avatars') === '1';
         }
       } catch (_) {}
-      const rawTombstones = await loadKey(TOMBSTONES_KEY, null);
-      const rawOutbox = await loadKey(SYNC_OUTBOX_KEY, []);
       const { tombstones: cleanTombs, purged } = purgeExpiredTombstones(rawTombstones);
       _tombstones = cleanTombs;
       _syncOutbox = Array.isArray(rawOutbox) ? rawOutbox.filter(o => o && o.key && o.col && o.docId) : [];
@@ -10814,12 +11006,6 @@
       return safe;
     }
 
-    /** Recorta a cuadrado centrado y re-codifica en canvas local (destruye 100 % EXIF/GPS). */
-    async function processAvatarImageFile(file, { size = 192, quality = 0.82, zoom = 1, panX = 0, panY = 0 } = {}) {
-      const img = await loadImageFromAvatarFile(file);
-      return renderCroppedAvatarFromImage(img, { zoom, panX, panY, size, quality });
-    }
-
     function makeBoardSnapshot(board, inputSeed) {
       if (!board) return null;
       return {
@@ -10915,7 +11101,7 @@
         summary = t('toastBackupReplaced', { p: nextPlayers.length, g: nextGroups.length, m: nextGames.length });
       } else {
         // Combinar: los jugadores con el mismo id o el mismo nombre se unifican.
-        const idMap = {};
+        const idMap = Object.create(null);
         const newPlayers = [];
         inPlayers.forEach(p => {
           const byId = appState.players.find(x => x.id === p.id);
@@ -10925,7 +11111,7 @@
           if (!match) newPlayers.push(p);
         });
         avatarIdMap = idMap;
-        const remap = id => idMap[id] || id;
+        const remap = id => (id && idMap[id]) ? idMap[id] : id;
         const groupIds = new Set(appState.groups.map(g => g.id));
         const newGroups = inGroups.filter(g => !groupIds.has(g.id)).map(g => ({ ...g, playerIds: [...new Set(g.playerIds.map(remap))] }));
         const gameIds = new Set(appState.games.map(g => g.id));
@@ -10944,7 +11130,7 @@
         ['catan_players', nextPlayers],
         ['catan_groups', nextGroups],
         ['catan_games', nextGames]
-      ], { forceTouchTimestamp: true });
+      ], { forceTouchTimestamp: mode === 'replace' });
       if (!ok) return false;
 
       appState.players = nextPlayers;
@@ -10955,7 +11141,10 @@
       const validIds = new Set(nextPlayers.map(p => p.id));
       if (data.localAvatars && typeof data.localAvatars === 'object') {
         const incomingAvatars = _sanitizeAvatarsMap(data.localAvatars);
-        const mergedAvatars = mode === 'replace' ? {} : { ...(appState.playerAvatars || {}) };
+        const mergedAvatars = Object.create(null);
+        if (mode !== 'replace' && appState.playerAvatars) {
+          for (const [k, v] of Object.entries(appState.playerAvatars)) mergedAvatars[k] = v;
+        }
         for (const [srcId, url] of Object.entries(incomingAvatars)) {
           const targetId = avatarIdMap ? (avatarIdMap[srcId] || srcId) : srcId;
           if (validIds.has(targetId) && (mode === 'replace' || !mergedAvatars[targetId])) {
@@ -11068,7 +11257,8 @@
     }
 
     function getEffectiveFirebaseConfig() {
-      const fromWin = (typeof window !== 'undefined' && window.CATAN_FIREBASE_CONFIG) ? window.CATAN_FIREBASE_CONFIG : null;
+      const rawWin = (typeof window !== 'undefined' && window.CATAN_FIREBASE_CONFIG) ? window.CATAN_FIREBASE_CONFIG : null;
+      const fromWin = (rawWin && typeof rawWin === 'object' && (typeof Element === 'undefined' || !(rawWin instanceof Element))) ? rawWin : null;
       const cfg = fromWin || FIREBASE_WEB_CONFIG;
       if (cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId) return cfg;
       return null;
@@ -11113,9 +11303,12 @@
         const auth = authMod.getAuth(app);
         const db = fsMod.getFirestore(app);
 
-        const useEmulator = typeof window !== 'undefined' && (
+        const isLocalHost = typeof window !== 'undefined' && window.location && (
+          window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        );
+        const useEmulator = isLocalHost && (
           window.CATAN_USE_EMULATOR ||
-          (window.location && window.location.search && window.location.search.includes('emulator=1'))
+          (window.location.search && window.location.search.includes('emulator=1'))
         );
         if (useEmulator) {
           try { authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); } catch (_) {}
@@ -11160,10 +11353,18 @@
           async signInWithGoogle() {
             if (isNativeCapacitor()) {
               const nativeRes = await nativeSignInWithGoogle();
-              if (nativeRes && nativeRes.idToken) {
+              if (!nativeRes || !nativeRes.idToken) {
+                const err = new Error('El inicio de sesión nativo con Google no está disponible.');
+                err.code = 'auth/operation-not-supported-in-this-environment';
+                throw err;
+              }
+              try {
                 const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
                 const res = await authMod.signInWithCredential(auth, cred);
                 return _mapAuthUser(res.user);
+              } catch (credErr) {
+                await nativeSignOut();
+                throw credErr;
               }
             }
             try {
@@ -11252,11 +11453,14 @@
             }
             if (isNativeCapacitor()) {
               const nativeRes = await nativeSignInWithGoogle();
-              if (nativeRes && nativeRes.idToken) {
-                const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
-                await authMod.reauthenticateWithCredential(u, cred);
-                return true;
+              if (!nativeRes || !nativeRes.idToken) {
+                const err = new Error('La reautenticación nativa con Google no está disponible.');
+                err.code = 'auth/operation-not-supported-in-this-environment';
+                throw err;
               }
+              const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
+              await authMod.reauthenticateWithCredential(u, cred);
+              return true;
             }
             await authMod.reauthenticateWithPopup(u, googleProvider);
             return true;
@@ -11314,7 +11518,23 @@
     let _retryTimer = null;
     let _retryAttempt = 0;
     let _syncInFlight = null;
+    let _cloudOpQueue = Promise.resolve();
     let _lastVisibilityPullAt = 0;
+
+    function _enqueueCloudOp(fn) {
+      const run = _cloudOpQueue.then(fn, fn);
+      _cloudOpQueue = run.catch(() => {});
+      return run;
+    }
+
+    function _safeId(val, fallback = '') {
+      const s = typeof val === 'string' ? val.trim() : '';
+      return (s || fallback).slice(0, 64);
+    }
+
+    function _safeHexColor(val) {
+      return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim()) ? val.trim() : '';
+    }
     let _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
 
     function shouldRunAdaptiveFullReconcile(nowMs = Date.now()) {
@@ -11372,34 +11592,38 @@
 
     function _sanitizeForFirestore(col, rec) {
       if (!rec) return null;
+      const docId = _safeId(rec.id);
+      const devId = _safeId(rec.deviceId || getDeviceId());
       if (rec.deletedAt) {
         return {
-          id: rec.id,
+          id: docId,
           deletedAt: rec.deletedAt,
           updatedAt: rec.updatedAt || rec.deletedAt,
-          deviceId: rec.deviceId || getDeviceId(),
+          deviceId: devId,
           schemaVersion: SCHEMA_VERSION
         };
       }
       if (col === 'players') {
         return {
-          id: rec.id,
+          id: docId,
           name: String(rec.name || 'Jugador').slice(0, 40),
-          color: String(rec.color || '').slice(0, 16),
+          color: _safeHexColor(rec.color),
           updatedAt: rec.updatedAt,
           deletedAt: null,
-          deviceId: rec.deviceId || getDeviceId(),
+          deviceId: devId,
           schemaVersion: SCHEMA_VERSION
         };
       }
       if (col === 'groups') {
         return {
-          id: rec.id,
+          id: docId,
           name: String(rec.name || 'Grupo').slice(0, 60),
-          playerIds: Array.isArray(rec.playerIds) ? rec.playerIds.slice(0, 30) : [],
+          playerIds: Array.isArray(rec.playerIds)
+            ? rec.playerIds.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 64)).slice(0, 30)
+            : [],
           updatedAt: rec.updatedAt,
           deletedAt: null,
-          deviceId: rec.deviceId || getDeviceId(),
+          deviceId: devId,
           schemaVersion: SCHEMA_VERSION
         };
       }
@@ -11408,29 +11632,32 @@
         const cleanTags = Array.isArray(rec.tags)
           ? [...new Set(rec.tags.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 32)))].slice(0, 6)
           : [];
+        const safeTargetVp = Math.max(1, Math.min(40, Math.round(Number(rec.targetVp) || 10)));
+        const safeSnap = sanitizeBoardSnapshot(rec.boardSnapshot);
         const out = {
-          id: rec.id,
+          id: docId,
           date: String(rec.date || '').slice(0, 20),
-          groupId: rec.groupId || null,
-          boardId: rec.boardId || null,
+          groupId: rec.groupId ? _safeId(rec.groupId) : null,
+          boardId: rec.boardId ? _safeId(rec.boardId) : null,
           boardLabel: rec.boardLabel ? String(rec.boardLabel).slice(0, 120) : null,
           expansion: String(rec.expansion || 'Catán Estándar').slice(0, 80),
           seed: rec.seed ? String(rec.seed).slice(0, 160) : null,
-          targetVp: Number.isFinite(rec.targetVp) ? rec.targetVp : 10,
+          targetVp: safeTargetVp,
           portCaptain: !!rec.portCaptain,
           entreAmigos: !!rec.entreAmigos,
           botaVieja: !!rec.botaVieja,
           eventCards: !!rec.eventCards,
           catanForTwo: !!rec.catanForTwo,
           helpersOfCatan: !!rec.helpersOfCatan,
+          friendlyRobber: !!rec.friendlyRobber,
           entries: Array.isArray(rec.entries) ? rec.entries.slice(0, 12) : [],
           diceLog: rec.diceLog || null,
-          boardSnapshot: rec.boardSnapshot || null,
+          boardSnapshot: safeSnap,
           ...(cleanNote ? { note: cleanNote } : {}),
           ...(cleanTags.length ? { tags: cleanTags } : {}),
           updatedAt: rec.updatedAt,
           deletedAt: null,
-          deviceId: rec.deviceId || getDeviceId(),
+          deviceId: devId,
           schemaVersion: SCHEMA_VERSION
         };
         return out;
@@ -11554,6 +11781,10 @@
     }
 
     async function pushOutboxNow() {
+      return _enqueueCloudOp(_pushOutboxNowImpl);
+    }
+
+    async function _pushOutboxNowImpl() {
       if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false, pushed: 0 };
       if (!_isOnline()) {
         cloudSyncState.pendingCount = getSyncOutbox().length;
@@ -11578,7 +11809,7 @@
       };
 
       const ops = [];
-      const ackKeys = [];
+      const ackEntries = [];
       for (const item of outbox) {
         if (item.op === 'delete') {
           const tomb = (tombs[item.col] && tombs[item.col][item.docId]) || {
@@ -11588,13 +11819,13 @@
             deviceId: item.deviceId || getDeviceId()
           };
           ops.push({ col: item.col, docId: item.docId, data: _sanitizeForFirestore(item.col, tomb) });
-          ackKeys.push(item.key);
+          ackEntries.push({ key: item.key, updatedAt: item.updatedAt });
         } else {
           const rec = activeMaps[item.col]?.get(item.docId);
           if (rec) {
             ops.push({ col: item.col, docId: item.docId, data: _sanitizeForFirestore(item.col, rec) });
           }
-          ackKeys.push(item.key);
+          ackEntries.push({ key: item.key, updatedAt: item.updatedAt });
         }
       }
 
@@ -11607,7 +11838,7 @@
         if (ops.length > 0) {
           await adapter.batchWriteOps(uid, ops);
         }
-        await clearOutboxEntries(ackKeys);
+        await clearOutboxEntries(ackEntries);
         _retryAttempt = 0;
         clearTimeout(_retryTimer);
         const nowIso = new Date().toISOString();
@@ -11635,8 +11866,13 @@
     }
 
     async function runFirstLoginMerge({ mergePlayersByName = true } = {}) {
+      return _enqueueCloudOp(() => _runFirstLoginMergeImpl({ mergePlayersByName }));
+    }
+
+    async function _runFirstLoginMergeImpl({ mergePlayersByName = true } = {}) {
       if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
       const uid = cloudSyncState.user.uid;
+      const capturedOutboxAcks = getSyncOutbox().map(o => ({ key: o.key, updatedAt: o.updatedAt }));
       cloudSyncState.status = 'syncing';
       cloudSyncState.lastError = null;
       _emitCloudState();
@@ -11700,8 +11936,7 @@
           }
         }
 
-        const allOutboxKeys = getSyncOutbox().map(o => o.key);
-        if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+        if (capturedOutboxAcks.length) await clearOutboxEntries(capturedOutboxAcks);
         await _recordConflicts(merged.conflicts);
 
         const nowIso = new Date().toISOString();
@@ -11744,6 +11979,10 @@
     }
 
     async function pullDeltaNow({ force = false, fullReconcile = false } = {}) {
+      return _enqueueCloudOp(() => _pullDeltaNowImpl({ force, fullReconcile }));
+    }
+
+    async function _pullDeltaNowImpl({ force = false, fullReconcile = false } = {}) {
       if (!cloudSyncState.user || !isCloudConfigured() || !_isOnline()) return { ok: false, pulled: 0 };
       const uid = cloudSyncState.user.uid;
       if (_cursors.uid !== uid || (!_cursors.players && !_cursors.groups && !_cursors.games)) {
@@ -11868,9 +12107,14 @@
     }
 
     async function pushAllLocalToCloud() {
+      return _enqueueCloudOp(_pushAllLocalToCloudImpl);
+    }
+
+    async function _pushAllLocalToCloudImpl() {
       if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
       if (!_isOnline()) return { ok: false, offline: true };
       const uid = cloudSyncState.user.uid;
+      const capturedOutboxAcks = getSyncOutbox().map(o => ({ key: o.key, updatedAt: o.updatedAt }));
       cloudSyncState.status = 'syncing';
       cloudSyncState.lastError = null;
       _emitCloudState();
@@ -11888,11 +12132,19 @@
         const nextPlayers = stampList(appState.players);
         const nextGroups = stampList(appState.groups);
         const nextGames = stampList(appState.games);
+        const localTombs = getTombstones();
 
         const ops = [];
         [['players', nextPlayers], ['groups', nextGroups], ['games', nextGames]].forEach(([col, list]) => {
           list.forEach(rec => {
             ops.push({ col, docId: rec.id, data: _sanitizeForFirestore(col, rec) });
+          });
+          const colTombs = localTombs && localTombs[col] ? Object.values(localTombs[col]) : [];
+          colTombs.forEach(tomb => {
+            if (!tomb || !tomb.id) return;
+            const alreadyActive = list.some(r => r && r.id === tomb.id);
+            if (alreadyActive) return;
+            ops.push({ col, docId: tomb.id, data: _sanitizeForFirestore(col, { ...tomb, deletedAt: tomb.deletedAt || nowIso, updatedAt: tomb.updatedAt || nowIso, deviceId: tomb.deviceId || devId }) });
           });
         });
         if (ops.length > 0) {
@@ -11902,10 +12154,9 @@
           players: nextPlayers,
           groups: nextGroups,
           games: nextGames,
-          tombstones: getTombstones()
+          tombstones: localTombs
         });
-        const allOutboxKeys = getSyncOutbox().map(o => o.key);
-        if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+        if (capturedOutboxAcks.length) await clearOutboxEntries(capturedOutboxAcks);
 
         const [remPlayers, remGroups, remGames] = await Promise.all([
           adapter.fetchCollection(uid, 'players', null),
@@ -11942,9 +12193,14 @@
     }
 
     async function replaceLocalWithCloud() {
+      return _enqueueCloudOp(_replaceLocalWithCloudImpl);
+    }
+
+    async function _replaceLocalWithCloudImpl() {
       if (!cloudSyncState.user || !isCloudConfigured()) return { ok: false };
       if (!_isOnline()) return { ok: false, offline: true };
       const uid = cloudSyncState.user.uid;
+      const capturedOutboxAcks = getSyncOutbox().map(o => ({ key: o.key, updatedAt: o.updatedAt }));
       cloudSyncState.status = 'syncing';
       cloudSyncState.lastError = null;
       _emitCloudState();
@@ -11989,8 +12245,7 @@
         });
         if (!applied) throw new Error('No se pudo aplicar la copia de la nube.');
 
-        const allOutboxKeys = getSyncOutbox().map(o => o.key);
-        if (allOutboxKeys.length) await clearOutboxEntries(allOutboxKeys);
+        if (capturedOutboxAcks.length) await clearOutboxEntries(capturedOutboxAcks);
 
         const nowIso = new Date().toISOString();
         const replacedCounts = {
@@ -12010,7 +12265,7 @@
         await _persistCursors();
         cloudSyncState.cloudCounts = { ...replacedCounts };
         cloudSyncState.lastSyncAt = nowIso;
-        cloudSyncState.pendingCount = 0;
+        cloudSyncState.pendingCount = getSyncOutbox().length;
         cloudSyncState.status = 'idle';
         _emitCloudState();
         if (typeof _onDataUpdated === 'function') _onDataUpdated();
@@ -12163,8 +12418,8 @@
 
       try {
         const adapter = await getFirebaseAdapter();
-        // Re-autenticar antes de borrar Firestore si la sesión no es reciente, evitando dejar cuentas huérfanas.
-        if (typeof adapter.needsRecentLogin === 'function' && adapter.needsRecentLogin()) {
+        // Re-autenticar siempre antes de borrar Firestore si el adaptador lo soporta, evitando pérdida de datos si se cancela o falla.
+        if (typeof adapter.reauthenticate === 'function' && (typeof adapter.needsRecentLogin !== 'function' || adapter.needsRecentLogin(60 * 1000))) {
           const reauthRes = await tryReauthenticate(adapter);
           if (!reauthRes.ok) {
             cloudSyncState.status = getSyncOutbox().length > 0 ? 'pending' : 'idle';
@@ -12211,9 +12466,12 @@
       cloudSyncState.configured = isCloudConfigured();
       cloudSyncState.pendingCount = getSyncOutbox().length;
 
-      const savedPrefsFlag = await loadKey(SYNC_PREFS_ENABLED_KEY, true);
+      const [savedPrefsFlag, savedCursors, savedConflicts] = await Promise.all([
+        loadKey(SYNC_PREFS_ENABLED_KEY, true),
+        loadKey(SYNC_CURSORS_KEY, null),
+        loadKey(SYNC_CONFLICTS_KEY, [])
+      ]);
       cloudSyncState.syncPrefs = savedPrefsFlag !== false;
-      const savedCursors = await loadKey(SYNC_CURSORS_KEY, null);
       if (savedCursors && typeof savedCursors === 'object') {
         _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null, ...savedCursors };
         cloudSyncState.lastSyncAt = _cursors.lastSyncAt || null;
@@ -12221,7 +12479,6 @@
           cloudSyncState.cloudCounts = { ..._cursors.cloudCounts };
         }
       }
-      const savedConflicts = await loadKey(SYNC_CONFLICTS_KEY, []);
       cloudSyncState.conflicts = Array.isArray(savedConflicts) ? savedConflicts.slice(0, 10) : [];
 
       if (!_cloudInitDone) {
@@ -12287,6 +12544,7 @@
       _cloudInitDone = false;
       _retryAttempt = 0;
       _syncInFlight = null;
+      _cloudOpQueue = Promise.resolve();
       _cursors = { uid: null, players: null, groups: null, games: null, lastSyncAt: null, lastFullReconcileAt: null, cloudCounts: null };
       cloudSyncState.user = null;
       cloudSyncState.lastSyncAt = null;
@@ -12572,7 +12830,9 @@
         const classes = [isActive ? 'active' : '', isRedTok ? 'num-red' : ''].filter(Boolean).join(' ');
         const classAttr = classes ? ` class="${classes}"` : '';
         const label = n === null ? t('editNoNum') : formatNumberToken(n, board.template);
-        return `<button type="button" data-edit-num="${key}"${classAttr}${disabledAttr}>${label}</button>`;
+        const safeKey = String(key).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeLabel = String(label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `<button type="button" data-edit-num="${safeKey}"${classAttr}${disabledAttr}>${safeLabel}</button>`;
       }).join('');
 
       modal.style.display = 'block';
@@ -12722,16 +12982,19 @@
           const modal = document.getElementById('editModal');
           if (modal && modal.style.display === 'block') {
             e.preventDefault();
+            e.stopImmediatePropagation();
             const lastHexId = appState.selectedHexId;
             appState.selectedHexId = null;
             renderCurrentBoard();
             closeEditModal({ restoreFocus: true, hexId: lastHexId });
           } else if (appState.swapHexId !== null) {
             e.preventDefault();
+            e.stopImmediatePropagation();
             cancelSwapMode();
             showToast(t('swapCancelled'), 'info', 1800);
           } else if (appState.activeEditMode) {
             e.preventDefault();
+            e.stopImmediatePropagation();
             appState.activeEditMode = false;
             appState.selectedHexId = null;
             const toggleBtn = document.getElementById('btnToggleEdit');
@@ -13119,6 +13382,7 @@
       const overlay = document.getElementById('qrModalOverlay');
       if (!overlay) return;
       overlay.style.display = 'none';
+      setBodyModalScrollLock();
       if (_qrPrevFocus && typeof _qrPrevFocus.focus === 'function') {
         try { _qrPrevFocus.focus({ preventScroll: true }); } catch (_) {}
       }
@@ -13146,6 +13410,7 @@
         hintEl.textContent = isFile ? t('qrHintFile') : t('qrHintUrl');
       }
       overlay.style.display = 'flex';
+      setBodyModalScrollLock();
       const closeBtn = document.getElementById('btnCloseQrModal');
       if (closeBtn) closeBtn.focus({ preventScroll: true });
       return true;
@@ -13421,20 +13686,27 @@
       }
     }
 
+    let _lastTimerPlayerSig = '';
+
     function updateTimerDisplayDom() {
       if (typeof document === 'undefined') return;
+      const ttOverlay = document.getElementById('tabletopModalOverlay');
+      const ttOpen = !!(ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none');
+      const ngSub = document.getElementById('sub-newgame');
+      const ngOpen = !!(ngSub && ngSub.style.display !== 'none');
       const clockStr = formatTimerClock(tabletopState.timerRemainingMs);
       const totalMs = Math.max(1000, tabletopState.timerDurationSec * 1000);
-      const pct = Math.max(0, Math.min(100, (tabletopState.timerRemainingMs / totalMs) * 100));
+      const pct = Math.max(0, Math.min(1, tabletopState.timerRemainingMs / totalMs));
       const remSec = Math.ceil(tabletopState.timerRemainingMs / 1000);
       const isExpired = tabletopState.timerExpired || tabletopState.timerRemainingMs <= 0;
       const isWarn = !isExpired && remSec > 0 && remSec <= Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+      if (!ttOpen && !ngOpen && !isExpired) return;
       const statusStr = isExpired
         ? t('ttTimerTimeUp')
         : (isWarn ? t('ttTimerWarningSoon') : (tabletopState.timerRunning ? t('ttTimerRunning') : t('ttTimerReady')));
       const toggleStr = tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart');
 
-      const tabBtn = document.querySelector('#tabletopTabs button[data-tt-tab="timer"]');
+      const tabBtn = ttOpen ? document.querySelector('#tabletopTabs button[data-tt-tab="timer"]') : null;
       if (tabBtn) {
         tabBtn.textContent = tabletopState.timerRunning
           ? `${t('ttTabTimer')} · ${clockStr}`
@@ -13442,7 +13714,7 @@
       }
 
       document.querySelectorAll('[data-timer-readout]').forEach(el => { el.textContent = clockStr; });
-      document.querySelectorAll('[data-timer-fill]').forEach(el => { el.style.width = `${pct.toFixed(1)}%`; });
+      document.querySelectorAll('[data-timer-fill]').forEach(el => { el.style.transform = `scaleX(${pct.toFixed(4)})`; });
       document.querySelectorAll('[data-timer-stage]').forEach(el => {
         el.classList.toggle('is-warn', isWarn);
         el.classList.toggle('is-expired', isExpired);
@@ -13472,13 +13744,19 @@
       }
       const ngPlayerSlot = document.getElementById('ngTimerPlayerSlot');
       if (ngPlayerSlot) {
-        if (activePlayer) {
-          ngPlayerSlot.innerHTML = `<span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>`
-            + `<span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>`
-            + `<strong>${escapeHtml(activePlayer.name)}</strong>`
-            + (nextPlayer ? `<span class="tt-timer-next-hint">→ ${escapeHtml(nextPlayer.name)}</span>` : '');
-        } else {
-          ngPlayerSlot.innerHTML = `<span class="tt-timer-next-hint">${escapeHtml(t('ngTimerSelectPlayersHint'))}</span>`;
+        const sig = activePlayer
+          ? `${tabletopState.timerTurnCount}|${activePlayer.name}|${activePlayer.color}|${nextPlayer ? nextPlayer.name : ''}`
+          : 'empty';
+        if (sig !== _lastTimerPlayerSig || !ngPlayerSlot.firstChild) {
+          _lastTimerPlayerSig = sig;
+          if (activePlayer) {
+            ngPlayerSlot.innerHTML = `<span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>`
+              + `<span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>`
+              + `<strong>${escapeHtml(activePlayer.name)}</strong>`
+              + (nextPlayer ? `<span class="tt-timer-next-hint">→ ${escapeHtml(nextPlayer.name)}</span>` : '');
+          } else {
+            ngPlayerSlot.innerHTML = `<span class="tt-timer-next-hint">${escapeHtml(t('ngTimerSelectPlayersHint'))}</span>`;
+          }
         }
       }
     }
@@ -14553,6 +14831,7 @@
       const overlay = document.getElementById('tabletopModalOverlay');
       if (!overlay) return;
       overlay.style.display = 'none';
+      setBodyModalScrollLock();
       if (_ttPrevFocus && typeof _ttPrevFocus.focus === 'function') {
         try { _ttPrevFocus.focus({ preventScroll: true }); } catch (_) {}
       }
@@ -14570,6 +14849,7 @@
       _ttPrevFocus = document.activeElement;
       renderTabletopModal();
       overlay.style.display = 'flex';
+      setBodyModalScrollLock();
       const closeBtn = document.getElementById('btnCloseTabletopModal');
       if (closeBtn) closeBtn.focus({ preventScroll: true });
     }
@@ -15464,7 +15744,6 @@
       const tpl = BOARD_TEMPLATES[currentTemplateId()];
       const isEP = !!(tpl && tpl.explorersPirates);
       const is56p = appState.currentPlayerCount === '6';
-      const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
       const ckCompatible = !fam || isCkCompatibleFamily(fam.id);
       const checked = id => !!(document.getElementById(id) && document.getElementById(id).checked);
       return {
@@ -15489,13 +15768,6 @@
         fishermenMode: appState.currentFishermenMode,
         pipAttempts: 30
       };
-    }
-
-    function qualityBadge(score, hasWater) {
-      const good = hasWater ? 6 : 4, mid = hasWater ? 10 : 7;
-      if (score < good) return `<span class="badge good">${t('qualityGood')}</span>`;
-      if (score < mid) return `<span class="badge mid">${t('qualityMid')}</span>`;
-      return `<span class="badge low">${t('qualityLow')}</span>`;
     }
 
     function countConnectedGroups(hexIds, adjacency) {
@@ -15860,6 +16132,8 @@
           setBtnLabel(btn, appState.darkTheme ? t('tbLightTheme') : t('tbDarkTheme'));
           btn.title = t('tbDarkThemeTitle');
         }
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', appState.darkTheme ? '#091C24' : '#123E4C');
       }
       if (persist) {
         saveKey('catan_dark_mode', appState.darkTheme, { silent: true });
@@ -16092,7 +16366,10 @@
       renderLegend(board);
       renderDiceStrip(board);
       renderBuildGuideBar();
-      if (!skipHistory) recordRecentMap(board);
+      if (!skipHistory) {
+        recordRecentMap(board);
+        nativeHaptic(12);
+      }
       return true;
     }
 
@@ -16287,26 +16564,76 @@
       return ok;
     }
 
-    function restoreBoardSnapshot(snap, label) {
-      if (!applyTemplateAndOpts(snap.templateId, snap.opts)) {
-        showToast('❌ El escenario de esta partida ya no existe en el generador.', 'error');
+    function restoreBoardSnapshot(rawSnap, label) {
+      const snap = sanitizeBoardSnapshot(rawSnap) || (rawSnap && rawSnap.approx ? { templateId: rawSnap.templateId, seed: rawSnap.seed, opts: rawSnap.opts, approx: true } : null);
+      if (!snap || !applyTemplateAndOpts(snap.templateId, snap.opts)) {
+        showToast(t('toastSnapMissingScenario'), 'error');
         return;
       }
 
       setActiveTopTab('mapgen');
+      const title = label ? ` (${label})` : '';
+      const hasExact = !snap.approx && Array.isArray(snap.res) && Array.isArray(snap.num);
+
+      if (hasExact) {
+        hideBoardError();
+        clearEditHistory();
+        cancelSwapMode();
+        closeEditModal();
+        appState.selectedHexId = null;
+        const baseSeed = snap.seed ? extractBaseSeed(snap.seed) : generateRandomSeed();
+        const geomOpts = { ...(snap.opts || getOpts()), pipAttempts: 1, noRedAdjacent: false, noSameAdjacent: false, noTwoTwelveAdjacent: false, pipBalance: false, resourcePipBalance: false };
+        let board;
+        try {
+          board = generateBoard(snap.templateId, geomOpts, baseSeed);
+        } catch (_) {
+          board = null;
+        }
+        if (board && board.hexes.length === snap.res.length) {
+          const realOpts = snap.opts || getOpts();
+          board.templateId = snap.templateId;
+          board.opts = realOpts;
+          board.shareSeed = encodeShareSeed(baseSeed, snap.templateId, realOpts);
+          board.resourceAssignment = [...snap.res];
+          board.numberAssignment = [...snap.num];
+          if (Array.isArray(snap.ports) && snap.ports.length === board.ports.length) {
+            board.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
+          }
+          board.robberHexId = snap.robberHexId !== undefined ? snap.robberHexId : computeRobberHexId(board);
+          board.isEdited = !!snap.edited;
+          board.ruleViolations = evaluateBoardRules(board);
+          board.pipScore = board.ruleViolations.pipScore;
+          board.fairness = computeBoardFairness(board);
+          appState.currentBoard = board;
+          appState.buildGuideRow = null;
+          appState.highlightedNumber = null;
+          const seedInputEl = document.getElementById('seedInput');
+          if (seedInputEl) seedInputEl.value = board.shareSeed;
+          renderCurrentBoard();
+          renderBoardStats(board);
+          renderLegend(board);
+          renderDiceStrip(board);
+          renderBuildGuideBar();
+          if (snap.v !== GENERATOR_VERSION) {
+            showToast(t('toastSnapOldVersionRestored', { title, v: snap.v || '?', cur: GENERATOR_VERSION }), 'warn', 8000);
+          } else {
+            showToast(t('toastExactRestored', { title }), 'ok');
+          }
+          return;
+        }
+      }
 
       doGenerate(snap.seed, { skipHistory: true });
-      const title = label ? ` (${label})` : '';
       if (!appState.currentBoard || appState.currentBoard.templateId !== snap.templateId) {
-        showToast('❌ No se pudo regenerar el mapa de esta partida.', 'error');
+        showToast(t('toastSnapRegenFailed'), 'error');
         return;
       }
       if (snap.approx || !Array.isArray(snap.res)) {
-        showToast(`🗺️ Mapa regenerado desde la semilla${title}. Si se usaron otras restricciones o se editó a mano, puede diferir.`, 'warn', 7000);
+        showToast(t('toastSnapApproxRegen', { title }), 'warn', 7000);
         return;
       }
       if (appState.currentBoard.hexes.length !== snap.res.length) {
-        showToast(`⚠️ El generador cambió de geometría desde que se registró esta partida${title}; se muestra el mapa regenerado desde la semilla.`, 'warn', 8000);
+        showToast(t('toastSnapGeomChanged', { title }), 'warn', 8000);
         return;
       }
       appState.currentBoard.resourceAssignment = [...snap.res];
@@ -16324,7 +16651,7 @@
       renderBoardStats(appState.currentBoard);
       renderLegend(appState.currentBoard);
       if (snap.v !== GENERATOR_VERSION) {
-        showToast(`🗺️ Terrenos y números restaurados exactamente${title} (versión ${snap.v || '?'} → ${GENERATOR_VERSION}; puertos o caladeros podrían variar).`, 'warn', 8000);
+        showToast(t('toastSnapOldVersionRestored', { title, v: snap.v || '?', cur: GENERATOR_VERSION }), 'warn', 8000);
       } else {
         showToast(t('toastExactRestored', { title }), 'ok');
       }
@@ -16773,6 +17100,28 @@
           setActiveTopTab(btn.dataset.tab);
         });
       });
+
+      const toolbarMore = document.getElementById('toolbarMore');
+      if (toolbarMore && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        const mqDesktop = window.matchMedia('(min-width: 1080px)');
+        const syncToolbarMore = () => { toolbarMore.open = !!mqDesktop.matches; };
+        syncToolbarMore();
+        if (typeof mqDesktop.addEventListener === 'function') {
+          mqDesktop.addEventListener('change', syncToolbarMore);
+        } else if (typeof mqDesktop.addListener === 'function') {
+          mqDesktop.addListener(syncToolbarMore);
+        }
+        document.addEventListener('click', (e) => {
+          if (mqDesktop.matches || !toolbarMore.open) return;
+          if (toolbarMore.contains(e.target)) return;
+          toolbarMore.open = false;
+        });
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !mqDesktop.matches && toolbarMore.open) {
+            toolbarMore.open = false;
+          }
+        });
+      }
     }
 
     // >>> MODULE: src/ui/stats.js
@@ -17590,6 +17939,7 @@
             ${MATCH_QUICK_TAGS.map(tg => `<button type="button" class="ng-tag-chip" data-match-tag="${tg.id}" aria-pressed="false">${tg.icon} ${escapeHtml(t('tag_' + tg.id))}</button>`).join('')}
           </div>
           <div class="ng-note-input-wrap">
+            <label class="sr-only" for="ngMatchNote">${escapeHtml(t('ngNoteSectionTitle'))}</label>
             <textarea id="ngMatchNote" rows="2" maxlength="280" placeholder="${escapeHtml(t('ngNotePlaceholder'))}"></textarea>
             <span class="ng-note-counter" id="ngNoteCounter">0/280</span>
           </div>
@@ -20149,7 +20499,7 @@
             const op = playersList.find(pl => pl.id === other.playerId);
             rivalMap.set(other.playerId, {
               id: other.playerId,
-              name: op ? op.name : (other.playerName || '?'),
+              name: op ? op.name : (other.name || other.playerName || '?'),
               color: op ? op.color : '',
               games: 0,
               playerWins: 0,
@@ -20337,6 +20687,7 @@
       const overlay = document.getElementById('playerProfileModalOverlay');
       if (!overlay) return;
       overlay.style.display = 'none';
+      setBodyModalScrollLock();
       if (_profilePrevFocus && typeof _profilePrevFocus.focus === 'function') {
         try { _profilePrevFocus.focus({ preventScroll: true }); } catch (_) {}
       }
@@ -20412,6 +20763,7 @@
         </div>`;
 
       overlay.style.display = 'flex';
+      setBodyModalScrollLock();
       document.getElementById('btnClosePlayerProfileModal')?.focus?.({ preventScroll: true });
     }
 
@@ -20479,10 +20831,13 @@
       if (!rawSeed && !snap) return null;
       try {
         const decoded = rawSeed ? decodeShareSeed(rawSeed) : { baseSeed: 'CARD', opts: null };
-        const opts = (snap && snap.opts) || decoded.opts || { pipBalance: true };
+        const hasExactSnap = !!(snap && !snap.approx && Array.isArray(snap.res) && Array.isArray(snap.num));
+        const opts = hasExactSnap
+          ? { ...(snap.opts || decoded.opts || {}), pipAttempts: 1, noRedAdjacent: false, noSameAdjacent: false, noTwoTwelveAdjacent: false, pipBalance: false, resourcePipBalance: false }
+          : ((snap && snap.opts) || decoded.opts || { pipBalance: true });
         const board = generateBoard(tplId, opts, decoded.baseSeed || 'CARD');
         board.templateId = tplId;
-        board.opts = opts;
+        board.opts = (snap && snap.opts) || decoded.opts || opts;
         if (snap && Array.isArray(snap.res) && snap.res.length === board.hexes.length) {
           board.resourceAssignment = [...snap.res];
           board.numberAssignment = [...snap.num];
@@ -20760,7 +21115,6 @@
     }
 
     function switchStatsSub(sub) {
-      appState.lastStatsSub = sub;
       document.querySelectorAll('#statsSubnav button').forEach(b => {
         const active = b.dataset.sub === sub;
         b.classList.toggle('active', active);
@@ -20841,11 +21195,80 @@
       return { cls: 'cloud-badge is-local', text: t('cloudStatusLocal') };
     }
 
+    function _mapAuthError(err) {
+      const code = err && err.code;
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return t('cloudErrCredentials');
+      }
+      if (code === 'auth/invalid-email') return t('cloudErrNeedEmail');
+      if (code === 'auth/network-request-failed') return t('cloudToastOffline');
+      if (code === 'auth/requires-recent-login') return t('cloudDeleteReauthHint');
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return t('cloudDeleteCancelled');
+      return t('cloudErrGeneric');
+    }
+
+    function _requestPasswordModal(email) {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('reauthModalOverlay');
+        const form = document.getElementById('reauthForm');
+        const input = document.getElementById('reauthPasswordInput');
+        const hint = document.getElementById('reauthEmailHint');
+        const closeBtn = document.getElementById('btnCloseReauthModal');
+        const cancelBtn = document.getElementById('btnCancelReauth');
+        if (!overlay || !form || !input) {
+          resolve(null);
+          return;
+        }
+        const prevFocus = document.activeElement;
+        if (hint) hint.textContent = t('cloudDeletePasswordPrompt', { email: email || '' });
+        input.value = '';
+        overlay.style.display = 'flex';
+        setBodyModalScrollLock();
+        input.focus({ preventScroll: true });
+
+        let done = false;
+        const finish = (val) => {
+          if (done) return;
+          done = true;
+          input.value = '';
+          overlay.style.display = 'none';
+          setBodyModalScrollLock();
+          form.removeEventListener('submit', onSubmit);
+          closeBtn?.removeEventListener('click', onCancel);
+          cancelBtn?.removeEventListener('click', onCancel);
+          overlay.removeEventListener('click', onBackdrop);
+          overlay.removeEventListener('keydown', onKeydown);
+          if (prevFocus && typeof prevFocus.focus === 'function') {
+            try { prevFocus.focus({ preventScroll: true }); } catch (_) {}
+          }
+          resolve(val);
+        };
+        const onSubmit = (e) => {
+          e.preventDefault();
+          finish(input.value || null);
+        };
+        const onCancel = () => finish(null);
+        const onBackdrop = (e) => { if (e.target === overlay) finish(null); };
+        const onKeydown = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); finish(null); return; }
+          handleModalFocusTrap(overlay, e);
+        };
+        form.addEventListener('submit', onSubmit);
+        closeBtn?.addEventListener('click', onCancel);
+        cancelBtn?.addEventListener('click', onCancel);
+        overlay.addEventListener('click', onBackdrop);
+        overlay.addEventListener('keydown', onKeydown);
+      });
+    }
+
     function closeCloudAuthModal() {
       if (typeof document === 'undefined') return;
       const overlay = document.getElementById('cloudAuthModalOverlay');
       if (!overlay) return;
+      const pwdIn = document.getElementById('cloudPasswordInput');
+      if (pwdIn) pwdIn.value = '';
       overlay.style.display = 'none';
+      setBodyModalScrollLock();
       if (_cloudPrevFocus && typeof _cloudPrevFocus.focus === 'function') {
         try { _cloudPrevFocus.focus({ preventScroll: true }); } catch (_) {}
       }
@@ -20860,6 +21283,7 @@
       _cloudPrevFocus = document.activeElement;
       _syncAuthModalCopy();
       overlay.style.display = 'flex';
+      setBodyModalScrollLock();
       const emailIn = document.getElementById('cloudEmailInput');
       if (emailIn) emailIn.focus({ preventScroll: true });
     }
@@ -20868,10 +21292,12 @@
       const titleEl = document.getElementById('cloudAuthTitle');
       const submitBtn = document.getElementById('btnCloudEmailSubmit');
       const toggleBtn = document.getElementById('btnCloudToggleAuthMode');
+      const pwdIn = document.getElementById('cloudPasswordInput');
       const errEl = document.getElementById('cloudAuthError');
       if (titleEl) titleEl.textContent = _authMode === 'signup' ? t('cloudAuthSignUpTitle') : t('cloudAuthSignInTitle');
       if (submitBtn) submitBtn.textContent = _authMode === 'signup' ? t('cloudBtnCreateAccount') : t('cloudBtnSignInEmail');
       if (toggleBtn) toggleBtn.textContent = _authMode === 'signup' ? t('cloudSwitchToSignIn') : t('cloudSwitchToSignUp');
+      if (pwdIn) pwdIn.setAttribute('autocomplete', _authMode === 'signup' ? 'new-password' : 'current-password');
       if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
     }
 
@@ -20894,13 +21320,18 @@
           if (!dot) {
             dot = document.createElement('span');
             dot.className = 'cloud-tab-dot';
-            dot.setAttribute('aria-hidden', 'true');
+            const sr = document.createElement('span');
+            sr.className = 'sr-only';
+            dot.appendChild(sr);
             statsTab.appendChild(dot);
           }
           dot.dataset.state = mode;
-          statsTab.title = mode === 'error'
+          const statusLabel = mode === 'error'
             ? t('cloudStatusError')
             : t('cloudStatusPending', { n: state.pendingCount });
+          const srEl = dot.querySelector('.sr-only');
+          if (srEl) srEl.textContent = ` (${statusLabel})`;
+          statsTab.title = statusLabel;
         } else if (dot) {
           dot.remove();
           statsTab.removeAttribute('title');
@@ -20961,12 +21392,16 @@
             <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
           </div>`;
 
-        document.getElementById('btnCloudGoogle')?.addEventListener('click', async () => {
+        document.getElementById('btnCloudGoogle')?.addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          if (btn) btn.disabled = true;
           try {
             await signInCloudWithGoogle();
             showToast(t('cloudToastSignedIn'), 'ok', 3500);
           } catch (err) {
-            showToast(t('cloudToastAuthErr', { msg: err?.message || '' }), 'error', 6000);
+            showToast(t('cloudToastAuthErr', { msg: _mapAuthError(err) }), 'error', 6000);
+          } finally {
+            if (btn) btn.disabled = false;
           }
         });
         document.getElementById('btnCloudEmail')?.addEventListener('click', () => openCloudAuthModal('signin'));
@@ -20987,8 +21422,8 @@
                 const rem = c && c.remote ? c.remote : {};
                 const dateStr = loc.date || rem.date || t('noDate');
                 const expStr = loc.expansion || rem.expansion || '';
-                const locPts = Array.isArray(loc.entries) ? loc.entries.map(e => `${e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
-                const remPts = Array.isArray(rem.entries) ? rem.entries.map(e => `${e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
+                const locPts = Array.isArray(loc.entries) ? loc.entries.map(e => `${e.name || e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
+                const remPts = Array.isArray(rem.entries) ? rem.entries.map(e => `${e.name || e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
                 return `<li class="cloud-conflict-item">
                   <div class="cloud-conflict-meta">
                     <strong>${escapeHtml(dateStr)}</strong>${expStr ? ` · ${escapeHtml(expStr)}` : ''}
@@ -21087,7 +21522,7 @@
         });
       });
       document.getElementById('btnCloudSyncNow')?.addEventListener('click', async () => {
-        const res = await syncNow({ fullReconcile: true });
+        const res = await syncNow({ fullReconcile: false });
         if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 2800);
         else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
       });
@@ -21139,11 +21574,7 @@
         try {
           const res = await deleteCloudAccountAndData({
             clearLocalData: clearLocal,
-            onRequestPassword: (email) => (
-              typeof prompt === 'function'
-                ? prompt(t('cloudDeletePasswordPrompt', { email: email || '' }))
-                : null
-            )
+            onRequestPassword: (email) => _requestPasswordModal(email)
           });
           if (res && res.cancelled) {
             showToast(t('cloudDeleteCancelled'), 'info', 3500);
@@ -21153,11 +21584,7 @@
             showToast(t(clearLocal ? 'cloudToastDeletedAll' : 'cloudToastDeleted'), 'ok', 4500);
           }
         } catch (err) {
-          const code = err && err.code;
-          const msg = (code === 'auth/requires-recent-login')
-            ? t('cloudDeleteReauthHint')
-            : (err?.message || '');
-          showToast(t('cloudToastAuthErr', { msg }), 'error', 6500);
+          showToast(t('cloudToastAuthErr', { msg: _mapAuthError(err) }), 'error', 6500);
         }
       });
     }
@@ -21194,13 +21621,14 @@
               await sendCloudPasswordReset(email);
               showToast(t('cloudToastResetSent'), 'ok', 4500);
             } catch (err) {
-              _showAuthError(err?.message || t('cloudErrGeneric'));
+              _showAuthError(_mapAuthError(err));
             }
           });
           document.getElementById('cloudAuthForm')?.addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
-            const pwd = document.getElementById('cloudPasswordInput')?.value || '';
+            const pwdIn = document.getElementById('cloudPasswordInput');
+            const pwd = pwdIn?.value || '';
             if (!email || pwd.length < 6) {
               _showAuthError(t('cloudErrCredentials'));
               return;
@@ -21209,10 +21637,11 @@
             if (submitBtn) submitBtn.disabled = true;
             try {
               await signInCloudWithEmail(email, pwd, { createAccount: _authMode === 'signup' });
+              if (pwdIn) pwdIn.value = '';
               closeCloudAuthModal();
               showToast(t('cloudToastSignedIn'), 'ok', 3500);
             } catch (err) {
-              _showAuthError(err?.message || t('cloudErrGeneric'));
+              _showAuthError(_mapAuthError(err));
             } finally {
               if (submitBtn) submitBtn.disabled = false;
             }
@@ -21429,22 +21858,23 @@
     // ============================================================
     (async function init() {
       try {
-        const savedLang = await loadKey('catan_lang', null);
+        const [savedLang, savedHc, savedDark, savedShortcuts] = await Promise.all([
+          loadKey('catan_lang', null),
+          loadKey('catan_high_contrast', false),
+          loadKey('catan_dark_mode', false),
+          loadKey('catan_shortcuts_enabled', true)
+        ]);
         setLang(savedLang || detectInitialLang());
         applyStaticTranslations();
         initLanguageSwitcher();
         initPwaSupport();
         initNativeAndroidHooks();
-        const savedHc = await loadKey('catan_high_contrast', false);
         applyHighContrast(!!savedHc, { persist: false, silent: true });
-        const savedDark = await loadKey('catan_dark_mode', false);
         applyDarkTheme(!!savedDark, { persist: false, silent: true });
-        const savedShortcuts = await loadKey('catan_shortcuts_enabled', true);
         appState.shortcutsEnabled = savedShortcuts !== false;
         if (window.location.search.includes('debug')) { console.table(validateTemplates()); }
         if (window.location.search.includes('selftest')) { await runSelftest(); }
-        await loadGeneratorPrefs();
-        await loadRecentMaps();
+        await Promise.all([loadGeneratorPrefs(), loadRecentMaps()]);
         renderExpansionSeg();
         renderFamilySeg();
         renderPlayerCountSeg();

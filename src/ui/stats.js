@@ -1,12 +1,12 @@
 // ============================================================
 // INTERFAZ DE JUGADORES, GRUPOS, PARTIDAS Y ESTADÍSTICAS
 // ============================================================
-import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, MATCH_QUICK_TAGS, SCHEMA_VERSION, getPieceColorMeta, getExpRules, generateRandomSeed, decodeShareSeed } from '../config/constants.js';
+import { EXPANSIONS, FAMILIES, CATAN_PIECE_COLORS, PLAYER_COLORS, MATCH_QUICK_TAGS, SCHEMA_VERSION, getPieceColorMeta, decodeShareSeed } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { BOARD_TEMPLATES } from '../templates/index.js';
 import { generateBoard, getForeignIslandVp, getEffectiveTargetVp } from '../engine/solver.js';
 import { renderBoardSVG } from '../renderer/svg.js';
-import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, renderCroppedAvatarFromImage } from '../storage/persistence.js';
+import { uid, wireConfirmDelete, showInlineMessage, clearInlineMessage, escapeHtml, sanitizeColor, showToast, saveKey, saveKeysAtomic, gamesSinceBackup, renderBackupView, handleModalFocusTrap, setBodyModalScrollLock, getPlayerAvatar, savePlayerAvatar, deletePlayerAvatar, loadImageFromAvatarFile, renderCroppedAvatarFromImage } from '../storage/persistence.js';
 import { nativeShareOrSaveFile } from '../storage/nativeBridge.js';
 import { restoreBoardSnapshot, buildStandaloneBoardSvg } from './mapgen.js';
 import { getTabletopDiceSessionSnapshot, resetTabletopDiceSession, buildDiceDistSvg, mountDiceEditorWidget, mountTurnTimerWidget, getTabletopTimerSnapshot } from './tabletop.js';
@@ -822,6 +822,7 @@ export function renderNewGameView() {
         ${MATCH_QUICK_TAGS.map(tg => `<button type="button" class="ng-tag-chip" data-match-tag="${tg.id}" aria-pressed="false">${tg.icon} ${escapeHtml(t('tag_' + tg.id))}</button>`).join('')}
       </div>
       <div class="ng-note-input-wrap">
+        <label class="sr-only" for="ngMatchNote">${escapeHtml(t('ngNoteSectionTitle'))}</label>
         <textarea id="ngMatchNote" rows="2" maxlength="280" placeholder="${escapeHtml(t('ngNotePlaceholder'))}"></textarea>
         <span class="ng-note-counter" id="ngNoteCounter">0/280</span>
       </div>
@@ -3381,7 +3382,7 @@ export function computePlayerProfile(playerId, gamesSource = null, allPlayers = 
         const op = playersList.find(pl => pl.id === other.playerId);
         rivalMap.set(other.playerId, {
           id: other.playerId,
-          name: op ? op.name : (other.playerName || '?'),
+          name: op ? op.name : (other.name || other.playerName || '?'),
           color: op ? op.color : '',
           games: 0,
           playerWins: 0,
@@ -3569,6 +3570,7 @@ export function closePlayerProfileModal() {
   const overlay = document.getElementById('playerProfileModalOverlay');
   if (!overlay) return;
   overlay.style.display = 'none';
+  setBodyModalScrollLock();
   if (_profilePrevFocus && typeof _profilePrevFocus.focus === 'function') {
     try { _profilePrevFocus.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -3644,6 +3646,7 @@ export function openPlayerProfileModal(playerId, gamesSource = null) {
     </div>`;
 
   overlay.style.display = 'flex';
+  setBodyModalScrollLock();
   document.getElementById('btnClosePlayerProfileModal')?.focus?.({ preventScroll: true });
 }
 
@@ -3711,10 +3714,13 @@ function buildMiniBoardSvgForCard(cardData) {
   if (!rawSeed && !snap) return null;
   try {
     const decoded = rawSeed ? decodeShareSeed(rawSeed) : { baseSeed: 'CARD', opts: null };
-    const opts = (snap && snap.opts) || decoded.opts || { pipBalance: true };
+    const hasExactSnap = !!(snap && !snap.approx && Array.isArray(snap.res) && Array.isArray(snap.num));
+    const opts = hasExactSnap
+      ? { ...(snap.opts || decoded.opts || {}), pipAttempts: 1, noRedAdjacent: false, noSameAdjacent: false, noTwoTwelveAdjacent: false, pipBalance: false, resourcePipBalance: false }
+      : ((snap && snap.opts) || decoded.opts || { pipBalance: true });
     const board = generateBoard(tplId, opts, decoded.baseSeed || 'CARD');
     board.templateId = tplId;
-    board.opts = opts;
+    board.opts = (snap && snap.opts) || decoded.opts || opts;
     if (snap && Array.isArray(snap.res) && snap.res.length === board.hexes.length) {
       board.resourceAssignment = [...snap.res];
       board.numberAssignment = [...snap.num];
@@ -3992,7 +3998,6 @@ export async function exportMatchCardPng(game) {
 }
 
 export function switchStatsSub(sub) {
-  appState.lastStatsSub = sub;
   document.querySelectorAll('#statsSubnav button').forEach(b => {
     const active = b.dataset.sub === sub;
     b.classList.toggle('active', active);

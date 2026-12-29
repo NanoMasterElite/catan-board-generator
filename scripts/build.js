@@ -3,7 +3,7 @@
  * Bundler sin dependencias para Generador CATAN.
  * Compila los módulos ES de `src/` en `main_monolith_v6.js` para mantener
  * ejecución 100% offline (doble clic por file:// sin servidor) y compatibilidad
- * con `Generador CATAN V6.html` y los scripts de pruebas.
+ * con `index.html` y los scripts de pruebas.
  *
  * Uso:
  *   node scripts/build.js               -> compila main_monolith_v6.js
@@ -16,8 +16,8 @@ const crypto = require('crypto');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const HTML_FILE = path.join(ROOT, 'Generador CATAN V6.html');
 const INDEX_FILE = path.join(ROOT, 'index.html');
+const HTML_FILE = INDEX_FILE;
 const SW_FILE = path.join(ROOT, 'sw.js');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const DIST_DIR = path.join(ROOT, 'dist');
@@ -191,8 +191,8 @@ if (process.argv.includes('--check')) {
     process.exit(1);
   }
   const idxHtml = fs.existsSync(INDEX_FILE) ? fs.readFileSync(INDEX_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
-  if (idxHtml !== htmlSource) {
-    console.error('❌ index.html está desactualizado respecto a Generador CATAN V6.html. Ejecuta: node scripts/build.js');
+  if (!idxHtml) {
+    console.error('❌ Falta index.html en la raíz del proyecto.');
     process.exit(1);
   }
   if (fs.existsSync(SW_FILE)) {
@@ -208,20 +208,19 @@ if (process.argv.includes('--check')) {
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
-fs.writeFileSync(INDEX_FILE, htmlSource, 'utf8');
 if (fs.existsSync(SW_FILE)) {
   const swCurrent = fs.readFileSync(SW_FILE, 'utf8').replace(/\r\n/g, '\n');
   fs.writeFileSync(SW_FILE, computeUpdatedSw(swCurrent), 'utf8');
 }
 const lineCount = bundle.split('\n').length;
 const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + index.html + sw.js (${expectedCacheName})`);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + sw.js (${expectedCacheName})`);
 
 if (process.argv.includes('--standalone')) {
   let html = htmlSource;
   const scriptTag = '<script src="main_monolith_v6.js"></script>';
   if (!html.includes(scriptTag)) {
-    throw new Error(`No se encontró la etiqueta ${scriptTag} en Generador CATAN V6.html`);
+    throw new Error(`No se encontró la etiqueta ${scriptTag} en index.html`);
   }
   // Incrustar fuentes locales .woff2 como data URI para que el archivo móvil único funcione 100 % offline
   html = html.replace(/url\(['"]\.\/(fonts\/[^'"]+\.woff2)['"]\)/g, (match, relPath) => {
@@ -230,6 +229,19 @@ if (process.argv.includes('--standalone')) {
     const b64 = fs.readFileSync(absFont).toString('base64');
     return `url('data:font/woff2;base64,${b64}')`;
   });
+  // Neutralizar enlaces relativos rotos en la versión autónoma de un solo archivo
+  const iconSvgPath = path.join(ROOT, 'icons', 'icon.svg');
+  const iconDataUri = fs.existsSync(iconSvgPath)
+    ? `data:image/svg+xml;base64,${fs.readFileSync(iconSvgPath).toString('base64')}`
+    : '';
+  html = html.replace(/^\s*<link[^>]+href=["']\.\/manifest\.json["'][^>]*>\r?\n?/gm, '');
+  html = html.replace(/^\s*<link[^>]+href=["']\.\/icons\/(?:apple-touch-icon|icon-\d+)\.png["'][^>]*>\r?\n?/gm, '');
+  if (iconDataUri) {
+    html = html.replace(/href=["']\.\/icons\/icon\.svg["']/g, `href="${iconDataUri}"`);
+  } else {
+    html = html.replace(/^\s*<link[^>]+href=["']\.\/icons\/icon\.svg["'][^>]*>\r?\n?/gm, '');
+  }
+  html = html.replace(/<a\s+href=["']\.\/privacy\.html(?:#[^"']*)?["'][^>]*>([\s\S]*?)<\/a>/g, '$1');
   const safeJs = bundle.replace(/<\/script>/gi, '<\\/script>');
   const standaloneHtml = html.replace(scriptTag, () => '<script>\n' + safeJs + '\n</script>');
   fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -252,7 +264,8 @@ if (process.argv.includes('--mobile')) {
     if (url === './') continue;
     copyAsset(url.replace(/^\.\//, ''));
   }
+  copyAsset('sw.js');
   copyAsset('_headers');
   copyAsset('icons/og-preview.png');
-  console.log(`✅ Carpeta Capacitor www/ sincronizada (${PRECACHE_URLS.length - 1} archivos + _headers + og-preview.png listos para cap sync android / Cloudflare Pages).`);
+  console.log(`✅ Carpeta Capacitor www/ sincronizada (${PRECACHE_URLS.length - 1} archivos + sw.js + _headers + og-preview.png listos para cap sync android / Cloudflare Pages).`);
 }

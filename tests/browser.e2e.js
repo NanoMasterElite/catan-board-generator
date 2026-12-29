@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Pruebas E2E en navegador real (Chromium / Edge / Chrome headless vía CDP, 0 dependencias npm).
- * Verifica la aplicación real (`Generador CATAN V6.html`) en escritorio (1440×900) y móvil (390×844):
+ * Verifica la aplicación real (`index.html`) en escritorio (1440×900) y móvil (390×844):
  *   1. Carga limpia sin errores de consola ni excepciones no controladas.
  *   2. Render SVG completo (hexágonos, marco, puertos), sin desbordamiento horizontal.
  *   3. Cambio de expansión/escenario (Navegantes → Oceanía 3j, Exploradores y Piratas → 6j).

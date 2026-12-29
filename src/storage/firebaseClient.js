@@ -34,7 +34,8 @@ export function isCloudOriginSupported() {
 }
 
 export function getEffectiveFirebaseConfig() {
-  const fromWin = (typeof window !== 'undefined' && window.CATAN_FIREBASE_CONFIG) ? window.CATAN_FIREBASE_CONFIG : null;
+  const rawWin = (typeof window !== 'undefined' && window.CATAN_FIREBASE_CONFIG) ? window.CATAN_FIREBASE_CONFIG : null;
+  const fromWin = (rawWin && typeof rawWin === 'object' && (typeof Element === 'undefined' || !(rawWin instanceof Element))) ? rawWin : null;
   const cfg = fromWin || FIREBASE_WEB_CONFIG;
   if (cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId) return cfg;
   return null;
@@ -79,9 +80,12 @@ export async function getFirebaseAdapter() {
     const auth = authMod.getAuth(app);
     const db = fsMod.getFirestore(app);
 
-    const useEmulator = typeof window !== 'undefined' && (
+    const isLocalHost = typeof window !== 'undefined' && window.location && (
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    );
+    const useEmulator = isLocalHost && (
       window.CATAN_USE_EMULATOR ||
-      (window.location && window.location.search && window.location.search.includes('emulator=1'))
+      (window.location.search && window.location.search.includes('emulator=1'))
     );
     if (useEmulator) {
       try { authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); } catch (_) {}
@@ -126,10 +130,18 @@ export async function getFirebaseAdapter() {
       async signInWithGoogle() {
         if (isNativeCapacitor()) {
           const nativeRes = await nativeSignInWithGoogle();
-          if (nativeRes && nativeRes.idToken) {
+          if (!nativeRes || !nativeRes.idToken) {
+            const err = new Error('El inicio de sesión nativo con Google no está disponible.');
+            err.code = 'auth/operation-not-supported-in-this-environment';
+            throw err;
+          }
+          try {
             const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
             const res = await authMod.signInWithCredential(auth, cred);
             return _mapAuthUser(res.user);
+          } catch (credErr) {
+            await nativeSignOut();
+            throw credErr;
           }
         }
         try {
@@ -218,11 +230,14 @@ export async function getFirebaseAdapter() {
         }
         if (isNativeCapacitor()) {
           const nativeRes = await nativeSignInWithGoogle();
-          if (nativeRes && nativeRes.idToken) {
-            const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
-            await authMod.reauthenticateWithCredential(u, cred);
-            return true;
+          if (!nativeRes || !nativeRes.idToken) {
+            const err = new Error('La reautenticación nativa con Google no está disponible.');
+            err.code = 'auth/operation-not-supported-in-this-environment';
+            throw err;
           }
+          const cred = authMod.GoogleAuthProvider.credential(nativeRes.idToken);
+          await authMod.reauthenticateWithCredential(u, cred);
+          return true;
         }
         await authMod.reauthenticateWithPopup(u, googleProvider);
         return true;

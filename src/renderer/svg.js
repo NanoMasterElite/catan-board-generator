@@ -4,6 +4,8 @@
 import { SIZE, NO_NUMBER_TYPES, isNoNumberHex, RESOURCE_META, HEX_FILL_HEX, HEX_FILL_LIGHT, ZOOM_MIN, ZOOM_MAX } from '../config/constants.js';
 import { appState } from '../state/appState.js';
 import { t, tTerrain, tRuleViolation } from '../i18n/i18n.js';
+import { escapeHtml } from '../storage/persistence.js';
+import { nativeHaptic } from '../storage/nativeBridge.js';
 import { axialToPixel, hexCorners, roundPt, computeBoardFrame, getFramePiratePos } from '../engine/geometry.js';
 import { pipCount, lakePipCount, effectivePipCount, formatNumberToken, parseTokenNumbers, computeBoardFairness, isDualToken, isRedNumber } from '../engine/solver.js';
 
@@ -301,7 +303,7 @@ function renderCkAccessoriesSVG(board, cx, trayY, showTrack, hc, rot) {
     const tx = startX;
     // Placa de la Pista de la Llegada de los Bárbaros (8 casillas: inicio + 6 avance + ataque)
     inner += `<g class="ck-barbarian-track">`;
-    inner += `<rect x="${tx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${trackW}" height="${h}" rx="10" fill="${bgCol}" stroke="${borderCol}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+    inner += `<rect x="${tx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${trackW}" height="${h}" rx="10" fill="${bgCol}" stroke="${borderCol}" stroke-width="${hc ? '2.2' : '1.6'}"/>`;
     inner += `<rect x="${(tx + 3).toFixed(1)}" y="${(trayY - h / 2 + 3).toFixed(1)}" width="${trackW - 6}" height="${h - 6}" rx="7.5" fill="none" stroke="rgba(224,182,90,0.28)" stroke-width="0.9"/>`;
     inner += `<text x="${(tx + trackW / 2).toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="7.5" font-weight="800" letter-spacing="0.8" fill="${hc ? '#FFFFFF' : '#F3D683'}">⚔️ ${t('ckBarbarianTrackTitle')}</text>`;
 
@@ -342,7 +344,7 @@ function renderCkAccessoriesSVG(board, cx, trayY, showTrack, hc, rot) {
   const merchFill = hc ? '#0072B2' : '#7C3AED';
   const merchDark = hc ? '#004E7A' : '#4C1D95';
   inner += `<g class="ck-merchant-piece">`;
-  inner += `<rect x="${mx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${merchW}" height="${h}" rx="10" fill="${bgCol}" stroke="${hc ? '#FFFFFF' : '#C084FC'}" stroke-width="${hc ? '2.2' : '1.6'}" filter="url(#hexShadow)"/>`;
+  inner += `<rect x="${mx.toFixed(1)}" y="${(trayY - h / 2).toFixed(1)}" width="${merchW}" height="${h}" rx="10" fill="${bgCol}" stroke="${hc ? '#FFFFFF' : '#C084FC'}" stroke-width="${hc ? '2.2' : '1.6'}"/>`;
   inner += `<text x="${mcx.toFixed(1)}" y="${(trayY - 12.5).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="6.8" font-weight="800" letter-spacing="0.5" fill="${hc ? '#FFFFFF' : '#E9D5FF'}">${t('ckMerchantLabel')}</text>`;
   // Cono 3D estilizado del Comerciante + insignia +1 PV
   inner += `<g transform="translate(${(mcx - 16).toFixed(1)},${(trayY + 6).toFixed(1)})">
@@ -500,7 +502,7 @@ export function renderBoardSVG(board) {
     if (res === 'water') {
       const wStroke = isSelected ? '#E0B65A' : (hc ? '#E2E8F0' : '#0A2A35');
       const wStrokeW = isSelected ? '3.2' : (hc ? '1.5' : '1');
-      const wLabel = buildHexAriaLabel(hex, res, null);
+      const wLabel = escapeHtml(buildHexAriaLabel(hex, res, null));
       const wDim = (appState.highlightedTerrain && appState.highlightedTerrain !== 'water') || hlNum !== null;
       waterSvg += `<polygon class="hex-water" points="${points}" fill="url(#grad-water)" stroke="${wStroke}" stroke-width="${wStrokeW}" stroke-linejoin="round" opacity="${wDim ? .25 : .9}" data-hex-id="${hex.id}" data-res="water" role="button" tabindex="${tabIdxAttr}" aria-label="${wLabel}"/>`;
       return;
@@ -517,8 +519,9 @@ export function renderBoardSVG(board) {
     const baseStroke = hc ? '#FFFFFF' : '#1c1712';
     const strokeColor = (isSelected || isRowActive) ? '#E0B65A' : (isForbidMid ? '#38BDF8' : (res === 'fogParrot' ? '#22C55E' : (res === 'fogGoose' ? '#F97316' : (res === 'council' ? '#38BDF8' : baseStroke))));
     const strokeWidth = (isSelected || isRowActive) ? '3.5' : (isForbidMid ? '3' : ((res === 'fogParrot' || res === 'fogGoose') ? '2.8' : (res === 'council' ? '2.4' : (hc ? '2.8' : '2.2'))));
-    const ariaLabel = buildHexAriaLabel(hex, res, num);
-    hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" data-res="${res}" data-nums="${tokenNums.join(',')}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
+    const ariaLabel = escapeHtml(buildHexAriaLabel(hex, res, num));
+    const safeRes = escapeHtml(res);
+    hexesSvg += `<g ${filterAttr} ${opacityAttr} class="hex-group" data-hex-id="${hex.id}" data-res="${safeRes}" data-nums="${tokenNums.join(',')}" role="button" tabindex="${tabIdxAttr}" aria-label="${ariaLabel}">`;
     hexesSvg += `<polygon points="${points}" fill="url(#grad-${res})" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>`;
 
     if (res === 'gold') {
@@ -548,7 +551,7 @@ export function renderBoardSVG(board) {
       const badgeW = Math.min(78, Math.max(60, Math.round(hexLabel.length * 5.2 + 12)));
       hexesSvg += `<rect x="${(hex.x - badgeW / 2).toFixed(1)}" y="${(hex.y - 10).toFixed(1)}" width="${badgeW}" height="12" rx="4" fill="rgba(0,0,0,0.78)" pointer-events="none"/>`;
     }
-    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.4" fill="${labelFill}"${labelHalo} pointer-events="none">${hexLabel}</text>`;
+    hexesSvg += `<text x="${hex.x}" y="${hex.y - 1}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.4" fill="${labelFill}"${labelHalo} pointer-events="none">${escapeHtml(hexLabel)}</text>`;
 
     if (res === 'council') {
       hexesSvg += `<circle cx="${hex.x}" cy="${(hex.y - 35).toFixed(1)}" r="7.5" fill="#0D3542" stroke="#E0B65A" stroke-width="1.2" pointer-events="none"/>`;
@@ -594,12 +597,13 @@ export function renderBoardSVG(board) {
         const isRed = isRedNumber(num);
         const cyTok = hex.y + 22;
         const labelTxt = formatNumberToken(num, board.template);
-        const fontSize = isDual ? (labelTxt.length >= 5 ? '10.5' : '12') : '17';
+        const safeLabelTxt = escapeHtml(labelTxt);
+        const fontSize = isDual ? (String(labelTxt).length >= 5 ? '10.5' : '12') : '17';
         const redColor = hc ? '#B91C1C' : '#9E2B1F';
         const tokFill = hc ? '#FFFFFF' : 'url(#grad-token)';
         const tokStroke = isRed ? redColor : (hc ? '#111827' : '#8a7539');
         hexesSvg += `<circle cx="${hex.x}" cy="${cyTok}" r="16" fill="${tokFill}" stroke="${tokStroke}" stroke-width="${isRed ? (hc ? '2.6' : '2') : (hc ? '1.8' : '1.3')}" pointer-events="none"/>`;
-        hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${fontSize}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${labelTxt}</text>`;
+        hexesSvg += `<text x="${hex.x}" y="${cyTok + (isDual ? 4.5 : 6.5)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${fontSize}" font-weight="800" fill="${isRed ? redColor : '#111827'}" pointer-events="none">${safeLabelTxt}</text>`;
         const pips = effectivePipCount(num, board.template);
         const dotSpacing = 4.3, startX = hex.x - (dotSpacing * (pips - 1)) / 2;
         for (let i = 0; i < pips; i++) hexesSvg += `<circle cx="${(startX + i * dotSpacing).toFixed(1)}" cy="${cyTok + 11.5}" r="${hc ? '1.35' : '1.15'}" fill="${isRed ? redColor : '#111827'}" pointer-events="none"/>`;
@@ -656,7 +660,7 @@ export function renderBoardSVG(board) {
       }
 
       fisheriesSvg += `<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})${rot ? ` rotate(${-rot})` : ''}" pointer-events="none">
-        <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}" filter="${fishFilter}"/>
+        <rect x="-18" y="-18" width="36" height="36" rx="8" fill="#185A74" stroke="${fishStroke}" stroke-width="${fishStrokeW}"${fishFilter && fishFilter !== 'url(#hexShadow)' ? ` filter="${fishFilter}"` : ''}/>
         <text x="0" y="-4" text-anchor="middle" font-size="12">🐟</text>
         <circle cx="0" cy="8" r="9.5" fill="#FAF6EC" stroke="${isRed ? '#9E2B1F' : '#8A7539'}" stroke-width="1.2"/>
         <text x="0" y="12" text-anchor="middle" font-family="Inter,sans-serif" font-size="10.5" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}">${f.num}</text>
@@ -678,18 +682,20 @@ export function renderBoardSVG(board) {
         : p.type === hl);
     const isPortDimmed = !!hl && !isPortMatch;
     const portOpacity = isPortDimmed ? '0.22' : '1';
-    const badgeFilter = isPortMatch ? 'url(#glowSelect)' : 'url(#hexShadow)';
+    const badgeFilterAttr = isPortMatch ? ' filter="url(#glowSelect)"' : '';
     const badgeStroke = isPortMatch ? '#E0B65A' : '#1c1712';
     const badgeStrokeW = isPortMatch ? '2.6' : '1.6';
+    const safePortType = escapeHtml(p.type);
+    const portIcon = PORT_ICONS[p.type] || '⚓';
 
-    portsSvg += `<g opacity="${portOpacity}" class="port-group" data-port-type="${p.type}">`;
+    portsSvg += `<g opacity="${portOpacity}" class="port-group" data-port-type="${safePortType}">`;
     if (p.p1 && p.p2) {
       portsSvg += `<line x1="${p.p1.x.toFixed(1)}" y1="${p.p1.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
       portsSvg += `<line x1="${p.p2.x.toFixed(1)}" y1="${p.p2.y.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#E0B65A" stroke-width="${isPortMatch ? '2.8' : '2.2'}" stroke-linecap="round" opacity="0.9"/>`;
     }
     portsSvg += `<g${rot ? ` transform="rotate(${-rot} ${bx.toFixed(1)} ${by.toFixed(1)})"` : ''}>`;
-    portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}" filter="${badgeFilter}"/>`;
-    portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${PORT_ICONS[p.type]}</text>`;
+    portsSvg += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="16" fill="${fillColor || '#C0912E'}" stroke="${hc ? '#FFFFFF' : badgeStroke}" stroke-width="${hc ? '2.2' : badgeStrokeW}"${badgeFilterAttr}/>`;
+    portsSvg += `<text x="${bx.toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="13">${portIcon}</text>`;
     const portTextFill = (hc || p.type === 'wood' || p.type === 'brick' || p.type === 'ore') ? '#FAF4E2' : '#1c1712';
     portsSvg += `<text x="${bx.toFixed(1)}" y="${(by + 10).toFixed(1)}" text-anchor="middle" font-family="Inter,sans-serif" font-size="8" font-weight="800" fill="${portTextFill}">${p.type === 'generic' ? '3:1' : '2:1'}</text>`;
     portsSvg += `</g></g>`;
@@ -708,7 +714,7 @@ export function renderBoardSVG(board) {
       positions.forEach(({ n, dy }) => {
         const isRed = (n === 6 || n === 8);
         scenarioOverlaySvg += `<g transform="translate(${hx.x.toFixed(1)},${(hx.y + dy).toFixed(1)})" pointer-events="none">
-          <circle cx="0" cy="0" r="12.5" fill="#FBF3DC" stroke="${isRed ? '#9E2B1F' : '#8a7539'}" stroke-width="${isRed ? '2' : '1.4'}" filter="url(#hexShadow)"/>
+          <circle cx="0" cy="0" r="12.5" fill="#FBF3DC" stroke="${isRed ? '#9E2B1F' : '#8a7539'}" stroke-width="${isRed ? '2' : '1.4'}"/>
           <text x="0" y="4.2" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" font-weight="800" fill="${isRed ? '#9E2B1F' : '#2A2620'}">${n}</text>
           <text x="14" y="3.5" text-anchor="middle" font-size="10">🧵</text>
         </g>`;
@@ -757,7 +763,7 @@ export function renderBoardSVG(board) {
       const hx = hexByRc.get(`${wm.r},${wm.c}`);
       if (!hx) return;
       scenarioOverlaySvg += `<g transform="translate(${(hx.x + 24).toFixed(1)},${(hx.y - 22).toFixed(1)})" pointer-events="none">
-        <circle cx="0" cy="0" r="11" fill="#FBF3DC" stroke="#8F6A1E" stroke-width="1.5" filter="url(#hexShadow)"/>
+        <circle cx="0" cy="0" r="11" fill="#FBF3DC" stroke="#8F6A1E" stroke-width="1.5"/>
         <text x="0" y="4" text-anchor="middle" font-size="11">${wm.icon}</text>
       </g>`;
     });
@@ -899,11 +905,12 @@ export function setupInteractiveControls({ onHexClick } = {}) {
       const pips = num ? effectivePipCount(num, appState.currentBoard.template) : 0;
       const hexViolations = (appState.currentBoard.ruleViolations && appState.currentBoard.ruleViolations.violations || [])
         .filter(v => v.hexIds.includes(hexId));
-      let html = `<b>${RESOURCE_META[res].icon} ${tTerrain(res)}</b><br>`;
-      if (num) html += `${t('tooltipToken')}: <b>${formatNumberToken(num, appState.currentBoard.template)}</b> (${pips} ${t('tooltipPips')})<br>`;
-      if (isRobber) html += `🥷 <b>${t('tooltipRobber')}</b><br>`;
-      if (hexViolations.length) html += `<span class="tooltip-violation">⚠️ ${hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · ')}</span><br>`;
-      html += `<span class="tooltip-axial">${t('tooltipAxial')}: (${hex.q}, ${hex.r})</span>`;
+      const meta = RESOURCE_META[res] || { icon: '⬡' };
+      let html = `<b>${meta.icon} ${escapeHtml(tTerrain(res))}</b><br>`;
+      if (num) html += `${escapeHtml(t('tooltipToken'))}: <b>${escapeHtml(formatNumberToken(num, appState.currentBoard.template))}</b> (${pips} ${escapeHtml(t('tooltipPips'))})<br>`;
+      if (isRobber) html += `<b>${escapeHtml(t('tooltipRobber'))}</b><br>`;
+      if (hexViolations.length) html += `<span class="tooltip-violation">${escapeHtml(hexViolations.map(v => tRuleViolation(v.code, v.label)).join(' · '))}</span><br>`;
+      html += `<span class="tooltip-axial">${escapeHtml(t('tooltipAxial'))}: (${hex.q}, ${hex.r})</span>`;
       tooltip.innerHTML = html;
       _lastTipHexId = hexId;
       _lastTipBoard = appState.currentBoard;
@@ -970,6 +977,7 @@ export function setupInteractiveControls({ onHexClick } = {}) {
         longPressTimer = setTimeout(() => {
           longPressTriggered = true;
           appState.viewState.isDragging = false;
+          nativeHaptic(15);
           showHexTooltip(hexId, cx, cy);
         }, 320);
       }
@@ -981,13 +989,19 @@ export function setupInteractiveControls({ onHexClick } = {}) {
       pinchStartZoom = appState.viewState.zoom;
       const mid = pointerMidpoint();
       pinchStartMidSvg = clientToSvgPoint(mid.x, mid.y);
+      pinchStartCtm = document.getElementById('catanSvg')?.getScreenCTM?.() || null;
       pinchStartPan = { x: appState.viewState.panX, y: appState.viewState.panY };
       tooltip.style.display = 'none';
     }
   });
 
   let dragScale = 1;
+  let pinchStartCtm = null;
   let _rafTransformId = 0;
+  let _rafHoverId = 0;
+  let _pendingHover = null;
+  let _pendingWheel = null;
+  let _rafWheelId = 0;
   function scheduleViewportTransform() {
     if (typeof requestAnimationFrame !== 'function') {
       updateViewportTransform();
@@ -1006,7 +1020,16 @@ export function setupInteractiveControls({ onHexClick } = {}) {
     if (activePointers.size >= 2 && pinchStartDist > 0) {
       const newZoom = clampZoom(pinchStartZoom * (pointerDistance() / pinchStartDist));
       const mid = pointerMidpoint();
-      const curMidSvg = clientToSvgPoint(mid.x, mid.y);
+      let curMidSvg = null;
+      const svg = document.getElementById('catanSvg');
+      if (pinchStartCtm && svg && svg.createSVGPoint) {
+        const pt = svg.createSVGPoint();
+        pt.x = mid.x;
+        pt.y = mid.y;
+        curMidSvg = pt.matrixTransform(pinchStartCtm.inverse());
+      } else {
+        curMidSvg = clientToSvgPoint(mid.x, mid.y);
+      }
       if (pinchStartMidSvg && curMidSvg) {
         const ratio = newZoom / pinchStartZoom;
         appState.viewState.panX = curMidSvg.x - (pinchStartMidSvg.x - pinchStartPan.x) * ratio;
@@ -1053,20 +1076,49 @@ export function setupInteractiveControls({ onHexClick } = {}) {
   window.addEventListener('pointerup', endPointer);
   window.addEventListener('pointercancel', endPointer);
 
-  // Zoom con rueda centrado en el cursor (rango 0.65x a 2.5x)
+  // Zoom con rueda centrado en el cursor (rango 0.65x a 2.5x) agrupado en rAF
   viewport.addEventListener('wheel', (e) => {
     e.preventDefault();
     const zoomFactor = e.deltaY < 0 ? 1.1 : 0.91;
-    zoomAtClientPoint(appState.viewState.zoom * zoomFactor, e.clientX, e.clientY);
+    _pendingWheel = {
+      factor: (_pendingWheel ? _pendingWheel.factor * zoomFactor : zoomFactor),
+      x: e.clientX,
+      y: e.clientY
+    };
+    if (typeof requestAnimationFrame !== 'function') {
+      const pw = _pendingWheel; _pendingWheel = null;
+      zoomAtClientPoint(appState.viewState.zoom * pw.factor, pw.x, pw.y);
+      return;
+    }
+    if (_rafWheelId) return;
+    _rafWheelId = requestAnimationFrame(() => {
+      _rafWheelId = 0;
+      if (!_pendingWheel) return;
+      const pw = _pendingWheel; _pendingWheel = null;
+      zoomAtClientPoint(appState.viewState.zoom * pw.factor, pw.x, pw.y);
+    });
   }, { passive: false });
 
-  // Hover & Tooltip (ratón)
+  // Hover & Tooltip (ratón) agrupado en rAF
   viewport.addEventListener('mousemove', (e) => {
     if (appState.viewState.isDragging) return;
     const hexGroup = e.target.closest('[data-hex-id]');
     if (hexGroup && appState.currentBoard) {
-      showHexTooltip(parseInt(hexGroup.dataset.hexId, 10), e.clientX, e.clientY);
+      _pendingHover = { hexId: parseInt(hexGroup.dataset.hexId, 10), x: e.clientX, y: e.clientY };
+      if (typeof requestAnimationFrame !== 'function') {
+        const ph = _pendingHover; _pendingHover = null;
+        showHexTooltip(ph.hexId, ph.x, ph.y);
+        return;
+      }
+      if (_rafHoverId) return;
+      _rafHoverId = requestAnimationFrame(() => {
+        _rafHoverId = 0;
+        if (!_pendingHover) return;
+        const ph = _pendingHover; _pendingHover = null;
+        showHexTooltip(ph.hexId, ph.x, ph.y);
+      });
     } else {
+      _pendingHover = null;
       tooltip.style.display = 'none';
     }
   });

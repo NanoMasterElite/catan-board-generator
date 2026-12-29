@@ -6,6 +6,7 @@ import {
   escapeHtml,
   showToast,
   handleModalFocusTrap,
+  setBodyModalScrollLock,
   registerBackupCloudRenderer
 } from '../storage/persistence.js';
 import {
@@ -40,11 +41,80 @@ function _formatCloudStatusBadge(state) {
   return { cls: 'cloud-badge is-local', text: t('cloudStatusLocal') };
 }
 
+function _mapAuthError(err) {
+  const code = err && err.code;
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return t('cloudErrCredentials');
+  }
+  if (code === 'auth/invalid-email') return t('cloudErrNeedEmail');
+  if (code === 'auth/network-request-failed') return t('cloudToastOffline');
+  if (code === 'auth/requires-recent-login') return t('cloudDeleteReauthHint');
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return t('cloudDeleteCancelled');
+  return t('cloudErrGeneric');
+}
+
+function _requestPasswordModal(email) {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById('reauthModalOverlay');
+    const form = document.getElementById('reauthForm');
+    const input = document.getElementById('reauthPasswordInput');
+    const hint = document.getElementById('reauthEmailHint');
+    const closeBtn = document.getElementById('btnCloseReauthModal');
+    const cancelBtn = document.getElementById('btnCancelReauth');
+    if (!overlay || !form || !input) {
+      resolve(null);
+      return;
+    }
+    const prevFocus = document.activeElement;
+    if (hint) hint.textContent = t('cloudDeletePasswordPrompt', { email: email || '' });
+    input.value = '';
+    overlay.style.display = 'flex';
+    setBodyModalScrollLock();
+    input.focus({ preventScroll: true });
+
+    let done = false;
+    const finish = (val) => {
+      if (done) return;
+      done = true;
+      input.value = '';
+      overlay.style.display = 'none';
+      setBodyModalScrollLock();
+      form.removeEventListener('submit', onSubmit);
+      closeBtn?.removeEventListener('click', onCancel);
+      cancelBtn?.removeEventListener('click', onCancel);
+      overlay.removeEventListener('click', onBackdrop);
+      overlay.removeEventListener('keydown', onKeydown);
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        try { prevFocus.focus({ preventScroll: true }); } catch (_) {}
+      }
+      resolve(val);
+    };
+    const onSubmit = (e) => {
+      e.preventDefault();
+      finish(input.value || null);
+    };
+    const onCancel = () => finish(null);
+    const onBackdrop = (e) => { if (e.target === overlay) finish(null); };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); finish(null); return; }
+      handleModalFocusTrap(overlay, e);
+    };
+    form.addEventListener('submit', onSubmit);
+    closeBtn?.addEventListener('click', onCancel);
+    cancelBtn?.addEventListener('click', onCancel);
+    overlay.addEventListener('click', onBackdrop);
+    overlay.addEventListener('keydown', onKeydown);
+  });
+}
+
 export function closeCloudAuthModal() {
   if (typeof document === 'undefined') return;
   const overlay = document.getElementById('cloudAuthModalOverlay');
   if (!overlay) return;
+  const pwdIn = document.getElementById('cloudPasswordInput');
+  if (pwdIn) pwdIn.value = '';
   overlay.style.display = 'none';
+  setBodyModalScrollLock();
   if (_cloudPrevFocus && typeof _cloudPrevFocus.focus === 'function') {
     try { _cloudPrevFocus.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -59,6 +129,7 @@ export function openCloudAuthModal(mode = 'signin') {
   _cloudPrevFocus = document.activeElement;
   _syncAuthModalCopy();
   overlay.style.display = 'flex';
+  setBodyModalScrollLock();
   const emailIn = document.getElementById('cloudEmailInput');
   if (emailIn) emailIn.focus({ preventScroll: true });
 }
@@ -67,10 +138,12 @@ function _syncAuthModalCopy() {
   const titleEl = document.getElementById('cloudAuthTitle');
   const submitBtn = document.getElementById('btnCloudEmailSubmit');
   const toggleBtn = document.getElementById('btnCloudToggleAuthMode');
+  const pwdIn = document.getElementById('cloudPasswordInput');
   const errEl = document.getElementById('cloudAuthError');
   if (titleEl) titleEl.textContent = _authMode === 'signup' ? t('cloudAuthSignUpTitle') : t('cloudAuthSignInTitle');
   if (submitBtn) submitBtn.textContent = _authMode === 'signup' ? t('cloudBtnCreateAccount') : t('cloudBtnSignInEmail');
   if (toggleBtn) toggleBtn.textContent = _authMode === 'signup' ? t('cloudSwitchToSignIn') : t('cloudSwitchToSignUp');
+  if (pwdIn) pwdIn.setAttribute('autocomplete', _authMode === 'signup' ? 'new-password' : 'current-password');
   if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
 }
 
@@ -93,13 +166,18 @@ function _syncCloudTabIndicators(state) {
       if (!dot) {
         dot = document.createElement('span');
         dot.className = 'cloud-tab-dot';
-        dot.setAttribute('aria-hidden', 'true');
+        const sr = document.createElement('span');
+        sr.className = 'sr-only';
+        dot.appendChild(sr);
         statsTab.appendChild(dot);
       }
       dot.dataset.state = mode;
-      statsTab.title = mode === 'error'
+      const statusLabel = mode === 'error'
         ? t('cloudStatusError')
         : t('cloudStatusPending', { n: state.pendingCount });
+      const srEl = dot.querySelector('.sr-only');
+      if (srEl) srEl.textContent = ` (${statusLabel})`;
+      statsTab.title = statusLabel;
     } else if (dot) {
       dot.remove();
       statsTab.removeAttribute('title');
@@ -160,12 +238,16 @@ export function renderCloudSyncCard() {
         <p class="cloud-privacy-link"><a href="./privacy.html" target="_blank" rel="noopener">${escapeHtml(t('cloudPrivacyLink'))}</a> · <a href="./privacy.html#delete-account" target="_blank" rel="noopener">${escapeHtml(t('cloudDeleteAccountLink'))}</a></p>
       </div>`;
 
-    document.getElementById('btnCloudGoogle')?.addEventListener('click', async () => {
+    document.getElementById('btnCloudGoogle')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (btn) btn.disabled = true;
       try {
         await signInCloudWithGoogle();
         showToast(t('cloudToastSignedIn'), 'ok', 3500);
       } catch (err) {
-        showToast(t('cloudToastAuthErr', { msg: err?.message || '' }), 'error', 6000);
+        showToast(t('cloudToastAuthErr', { msg: _mapAuthError(err) }), 'error', 6000);
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
     document.getElementById('btnCloudEmail')?.addEventListener('click', () => openCloudAuthModal('signin'));
@@ -186,8 +268,8 @@ export function renderCloudSyncCard() {
             const rem = c && c.remote ? c.remote : {};
             const dateStr = loc.date || rem.date || t('noDate');
             const expStr = loc.expansion || rem.expansion || '';
-            const locPts = Array.isArray(loc.entries) ? loc.entries.map(e => `${e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
-            const remPts = Array.isArray(rem.entries) ? rem.entries.map(e => `${e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
+            const locPts = Array.isArray(loc.entries) ? loc.entries.map(e => `${e.name || e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
+            const remPts = Array.isArray(rem.entries) ? rem.entries.map(e => `${e.name || e.playerName || '?'}:${e.points ?? 0}`).join(', ') : '';
             return `<li class="cloud-conflict-item">
               <div class="cloud-conflict-meta">
                 <strong>${escapeHtml(dateStr)}</strong>${expStr ? ` · ${escapeHtml(expStr)}` : ''}
@@ -286,7 +368,7 @@ export function renderCloudSyncCard() {
     });
   });
   document.getElementById('btnCloudSyncNow')?.addEventListener('click', async () => {
-    const res = await syncNow({ fullReconcile: true });
+    const res = await syncNow({ fullReconcile: false });
     if (res && res.ok) showToast(t('cloudToastSynced'), 'ok', 2800);
     else if (res && res.offline) showToast(t('cloudToastOffline'), 'warn', 3500);
   });
@@ -338,11 +420,7 @@ export function renderCloudSyncCard() {
     try {
       const res = await deleteCloudAccountAndData({
         clearLocalData: clearLocal,
-        onRequestPassword: (email) => (
-          typeof prompt === 'function'
-            ? prompt(t('cloudDeletePasswordPrompt', { email: email || '' }))
-            : null
-        )
+        onRequestPassword: (email) => _requestPasswordModal(email)
       });
       if (res && res.cancelled) {
         showToast(t('cloudDeleteCancelled'), 'info', 3500);
@@ -352,11 +430,7 @@ export function renderCloudSyncCard() {
         showToast(t(clearLocal ? 'cloudToastDeletedAll' : 'cloudToastDeleted'), 'ok', 4500);
       }
     } catch (err) {
-      const code = err && err.code;
-      const msg = (code === 'auth/requires-recent-login')
-        ? t('cloudDeleteReauthHint')
-        : (err?.message || '');
-      showToast(t('cloudToastAuthErr', { msg }), 'error', 6500);
+      showToast(t('cloudToastAuthErr', { msg: _mapAuthError(err) }), 'error', 6500);
     }
   });
 }
@@ -393,13 +467,14 @@ export async function initCloudUi({ onRefreshViews = null, onApplyPrefs = null }
           await sendCloudPasswordReset(email);
           showToast(t('cloudToastResetSent'), 'ok', 4500);
         } catch (err) {
-          _showAuthError(err?.message || t('cloudErrGeneric'));
+          _showAuthError(_mapAuthError(err));
         }
       });
       document.getElementById('cloudAuthForm')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
-        const pwd = document.getElementById('cloudPasswordInput')?.value || '';
+        const pwdIn = document.getElementById('cloudPasswordInput');
+        const pwd = pwdIn?.value || '';
         if (!email || pwd.length < 6) {
           _showAuthError(t('cloudErrCredentials'));
           return;
@@ -408,10 +483,11 @@ export async function initCloudUi({ onRefreshViews = null, onApplyPrefs = null }
         if (submitBtn) submitBtn.disabled = true;
         try {
           await signInCloudWithEmail(email, pwd, { createAccount: _authMode === 'signup' });
+          if (pwdIn) pwdIn.value = '';
           closeCloudAuthModal();
           showToast(t('cloudToastSignedIn'), 'ok', 3500);
         } catch (err) {
-          _showAuthError(err?.message || t('cloudErrGeneric'));
+          _showAuthError(_mapAuthError(err));
         } finally {
           if (submitBtn) submitBtn.disabled = false;
         }

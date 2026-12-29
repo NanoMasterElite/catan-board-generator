@@ -13,7 +13,7 @@ rules_version = '2';
 // Document ID: {uid} (Firebase Auth UID)
 // Fields:
 //   - schemaVersion: int (required, 1..10) - sync schema version
-//   - updatedAt: string (required, length 10..40) - ISO 8601 timestamp
+//   - updatedAt: string (required, ISO 8601 format, length 10..40)
 //   - deviceId: string | null (optional, length <= 64) - originating device ID
 //   - prefs: map | null (optional) - user UI preferences with allowed keys:
 //       - lang: string ('es' | 'en')
@@ -29,15 +29,15 @@ rules_version = '2';
 // Shape A (Active, deletedAt == null):
 //   - id: string (required, == playerId, length 1..64, immutable)
 //   - name: string (required, length 1..40)
-//   - color: string (required, length 0..16)
-//   - updatedAt: string (required, length 10..40)
+//   - color: string (required, length <= 16, '' or hex #rgb..#rrggbbaa)
+//   - updatedAt: string (required, ISO 8601 format, length 10..40)
 //   - deletedAt: null (required)
 //   - deviceId: string | null (optional, length <= 64)
 //   - schemaVersion: int (required, 1..10)
 // Shape B (Tombstone, deletedAt is string):
 //   - id: string (required, == playerId, length 1..64, immutable)
-//   - deletedAt: string (required, length 10..40)
-//   - updatedAt: string (required, length 10..40)
+//   - deletedAt: string (required, ISO 8601 format, length 10..40)
+//   - updatedAt: string (required, ISO 8601 format, length 10..40)
 //   - deviceId: string | null (optional, length <= 64)
 //   - schemaVersion: int (optional, 1..10)
 //
@@ -46,8 +46,8 @@ rules_version = '2';
 // Shape A (Active, deletedAt == null):
 //   - id: string (required, == groupId, length 1..64, immutable)
 //   - name: string (required, length 1..60)
-//   - playerIds: list (required, size <= 30)
-//   - updatedAt: string (required, length 10..40)
+//   - playerIds: list (required, size <= 30; item checks omitted due to CEL lack of loops)
+//   - updatedAt: string (required, ISO 8601 format, length 10..40)
 //   - deletedAt: null (required)
 //   - deviceId: string | null (optional, length <= 64)
 //   - schemaVersion: int (required, 1..10)
@@ -71,17 +71,45 @@ rules_version = '2';
 //   - eventCards: bool (optional)
 //   - catanForTwo: bool (optional)
 //   - helpersOfCatan: bool (optional)
-//   - entries: list (required, size <= 12)
-//   - diceLog: map | null (optional, <= 16 keys)
-//   - boardSnapshot: map | null (optional, <= 24 keys)
+//   - friendlyRobber: bool (optional)
+//   - entries: list (required, size <= 12; item checks omitted due to CEL lack of loops)
+//   - diceLog: map | null (optional, keys: mode, total, counts, ckEvents)
+//       - mode: string ('dice' | 'events' | 'manual')
+//       - total: int (0..10000)
+//       - counts: map (size <= 12)
+//       - ckEvents: map | null (size <= 6)
+//   - boardSnapshot: map | null (optional, keys: templateId, seed, shareSeed, inputSeed, opts, v, edited, approx, res, num, ports, robberHexId)
+//       - templateId: string | null (0..64)
+//       - seed: string | null (0..160)
+//       - shareSeed: string | null (0..200)
+//       - inputSeed: string | null (0..200)
+//       - opts: map | null (size <= 24)
+//       - v: string (<= 16) | int (0..10000) | null
+//       - edited: bool
+//       - approx: bool
+//       - res: list | null (size <= 128)
+//       - num: list | null (size <= 128)
+//       - ports: list | null (size <= 32)
+//       - robberHexId: int | null (0..200)
 //   - note: string | null (optional, length 0..280)
-//   - tags: list | null (optional, size <= 6)
-//   - updatedAt: string (required, length 10..40)
+//   - tags: list | null (optional, size <= 6, each item string 1..40)
+//   - updatedAt: string (required, ISO 8601 format, length 10..40)
 //   - deletedAt: null (required)
 //   - deviceId: string | null (optional, length <= 64)
 //   - schemaVersion: int (required, 1..10)
 // Shape B (Tombstone, deletedAt is string):
 //   - Same tombstone schema as players (id == gameId)
+//
+// Security Notes:
+//   - Enable Firebase App Check (reCAPTCHA/Play Integrity) in production to
+//     protect Firestore read/write quotas against scripted abuse.
+//   - email_verified is intentionally NOT required so current email/password
+//     accounts without mandatory verification continue to sync.
+//   - CEL lacks loops/quantifiers; lists larger than a few items (playerIds,
+//     entries, recentMaps, res, num, ports) and dynamic-key maps (counts,
+//     ckEvents, opts) validate container type and size only to stay within
+//     Firestore's 1,000-expression evaluation limit and compiled rules size.
+//   - ISO 8601 regex validates format only, not calendar logic (e.g. Feb 31).
 //
 // ===============================================================
 
@@ -98,16 +126,6 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    function uidUnchanged() {
-      return !('uid' in request.resource.data)
-        || request.resource.data.uid == request.auth.uid;
-    }
-
-    function uidNotModified() {
-      return !('uid' in request.resource.data)
-        || ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
     }
 
     function hasOnlyAllowedFields(data, fields) {
@@ -146,12 +164,6 @@ service cloud.firestore {
         || isValidList(data[field], maxSize);
     }
 
-    function isOptionalNullableMap(data, field, maxKeys) {
-      return !(field in data)
-        || data[field] == null
-        || (data[field] is map && data[field].size() <= maxKeys);
-    }
-
     function isValidSchemaVersion(val) {
       return isIntBetween(val, 1, 10);
     }
@@ -161,7 +173,16 @@ service cloud.firestore {
     }
 
     function isValidTimestampString(val) {
-      return isStringBetween(val, 10, 40);
+      return val is string
+        && val.size() >= 10
+        && val.size() <= 40
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2}))?$');
+    }
+
+    function isValidHexColor(val) {
+      return val is string
+        && val.size() <= 16
+        && val.matches('^$|^#[0-9a-fA-F]{3,8}$');
     }
 
     function isValidDocId(val, docId) {
@@ -248,7 +269,7 @@ service cloud.firestore {
         ])
         && isValidDocId(data.id, playerId)
         && isStringBetween(data.name, 1, 40)
-        && isStringBetween(data.color, 0, 16)
+        && isValidHexColor(data.color)
         && isValidTimestampString(data.updatedAt)
         && data.deletedAt == null
         && isOptionalNullableString(data, 'deviceId', 0, 64)
@@ -292,6 +313,60 @@ service cloud.firestore {
         || isValidTombstone(data, groupId);
     }
 
+    function isValidTagAt(tags, idx) {
+      return tags.size() <= idx || isStringBetween(tags[idx], 1, 40);
+    }
+
+    function isValidTags(tags) {
+      // Unrolled up to max size 6 because CEL has no loop/all() operator.
+      return isValidList(tags, 6)
+        && isValidTagAt(tags, 0)
+        && isValidTagAt(tags, 1)
+        && isValidTagAt(tags, 2)
+        && isValidTagAt(tags, 3)
+        && isValidTagAt(tags, 4)
+        && isValidTagAt(tags, 5);
+    }
+
+    function isValidDiceLog(dl) {
+      return dl is map
+        && hasOnlyAllowedFields(dl, ['mode', 'total', 'counts', 'ckEvents'])
+        && (!('mode' in dl) || (dl.mode is string && dl.mode in ['dice', 'events', 'manual']))
+        && (!('total' in dl) || isIntBetween(dl.total, 0, 10000))
+        && (!('counts' in dl) || (dl.counts is map && dl.counts.size() <= 12))
+        && (!('ckEvents' in dl) || dl.ckEvents == null || (dl.ckEvents is map && dl.ckEvents.size() <= 6));
+    }
+
+    function isValidBoardSnapshot(bs) {
+      return bs is map
+        && hasOnlyAllowedFields(bs, [
+          'templateId',
+          'seed',
+          'shareSeed',
+          'inputSeed',
+          'opts',
+          'v',
+          'edited',
+          'approx',
+          'res',
+          'num',
+          'ports',
+          'robberHexId'
+        ])
+        && isOptionalNullableString(bs, 'templateId', 0, 64)
+        && isOptionalNullableString(bs, 'seed', 0, 160)
+        && isOptionalNullableString(bs, 'shareSeed', 0, 200)
+        && isOptionalNullableString(bs, 'inputSeed', 0, 200)
+        && (!('opts' in bs) || bs.opts == null || (bs.opts is map && bs.opts.size() <= 24))
+        && (!('v' in bs) || bs.v == null || (bs.v is string && bs.v.size() <= 16) || isIntBetween(bs.v, 0, 10000))
+        && isOptionalBool(bs, 'edited')
+        && isOptionalBool(bs, 'approx')
+        && isOptionalNullableList(bs, 'res', 128)
+        && isOptionalNullableList(bs, 'num', 128)
+        && isOptionalNullableList(bs, 'ports', 32)
+        && (!('robberHexId' in bs) || bs.robberHexId == null || isIntBetween(bs.robberHexId, 0, 200));
+    }
+
     function isValidActiveGame(data, gameId) {
       return hasOnlyAllowedFields(data, [
           'id',
@@ -308,6 +383,7 @@ service cloud.firestore {
           'eventCards',
           'catanForTwo',
           'helpersOfCatan',
+          'friendlyRobber',
           'entries',
           'diceLog',
           'boardSnapshot',
@@ -346,10 +422,11 @@ service cloud.firestore {
         && isOptionalBool(data, 'eventCards')
         && isOptionalBool(data, 'catanForTwo')
         && isOptionalBool(data, 'helpersOfCatan')
-        && isOptionalNullableMap(data, 'diceLog', 16)
-        && isOptionalNullableMap(data, 'boardSnapshot', 24)
+        && isOptionalBool(data, 'friendlyRobber')
+        && (!('diceLog' in data) || data.diceLog == null || isValidDiceLog(data.diceLog))
+        && (!('boardSnapshot' in data) || data.boardSnapshot == null || isValidBoardSnapshot(data.boardSnapshot))
         && isOptionalNullableString(data, 'note', 0, 280)
-        && isOptionalNullableList(data, 'tags', 6)
+        && (!('tags' in data) || data.tags == null || isValidTags(data.tags))
         && isOptionalNullableString(data, 'deviceId', 0, 64);
     }
 
@@ -364,8 +441,8 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isOwner(uid);
-      allow create: if isOwner(uid) && uidUnchanged() && isValidUserDoc(request.resource.data);
-      allow update: if isOwner(uid) && uidNotModified() && isValidUserDoc(request.resource.data);
+      allow create: if isOwner(uid) && isValidUserDoc(request.resource.data);
+      allow update: if isOwner(uid) && isValidUserDoc(request.resource.data);
       allow delete: if isOwner(uid);
 
       match /players/{playerId} {

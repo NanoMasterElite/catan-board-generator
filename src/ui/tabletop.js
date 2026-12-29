@@ -3,7 +3,7 @@
 // ============================================================
 import { appState } from '../state/appState.js';
 import { shuffle, CATAN_PIECE_COLORS } from '../config/constants.js';
-import { escapeHtml, sanitizeColor, showToast, saveKey, handleModalFocusTrap } from '../storage/persistence.js';
+import { escapeHtml, sanitizeColor, showToast, saveKey, handleModalFocusTrap, setBodyModalScrollLock } from '../storage/persistence.js';
 import { nativeHaptic } from '../storage/nativeBridge.js';
 import { schedulePrefsSync } from '../storage/cloudSync.js';
 import { applyBoardHighlights, renderCurrentBoard } from '../renderer/svg.js';
@@ -250,20 +250,27 @@ function scheduleTimerTickLoop() {
   }
 }
 
+let _lastTimerPlayerSig = '';
+
 function updateTimerDisplayDom() {
   if (typeof document === 'undefined') return;
+  const ttOverlay = document.getElementById('tabletopModalOverlay');
+  const ttOpen = !!(ttOverlay && ttOverlay.style.display && ttOverlay.style.display !== 'none');
+  const ngSub = document.getElementById('sub-newgame');
+  const ngOpen = !!(ngSub && ngSub.style.display !== 'none');
   const clockStr = formatTimerClock(tabletopState.timerRemainingMs);
   const totalMs = Math.max(1000, tabletopState.timerDurationSec * 1000);
-  const pct = Math.max(0, Math.min(100, (tabletopState.timerRemainingMs / totalMs) * 100));
+  const pct = Math.max(0, Math.min(1, tabletopState.timerRemainingMs / totalMs));
   const remSec = Math.ceil(tabletopState.timerRemainingMs / 1000);
   const isExpired = tabletopState.timerExpired || tabletopState.timerRemainingMs <= 0;
   const isWarn = !isExpired && remSec > 0 && remSec <= Math.min(TIMER_WARN_SEC, Math.floor(tabletopState.timerDurationSec / 2));
+  if (!ttOpen && !ngOpen && !isExpired) return;
   const statusStr = isExpired
     ? t('ttTimerTimeUp')
     : (isWarn ? t('ttTimerWarningSoon') : (tabletopState.timerRunning ? t('ttTimerRunning') : t('ttTimerReady')));
   const toggleStr = tabletopState.timerRunning ? t('ttTimerPause') : t('ttTimerStart');
 
-  const tabBtn = document.querySelector('#tabletopTabs button[data-tt-tab="timer"]');
+  const tabBtn = ttOpen ? document.querySelector('#tabletopTabs button[data-tt-tab="timer"]') : null;
   if (tabBtn) {
     tabBtn.textContent = tabletopState.timerRunning
       ? `${t('ttTabTimer')} · ${clockStr}`
@@ -271,7 +278,7 @@ function updateTimerDisplayDom() {
   }
 
   document.querySelectorAll('[data-timer-readout]').forEach(el => { el.textContent = clockStr; });
-  document.querySelectorAll('[data-timer-fill]').forEach(el => { el.style.width = `${pct.toFixed(1)}%`; });
+  document.querySelectorAll('[data-timer-fill]').forEach(el => { el.style.transform = `scaleX(${pct.toFixed(4)})`; });
   document.querySelectorAll('[data-timer-stage]').forEach(el => {
     el.classList.toggle('is-warn', isWarn);
     el.classList.toggle('is-expired', isExpired);
@@ -301,13 +308,19 @@ function updateTimerDisplayDom() {
   }
   const ngPlayerSlot = document.getElementById('ngTimerPlayerSlot');
   if (ngPlayerSlot) {
-    if (activePlayer) {
-      ngPlayerSlot.innerHTML = `<span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>`
-        + `<span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>`
-        + `<strong>${escapeHtml(activePlayer.name)}</strong>`
-        + (nextPlayer ? `<span class="tt-timer-next-hint">→ ${escapeHtml(nextPlayer.name)}</span>` : '');
-    } else {
-      ngPlayerSlot.innerHTML = `<span class="tt-timer-next-hint">${escapeHtml(t('ngTimerSelectPlayersHint'))}</span>`;
+    const sig = activePlayer
+      ? `${tabletopState.timerTurnCount}|${activePlayer.name}|${activePlayer.color}|${nextPlayer ? nextPlayer.name : ''}`
+      : 'empty';
+    if (sig !== _lastTimerPlayerSig || !ngPlayerSlot.firstChild) {
+      _lastTimerPlayerSig = sig;
+      if (activePlayer) {
+        ngPlayerSlot.innerHTML = `<span class="tt-timer-turn-badge">${escapeHtml(t('ttTimerTurnNum', { n: tabletopState.timerTurnCount }))}</span>`
+          + `<span class="color-dot" style="background:${sanitizeColor(activePlayer.color)}"></span>`
+          + `<strong>${escapeHtml(activePlayer.name)}</strong>`
+          + (nextPlayer ? `<span class="tt-timer-next-hint">→ ${escapeHtml(nextPlayer.name)}</span>` : '');
+      } else {
+        ngPlayerSlot.innerHTML = `<span class="tt-timer-next-hint">${escapeHtml(t('ngTimerSelectPlayersHint'))}</span>`;
+      }
     }
   }
 }
@@ -1382,6 +1395,7 @@ export function closeTabletopModal() {
   const overlay = document.getElementById('tabletopModalOverlay');
   if (!overlay) return;
   overlay.style.display = 'none';
+  setBodyModalScrollLock();
   if (_ttPrevFocus && typeof _ttPrevFocus.focus === 'function') {
     try { _ttPrevFocus.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -1399,6 +1413,7 @@ export function openTabletopModal(initialTab = null) {
   _ttPrevFocus = document.activeElement;
   renderTabletopModal();
   overlay.style.display = 'flex';
+  setBodyModalScrollLock();
   const closeBtn = document.getElementById('btnCloseTabletopModal');
   if (closeBtn) closeBtn.focus({ preventScroll: true });
 }

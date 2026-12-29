@@ -52,7 +52,11 @@ export function nativeHaptic(pattern) {
     } catch (_) {}
   }
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    if (
+      typeof navigator !== 'undefined'
+      && typeof navigator.vibrate === 'function'
+      && (!navigator.userActivation || navigator.userActivation.hasBeenActive)
+    ) {
       navigator.vibrate(pattern);
       return true;
     }
@@ -146,6 +150,7 @@ export function initNativeAndroidHooks() {
       if (typeof document === 'undefined') return;
       // 1. Cerrar cualquier modal o modo foco abierto antes de salir
       const modalCloseMap = [
+        ['reauthModalOverlay', 'btnCloseReauthModal'],
         ['playerProfileModalOverlay', 'btnClosePlayerProfileModal'],
         ['cloudAuthModalOverlay', 'btnCloseCloudAuthModal'],
         ['tabletopModalOverlay', 'btnCloseTabletopModal'],
@@ -159,8 +164,23 @@ export function initNativeAndroidHooks() {
         }
       }
       const editModal = document.getElementById('editModal');
-      if (editModal && editModal.classList.contains('open')) {
+      if (editModal && editModal.style.display === 'block') {
         document.getElementById('btnCloseEditModal')?.click();
+        return;
+      }
+      const swapBanner = document.getElementById('swapBanner');
+      if (swapBanner && swapBanner.style.display && swapBanner.style.display !== 'none') {
+        document.getElementById('btnCancelSwap')?.click();
+        return;
+      }
+      const editToggle = document.getElementById('btnToggleEdit');
+      if (editToggle && editToggle.classList.contains('active')) {
+        editToggle.click();
+        return;
+      }
+      const buildGuideBtn = document.getElementById('btnBuildGuide');
+      if (buildGuideBtn && buildGuideBtn.classList.contains('active')) {
+        buildGuideBtn.click();
         return;
       }
       if (document.body && document.body.classList.contains('board-focus-mode')) {
