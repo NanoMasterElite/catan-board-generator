@@ -139,11 +139,13 @@ export async function loadImageFromAvatarFile(file) {
   }
 }
 
-export const AVATAR_CROP_MIN_ZOOM = 1;
+export const AVATAR_CROP_MIN_ZOOM = 0.6;
 export const AVATAR_CROP_MAX_ZOOM = 4;
 export const AVATAR_PREVIEW_CIRCLE_RATIO = 0.82;
 
-/** Normaliza los parámetros de encuadre del avatar (zoom 1..4, pan -1..1, rotación 0/90/180/270). */
+let _avatarBlurCanvas = null;
+
+/** Normaliza los parámetros de encuadre del avatar (zoom 0.6..4, pan -1..1, rotación 0/90/180/270). */
 export function normalizeAvatarCropParams({ zoom = 1, panX = 0, panY = 0, rotation = 0 } = {}) {
   const zNum = Number(zoom);
   const pxNum = Number(panX);
@@ -166,8 +168,8 @@ export function computeAvatarCropMetrics(img, { zoom = 1, panX = 0, panY = 0, ro
   const effW = (norm.rotation % 180 === 0) ? w : h;
   const effH = (norm.rotation % 180 === 0) ? h : w;
   const cropSide = Math.min(effW, effH) / norm.zoom;
-  const maxOffX = Math.max(0, (effW - cropSide) / 2);
-  const maxOffY = Math.max(0, (effH - cropSide) / 2);
+  const maxOffX = Math.abs(effW - cropSide) / 2;
+  const maxOffY = Math.abs(effH - cropSide) / 2;
   const centerX = effW / 2 + norm.panX * maxOffX;
   const centerY = effH / 2 + norm.panY * maxOffY;
   return {
@@ -192,6 +194,40 @@ export async function loadImageFromDataUrl(dataUrl) {
   return img;
 }
 
+/** Relleno desenfocado suave a partir de la propia foto cuando el zoom < 1 o el visor supera los bordes. */
+function _drawBlurredPhotoBackdrop(ctx, img, m, outSize) {
+  if (typeof document === 'undefined') return;
+  if (!_avatarBlurCanvas) {
+    _avatarBlurCanvas = document.createElement('canvas');
+    _avatarBlurCanvas.width = 24;
+    _avatarBlurCanvas.height = 24;
+  }
+  const bCtx = _avatarBlurCanvas.getContext('2d');
+  if (!bCtx) return;
+  const coverSide = Math.min(m.effW, m.effH);
+  const coverMaxX = Math.max(0, (m.effW - coverSide) / 2);
+  const coverMaxY = Math.max(0, (m.effH - coverSide) / 2);
+  const coverCx = Math.max(coverSide / 2, Math.min(m.effW - coverSide / 2, m.centerX));
+  const coverCy = Math.max(coverSide / 2, Math.min(m.effH - coverSide / 2, m.centerY));
+  bCtx.clearRect(0, 0, 24, 24);
+  bCtx.save();
+  bCtx.imageSmoothingEnabled = true;
+  const bScale = 24 / coverSide;
+  bCtx.translate(12, 12);
+  bCtx.scale(bScale, bScale);
+  bCtx.translate(-(coverMaxX > 0 ? coverCx : m.effW / 2), -(coverMaxY > 0 ? coverCy : m.effH / 2));
+  bCtx.translate(m.effW / 2, m.effH / 2);
+  bCtx.rotate((m.rotation * Math.PI) / 180);
+  bCtx.drawImage(img, -m.w / 2, -m.h / 2, m.w, m.h);
+  bCtx.restore();
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  try { ctx.imageSmoothingQuality = 'high'; } catch (_) {}
+  ctx.drawImage(_avatarBlurCanvas, 0, 0, outSize, outSize);
+  ctx.restore();
+}
+
 /** Dibuja el visor HiDPI con contexto exterior atenuado alrededor del círculo de recorte (sin codificar DataURL). */
 export function renderAvatarCropPreview(canvas, img, { zoom = 1, panX = 0, panY = 0, rotation = 0, circleRatio = AVATAR_PREVIEW_CIRCLE_RATIO, cssSize = 220 } = {}) {
   if (!canvas) return null;
@@ -206,6 +242,7 @@ export function renderAvatarCropPreview(canvas, img, { zoom = 1, panX = 0, panY 
   const ctx = canvas.getContext('2d');
   if (!ctx) return m;
   ctx.clearRect(0, 0, pxSize, pxSize);
+  _drawBlurredPhotoBackdrop(ctx, img, m, pxSize);
   ctx.save();
   const circleDiameter = pxSize * circleRatio;
   const scale = circleDiameter / m.cropSide;
@@ -228,6 +265,9 @@ export function renderCroppedAvatarFromImage(img, { zoom = 1, panX = 0, panY = 0
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas no disponible');
   ctx.clearRect(0, 0, size, size);
+  if (m.cropSide > m.effW + 0.5 || m.cropSide > m.effH + 0.5) {
+    _drawBlurredPhotoBackdrop(ctx, img, m, size);
+  }
   ctx.save();
   const scale = size / m.cropSide;
   ctx.translate(size / 2, size / 2);

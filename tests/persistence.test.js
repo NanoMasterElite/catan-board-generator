@@ -452,12 +452,12 @@ function createHarness() {
     assert.deepStrictEqual(
       { ...s.normalizeAvatarCropParams({ zoom: 5, panX: -2, panY: 3, rotation: -90 }) },
       { zoom: 4, panX: -1, panY: 1, rotation: 270 },
-      'normalizeAvatarCropParams debe acotar zoom 1..4, pan -1..1 y normalizar rotación negativa'
+      'normalizeAvatarCropParams debe acotar zoom 0.6..4, pan -1..1 y normalizar rotación negativa'
     );
     assert.deepStrictEqual(
       { ...s.normalizeAvatarCropParams({ zoom: 0.2, panX: NaN, panY: 0.25, rotation: 450 }) },
-      { zoom: 1, panX: 0, panY: 0.25, rotation: 90 },
-      'normalizeAvatarCropParams debe ajustar zoom mínimo, NaN y rotaciones > 360°'
+      { zoom: 0.6, panX: 0, panY: 0.25, rotation: 90 },
+      'normalizeAvatarCropParams debe ajustar zoom mínimo (0.6), NaN y rotaciones > 360°'
     );
     const mPortraitTop = s.computeAvatarCropMetrics({ naturalWidth: 1000, naturalHeight: 2000 }, { zoom: 1, panX: 0, panY: -1, rotation: 0 });
     assert.strictEqual(mPortraitTop.maxOffX, 0, 'Foto vertical en zoom 1× tiene maxOffX = 0');
@@ -465,6 +465,9 @@ function createHarness() {
     assert.strictEqual(mPortraitTop.centerY, 500, 'panY = -1 debe alinear exactamente con el borde superior');
     const mPortraitBot = s.computeAvatarCropMetrics({ naturalWidth: 1000, naturalHeight: 2000 }, { zoom: 1, panX: 0, panY: 1, rotation: 0 });
     assert.strictEqual(mPortraitBot.centerY, 1500, 'panY = 1 debe alinear exactamente con el borde inferior');
+    const mZoomOut = s.computeAvatarCropMetrics({ naturalWidth: 737, naturalHeight: 1600 }, { zoom: 0.8, panX: 0, panY: -1, rotation: 0 });
+    assert.ok(mZoomOut.cropSide > 920 && mZoomOut.cropSide < 922, 'Zoom 0.8× debe ampliar el encuadre vertical a ~921 px');
+    assert.ok(mZoomOut.maxOffX > 90, 'Zoom < 1× debe habilitar ajuste horizontal suave');
     const mRotZoom = s.computeAvatarCropMetrics({ naturalWidth: 2000, naturalHeight: 1000 }, { zoom: 2, panX: 0, panY: -1, rotation: 90 });
     assert.strictEqual(mRotZoom.effW, 1000);
     assert.strictEqual(mRotZoom.effH, 2000);

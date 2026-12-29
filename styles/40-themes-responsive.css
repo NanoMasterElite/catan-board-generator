@@ -1057,9 +1057,9 @@
 
     .avatar-crop-row {
       display: grid;
-      grid-template-columns: 74px 1fr 40px;
+      grid-template-columns: 68px 1fr 38px;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       font-size: 11.5px;
       font-weight: 600;
       color: var(--muted);
@@ -1079,6 +1079,7 @@
 
     .avatar-crop-row input[type="range"] {
       width: 100%;
+      min-height: 28px;
       accent-color: var(--brass-dark);
     }
 

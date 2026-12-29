@@ -296,6 +296,11 @@ export function renderPlayersView() {
   btnPickAvatar?.addEventListener('click', () => avatarInputEl?.click());
   btnAdjustAvatar?.addEventListener('click', async () => {
     if (!pendingAvatarDataUrl) return;
+    if (cropBoxEl && cropBoxEl.style.display === 'flex') {
+      if (pendingSourceImg && cropDirtyDataUrl) commitCroppedAvatarDataUrl({ markModified: true });
+      cropBoxEl.style.display = 'none';
+      return;
+    }
     clearInlineMessage('playerFormMsg');
     if (!pendingSourceImg) {
       try {
@@ -322,8 +327,14 @@ export function renderPlayersView() {
   cropZoomEl?.addEventListener('input', () => applyCropParams({ zoom: parseFloat(cropZoomEl.value) }));
   cropXEl?.addEventListener('input', () => applyCropParams({ panX: parseFloat(cropXEl.value) }));
   cropYEl?.addEventListener('input', () => applyCropParams({ panY: parseFloat(cropYEl.value) }));
-  btnRotateLeft?.addEventListener('click', () => applyCropParams({ rotation: cropState.rotation - 90 }));
-  btnRotateRight?.addEventListener('click', () => applyCropParams({ rotation: cropState.rotation + 90 }));
+  const rotateCropBy = (deltaDeg) => {
+    const isCw = deltaDeg > 0;
+    const nextPanX = isCw ? -cropState.panY : cropState.panY;
+    const nextPanY = isCw ? cropState.panX : -cropState.panX;
+    applyCropParams({ rotation: cropState.rotation + deltaDeg, panX: nextPanX, panY: nextPanY });
+  };
+  btnRotateLeft?.addEventListener('click', () => rotateCropBy(-90));
+  btnRotateRight?.addEventListener('click', () => rotateCropBy(90));
   btnResetCrop?.addEventListener('click', () => {
     applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 });
   });
@@ -354,9 +365,11 @@ export function renderPlayersView() {
         panY: m.maxOffY > 0.5 ? cropState.panY - (dy * imgPxPerCssPx) / m.maxOffY : 0
       };
     };
+    cropStageEl.addEventListener('dragstart', (e) => e.preventDefault());
     cropStageEl.addEventListener('pointerdown', (e) => {
       if (!pendingSourceImg) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cropStageEl.setPointerCapture(e.pointerId); } catch (_) {}
       cropStageEl.classList.add('is-dragging');
@@ -435,7 +448,7 @@ export function renderPlayersView() {
       else if (e.key === 'Home') { e.preventDefault(); applyCropParams({ panX: 0, panY: 0 }); }
       else if (e.key === '+' || e.key === '=') { e.preventDefault(); applyCropParams({ zoom: cropState.zoom + 0.15 }); }
       else if (e.key === '-') { e.preventDefault(); applyCropParams({ zoom: cropState.zoom - 0.15 }); }
-      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); applyCropParams({ rotation: cropState.rotation + 90 }); }
+      else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotateCropBy(90); }
     });
   }
 
@@ -445,9 +458,13 @@ export function renderPlayersView() {
     clearInlineMessage('playerFormMsg');
     try {
       pendingSourceImg = await loadImageFromAvatarFile(file);
-      cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
+      const iw = pendingSourceImg.naturalWidth || pendingSourceImg.width || 1;
+      const ih = pendingSourceImg.naturalHeight || pendingSourceImg.height || 1;
+      // En fotos verticales, iniciar en el tercio superior (rostro) en lugar del torso/cintura
+      const initPanY = ih > iw * 1.2 ? -0.65 : 0;
+      cropState = { zoom: 1, panX: 0, panY: initPanY, rotation: 0 };
       if (cropBoxEl) cropBoxEl.style.display = 'flex';
-      applyCropParams({ zoom: 1, panX: 0, panY: 0, rotation: 0 }, { markModified: true, commitDataUrl: true });
+      applyCropParams(cropState, { markModified: true, commitDataUrl: true });
     } catch (_) {
       pendingSourceImg = null;
       cropState = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
