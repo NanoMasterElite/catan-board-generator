@@ -6,9 +6,9 @@ import {
   escapeHtml,
   showToast,
   handleModalFocusTrap,
-  setBodyModalScrollLock,
-  registerBackupCloudRenderer
+  setBodyModalScrollLock
 } from '../storage/persistence.js';
+import { registerBackupCloudRenderer } from '../storage/backup.js';
 import {
   getCloudSyncState,
   onCloudSyncStateChange,

@@ -106,5 +106,5 @@ La base actual en Vanilla JS + SVG (~1 030 KB sin minificar / ~226 KB gzip, 0 de
 3. **Fase Futura Técnica (registrada en `AUDIT.md`):**
    - ~~**Web Worker del solver (`#6`):**~~ ✅ *(completado — `solver.worker.js`, 12 módulos puros, minificado `170.2 KB / 42.1 KB gzip`, fallback síncrono en `file://`/Node y `worker-src 'self'` en `_headers`, sin `timeBudgetMs` por reloj para preservar determinismo multi-dispositivo).*
    - ~~**Firebase SDK local + Evaluación minificación/splitting (`#4` / `#7`):**~~ ✅ *(completado — `vendor/firebase-sdk.js` `355.7 KB min / 109.7 KB gzip`, `gstatic.com` eliminado de `firebaseClient.js` y `_headers`; benchmark `P1 #7` y `npm audit` registrados en `AUDIT.md`).*
-   - **Modularización de monolitos (`#14`):** extraer CSS de `index.html` a `styles/` y trocear `src/ui/stats.js` (~4 056 líneas) y `src/storage/persistence.js` (~1 420 líneas).
+   - ~~**Modularización de monolitos (`#14`):**~~ ✅ *(completado — `styles/` en 5 archivos → `styles.css` `122.5 KB`, `index.html` `467 L`; `persistence.js` → 3 módulos y `stats.js` → 5 módulos, total `32` módulos en `src/`).*
 4. **Opcional:** extensiones 5–6j para combinaciones Navegantes + M&B cuando existan reglamentos oficiales.

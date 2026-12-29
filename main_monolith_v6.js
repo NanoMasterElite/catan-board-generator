@@ -9829,9 +9829,6 @@
     const CORE_DATA_KEYS = new Set(['catan_players', 'catan_groups', 'catan_games']);
     const KEY_TO_SYNC_COL = { catan_players: 'players', catan_groups: 'groups', catan_games: 'games' };
     const SYNC_OUTBOX_KEY = 'catan_sync_outbox';
-    const LOCAL_AVATARS_KEY = 'catan_player_avatars_local';
-    const MAX_AVATAR_DATAURL_LEN = 160000;
-    const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
     const TOMBSTONES_KEY = 'catan_tombstones';
     const DEVICE_ID_LS_KEY = 'catan_device_id';
     const DEFAULT_LEGACY_UPDATED_AT = '1970-01-01T00:00:01.000Z';
@@ -10852,6 +10849,34 @@
     }
 
 
+
+
+    function makeBoardSnapshot(board, inputSeed) {
+      if (!board) return null;
+      return {
+        v: GENERATOR_VERSION,
+        templateId: board.templateId,
+        seed: board.seed,
+        shareSeed: board.shareSeed || null,
+        inputSeed: inputSeed || board.shareSeed || board.seed,
+        opts: board.opts || null,
+        res: [...board.resourceAssignment],
+        num: [...board.numberAssignment],
+        ports: (board.ports || []).map(pt => pt.type),
+        robberHexId: board.robberHexId ?? null,
+        edited: !!board.isEdited
+      };
+    }
+
+    // >>> MODULE: src/storage/avatars.js
+    // ============================================================
+    // AVATARES LOCALES DE JUGADORES (100 % INDEXEDDB, SIN EXIF, 0 NUBE)
+    // ============================================================
+
+    const LOCAL_AVATARS_KEY = 'catan_player_avatars_local';
+    const MAX_AVATAR_DATAURL_LEN = 160000;
+    const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
+
     // ---------- Avatares locales de jugadores (100 % IndexedDB local, nunca nube) ----------
     function sanitizeAvatarDataUrl(val) {
       if (typeof val !== 'string') return '';
@@ -11055,22 +11080,10 @@
       return safe;
     }
 
-    function makeBoardSnapshot(board, inputSeed) {
-      if (!board) return null;
-      return {
-        v: GENERATOR_VERSION,
-        templateId: board.templateId,
-        seed: board.seed,
-        shareSeed: board.shareSeed || null,
-        inputSeed: inputSeed || board.shareSeed || board.seed,
-        opts: board.opts || null,
-        res: [...board.resourceAssignment],
-        num: [...board.numberAssignment],
-        ports: (board.ports || []).map(pt => pt.type),
-        robberHexId: board.robberHexId ?? null,
-        edited: !!board.isEdited
-      };
-    }
+    // >>> MODULE: src/storage/backup.js
+    // ============================================================
+    // EXPORTACIÓN, IMPORTACIÓN Y VISTA DE RESPALDOS JSON
+    // ============================================================
 
     // ---------- Exportar / importar respaldo ----------
     function gamesSinceBackup() {
@@ -17292,9 +17305,9 @@
       }
     }
 
-    // >>> MODULE: src/ui/stats.js
+    // >>> MODULE: src/ui/statsPlayers.js
     // ============================================================
-    // INTERFAZ DE JUGADORES, GRUPOS, PARTIDAS Y ESTADÍSTICAS
+    // JUGADORES, GRUPOS, AVATARES Y CONTEXTO DE PUNTUACIÓN
     // ============================================================
 
     function getScenarioScoringContext(boardId, expansion) {
@@ -17880,9 +17893,12 @@
       });
     }
 
-    let _captureActiveNewGameDraftFn = null;
-    let _statsListenersInitialized = false;
+    // >>> MODULE: src/ui/statsNewGame.js
+    // ============================================================
+    // FORMULARIO DE REGISTRO Y EDICIÓN DE PARTIDAS
+    // ============================================================
 
+    let _captureActiveNewGameDraftFn = null;
     function readNewGameRowDraft(row, prev = {}) {
       const cur = { ...prev };
       const readNum = (sel, key) => {
@@ -19499,6 +19515,13 @@
       });
     }
 
+    // >>> MODULE: src/ui/statsHistory.js
+    // ============================================================
+    // HISTORIAL DE PARTIDAS Y TARJETA PNG COMPARTIBLE
+    // ============================================================
+
+    let _histSearchTimer = null;
+
     function renderHistoryView() {
       const el = document.getElementById('sub-history');
       if (appState.games.length === 0) {
@@ -19755,6 +19778,350 @@
       });
     }
 
+    function buildMatchCardData(game) {
+      if (!game) return null;
+      const groupObj = game.groupId ? (appState.groups || []).find(gr => gr.id === game.groupId) : null;
+      const boardLabel = game.boardId
+        ? (tTemplateLabel(BOARD_TEMPLATES[game.boardId] || game.boardId) || game.boardLabel || '')
+        : (game.boardLabel || '');
+      const targetVp = game.targetVp || 10;
+      const sortedEntries = [...(game.entries || [])]
+        .sort((a, b) => (Number(!!b.winner) - Number(!!a.winner)) || ((b.points || 0) - (a.points || 0)))
+        .map((e, idx) => {
+          const pc = getPieceColorMeta(e.pieceColor);
+          const playerObj = (appState.players || []).find(p => p.id === e.playerId);
+          const personalTarget = targetVp + (e.botaVieja ? 1 : 0);
+          const pct = personalTarget > 0 ? Math.round(((e.points || 0) / personalTarget) * 100) : 0;
+          const tags = [];
+          if (e.longestRoad) tags.push('🛣️');
+          if (e.largestArmy) tags.push('⚔️');
+          if (e.portCaptain) tags.push('⚓');
+          if (e.metropolis) tags.push(`🏛️${e.metropolis}`);
+          if (e.merchant) tags.push('💼');
+          if (e.botaVieja) tags.push('👢');
+          return {
+            rank: idx + 1,
+            playerId: e.playerId || '',
+            name: e.name || (playerObj ? playerObj.name : 'Jugador'),
+            points: e.points || 0,
+            pct,
+            winner: !!e.winner,
+            colorHex: pc ? pc.hex : sanitizeColor(playerObj ? playerObj.color : '#8F6A1E'),
+            colorLabel: pc ? `${tColor(pc)} [${tColorAbbr(pc)}]` : '',
+            tags
+          };
+        });
+      return {
+        id: game.id,
+        date: game.date || t('noDate'),
+        expansionLabel: tExpansion(game.expansion || 'Catán Estándar'),
+        boardLabel,
+        groupName: groupObj ? groupObj.name : '',
+        targetVp,
+        seed: game.seed || '',
+        boardId: game.boardId || '',
+        boardSnapshot: game.boardSnapshot || null,
+        diceTotal: (game.diceLog && game.diceLog.total) || 0,
+        entries: sortedEntries
+      };
+    }
+
+    function buildMiniBoardSvgForCard(cardData) {
+      const snap = cardData.boardSnapshot;
+      const tplId = (snap && snap.templateId) || cardData.boardId;
+      if (!tplId || !BOARD_TEMPLATES[tplId]) return null;
+      const rawSeed = (snap && snap.seed) || cardData.seed;
+      if (!rawSeed && !snap) return null;
+      try {
+        const decoded = rawSeed ? decodeShareSeed(rawSeed) : { baseSeed: 'CARD', opts: null };
+        const hasExactSnap = !!(snap && !snap.approx && Array.isArray(snap.res) && Array.isArray(snap.num));
+        const opts = hasExactSnap
+          ? { ...(snap.opts || decoded.opts || {}), pipAttempts: 1, noRedAdjacent: false, noSameAdjacent: false, noTwoTwelveAdjacent: false, pipBalance: false, resourcePipBalance: false }
+          : ((snap && snap.opts) || decoded.opts || { pipBalance: true });
+        const board = generateBoard(tplId, opts, decoded.baseSeed || 'CARD');
+        board.templateId = tplId;
+        board.opts = (snap && snap.opts) || decoded.opts || opts;
+        if (snap && Array.isArray(snap.res) && snap.res.length === board.hexes.length) {
+          board.resourceAssignment = [...snap.res];
+          board.numberAssignment = [...snap.num];
+          if (Array.isArray(snap.ports) && snap.ports.length === board.ports.length) {
+            board.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
+          }
+          if (typeof snap.robberHexId === 'number') board.robberHexId = snap.robberHexId;
+        }
+        const prevRot = appState.viewState.rotation;
+        const prevGuide = appState.buildGuideStep;
+        const prevHeat = appState.activeHeatmap;
+        const prevPips = appState.activePipsOverlay;
+        let rawSvg;
+        try {
+          appState.viewState.rotation = 0;
+          appState.buildGuideStep = 0;
+          appState.activeHeatmap = false;
+          appState.activePipsOverlay = false;
+          rawSvg = renderBoardSVG(board);
+        } finally {
+          appState.viewState.rotation = prevRot;
+          appState.buildGuideStep = prevGuide;
+          appState.activeHeatmap = prevHeat;
+          appState.activePipsOverlay = prevPips;
+        }
+        return buildStandaloneBoardSvg(rawSvg);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + w - rad, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+      ctx.lineTo(x + w, y + h - rad);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      ctx.lineTo(x + rad, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+    }
+
+    async function exportMatchCardPng(game) {
+      if (typeof document === 'undefined') return false;
+      const data = buildMatchCardData(game);
+      if (!data) return false;
+
+      const W = 1200, H = 675;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+
+      const miniSvg = buildMiniBoardSvgForCard(data);
+      let boardImg = null;
+      if (miniSvg) {
+        boardImg = await new Promise((resolve) => {
+          const blob = new Blob([miniSvg], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+          img.src = url;
+        });
+      }
+
+      // Cargar avatares locales en la tarjeta PNG solo si el usuario activó la opción explícitamente
+      const cardAvatarImgs = new Map();
+      if (appState.shareCardShowAvatars) {
+        await Promise.all(data.entries.slice(0, 8).map(async (e) => {
+          const avUrl = e.playerId ? getPlayerAvatar(e.playerId) : '';
+          if (!avUrl) return;
+          const img = await new Promise((resolve) => {
+            const elImg = new Image();
+            elImg.onload = () => resolve(elImg);
+            elImg.onerror = () => resolve(null);
+            elImg.src = avUrl;
+          });
+          if (img) cardAvatarImgs.set(e.playerId, img);
+        }));
+      }
+
+      // Fondo marino profundo + tarjeta de pergamino interior
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, '#0B2E3B');
+      bgGrad.addColorStop(1, '#124656');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      drawRoundedRectPath(ctx, 26, 26, W - 52, H - 52, 22);
+      const cardGrad = ctx.createLinearGradient(0, 26, 0, H - 26);
+      cardGrad.addColorStop(0, '#F7F0DC');
+      cardGrad.addColorStop(1, '#E8DCBA');
+      ctx.fillStyle = cardGrad;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#C89B3C';
+      ctx.stroke();
+
+      // Banda de cabecera oscura
+      ctx.save();
+      drawRoundedRectPath(ctx, 26, 26, W - 52, 118, 22);
+      ctx.clip();
+      ctx.fillStyle = '#0D3542';
+      ctx.fillRect(26, 26, W - 52, 118);
+      ctx.restore();
+      ctx.fillStyle = '#E0B65A';
+      ctx.fillRect(26, 142, W - 52, 4);
+
+      const vpUnit = getLang() === 'en' ? 'VP' : 'PV';
+      ctx.fillStyle = '#E0B65A';
+      ctx.font = '700 18px Inter, system-ui, sans-serif';
+      ctx.fillText(t('cardTitlePrefix').toUpperCase(), 58, 64);
+
+      ctx.fillStyle = '#FAF6EC';
+      ctx.font = '800 32px Fraunces, Georgia, serif';
+      const headline = data.boardLabel ? `${data.expansionLabel} · ${data.boardLabel}` : data.expansionLabel;
+      ctx.fillText(headline.slice(0, 56), 58, 108);
+
+      const metaRight = [
+        data.date,
+        data.groupName ? `👥 ${data.groupName}` : '',
+        `🎯 ${data.targetVp} ${vpUnit}`,
+        data.diceTotal > 0 ? `🎲 ${data.diceTotal}` : ''
+      ].filter(Boolean).join('  ·  ');
+      ctx.fillStyle = '#C7DCE1';
+      ctx.font = '600 17px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(metaRight, W - 58, 66);
+      ctx.textAlign = 'left';
+
+      // Zona de clasificación (izquierda o ancho completo)
+      const hasMapPanel = Boolean(boardImg);
+      const listX = 56;
+      const listW = hasMapPanel ? 610 : (W - 112);
+      const listTop = 172;
+      const entries = data.entries.slice(0, 8);
+      const rowH = Math.min(58, Math.floor(420 / Math.max(1, entries.length)));
+
+      entries.forEach((e, idx) => {
+        const y = listTop + idx * (rowH + 8);
+        drawRoundedRectPath(ctx, listX, y, listW, rowH, 12);
+        ctx.fillStyle = e.winner ? 'rgba(224, 182, 90, 0.34)' : 'rgba(255, 255, 255, 0.56)';
+        ctx.fill();
+        ctx.lineWidth = e.winner ? 2.2 : 1;
+        ctx.strokeStyle = e.winner ? '#9E6E14' : 'rgba(42, 38, 32, 0.14)';
+        ctx.stroke();
+
+        // Avatar local opcional o punto de color de ficha
+        const avImg = e.playerId ? cardAvatarImgs.get(e.playerId) : null;
+        const cx = listX + 28;
+        const cy = y + rowH / 2;
+        if (avImg) {
+          const r = Math.min(18, Math.floor((rowH - 12) / 2));
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(avImg, cx - r, cy - r, r * 2, r * 2);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = e.colorHex;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+          ctx.fillStyle = e.colorHex;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
+          ctx.stroke();
+        }
+
+        // Posición y nombre
+        ctx.fillStyle = '#1F1B16';
+        ctx.font = e.winner ? '800 22px Inter, system-ui, sans-serif' : '700 20px Inter, system-ui, sans-serif';
+        const prefix = e.winner ? '🏆 ' : `#${e.rank} `;
+        ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + (avImg ? 56 : 52), cy + 7);
+
+        // Puntos e insignias a la derecha
+        ctx.textAlign = 'right';
+        ctx.fillStyle = e.winner ? '#6E4F12' : '#2A2620';
+        ctx.font = '800 22px Inter, system-ui, sans-serif';
+        const scoreStr = `${e.points} ${vpUnit} (${e.pct}%)`;
+        ctx.fillText(scoreStr, listX + listW - 18, y + rowH / 2 + 7);
+        if (e.tags.length > 0) {
+          ctx.font = '600 15px Inter, system-ui, sans-serif';
+          ctx.fillStyle = '#5B5240';
+          ctx.fillText(e.tags.join(' '), listX + listW - 185, y + rowH / 2 + 6);
+        }
+        ctx.textAlign = 'left';
+      });
+
+      // Panel derecho con miniatura del tablero
+      if (hasMapPanel) {
+        const mapX = 696, mapY = 172, mapW = 448, mapH = 418;
+        drawRoundedRectPath(ctx, mapX, mapY, mapW, mapH, 16);
+        ctx.fillStyle = '#0D3542';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#C89B3C';
+        ctx.stroke();
+
+        const innerPad = 14;
+        const availW = mapW - innerPad * 2;
+        const availH = mapH - innerPad * 2 - (data.seed ? 26 : 0);
+        const scale = Math.min(availW / boardImg.width, availH / boardImg.height);
+        const dw = boardImg.width * scale;
+        const dh = boardImg.height * scale;
+        const dx = mapX + (mapW - dw) / 2;
+        const dy = mapY + innerPad + (availH - dh) / 2;
+        ctx.drawImage(boardImg, dx, dy, dw, dh);
+
+        if (data.seed) {
+          ctx.fillStyle = '#E0B65A';
+          ctx.font = '700 13px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(data.seed.slice(0, 44), mapX + mapW / 2, mapY + mapH - 12);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      // Pie de tarjeta
+      ctx.fillStyle = '#6B604C';
+      ctx.font = '600 13px Inter, system-ui, sans-serif';
+      ctx.fillText(t('cardFooter'), 56, H - 44);
+
+      return new Promise((resolve) => {
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            showToast(t('toastCardError'), 'error', 3500);
+            resolve(false);
+            return;
+          }
+          const filename = `settlerlab-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
+          const handledNative = await nativeShareOrSaveFile({ filename, blob, title: headline });
+          if (handledNative) {
+            showToast(t('toastCardExported'), 'ok', 2800);
+            resolve(true);
+            return;
+          }
+          const isTouch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+          if (isTouch && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof File === 'function') {
+            try {
+              const file = new File([blob], filename, { type: 'image/png' });
+              if (navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: headline, files: [file] });
+                resolve(true);
+                return;
+              }
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') {
+                resolve(true);
+                return;
+              }
+            }
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(t('toastCardExported'), 'ok', 2800);
+          resolve(true);
+        }, 'image/png');
+      });
+    }
+
+    // >>> MODULE: src/ui/statsMetrics.js
+    // ============================================================
+    // MÉTRICAS, GRÁFICAS SVG, MATRIZ, CARA A CARA Y CSV
+    // ============================================================
+
     function filterGamesForStats(games = [], filters = {}) {
       const { groupId = '', expansion = '', dateFrom = '', dateTo = '' } = filters || {};
       return (games || []).filter(g => {
@@ -19766,8 +20133,6 @@
         return true;
       });
     }
-
-    let _histSearchTimer = null;
 
     function _createEmptyPlayerAcc() {
       return {
@@ -20543,218 +20908,6 @@
       </div>`;
     }
 
-    function renderStatsAggView() {
-      const el = document.getElementById('sub-stats');
-      if (appState.players.length === 0) {
-        el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
-        el.querySelector('[data-jump-sub="players"]')?.addEventListener('click', () => switchStatsSub('players'));
-        return;
-      }
-
-      const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
-      const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
-      const allGames = appState.games || [];
-      const filteredGames = filterGamesForStats(allGames, filters);
-      const hasActiveFilters = Boolean(filters.groupId || filters.expansion || filters.dateFrom || filters.dateTo);
-
-      const visibleCols = getVisibleStatsColumns(filteredGames, filters);
-      const sortableKeys = new Set(visibleCols.filter(c => c.sortable).map(c => c.key));
-      if (!sortableKeys.has(appState.statsSortKey)) {
-        appState.statsSortKey = 'gamesPlayed';
-        appState.statsSortDir = 'desc';
-      }
-
-      const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
-      const hasUngrouped = allGames.some(g => !g.groupId);
-      const groupOptionsHtml = `<option value="">${escapeHtml(t('allGroups'))}</option>`
-        + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${filters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
-        + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>${escapeHtml(t('noGroupOpt'))}</option>` : '');
-      const expOptionsHtml = `<option value="">${escapeHtml(t('allExpansions'))}</option>`
-        + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(tExpansion(exp))}</option>`).join('');
-
-      const filterBarHtml = allGames.length > 0 ? `
-        <div class="stats-filter-bar" id="statsFilterBar">
-          <div class="stats-filter-field">
-            <label for="statsFilterGroup">${escapeHtml(t('filterGroup'))}</label>
-            <select id="statsFilterGroup">${groupOptionsHtml}</select>
-          </div>
-          <div class="stats-filter-field">
-            <label for="statsFilterExp">${escapeHtml(t('filterExpansion'))}</label>
-            <select id="statsFilterExp">${expOptionsHtml}</select>
-          </div>
-          <div class="stats-filter-field">
-            <label for="statsFilterFrom">${escapeHtml(t('filterFrom'))}</label>
-            <input type="date" id="statsFilterFrom" value="${escapeHtml(filters.dateFrom)}">
-          </div>
-          <div class="stats-filter-field">
-            <label for="statsFilterTo">${escapeHtml(t('filterTo'))}</label>
-            <input type="date" id="statsFilterTo" value="${escapeHtml(filters.dateTo)}">
-          </div>
-          <div class="stats-filter-meta">
-            <span class="stats-filter-count" id="statsFilterCount">${t('showingGames', { shown: filteredGames.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
-            <button type="button" class="edit-banner-cancel btn-csv-export" id="btnExportStatsCsv" title="${escapeHtml(t('btnExportCsvTitle'))}">${escapeHtml(t('btnExportCsv'))}</button>
-            ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
-          </div>
-        </div>` : '';
-
-      const allPlayerStatsMap = computeAllPlayerStatsMap(filteredGames);
-      const emptyStats = _finalizePlayerAcc(_createEmptyPlayerAcc());
-      const playerStats = appState.players.map(p => ({
-        player: p,
-        stats: allPlayerStatsMap.get(p.id) || emptyStats
-      }));
-
-      const visiblePlayerStats = hasActiveFilters
-        ? playerStats.filter(item => item.stats.gamesPlayed > 0)
-        : playerStats;
-
-      const sortVisiblePlayerStats = () => {
-        const dir = appState.statsSortDir === 'asc' ? 1 : -1;
-        const key = appState.statsSortKey;
-        visiblePlayerStats.sort((a, b) => {
-          let cmp = 0;
-          if (key === 'name') {
-            cmp = a.player.name.toLowerCase().localeCompare(b.player.name.toLowerCase()) * dir;
-          } else if (key === 'totalSettlements') {
-            const valA = (a.stats.totalSettlementsBuilt * 1000) + a.stats.totalSettlements;
-            const valB = (b.stats.totalSettlementsBuilt * 1000) + b.stats.totalSettlements;
-            cmp = (valA - valB) * dir;
-          } else {
-            const valA = a.stats[key] ?? 0;
-            const valB = b.stats[key] ?? 0;
-            cmp = (valA - valB) * dir;
-          }
-          if (cmp !== 0) return cmp;
-          return (b.stats.wins - a.stats.wins)
-            || (b.stats.gamesPlayed - a.stats.gamesPlayed)
-            || a.player.name.localeCompare(b.player.name);
-        });
-      };
-
-      sortVisiblePlayerStats();
-
-      const thSort = (key, label, title = '') => {
-        const isActive = appState.statsSortKey === key;
-        const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
-        const activeClass = isActive ? ' class="sort-th-active"' : '';
-        const ariaSort = isActive ? (appState.statsSortDir === 'asc' ? 'ascending' : 'descending') : 'none';
-        return `<th data-sort-key="${key}" aria-sort="${ariaSort}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}><button type="button" class="sort-th-btn" data-sort-btn="${key}">${label}${arrow}</button></th>`;
-      };
-
-      const buildTableHeadRowHtml = () => visibleCols.map(c =>
-        c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
-      ).join('');
-
-      const buildTableBodyRowsHtml = () => visiblePlayerStats.map(({ player: p, stats: s }) =>
-        `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
-      ).join('');
-
-      if (allGames.length > 0 && filteredGames.length === 0) {
-        el.innerHTML = `${filterBarHtml}<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`;
-      } else {
-        const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
-        const matrixHtml = buildPlayerColorMatrixHtml(activePlayers, filteredGames);
-        const h2hHtml = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
-        const pairColorUsageWithH2H = Boolean(matrixHtml && h2hHtml);
-        const colorStatsData = computeColorStats(filteredGames);
-        const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames, { omitColorUsage: pairColorUsageWithH2H, colorStatsData });
-        const colorUsageRightHtml = pairColorUsageWithH2H ? buildColorUsageCardHtml(filteredGames, colorStatsData) : '';
-        const depthRightHtml = (h2hHtml && colorUsageRightHtml)
-          ? `<div class="stats-col-stack">${h2hHtml}${colorUsageRightHtml}</div>`
-          : (h2hHtml || colorUsageRightHtml);
-        const depthGridHtml = (matrixHtml || depthRightHtml)
-          ? `<div class="stats-depth-grid">${matrixHtml}${depthRightHtml}</div>`
-          : '';
-        const globalDiceHtml = buildGlobalDiceCardHtml(filteredGames);
-
-        el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}${globalDiceHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
-    <thead><tr>${buildTableHeadRowHtml()}</tr></thead>
-    <tbody>${buildTableBodyRowsHtml()}</tbody></table></div>`;
-      }
-
-      document.getElementById('statsFilterGroup')?.addEventListener('change', (ev) => {
-        filters.groupId = ev.target.value;
-        renderStatsAggView();
-      });
-      document.getElementById('statsFilterExp')?.addEventListener('change', (ev) => {
-        filters.expansion = ev.target.value;
-        renderStatsAggView();
-      });
-      document.getElementById('statsFilterFrom')?.addEventListener('change', (ev) => {
-        filters.dateFrom = ev.target.value;
-        renderStatsAggView();
-      });
-      document.getElementById('statsFilterTo')?.addEventListener('change', (ev) => {
-        filters.dateTo = ev.target.value;
-        renderStatsAggView();
-      });
-      document.getElementById('btnClearStatsFilters')?.addEventListener('click', () => {
-        filters.groupId = '';
-        filters.expansion = '';
-        filters.dateFrom = '';
-        filters.dateTo = '';
-        renderStatsAggView();
-      });
-      document.getElementById('btnExportStatsCsv')?.addEventListener('click', () => {
-        const csv = buildStatsCsv(visiblePlayerStats);
-        const stamp = new Date().toISOString().slice(0, 10);
-        downloadCsvFile(`catan-estadisticas-${stamp}.csv`, csv);
-        showToast(t('toastCsvExported', { n: visiblePlayerStats.length }), 'ok', 2800);
-      });
-
-      const bindH2HListeners = () => {
-        const refreshH2H = () => {
-          const card = document.getElementById('statsH2HCard');
-          if (!card) return;
-          const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
-          card.outerHTML = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
-          bindH2HListeners();
-        };
-        document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
-          h2hState.a = ev.target.value;
-          refreshH2H();
-        });
-        document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
-          h2hState.b = ev.target.value;
-          refreshH2H();
-        });
-      };
-      bindH2HListeners();
-
-      const statsTable = el.querySelector('.stats-sortable-table');
-      const statsThead = statsTable?.querySelector('thead');
-      const statsTbody = statsTable?.querySelector('tbody');
-      const statsWrap = el.querySelector('.stats-table-wrap');
-      // Delegated click on <th> expands hitbox across icon-only columns and sorts in-place without rebuilding charts or resetting horizontal scroll
-      statsThead?.addEventListener('click', (ev) => {
-        const th = ev.target.closest('th[data-sort-key]');
-        if (!th || !statsThead.contains(th)) return;
-        const key = th.dataset.sortKey;
-        if (!key) return;
-        if (appState.statsSortKey === key) {
-          appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
-        } else {
-          appState.statsSortKey = key;
-          appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
-        }
-        const prevScrollLeft = statsWrap ? statsWrap.scrollLeft : 0;
-        sortVisiblePlayerStats();
-        const headRow = statsThead.querySelector('tr');
-        if (headRow) headRow.innerHTML = buildTableHeadRowHtml();
-        if (statsTbody) statsTbody.innerHTML = buildTableBodyRowsHtml();
-        const nextBtn = statsThead.querySelector(`button[data-sort-btn="${key}"]`);
-        nextBtn?.focus?.({ preventScroll: true });
-        if (statsWrap) statsWrap.scrollLeft = prevScrollLeft;
-      });
-      statsTbody?.addEventListener('click', (ev) => {
-        const btn = ev.target.closest('button[data-open-player-profile]');
-        if (!btn || !statsTbody.contains(btn)) return;
-        openPlayerProfileModal(btn.dataset.openPlayerProfile, filteredGames);
-      });
-    }
-
-    let _profilePrevFocus = null;
-
     function computePlayerProfile(playerId, gamesSource = null, allPlayers = null) {
       const playersList = Array.isArray(allPlayers) ? allPlayers : (appState.players || []);
       const player = playersList.find(p => p.id === playerId) || null;
@@ -20977,6 +21130,224 @@
       return true;
     }
 
+    // >>> MODULE: src/ui/stats.js
+    // ============================================================
+    // VISTA DE ESTADÍSTICAS, PERFIL DE JUGADOR Y LISTENERS
+    // ============================================================
+
+    let _statsListenersInitialized = false;
+    let _profilePrevFocus = null;
+
+    function renderStatsAggView() {
+      const el = document.getElementById('sub-stats');
+      if (appState.players.length === 0) {
+        el.innerHTML = `<div class="empty-state">${escapeHtml(t('noStatsPlayers'))}<div class="empty-state-cta"><button type="button" class="btn btn-primary" data-jump-sub="players">${escapeHtml(t('ctaGoPlayers'))}</button></div></div>`;
+        el.querySelector('[data-jump-sub="players"]')?.addEventListener('click', () => switchStatsSub('players'));
+        return;
+      }
+
+      const filters = appState.statsFilters || (appState.statsFilters = { groupId: '', expansion: '', dateFrom: '', dateTo: '' });
+      const h2hState = appState.statsH2H || (appState.statsH2H = { a: '', b: '' });
+      const allGames = appState.games || [];
+      const filteredGames = filterGamesForStats(allGames, filters);
+      const hasActiveFilters = Boolean(filters.groupId || filters.expansion || filters.dateFrom || filters.dateTo);
+
+      const visibleCols = getVisibleStatsColumns(filteredGames, filters);
+      const sortableKeys = new Set(visibleCols.filter(c => c.sortable).map(c => c.key));
+      if (!sortableKeys.has(appState.statsSortKey)) {
+        appState.statsSortKey = 'gamesPlayed';
+        appState.statsSortDir = 'desc';
+      }
+
+      const expansionsPresent = [...new Set(allGames.map(g => g.expansion || 'Catán Estándar'))].sort();
+      const hasUngrouped = allGames.some(g => !g.groupId);
+      const groupOptionsHtml = `<option value="">${escapeHtml(t('allGroups'))}</option>`
+        + appState.groups.map(g => `<option value="${escapeHtml(g.id)}" ${filters.groupId === g.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')
+        + (hasUngrouped && appState.groups.length > 0 ? `<option value="__none__" ${filters.groupId === '__none__' ? 'selected' : ''}>${escapeHtml(t('noGroupOpt'))}</option>` : '');
+      const expOptionsHtml = `<option value="">${escapeHtml(t('allExpansions'))}</option>`
+        + expansionsPresent.map(exp => `<option value="${escapeHtml(exp)}" ${filters.expansion === exp ? 'selected' : ''}>${escapeHtml(tExpansion(exp))}</option>`).join('');
+
+      const filterBarHtml = allGames.length > 0 ? `
+        <div class="stats-filter-bar" id="statsFilterBar">
+          <div class="stats-filter-field">
+            <label for="statsFilterGroup">${escapeHtml(t('filterGroup'))}</label>
+            <select id="statsFilterGroup">${groupOptionsHtml}</select>
+          </div>
+          <div class="stats-filter-field">
+            <label for="statsFilterExp">${escapeHtml(t('filterExpansion'))}</label>
+            <select id="statsFilterExp">${expOptionsHtml}</select>
+          </div>
+          <div class="stats-filter-field">
+            <label for="statsFilterFrom">${escapeHtml(t('filterFrom'))}</label>
+            <input type="date" id="statsFilterFrom" value="${escapeHtml(filters.dateFrom)}">
+          </div>
+          <div class="stats-filter-field">
+            <label for="statsFilterTo">${escapeHtml(t('filterTo'))}</label>
+            <input type="date" id="statsFilterTo" value="${escapeHtml(filters.dateTo)}">
+          </div>
+          <div class="stats-filter-meta">
+            <span class="stats-filter-count" id="statsFilterCount">${t('showingGames', { shown: filteredGames.length, total: allGames.length, unit: allGames.length === 1 ? t('gameSingular') : t('gamePlural') })}</span>
+            <button type="button" class="edit-banner-cancel btn-csv-export" id="btnExportStatsCsv" title="${escapeHtml(t('btnExportCsvTitle'))}">${escapeHtml(t('btnExportCsv'))}</button>
+            ${hasActiveFilters ? `<button type="button" class="edit-banner-cancel" id="btnClearStatsFilters">${escapeHtml(t('btnClearFilters'))}</button>` : ''}
+          </div>
+        </div>` : '';
+
+      const allPlayerStatsMap = computeAllPlayerStatsMap(filteredGames);
+      const emptyStats = _finalizePlayerAcc(_createEmptyPlayerAcc());
+      const playerStats = appState.players.map(p => ({
+        player: p,
+        stats: allPlayerStatsMap.get(p.id) || emptyStats
+      }));
+
+      const visiblePlayerStats = hasActiveFilters
+        ? playerStats.filter(item => item.stats.gamesPlayed > 0)
+        : playerStats;
+
+      const sortVisiblePlayerStats = () => {
+        const dir = appState.statsSortDir === 'asc' ? 1 : -1;
+        const key = appState.statsSortKey;
+        visiblePlayerStats.sort((a, b) => {
+          let cmp = 0;
+          if (key === 'name') {
+            cmp = a.player.name.toLowerCase().localeCompare(b.player.name.toLowerCase()) * dir;
+          } else if (key === 'totalSettlements') {
+            const valA = (a.stats.totalSettlementsBuilt * 1000) + a.stats.totalSettlements;
+            const valB = (b.stats.totalSettlementsBuilt * 1000) + b.stats.totalSettlements;
+            cmp = (valA - valB) * dir;
+          } else {
+            const valA = a.stats[key] ?? 0;
+            const valB = b.stats[key] ?? 0;
+            cmp = (valA - valB) * dir;
+          }
+          if (cmp !== 0) return cmp;
+          return (b.stats.wins - a.stats.wins)
+            || (b.stats.gamesPlayed - a.stats.gamesPlayed)
+            || a.player.name.localeCompare(b.player.name);
+        });
+      };
+
+      sortVisiblePlayerStats();
+
+      const thSort = (key, label, title = '') => {
+        const isActive = appState.statsSortKey === key;
+        const arrow = isActive ? (appState.statsSortDir === 'asc' ? ' ▲' : ' ▼') : '';
+        const activeClass = isActive ? ' class="sort-th-active"' : '';
+        const ariaSort = isActive ? (appState.statsSortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+        return `<th data-sort-key="${key}" aria-sort="${ariaSort}" title="${escapeHtml(title || t('statsClickToSort'))}"${activeClass}><button type="button" class="sort-th-btn" data-sort-btn="${key}">${label}${arrow}</button></th>`;
+      };
+
+      const buildTableHeadRowHtml = () => visibleCols.map(c =>
+        c.sortable ? thSort(c.key, c.label, c.title || '') : `<th${c.title ? ` title="${escapeHtml(c.title)}"` : ''}>${c.label}</th>`
+      ).join('');
+
+      const buildTableBodyRowsHtml = () => visiblePlayerStats.map(({ player: p, stats: s }) =>
+        `<tr>${visibleCols.map(c => c.render(p, s)).join('')}</tr>`
+      ).join('');
+
+      if (allGames.length > 0 && filteredGames.length === 0) {
+        el.innerHTML = `${filterBarHtml}<div class="empty-state">${escapeHtml(t('noFilteredGames'))}</div>`;
+      } else {
+        const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
+        const matrixHtml = buildPlayerColorMatrixHtml(activePlayers, filteredGames);
+        const h2hHtml = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
+        const pairColorUsageWithH2H = Boolean(matrixHtml && h2hHtml);
+        const colorStatsData = computeColorStats(filteredGames);
+        const chartsHtml = buildStatsChartsHtml(visiblePlayerStats, filteredGames, { omitColorUsage: pairColorUsageWithH2H, colorStatsData });
+        const colorUsageRightHtml = pairColorUsageWithH2H ? buildColorUsageCardHtml(filteredGames, colorStatsData) : '';
+        const depthRightHtml = (h2hHtml && colorUsageRightHtml)
+          ? `<div class="stats-col-stack">${h2hHtml}${colorUsageRightHtml}</div>`
+          : (h2hHtml || colorUsageRightHtml);
+        const depthGridHtml = (matrixHtml || depthRightHtml)
+          ? `<div class="stats-depth-grid">${matrixHtml}${depthRightHtml}</div>`
+          : '';
+        const globalDiceHtml = buildGlobalDiceCardHtml(filteredGames);
+
+        el.innerHTML = `${filterBarHtml}${chartsHtml}${depthGridHtml}${globalDiceHtml}<div class="stats-table-wrap"><table class="data-table stats-sortable-table">
+    <thead><tr>${buildTableHeadRowHtml()}</tr></thead>
+    <tbody>${buildTableBodyRowsHtml()}</tbody></table></div>`;
+      }
+
+      document.getElementById('statsFilterGroup')?.addEventListener('change', (ev) => {
+        filters.groupId = ev.target.value;
+        renderStatsAggView();
+      });
+      document.getElementById('statsFilterExp')?.addEventListener('change', (ev) => {
+        filters.expansion = ev.target.value;
+        renderStatsAggView();
+      });
+      document.getElementById('statsFilterFrom')?.addEventListener('change', (ev) => {
+        filters.dateFrom = ev.target.value;
+        renderStatsAggView();
+      });
+      document.getElementById('statsFilterTo')?.addEventListener('change', (ev) => {
+        filters.dateTo = ev.target.value;
+        renderStatsAggView();
+      });
+      document.getElementById('btnClearStatsFilters')?.addEventListener('click', () => {
+        filters.groupId = '';
+        filters.expansion = '';
+        filters.dateFrom = '';
+        filters.dateTo = '';
+        renderStatsAggView();
+      });
+      document.getElementById('btnExportStatsCsv')?.addEventListener('click', () => {
+        const csv = buildStatsCsv(visiblePlayerStats);
+        const stamp = new Date().toISOString().slice(0, 10);
+        downloadCsvFile(`catan-estadisticas-${stamp}.csv`, csv);
+        showToast(t('toastCsvExported', { n: visiblePlayerStats.length }), 'ok', 2800);
+      });
+
+      const bindH2HListeners = () => {
+        const refreshH2H = () => {
+          const card = document.getElementById('statsH2HCard');
+          if (!card) return;
+          const activePlayers = visiblePlayerStats.filter(x => x.stats.gamesPlayed > 0).map(x => x.player);
+          card.outerHTML = buildHeadToHeadHtml(activePlayers, filteredGames, h2hState);
+          bindH2HListeners();
+        };
+        document.getElementById('h2hSelectA')?.addEventListener('change', (ev) => {
+          h2hState.a = ev.target.value;
+          refreshH2H();
+        });
+        document.getElementById('h2hSelectB')?.addEventListener('change', (ev) => {
+          h2hState.b = ev.target.value;
+          refreshH2H();
+        });
+      };
+      bindH2HListeners();
+
+      const statsTable = el.querySelector('.stats-sortable-table');
+      const statsThead = statsTable?.querySelector('thead');
+      const statsTbody = statsTable?.querySelector('tbody');
+      const statsWrap = el.querySelector('.stats-table-wrap');
+      // Delegated click on <th> expands hitbox across icon-only columns and sorts in-place without rebuilding charts or resetting horizontal scroll
+      statsThead?.addEventListener('click', (ev) => {
+        const th = ev.target.closest('th[data-sort-key]');
+        if (!th || !statsThead.contains(th)) return;
+        const key = th.dataset.sortKey;
+        if (!key) return;
+        if (appState.statsSortKey === key) {
+          appState.statsSortDir = appState.statsSortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          appState.statsSortKey = key;
+          appState.statsSortDir = (key === 'name') ? 'asc' : 'desc';
+        }
+        const prevScrollLeft = statsWrap ? statsWrap.scrollLeft : 0;
+        sortVisiblePlayerStats();
+        const headRow = statsThead.querySelector('tr');
+        if (headRow) headRow.innerHTML = buildTableHeadRowHtml();
+        if (statsTbody) statsTbody.innerHTML = buildTableBodyRowsHtml();
+        const nextBtn = statsThead.querySelector(`button[data-sort-btn="${key}"]`);
+        nextBtn?.focus?.({ preventScroll: true });
+        if (statsWrap) statsWrap.scrollLeft = prevScrollLeft;
+      });
+      statsTbody?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-open-player-profile]');
+        if (!btn || !statsTbody.contains(btn)) return;
+        openPlayerProfileModal(btn.dataset.openPlayerProfile, filteredGames);
+      });
+    }
+
     function closePlayerProfileModal() {
       if (typeof document === 'undefined') return;
       const overlay = document.getElementById('playerProfileModalOverlay');
@@ -21079,345 +21450,6 @@
       if (!btn) return;
       const unsaved = gamesSinceBackup();
       btn.textContent = unsaved > 0 ? `${t('subBackup')} (${unsaved})` : t('subBackup');
-    }
-
-    function buildMatchCardData(game) {
-      if (!game) return null;
-      const groupObj = game.groupId ? (appState.groups || []).find(gr => gr.id === game.groupId) : null;
-      const boardLabel = game.boardId
-        ? (tTemplateLabel(BOARD_TEMPLATES[game.boardId] || game.boardId) || game.boardLabel || '')
-        : (game.boardLabel || '');
-      const targetVp = game.targetVp || 10;
-      const sortedEntries = [...(game.entries || [])]
-        .sort((a, b) => (Number(!!b.winner) - Number(!!a.winner)) || ((b.points || 0) - (a.points || 0)))
-        .map((e, idx) => {
-          const pc = getPieceColorMeta(e.pieceColor);
-          const playerObj = (appState.players || []).find(p => p.id === e.playerId);
-          const personalTarget = targetVp + (e.botaVieja ? 1 : 0);
-          const pct = personalTarget > 0 ? Math.round(((e.points || 0) / personalTarget) * 100) : 0;
-          const tags = [];
-          if (e.longestRoad) tags.push('🛣️');
-          if (e.largestArmy) tags.push('⚔️');
-          if (e.portCaptain) tags.push('⚓');
-          if (e.metropolis) tags.push(`🏛️${e.metropolis}`);
-          if (e.merchant) tags.push('💼');
-          if (e.botaVieja) tags.push('👢');
-          return {
-            rank: idx + 1,
-            playerId: e.playerId || '',
-            name: e.name || (playerObj ? playerObj.name : 'Jugador'),
-            points: e.points || 0,
-            pct,
-            winner: !!e.winner,
-            colorHex: pc ? pc.hex : sanitizeColor(playerObj ? playerObj.color : '#8F6A1E'),
-            colorLabel: pc ? `${tColor(pc)} [${tColorAbbr(pc)}]` : '',
-            tags
-          };
-        });
-      return {
-        id: game.id,
-        date: game.date || t('noDate'),
-        expansionLabel: tExpansion(game.expansion || 'Catán Estándar'),
-        boardLabel,
-        groupName: groupObj ? groupObj.name : '',
-        targetVp,
-        seed: game.seed || '',
-        boardId: game.boardId || '',
-        boardSnapshot: game.boardSnapshot || null,
-        diceTotal: (game.diceLog && game.diceLog.total) || 0,
-        entries: sortedEntries
-      };
-    }
-
-    function buildMiniBoardSvgForCard(cardData) {
-      const snap = cardData.boardSnapshot;
-      const tplId = (snap && snap.templateId) || cardData.boardId;
-      if (!tplId || !BOARD_TEMPLATES[tplId]) return null;
-      const rawSeed = (snap && snap.seed) || cardData.seed;
-      if (!rawSeed && !snap) return null;
-      try {
-        const decoded = rawSeed ? decodeShareSeed(rawSeed) : { baseSeed: 'CARD', opts: null };
-        const hasExactSnap = !!(snap && !snap.approx && Array.isArray(snap.res) && Array.isArray(snap.num));
-        const opts = hasExactSnap
-          ? { ...(snap.opts || decoded.opts || {}), pipAttempts: 1, noRedAdjacent: false, noSameAdjacent: false, noTwoTwelveAdjacent: false, pipBalance: false, resourcePipBalance: false }
-          : ((snap && snap.opts) || decoded.opts || { pipBalance: true });
-        const board = generateBoard(tplId, opts, decoded.baseSeed || 'CARD');
-        board.templateId = tplId;
-        board.opts = (snap && snap.opts) || decoded.opts || opts;
-        if (snap && Array.isArray(snap.res) && snap.res.length === board.hexes.length) {
-          board.resourceAssignment = [...snap.res];
-          board.numberAssignment = [...snap.num];
-          if (Array.isArray(snap.ports) && snap.ports.length === board.ports.length) {
-            board.ports.forEach((pt, i) => { pt.type = snap.ports[i]; });
-          }
-          if (typeof snap.robberHexId === 'number') board.robberHexId = snap.robberHexId;
-        }
-        const prevRot = appState.viewState.rotation;
-        const prevGuide = appState.buildGuideStep;
-        const prevHeat = appState.activeHeatmap;
-        const prevPips = appState.activePipsOverlay;
-        let rawSvg;
-        try {
-          appState.viewState.rotation = 0;
-          appState.buildGuideStep = 0;
-          appState.activeHeatmap = false;
-          appState.activePipsOverlay = false;
-          rawSvg = renderBoardSVG(board);
-        } finally {
-          appState.viewState.rotation = prevRot;
-          appState.buildGuideStep = prevGuide;
-          appState.activeHeatmap = prevHeat;
-          appState.activePipsOverlay = prevPips;
-        }
-        return buildStandaloneBoardSvg(rawSvg);
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function drawRoundedRectPath(ctx, x, y, w, h, r) {
-      const rad = Math.min(r, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + rad, y);
-      ctx.lineTo(x + w - rad, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-      ctx.lineTo(x + w, y + h - rad);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-      ctx.lineTo(x + rad, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-      ctx.lineTo(x, y + rad);
-      ctx.quadraticCurveTo(x, y, x + rad, y);
-      ctx.closePath();
-    }
-
-    async function exportMatchCardPng(game) {
-      if (typeof document === 'undefined') return false;
-      const data = buildMatchCardData(game);
-      if (!data) return false;
-
-      const W = 1200, H = 675;
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return false;
-
-      const miniSvg = buildMiniBoardSvgForCard(data);
-      let boardImg = null;
-      if (miniSvg) {
-        boardImg = await new Promise((resolve) => {
-          const blob = new Blob([miniSvg], { type: 'image/svg+xml;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const img = new Image();
-          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-          img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
-          img.src = url;
-        });
-      }
-
-      // Cargar avatares locales en la tarjeta PNG solo si el usuario activó la opción explícitamente
-      const cardAvatarImgs = new Map();
-      if (appState.shareCardShowAvatars) {
-        await Promise.all(data.entries.slice(0, 8).map(async (e) => {
-          const avUrl = e.playerId ? getPlayerAvatar(e.playerId) : '';
-          if (!avUrl) return;
-          const img = await new Promise((resolve) => {
-            const elImg = new Image();
-            elImg.onload = () => resolve(elImg);
-            elImg.onerror = () => resolve(null);
-            elImg.src = avUrl;
-          });
-          if (img) cardAvatarImgs.set(e.playerId, img);
-        }));
-      }
-
-      // Fondo marino profundo + tarjeta de pergamino interior
-      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-      bgGrad.addColorStop(0, '#0B2E3B');
-      bgGrad.addColorStop(1, '#124656');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      drawRoundedRectPath(ctx, 26, 26, W - 52, H - 52, 22);
-      const cardGrad = ctx.createLinearGradient(0, 26, 0, H - 26);
-      cardGrad.addColorStop(0, '#F7F0DC');
-      cardGrad.addColorStop(1, '#E8DCBA');
-      ctx.fillStyle = cardGrad;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#C89B3C';
-      ctx.stroke();
-
-      // Banda de cabecera oscura
-      ctx.save();
-      drawRoundedRectPath(ctx, 26, 26, W - 52, 118, 22);
-      ctx.clip();
-      ctx.fillStyle = '#0D3542';
-      ctx.fillRect(26, 26, W - 52, 118);
-      ctx.restore();
-      ctx.fillStyle = '#E0B65A';
-      ctx.fillRect(26, 142, W - 52, 4);
-
-      const vpUnit = getLang() === 'en' ? 'VP' : 'PV';
-      ctx.fillStyle = '#E0B65A';
-      ctx.font = '700 18px Inter, system-ui, sans-serif';
-      ctx.fillText(t('cardTitlePrefix').toUpperCase(), 58, 64);
-
-      ctx.fillStyle = '#FAF6EC';
-      ctx.font = '800 32px Fraunces, Georgia, serif';
-      const headline = data.boardLabel ? `${data.expansionLabel} · ${data.boardLabel}` : data.expansionLabel;
-      ctx.fillText(headline.slice(0, 56), 58, 108);
-
-      const metaRight = [
-        data.date,
-        data.groupName ? `👥 ${data.groupName}` : '',
-        `🎯 ${data.targetVp} ${vpUnit}`,
-        data.diceTotal > 0 ? `🎲 ${data.diceTotal}` : ''
-      ].filter(Boolean).join('  ·  ');
-      ctx.fillStyle = '#C7DCE1';
-      ctx.font = '600 17px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(metaRight, W - 58, 66);
-      ctx.textAlign = 'left';
-
-      // Zona de clasificación (izquierda o ancho completo)
-      const hasMapPanel = Boolean(boardImg);
-      const listX = 56;
-      const listW = hasMapPanel ? 610 : (W - 112);
-      const listTop = 172;
-      const entries = data.entries.slice(0, 8);
-      const rowH = Math.min(58, Math.floor(420 / Math.max(1, entries.length)));
-
-      entries.forEach((e, idx) => {
-        const y = listTop + idx * (rowH + 8);
-        drawRoundedRectPath(ctx, listX, y, listW, rowH, 12);
-        ctx.fillStyle = e.winner ? 'rgba(224, 182, 90, 0.34)' : 'rgba(255, 255, 255, 0.56)';
-        ctx.fill();
-        ctx.lineWidth = e.winner ? 2.2 : 1;
-        ctx.strokeStyle = e.winner ? '#9E6E14' : 'rgba(42, 38, 32, 0.14)';
-        ctx.stroke();
-
-        // Avatar local opcional o punto de color de ficha
-        const avImg = e.playerId ? cardAvatarImgs.get(e.playerId) : null;
-        const cx = listX + 28;
-        const cy = y + rowH / 2;
-        if (avImg) {
-          const r = Math.min(18, Math.floor((rowH - 12) / 2));
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(cx, cy, r, 0, Math.PI * 2);
-          ctx.clip();
-          ctx.drawImage(avImg, cx - r, cy - r, r * 2, r * 2);
-          ctx.restore();
-          ctx.beginPath();
-          ctx.arc(cx, cy, r, 0, Math.PI * 2);
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = e.colorHex;
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.arc(cx, cy, 11, 0, Math.PI * 2);
-          ctx.fillStyle = e.colorHex;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = 'rgba(42, 38, 32, 0.45)';
-          ctx.stroke();
-        }
-
-        // Posición y nombre
-        ctx.fillStyle = '#1F1B16';
-        ctx.font = e.winner ? '800 22px Inter, system-ui, sans-serif' : '700 20px Inter, system-ui, sans-serif';
-        const prefix = e.winner ? '🏆 ' : `#${e.rank} `;
-        ctx.fillText(`${prefix}${e.name}`.slice(0, 26), listX + (avImg ? 56 : 52), cy + 7);
-
-        // Puntos e insignias a la derecha
-        ctx.textAlign = 'right';
-        ctx.fillStyle = e.winner ? '#6E4F12' : '#2A2620';
-        ctx.font = '800 22px Inter, system-ui, sans-serif';
-        const scoreStr = `${e.points} ${vpUnit} (${e.pct}%)`;
-        ctx.fillText(scoreStr, listX + listW - 18, y + rowH / 2 + 7);
-        if (e.tags.length > 0) {
-          ctx.font = '600 15px Inter, system-ui, sans-serif';
-          ctx.fillStyle = '#5B5240';
-          ctx.fillText(e.tags.join(' '), listX + listW - 185, y + rowH / 2 + 6);
-        }
-        ctx.textAlign = 'left';
-      });
-
-      // Panel derecho con miniatura del tablero
-      if (hasMapPanel) {
-        const mapX = 696, mapY = 172, mapW = 448, mapH = 418;
-        drawRoundedRectPath(ctx, mapX, mapY, mapW, mapH, 16);
-        ctx.fillStyle = '#0D3542';
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#C89B3C';
-        ctx.stroke();
-
-        const innerPad = 14;
-        const availW = mapW - innerPad * 2;
-        const availH = mapH - innerPad * 2 - (data.seed ? 26 : 0);
-        const scale = Math.min(availW / boardImg.width, availH / boardImg.height);
-        const dw = boardImg.width * scale;
-        const dh = boardImg.height * scale;
-        const dx = mapX + (mapW - dw) / 2;
-        const dy = mapY + innerPad + (availH - dh) / 2;
-        ctx.drawImage(boardImg, dx, dy, dw, dh);
-
-        if (data.seed) {
-          ctx.fillStyle = '#E0B65A';
-          ctx.font = '700 13px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(data.seed.slice(0, 44), mapX + mapW / 2, mapY + mapH - 12);
-          ctx.textAlign = 'left';
-        }
-      }
-
-      // Pie de tarjeta
-      ctx.fillStyle = '#6B604C';
-      ctx.font = '600 13px Inter, system-ui, sans-serif';
-      ctx.fillText(t('cardFooter'), 56, H - 44);
-
-      return new Promise((resolve) => {
-        canvas.toBlob(async (blob) => {
-          if (!blob) {
-            showToast(t('toastCardError'), 'error', 3500);
-            resolve(false);
-            return;
-          }
-          const filename = `settlerlab-${(data.date || 'resultado').replace(/[^0-9A-Za-z_-]/g, '-')}.png`;
-          const handledNative = await nativeShareOrSaveFile({ filename, blob, title: headline });
-          if (handledNative) {
-            showToast(t('toastCardExported'), 'ok', 2800);
-            resolve(true);
-            return;
-          }
-          const isTouch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-          if (isTouch && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof File === 'function') {
-            try {
-              const file = new File([blob], filename, { type: 'image/png' });
-              if (navigator.canShare({ files: [file] })) {
-                await navigator.share({ title: headline, files: [file] });
-                resolve(true);
-                return;
-              }
-            } catch (shareErr) {
-              if (shareErr && shareErr.name === 'AbortError') {
-                resolve(true);
-                return;
-              }
-            }
-          }
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.download = filename;
-          link.href = url;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1500);
-          showToast(t('toastCardExported'), 'ok', 2800);
-          resolve(true);
-        }, 'image/png');
-      });
     }
 
     function switchStatsSub(sub) {

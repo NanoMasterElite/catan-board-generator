@@ -19,6 +19,8 @@ const esbuild = require('esbuild');
 const ROOT = path.resolve(__dirname, '..');
 const INDEX_FILE = path.join(ROOT, 'index.html');
 const HTML_FILE = INDEX_FILE;
+const STYLES_DIR = path.join(ROOT, 'styles');
+const STYLES_OUT_FILE = path.join(ROOT, 'styles.css');
 const SW_FILE = path.join(ROOT, 'sw.js');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const WORKER_OUT_FILE = path.join(ROOT, 'solver.worker.js');
@@ -46,12 +48,18 @@ const MODULE_ORDER = [
   'src/renderer/svg.js',
   'src/storage/nativeBridge.js',
   'src/storage/persistence.js',
+  'src/storage/avatars.js',
+  'src/storage/backup.js',
   'src/storage/firebaseClient.js',
   'src/storage/cloudSync.js',
   'src/ui/boardEditor.js',
   'src/ui/qr.js',
   'src/ui/tabletop.js',
   'src/ui/mapgen.js',
+  'src/ui/statsPlayers.js',
+  'src/ui/statsNewGame.js',
+  'src/ui/statsHistory.js',
+  'src/ui/statsMetrics.js',
   'src/ui/stats.js',
   'src/ui/cloudUi.js',
   'src/main.js'
@@ -223,11 +231,37 @@ function verifyAnchors(bundle) {
   }
 }
 
+function buildStylesBundle() {
+  if (!fs.existsSync(STYLES_DIR)) {
+    throw new Error(`Falta directorio de estilos: ${STYLES_DIR}`);
+  }
+  const files = fs.readdirSync(STYLES_DIR)
+    .filter(f => f.endsWith('.css'))
+    .sort((a, b) => a.localeCompare(b));
+  if (!files.length) {
+    throw new Error('No se encontraron archivos .css en styles/');
+  }
+  const sections = [
+    '/* ============================================================',
+    '   ARCHIVO AUTOGENERADO POR scripts/build.js — NO EDITAR DIRECTAMENTE',
+    '   Edita los archivos en styles/ y ejecuta: node scripts/build.js',
+    '   ============================================================ */'
+  ];
+  for (const name of files) {
+    const css = fs.readFileSync(path.join(STYLES_DIR, name), 'utf8').replace(/\r\n/g, '\n').replace(/^\n+/, '').replace(/\n+$/, '');
+    sections.push(`\n/* >>> STYLE: styles/${name} */`);
+    sections.push(css);
+  }
+  return { code: sections.join('\n') + '\n', count: files.length };
+}
+
 const bundle = buildBundle();
 verifyAnchors(bundle);
 const workerBuilt = buildWorkerBundle();
 const workerBundle = workerBuilt.code;
 const firebaseSdkBundle = buildFirebaseSdkBundle();
+const stylesBuilt = buildStylesBundle();
+const stylesBundle = stylesBuilt.code;
 
 const htmlSource = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
 const genVerMatch = bundle.match(/const GENERATOR_VERSION = '(\d+)';/);
@@ -239,6 +273,7 @@ const genVer = genVerMatch[1];
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './styles.css',
   './main_monolith_v6.js',
   './solver.worker.js',
   './vendor/firebase-sdk.js',
@@ -254,11 +289,12 @@ const PRECACHE_URLS = [
   './fonts/inter-latin.woff2',
   './fonts/inter-latin-ext.woff2'
 ];
-const GENERATED_PRECACHE = new Set(['./', './index.html', './main_monolith_v6.js', './solver.worker.js', './vendor/firebase-sdk.js']);
+const GENERATED_PRECACHE = new Set(['./', './index.html', './styles.css', './main_monolith_v6.js', './solver.worker.js', './vendor/firebase-sdk.js']);
 const hasher = crypto.createHash('sha256')
   .update(bundle).update('\n')
   .update(workerBundle).update('\n')
   .update(firebaseSdkBundle).update('\n')
+  .update(stylesBundle).update('\n')
   .update(htmlSource);
 for (const url of PRECACHE_URLS) {
   if (GENERATED_PRECACHE.has(url)) continue;
@@ -298,6 +334,11 @@ if (process.argv.includes('--check')) {
     console.error('❌ vendor/firebase-sdk.js está desactualizado. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
+  const currentStyles = fs.existsSync(STYLES_OUT_FILE) ? fs.readFileSync(STYLES_OUT_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
+  if (currentStyles !== stylesBundle) {
+    console.error('❌ styles.css está desactualizado respecto a styles/. Ejecuta: node scripts/build.js');
+    process.exit(1);
+  }
   const idxHtml = fs.existsSync(INDEX_FILE) ? fs.readFileSync(INDEX_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
   if (!idxHtml) {
     console.error('❌ Falta index.html en la raíz del proyecto.');
@@ -311,12 +352,13 @@ if (process.argv.includes('--check')) {
       process.exit(1);
     }
   }
-  console.log('✅ main_monolith_v6.js, solver.worker.js, vendor/firebase-sdk.js, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
+  console.log('✅ main_monolith_v6.js, solver.worker.js, vendor/firebase-sdk.js, styles.css, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/ y', stylesBuilt.count, 'archivos de styles/.');
   process.exit(0);
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
 fs.writeFileSync(WORKER_OUT_FILE, workerBundle, 'utf8');
+fs.writeFileSync(STYLES_OUT_FILE, stylesBundle, 'utf8');
 fs.mkdirSync(path.dirname(FIREBASE_OUT_FILE), { recursive: true });
 fs.writeFileSync(FIREBASE_OUT_FILE, firebaseSdkBundle, 'utf8');
 if (fs.existsSync(SW_FILE)) {
@@ -328,10 +370,15 @@ const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
 const workerSizeKb = (Buffer.byteLength(workerBundle, 'utf8') / 1024).toFixed(1);
 const workerRawKb = (workerBuilt.rawBytes / 1024).toFixed(1);
 const fbSizeKb = (Buffer.byteLength(firebaseSdkBundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + solver.worker.js (${WORKER_MODULE_ORDER.length} módulos, ${workerSizeKb} KB min / ${workerRawKb} KB raw) + vendor/firebase-sdk.js (${fbSizeKb} KB min) + sw.js (${expectedCacheName})`);
+const stylesSizeKb = (Buffer.byteLength(stylesBundle, 'utf8') / 1024).toFixed(1);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + styles.css (${stylesBuilt.count} archivos, ${stylesSizeKb} KB) + solver.worker.js (${WORKER_MODULE_ORDER.length} módulos, ${workerSizeKb} KB min / ${workerRawKb} KB raw) + vendor/firebase-sdk.js (${fbSizeKb} KB min) + sw.js (${expectedCacheName})`);
 
 if (process.argv.includes('--standalone')) {
   let html = htmlSource;
+  const stylesTag = '<link rel="stylesheet" href="./styles.css" />';
+  if (html.includes(stylesTag)) {
+    html = html.replace(stylesTag, () => '<style>\n' + stylesBundle + '</style>');
+  }
   const scriptTag = '<script src="main_monolith_v6.js"></script>';
   if (!html.includes(scriptTag)) {
     throw new Error(`No se encontró la etiqueta ${scriptTag} en index.html`);

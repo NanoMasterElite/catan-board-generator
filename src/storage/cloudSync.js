@@ -14,9 +14,9 @@ import {
   getTombstones,
   mergeCollectionsForCloud,
   applyRemoteSyncSnapshot,
-  clearAllLocalAvatars,
   sanitizeBoardSnapshot
 } from './persistence.js';
+import { clearAllLocalAvatars } from './avatars.js';
 import {
   isCloudOriginSupported,
   isCloudConfigured,

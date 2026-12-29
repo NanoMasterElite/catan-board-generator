@@ -2,6 +2,15 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-29] - V7.5.4 (Modularización Progresiva `P1 #14`: `styles/` + Split de Monolitos)
+- **CSS externo modular (`styles/`, `styles.css`, `index.html`, `scripts/build.js`, `sw.js`):**
+  - Extraídas las `5 045` líneas de `<style>` de `index.html` (de `5 513` a **`467` líneas**) a 5 hojas ordenadas por cascada (`styles/00-tokens-fonts.css`, `10-layout-board.css`, `20-tabletop-stats.css`, `30-modals-cloud.css`, `40-themes-responsive.css`), compiladas en `styles.css` (`122.5 KB`), precacheadas en `sw.js`/`www/` y re-incrustadas automáticamente (con fuentes `.woff2` en base64) en `build:standalone`.
+  - Verificado balance exacto de llaves (`depth = 0`) en todos los cortes para preservar la cascada CSS byte a byte.
+- **División de `persistence.js` y `stats.js` (`src/storage/`, `src/ui/`, `scripts/build.js`):**
+  - `src/storage/persistence.js` (`1 546 L`) → `persistence.js` (`1 145 L`), `avatars.js` (`213 L`) y `backup.js` (`208 L`).
+  - `src/ui/stats.js` (`4 199 L`) → `statsPlayers.js` (`599 L`), `statsNewGame.js` (`1 633 L`), `statsHistory.js` (`613 L`), `statsMetrics.js` (`1 024 L`) y `stats.js` (`396 L`).
+  - Total en `MODULE_ORDER`: **`26` → `32` módulos**. Actualizados `import`/`export` ESM válidos en `cloudSync.js`, `cloudUi.js`, `persistence.js`, `avatars.js`, `backup.js` y los 5 módulos `stats*.js`, preservando las anclas de `tests/columns.test.js` y `verifyAnchors`. Verificados `build:standalone`, `build:mobile` y `8/8` suites en verde.
+
 ## [2026-12-29] - V7.5.3 (Firebase SDK Local `P0 #4` y Benchmark `P1 #7`)
 - **Seguridad y empaquetado local (`package.json`, `scripts/firebase-sdk-entry.js`, `scripts/build.js`, `src/storage/firebaseClient.js`, `_headers`, `vendor/firebase-sdk.js`, `sw.js`, `tests/`):**
   - Añadidos `firebase@^11` (`dependencies`) y `esbuild` (`devDependencies`).
