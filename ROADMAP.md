@@ -104,7 +104,7 @@ La base actual en Vanilla JS + SVG (~1 030 KB sin minificar / ~226 KB gzip, 0 de
    - Añadir `android/app/google-services.json` (Firebase Console) y configurar firma release (`android/keystore.properties`, ignorado en `.gitignore`) para compilar AAB/APK de producción (`npm run android:aab`).
    - Probar en dispositivo físico Android: safe areas edge-to-edge, botón/gesto *Atrás*, háptica nativa y Google Sign-In.
 3. **Fase Futura Técnica (registrada en `AUDIT.md`):**
-   - **Web Worker del solver (`#6`):** mover `generateBoard()` fuera del hilo principal y habilitar `timeBudgetMs` en `getOpts()` para evitar bloqueos en mapas grandes en gama baja.
+   - ~~**Web Worker del solver (`#6`):**~~ ✅ *(completado en `nightly/2026-12-29` — `solver.worker.js`, 12 módulos puros, fallback síncrono en `file://`/Node y `worker-src 'self'` en `_headers`, sin `timeBudgetMs` por reloj para preservar determinismo multi-dispositivo).*
    - **Firebase SDK local + Code-splitting / minificación (`#4` / `#7`):** empaquetar Firebase SDK en `package.json` (evitando CDN `gstatic.com` sin SRI) y evaluar bundler moderno (p. ej. esbuild/Vite) para minificar y dividir el bundle (~1 MB raw).
    - **Modularización de monolitos (`#14`):** extraer CSS de `index.html` a `styles/` y trocear `src/ui/stats.js` (~4 056 líneas) y `src/storage/persistence.js` (~1 420 líneas).
 4. **Opcional:** extensiones 5–6j para combinaciones Navegantes + M&B cuando existan reglamentos oficiales.
