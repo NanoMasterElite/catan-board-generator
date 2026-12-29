@@ -100,10 +100,10 @@ La base actual en Vanilla JS + SVG (~1 030 KB sin minificar / ~226 KB gzip, 0 de
    - Localmente verificadas en `tests/sync.test.js`; `npx firebase-tools@16.0.1` confirmó que **no hay sesión CLI activa** en esta máquina. Para publicar manualmente tras iniciar sesión:
      `npx firebase-tools login && npx firebase-tools deploy --only firestore:rules --project catan-board-gensync`
    - Evaluación técnica de **Firebase App Check** completada en `AUDIT.md` (reCAPTCHA v3 en Web + Play Integrity en Android vía `@capacitor-firebase/app-check`, despliegue recomendado *Monitor → Enforce*, impacto nulo offline/`file://`).
-2. **Sincronización y firma de producción Android (Capacitor):** ✅ *(AAB release compilado — 2026-12-29)*
+2. **Sincronización y firma de producción Android (Capacitor):** ✅ *(listo para instalar por USB — `7.5.5` / `versionCode 2`)*
    - `npm run cap:sync` ejecutado (5 plugins nativos + `styles.css`, `solver.worker.js`, `vendor/firebase-sdk.js`, `sw.js`, `_headers`).
-   - `npm run android:aab` ejecutado y firmado (`:app:signReleaseBundle`): **`android/app/build/outputs/bundle/release/app-release.aab` (`6.35 MB`)**.
-   - *Pendiente de campo:* probar en dispositivo físico Android (safe areas edge-to-edge, botón/gesto *Atrás*, Web Worker en WebView, editor interactivo de avatar y Google Sign-In).
+   - Compilados y listos: `app-release.apk` (firmado), `app-debug.apk` y `app-release.aab` (`android/app/build/outputs/`). Añadido script `npm run android:apk:release`.
+   - *Pendiente de campo:* instalar por cable (`adb install -r`) y probar en dispositivo físico Android (safe areas edge-to-edge, botón/gesto *Atrás*, Web Worker en WebView, editor interactivo de avatar y Google Sign-In).
 3. **Fase Futura Técnica (registrada en `AUDIT.md`):**
    - ~~**Web Worker del solver (`#6`):**~~ ✅ *(completado — `solver.worker.js`, 12 módulos puros, minificado `170.2 KB / 42.1 KB gzip`, fallback síncrono en `file://`/Node y `worker-src 'self'` en `_headers`, sin `timeBudgetMs` por reloj para preservar determinismo multi-dispositivo).*
    - ~~**Firebase SDK local + Evaluación minificación/splitting (`#4` / `#7`):**~~ ✅ *(completado — `vendor/firebase-sdk.js` `355.7 KB min / 109.7 KB gzip`, `gstatic.com` eliminado de `firebaseClient.js` y `_headers`; benchmark `P1 #7` y `npm audit` registrados en `AUDIT.md`).*
