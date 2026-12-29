@@ -20,6 +20,7 @@ const INDEX_FILE = path.join(ROOT, 'index.html');
 const HTML_FILE = INDEX_FILE;
 const SW_FILE = path.join(ROOT, 'sw.js');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
+const WORKER_OUT_FILE = path.join(ROOT, 'solver.worker.js');
 const DIST_DIR = path.join(ROOT, 'dist');
 const WWW_DIR = path.join(ROOT, 'www');
 const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.html');
@@ -51,6 +52,22 @@ const MODULE_ORDER = [
   'src/ui/stats.js',
   'src/ui/cloudUi.js',
   'src/main.js'
+];
+
+// Subconjunto puro (sin DOM ni estado UI) para ejecutar generateBoard() en Web Worker
+const WORKER_MODULE_ORDER = [
+  'src/config/constants.js',
+  'src/engine/geometry.js',
+  'src/templates/base.js',
+  'src/templates/seafarers.js',
+  'src/templates/traders_barbarians.js',
+  'src/templates/explorers_pirates.js',
+  'src/templates/seafarers_tb.js',
+  'src/templates/normalize.js',
+  'src/templates/index.js',
+  'src/engine/ports.js',
+  'src/engine/fisheries.js',
+  'src/engine/solver.js'
 ];
 
 function stripModuleSyntax(src) {
@@ -114,6 +131,46 @@ function buildBundle() {
   return sections.join('\n') + '\n';
 }
 
+function buildWorkerBundle() {
+  const sections = [
+    '// ============================================================',
+    '// ARCHIVO AUTOGENERADO POR scripts/build.js — NO EDITAR DIRECTAMENTE',
+    '// Web Worker puro del solver determinista (SettlerLab)',
+    '// ============================================================',
+    "'use strict';"
+  ];
+  for (const rel of WORKER_MODULE_ORDER) {
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) {
+      throw new Error(`Módulo de worker faltante: ${rel}`);
+    }
+    const raw = fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n');
+    sections.push('');
+    sections.push(`// >>> MODULE: ${rel}`);
+    sections.push(stripModuleSyntax(raw));
+  }
+  sections.push('');
+  sections.push(
+    "self.onmessage = function (event) {\n" +
+    "  const data = event && event.data ? event.data : {};\n" +
+    "  const { reqId, templateId, opts, seedStr } = data;\n" +
+    "  try {\n" +
+    "    const board = generateBoard(templateId, opts, seedStr);\n" +
+    "    self.postMessage({ reqId, board });\n" +
+    "  } catch (err) {\n" +
+    "    self.postMessage({ reqId, error: err && err.message ? String(err.message) : 'Solver error' });\n" +
+    "  }\n" +
+    "};"
+  );
+  const out = sections.join('\n') + '\n';
+  try {
+    new vm.Script(out, { filename: 'solver.worker.js' });
+  } catch (err) {
+    throw new Error(`Error de sintaxis o colisión en solver.worker.js: ${err.message}`);
+  }
+  return out;
+}
+
 function verifyAnchors(bundle) {
   const required = [
     ['BOARD_TEMPLATES', /\n    const BOARD_TEMPLATES =/],
@@ -136,6 +193,7 @@ function verifyAnchors(bundle) {
 
 const bundle = buildBundle();
 verifyAnchors(bundle);
+const workerBundle = buildWorkerBundle();
 
 const htmlSource = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
 const genVerMatch = bundle.match(/const GENERATOR_VERSION = '(\d+)';/);
@@ -148,6 +206,7 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './main_monolith_v6.js',
+  './solver.worker.js',
   './manifest.json',
   './privacy.html',
   './icons/icon.svg',
@@ -160,8 +219,8 @@ const PRECACHE_URLS = [
   './fonts/inter-latin.woff2',
   './fonts/inter-latin-ext.woff2'
 ];
-const GENERATED_PRECACHE = new Set(['./', './index.html', './main_monolith_v6.js']);
-const hasher = crypto.createHash('sha256').update(bundle).update('\n').update(htmlSource);
+const GENERATED_PRECACHE = new Set(['./', './index.html', './main_monolith_v6.js', './solver.worker.js']);
+const hasher = crypto.createHash('sha256').update(bundle).update('\n').update(workerBundle).update('\n').update(htmlSource);
 for (const url of PRECACHE_URLS) {
   if (GENERATED_PRECACHE.has(url)) continue;
   const relAsset = url.replace(/^\.\//, '');
@@ -190,6 +249,11 @@ if (process.argv.includes('--check')) {
     console.error('❌ main_monolith_v6.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
+  const currentWorker = fs.existsSync(WORKER_OUT_FILE) ? fs.readFileSync(WORKER_OUT_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
+  if (currentWorker !== workerBundle) {
+    console.error('❌ solver.worker.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
+    process.exit(1);
+  }
   const idxHtml = fs.existsSync(INDEX_FILE) ? fs.readFileSync(INDEX_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
   if (!idxHtml) {
     console.error('❌ Falta index.html en la raíz del proyecto.');
@@ -203,18 +267,20 @@ if (process.argv.includes('--check')) {
       process.exit(1);
     }
   }
-  console.log('✅ main_monolith_v6.js, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
+  console.log('✅ main_monolith_v6.js, solver.worker.js, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
   process.exit(0);
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
+fs.writeFileSync(WORKER_OUT_FILE, workerBundle, 'utf8');
 if (fs.existsSync(SW_FILE)) {
   const swCurrent = fs.readFileSync(SW_FILE, 'utf8').replace(/\r\n/g, '\n');
   fs.writeFileSync(SW_FILE, computeUpdatedSw(swCurrent), 'utf8');
 }
 const lineCount = bundle.split('\n').length;
 const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + sw.js (${expectedCacheName})`);
+const workerSizeKb = (Buffer.byteLength(workerBundle, 'utf8') / 1024).toFixed(1);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + solver.worker.js (${WORKER_MODULE_ORDER.length} módulos, ${workerSizeKb} KB) + sw.js (${expectedCacheName})`);
 
 if (process.argv.includes('--standalone')) {
   let html = htmlSource;

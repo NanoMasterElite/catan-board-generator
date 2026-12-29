@@ -821,7 +821,6 @@
         optEntreAmigosHint: '+1 PV a la meta · fichas de favor por acciones amistosas (0–2 PV / ventajas)',
         optHarbormaster: 'Capitán de Puerto (Harbors)',
         optHarbormasterHint: '+1 PV a la meta · loseta de +2 PV al sumar ≥3 PV en puertos',
-        optFriendlyRobber: '🤝 Ladrón Amigable',
         optEventCards: 'Cartas de Evento (M&B)',
         optEventCardsHint: 'Mazo de 37 cartas reemplaza a los dados (5 cartas bajo Año Nuevo)',
         optCatanForTwo: 'Catán para Dos (M&B)',
@@ -1571,7 +1570,6 @@
         optEntreAmigosHint: '+1 VP to goal · favor tokens for friendly actions (0–2 VP / perks)',
         optHarbormaster: 'Harbormaster',
         optHarbormasterHint: '+1 VP to goal · +2 VP tile for holding ≥3 harbor VP',
-        optFriendlyRobber: '🤝 Friendly Robber',
         optEventCards: 'Event Cards (T&B)',
         optEventCardsHint: '37-card deck replaces dice (5 cards under New Year)',
         optCatanForTwo: 'Catan for Two (T&B)',
@@ -15722,7 +15720,6 @@
       const tpl = BOARD_TEMPLATES[currentTemplateId()];
       const isEP = !!(tpl && tpl.explorersPirates);
       const is56p = appState.currentPlayerCount === '6';
-      const hasRobber = !(tpl && (tpl.noRobber || tpl.explorersPirates));
 
       const rules = [
         ['rowOptEntreAmigos', 'optEntreAmigos', true],
@@ -16326,26 +16323,93 @@
       return next;
     }
 
-    function doGenerate(customSeed, { skipHistory = false } = {}) {
-      const opts = getOpts();
-      const tplId = currentTemplateId();
-      const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
-      hideBoardError();
-      clearEditHistory();
-      cancelSwapMode();
-      closeEditModal();
-      appState.selectedHexId = null;
+    let _solverWorker = null;
+    let _solverWorkerFailed = false;
+    let _solverMsgSeq = 0;
+    let _activeGenReqId = 0;
+    const _solverPending = new Map();
 
-      let board;
-      try { board = generateBoard(tplId, opts, baseSeed); }
-      catch (e) {
-        const errMsg = e.message || (appState.lang === 'en' ? 'Could not generate a valid board.' : 'No se pudo generar un tablero válido.');
-        document.getElementById('statsBox').innerHTML = '⚠️ ' + escapeHtml(errMsg);
-        showBoardError(errMsg);
-        showToast('⚠️ ' + errMsg, 'error', 6500);
-        return false;
+    function canUseSolverWorker() {
+      if (_solverWorkerFailed || typeof Worker !== 'function' || typeof window === 'undefined') return false;
+      const proto = window.location && window.location.protocol;
+      return proto === 'http:' || proto === 'https:';
+    }
+
+    function failSolverWorker(err) {
+      _solverWorkerFailed = true;
+      if (_solverWorker) {
+        try { _solverWorker.terminate(); } catch (_) {}
+        _solverWorker = null;
       }
+      const error = err instanceof Error ? err : new Error('Solver worker unavailable');
+      error._workerUnavailable = true;
+      for (const entry of _solverPending.values()) {
+        entry.reject(error);
+      }
+      _solverPending.clear();
+    }
 
+    function getSolverWorker() {
+      if (_solverWorker) return _solverWorker;
+      const worker = new Worker('./solver.worker.js');
+      worker.onmessage = (event) => {
+        const data = event && event.data ? event.data : {};
+        const entry = _solverPending.get(data.reqId);
+        if (!entry) return;
+        _solverPending.delete(data.reqId);
+        if (data.error) entry.reject(new Error(data.error));
+        else entry.resolve(data.board);
+      };
+      worker.onerror = (event) => {
+        failSolverWorker(new Error((event && event.message) || 'Solver worker error'));
+      };
+      _solverWorker = worker;
+      return worker;
+    }
+
+    function runSolverInWorker(tplId, opts, baseSeed) {
+      return new Promise((resolve, reject) => {
+        let worker;
+        try { worker = getSolverWorker(); }
+        catch (err) {
+          failSolverWorker(err);
+          const wrap = err instanceof Error ? err : new Error('Solver worker failed to start');
+          wrap._workerUnavailable = true;
+          reject(wrap);
+          return;
+        }
+        const reqId = ++_solverMsgSeq;
+        _solverPending.set(reqId, { resolve, reject });
+        try {
+          worker.postMessage({ reqId, templateId: tplId, opts, seedStr: baseSeed });
+        } catch (err) {
+          _solverPending.delete(reqId);
+          failSolverWorker(err);
+          const wrap = err instanceof Error ? err : new Error('Solver worker postMessage failed');
+          wrap._workerUnavailable = true;
+          reject(wrap);
+        }
+      });
+    }
+
+    function setGenerateBusy(busy) {
+      ['btnGenerate', 'btnGenerateTop'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (busy) el.setAttribute('aria-busy', 'true');
+        else el.removeAttribute('aria-busy');
+      });
+    }
+
+    function showGenerateError(e) {
+      const errMsg = (e && e.message) || (appState.lang === 'en' ? 'Could not generate a valid board.' : 'No se pudo generar un tablero válido.');
+      const statsBox = document.getElementById('statsBox');
+      if (statsBox) statsBox.innerHTML = '⚠️ ' + escapeHtml(errMsg);
+      showBoardError(errMsg);
+      showToast('⚠️ ' + errMsg, 'error', 6500);
+    }
+
+    function applyGeneratedBoard(board, opts, tplId, baseSeed, { skipHistory = false } = {}) {
       const shareSeed = encodeShareSeed(baseSeed, tplId, opts);
       board.templateId = tplId;
       board.opts = opts;
@@ -16371,6 +16435,63 @@
         nativeHaptic(12);
       }
       return true;
+    }
+
+    function doGenerate(customSeed, { skipHistory = false } = {}) {
+      _activeGenReqId++;
+      setGenerateBusy(false);
+      const opts = getOpts();
+      const tplId = currentTemplateId();
+      const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
+      hideBoardError();
+      clearEditHistory();
+      cancelSwapMode();
+      closeEditModal();
+      appState.selectedHexId = null;
+
+      let board;
+      try { board = generateBoard(tplId, opts, baseSeed); }
+      catch (e) {
+        showGenerateError(e);
+        return false;
+      }
+      return applyGeneratedBoard(board, opts, tplId, baseSeed, { skipHistory });
+    }
+
+    async function doGenerateAsync(customSeed, { skipHistory = false } = {}) {
+      if (!canUseSolverWorker()) return doGenerate(customSeed, { skipHistory });
+      const reqId = ++_activeGenReqId;
+      const opts = getOpts();
+      const tplId = currentTemplateId();
+      const baseSeed = customSeed ? extractBaseSeed(customSeed) : generateRandomSeed();
+      hideBoardError();
+      clearEditHistory();
+      cancelSwapMode();
+      closeEditModal();
+      appState.selectedHexId = null;
+      setGenerateBusy(true);
+
+      let board;
+      try {
+        board = await runSolverInWorker(tplId, opts, baseSeed);
+      } catch (e) {
+        if (reqId !== _activeGenReqId) return false;
+        if (e && e._workerUnavailable) {
+          try { board = generateBoard(tplId, opts, baseSeed); }
+          catch (syncErr) {
+            setGenerateBusy(false);
+            showGenerateError(syncErr);
+            return false;
+          }
+        } else {
+          setGenerateBusy(false);
+          showGenerateError(e);
+          return false;
+        }
+      }
+      if (reqId !== _activeGenReqId) return false;
+      setGenerateBusy(false);
+      return applyGeneratedBoard(board, opts, tplId, baseSeed, { skipHistory });
     }
 
     function renderLegend(board) {
@@ -16775,7 +16896,7 @@
       _mapgenListenersInitialized = true;
       const triggerRandomGenerate = () => {
         const newSeed = generateRandomSeed();
-        doGenerate(newSeed);
+        doGenerateAsync(newSeed);
       };
       document.getElementById('btnGenerate')?.addEventListener('click', triggerRandomGenerate);
       document.getElementById('btnGenerateTop')?.addEventListener('click', triggerRandomGenerate);
@@ -16987,7 +17108,7 @@
           });
           syncPresetButtons();
           saveGeneratorPrefs();
-          doGenerate();
+          doGenerateAsync();
         });
       });
 
@@ -17090,7 +17211,7 @@
           }
           syncPresetButtons();
           saveGeneratorPrefs();
-          doGenerate();
+          doGenerateAsync();
         });
       });
       syncPresetButtons();

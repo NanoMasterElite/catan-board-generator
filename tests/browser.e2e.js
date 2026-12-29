@@ -990,7 +990,7 @@ async function main() {
     assert.strictEqual(v64Check.hasShareCardBtn, true, 'El Historial debe mostrar el botón 🖼️ para generar Tarjeta PNG');
 
     // Verificar V6.5 en navegador real: Tema Nocturno completo + Reglas caseras opcionales
-    const v65Check = await cdp.eval(`(() => {
+    const v65Check = await cdp.eval(`(async () => {
       document.getElementById('btnToggleDarkTheme')?.click();
       const darkOn = document.body.classList.contains('dark-theme');
       const darkBg = getComputedStyle(document.querySelector('aside.panel')).backgroundImage;
@@ -1002,14 +1002,22 @@ async function main() {
       const cbCenter = document.getElementById('optCenterDesert');
       const cbCap = document.getElementById('optCapVertexPips');
       const cbPort = document.getElementById('optNoMatchingPort');
+      const prevBoard = appState.currentBoard;
       if (cbCenter) {
         cbCenter.checked = true;
         cbCenter.dispatchEvent(new Event('change', { bubbles: true }));
       }
+      for (let i = 0; i < 80 && appState.currentBoard === prevBoard; i++) {
+        await new Promise(r => setTimeout(r, 50));
+      }
       const centerIsDesert = Boolean(appState.currentBoard && appState.currentBoard.hexes.some(h => h.q === 0 && h.r === 2 && appState.currentBoard.resourceAssignment[h.id] === 'desert'));
+      const afterEnableBoard = appState.currentBoard;
       if (cbCenter) {
         cbCenter.checked = false;
         cbCenter.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      for (let i = 0; i < 80 && appState.currentBoard === afterEnableBoard; i++) {
+        await new Promise(r => setTimeout(r, 50));
       }
       return { darkOn, darkOff, hasDarkBg: Boolean(darkBg), hasHouseToggles: Boolean(cbCenter && cbCap && cbPort), centerIsDesert };
     })()`);
@@ -1194,7 +1202,11 @@ async function main() {
       document.querySelector('#topTabs button[data-tab="mapgen"]')?.click();
       const prevSeed = document.getElementById('seedInput')?.value || '';
       document.getElementById('btnGenerate')?.click();
-      const nextSeed = document.getElementById('seedInput')?.value || '';
+      let nextSeed = document.getElementById('seedInput')?.value || '';
+      for (let i = 0; i < 80 && (!nextSeed || nextSeed === prevSeed); i++) {
+        await new Promise(r => setTimeout(r, 50));
+        nextSeed = document.getElementById('seedInput')?.value || '';
+      }
       let swCachedOk = false;
       let privacyOfflineOk = false;
       try {

@@ -2,6 +2,14 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-29] - V7.5.1 (Web Worker del Solver `P1 #6` y Limpieza)
+- **Solver en Web Worker (`solver.worker.js`, `src/ui/mapgen.js`, `scripts/build.js`, `sw.js`, `_headers`, `tests/browser.e2e.js`):**
+  - Generado `solver.worker.js` (12 módulos puros sin DOM) desde `scripts/build.js` e incluido explícitamente en `PRECACHE_URLS`, `www/` (`--mobile`) y en el hash SHA-256 de `sw.js` (`workerBundle`), garantizando invalidación de caché si cambia el wrapper `self.onmessage`.
+  - Añadida `doGenerateAsync()` con fallback síncrono automático en `file://`/Node o ante error del worker, cancelación de respuestas obsoletas (`_activeGenReqId`) e indicador `aria-busy="true"` en `#btnGenerate`/`#btnGenerateTop`.
+  - *Justificación determinista:* se mantiene deliberadamente sin `timeBudgetMs` por reloj para garantizar tableros idénticos entre dispositivos para la misma semilla.
+  - Añadida directiva `worker-src 'self'` a `Content-Security-Policy` en `_headers`.
+  - Eliminada la variable sin uso `hasRobber` (`src/ui/mapgen.js`) y la clave i18n huérfana `optFriendlyRobber` (`src/i18n/i18n.js`).
+
 ## [2026-12-28] - V7.5.0 (Hardening Post-Auditoría & Pulido UI Light · `438299b`)
 - **Seguridad y `firestore.rules` (`persistence.js`, `mapgen.js`, `svg.js`, `boardEditor.js`, `firestore.rules`, `cloudSync.js`, `firebaseClient.js`, `_headers`, `serve_local.js`):**
   - Añadido `sanitizeBoardSnapshot()` con allowlists estrictas de terrenos, puertos, números (simples/duales) y `opts`, aplicado en `migrateGame()`, `restoreBoardSnapshot()` y `_sanitizeForFirestore()`, además de escape SVG/HTML en `svg.js` y `boardEditor.js` (cierra Stored SVG/DOM XSS).
