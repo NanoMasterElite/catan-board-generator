@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const vm = require('vm');
+const esbuild = require('esbuild');
 
 const ROOT = path.resolve(__dirname, '..');
 const INDEX_FILE = path.join(ROOT, 'index.html');
@@ -21,6 +22,8 @@ const HTML_FILE = INDEX_FILE;
 const SW_FILE = path.join(ROOT, 'sw.js');
 const OUT_FILE = path.join(ROOT, 'main_monolith_v6.js');
 const WORKER_OUT_FILE = path.join(ROOT, 'solver.worker.js');
+const FIREBASE_ENTRY_FILE = path.join(ROOT, 'scripts', 'firebase-sdk-entry.js');
+const FIREBASE_OUT_FILE = path.join(ROOT, 'vendor', 'firebase-sdk.js');
 const DIST_DIR = path.join(ROOT, 'dist');
 const WWW_DIR = path.join(ROOT, 'www');
 const STANDALONE_FILE = path.join(DIST_DIR, 'Generador_CATAN_Movil_TodoEnUno.html');
@@ -162,13 +165,42 @@ function buildWorkerBundle() {
     "  }\n" +
     "};"
   );
-  const out = sections.join('\n') + '\n';
+  const rawWorker = sections.join('\n') + '\n';
+  const minResult = esbuild.transformSync(rawWorker, {
+    minify: true,
+    target: 'es2020',
+    loader: 'js'
+  });
+  const out = minResult.code;
   try {
     new vm.Script(out, { filename: 'solver.worker.js' });
   } catch (err) {
     throw new Error(`Error de sintaxis o colisión en solver.worker.js: ${err.message}`);
   }
-  return out;
+  return { code: out, rawBytes: Buffer.byteLength(rawWorker, 'utf8') };
+}
+
+function buildFirebaseSdkBundle() {
+  if (!fs.existsSync(FIREBASE_ENTRY_FILE)) {
+    throw new Error(`Falta entry point de Firebase SDK: ${FIREBASE_ENTRY_FILE}`);
+  }
+  const result = esbuild.buildSync({
+    entryPoints: [FIREBASE_ENTRY_FILE],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    target: ['es2020'],
+    mainFields: ['browser', 'module', 'main'],
+    conditions: ['browser', 'import', 'module', 'default'],
+    minify: true,
+    treeShaking: true,
+    legalComments: 'none',
+    write: false
+  });
+  if (!result.outputFiles || !result.outputFiles.length) {
+    throw new Error('esbuild no produjo salida para vendor/firebase-sdk.js');
+  }
+  return result.outputFiles[0].text;
 }
 
 function verifyAnchors(bundle) {
@@ -193,7 +225,9 @@ function verifyAnchors(bundle) {
 
 const bundle = buildBundle();
 verifyAnchors(bundle);
-const workerBundle = buildWorkerBundle();
+const workerBuilt = buildWorkerBundle();
+const workerBundle = workerBuilt.code;
+const firebaseSdkBundle = buildFirebaseSdkBundle();
 
 const htmlSource = fs.readFileSync(HTML_FILE, 'utf8').replace(/\r\n/g, '\n');
 const genVerMatch = bundle.match(/const GENERATOR_VERSION = '(\d+)';/);
@@ -207,6 +241,7 @@ const PRECACHE_URLS = [
   './index.html',
   './main_monolith_v6.js',
   './solver.worker.js',
+  './vendor/firebase-sdk.js',
   './manifest.json',
   './privacy.html',
   './icons/icon.svg',
@@ -219,8 +254,12 @@ const PRECACHE_URLS = [
   './fonts/inter-latin.woff2',
   './fonts/inter-latin-ext.woff2'
 ];
-const GENERATED_PRECACHE = new Set(['./', './index.html', './main_monolith_v6.js', './solver.worker.js']);
-const hasher = crypto.createHash('sha256').update(bundle).update('\n').update(workerBundle).update('\n').update(htmlSource);
+const GENERATED_PRECACHE = new Set(['./', './index.html', './main_monolith_v6.js', './solver.worker.js', './vendor/firebase-sdk.js']);
+const hasher = crypto.createHash('sha256')
+  .update(bundle).update('\n')
+  .update(workerBundle).update('\n')
+  .update(firebaseSdkBundle).update('\n')
+  .update(htmlSource);
 for (const url of PRECACHE_URLS) {
   if (GENERATED_PRECACHE.has(url)) continue;
   const relAsset = url.replace(/^\.\//, '');
@@ -254,6 +293,11 @@ if (process.argv.includes('--check')) {
     console.error('❌ solver.worker.js está desactualizado respecto a src/. Ejecuta: node scripts/build.js');
     process.exit(1);
   }
+  const currentFb = fs.existsSync(FIREBASE_OUT_FILE) ? fs.readFileSync(FIREBASE_OUT_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
+  if (currentFb !== firebaseSdkBundle.replace(/\r\n/g, '\n')) {
+    console.error('❌ vendor/firebase-sdk.js está desactualizado. Ejecuta: node scripts/build.js');
+    process.exit(1);
+  }
   const idxHtml = fs.existsSync(INDEX_FILE) ? fs.readFileSync(INDEX_FILE, 'utf8').replace(/\r\n/g, '\n') : '';
   if (!idxHtml) {
     console.error('❌ Falta index.html en la raíz del proyecto.');
@@ -267,12 +311,14 @@ if (process.argv.includes('--check')) {
       process.exit(1);
     }
   }
-  console.log('✅ main_monolith_v6.js, solver.worker.js, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
+  console.log('✅ main_monolith_v6.js, solver.worker.js, vendor/firebase-sdk.js, index.html y sw.js están sincronizados con los', MODULE_ORDER.length, 'módulos de src/.');
   process.exit(0);
 }
 
 fs.writeFileSync(OUT_FILE, bundle, 'utf8');
 fs.writeFileSync(WORKER_OUT_FILE, workerBundle, 'utf8');
+fs.mkdirSync(path.dirname(FIREBASE_OUT_FILE), { recursive: true });
+fs.writeFileSync(FIREBASE_OUT_FILE, firebaseSdkBundle, 'utf8');
 if (fs.existsSync(SW_FILE)) {
   const swCurrent = fs.readFileSync(SW_FILE, 'utf8').replace(/\r\n/g, '\n');
   fs.writeFileSync(SW_FILE, computeUpdatedSw(swCurrent), 'utf8');
@@ -280,7 +326,9 @@ if (fs.existsSync(SW_FILE)) {
 const lineCount = bundle.split('\n').length;
 const sizeKb = (Buffer.byteLength(bundle, 'utf8') / 1024).toFixed(1);
 const workerSizeKb = (Buffer.byteLength(workerBundle, 'utf8') / 1024).toFixed(1);
-console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + solver.worker.js (${WORKER_MODULE_ORDER.length} módulos, ${workerSizeKb} KB) + sw.js (${expectedCacheName})`);
+const workerRawKb = (workerBuilt.rawBytes / 1024).toFixed(1);
+const fbSizeKb = (Buffer.byteLength(firebaseSdkBundle, 'utf8') / 1024).toFixed(1);
+console.log(`✅ Bundle generado: main_monolith_v6.js (${MODULE_ORDER.length} módulos, ${lineCount} líneas, ${sizeKb} KB) + solver.worker.js (${WORKER_MODULE_ORDER.length} módulos, ${workerSizeKb} KB min / ${workerRawKb} KB raw) + vendor/firebase-sdk.js (${fbSizeKb} KB min) + sw.js (${expectedCacheName})`);
 
 if (process.argv.includes('--standalone')) {
   let html = htmlSource;

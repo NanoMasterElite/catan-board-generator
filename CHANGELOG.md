@@ -2,6 +2,15 @@
 
 Este documento registra las modificaciones realizadas al código, las fechas en las que se implementaron y la justificación técnica de cada cambio para mantener un historial claro del proyecto.
 
+## [2026-12-29] - V7.5.3 (Firebase SDK Local `P0 #4` y Benchmark `P1 #7`)
+- **Seguridad y empaquetado local (`package.json`, `scripts/firebase-sdk-entry.js`, `scripts/build.js`, `src/storage/firebaseClient.js`, `_headers`, `vendor/firebase-sdk.js`, `sw.js`, `tests/`):**
+  - Añadidos `firebase@^11` (`dependencies`) y `esbuild` (`devDependencies`).
+  - Creado `scripts/firebase-sdk-entry.js` (tree-shaking explícito de los símbolos exactos usados de `app`, `auth` y `firestore`) y compilado desde `scripts/build.js` a `vendor/firebase-sdk.js` (**355.7 KB min / 109.7 KB gzip**, precacheado en `sw.js`/`www/` y verificado en `--check`).
+  - Reemplazadas las 3 importaciones dinámicas a `https://www.gstatic.com` por un único `import('./vendor/firebase-sdk.js')` perezoso en `firebaseClient.js`; eliminada `https://www.gstatic.com` de `script-src` y `connect-src` en `_headers`.
+  - Minificado `solver.worker.js` con `esbuild` (`278.6 KB raw → 170.2 KB min / 42.1 KB gzip`, `-38.9%` raw).
+  - Documentado benchmark `P1 #7` (raw/gzip de `main_monolith_v6.js`, `solver.worker.js`, `vendor/firebase-sdk.js`, `stats.js` e `i18n.js`) y resultado de `npm audit` en `AUDIT.md`.
+  - Añadidas pruebas estática (`tests/sync.test.js` §10) y E2E de importación ESM real en Chrome (`tests/browser.e2e.js`).
+
 ## [2026-12-29] - V7.5.2 (Editor Interactivo de Fotos de Perfil)
 - **Avatares ajustables (`src/storage/persistence.js`, `src/ui/stats.js`, `src/i18n/i18n.js`, `index.html`, `tests/`):**
   - Añadidos `normalizeAvatarCropParams()` (`zoom 1..3`, `panX/panY -1..1`, `rotation` ajustada a `0°/90°/180°/270°`), `loadImageFromDataUrl()` (con saneamiento estricto anti-SVG) y soporte de `rotation` + `targetCanvas` en `renderCroppedAvatarFromImage()` (mantiene 100 % eliminación de EXIF/GPS y almacenamiento exclusivo en IndexedDB).

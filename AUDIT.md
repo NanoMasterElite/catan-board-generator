@@ -1,8 +1,8 @@
 # Auditoría Integral Solo-Lectura — SettlerLab (`catan-board-generator`)
 
 > **Estado (2026-12-28):** Fase 1 (seguridad P0/P1, `firestore.rules`, outbox/tombstones, `sw.js` en `--mobile`, `backButton`/`safe-area`, `index.html` como fuente única y limpieza) y Fase 2 (tratamiento Anti-Slop `light`: `#toolbarMore`, targets `≥ 44 px`, 12 `aria-label`, tokens CSS y purga de emojis de chrome) **aplicadas en `main` (`438299b`)** con `8/8` suites en verde.  
-> **Avance (2026-12-29, fusionado en `main` desde `nightly/2026-12-29`):** **Web Worker del solver (`P1 #6`) implementado** (`solver.worker.js`, 12 módulos puros, 278.6 KB, precacheado en `sw.js`/`www/` con fallback síncrono automático en `file://`/Node y `worker-src 'self'` en `_headers`; `workerBundle` incluido explícitamente en el hash SHA-256 de `sw.js`; sin `timeBudgetMs` por reloj para preservar determinismo exacto entre dispositivos) + limpieza de `hasRobber` (`mapgen.js`) y `optFriendlyRobber` (`i18n.js`). Verificado `build:mobile` + paridad del worker + `8/8` suites en verde.  
-> **Pendiente (Fase Futura):** empaquetado local de Firebase SDK sin CDN (`P0 #4` parcial) + code-splitting/minificación (`P1 #7`), troceado de monolitos / bundler (`P1 #14`), despliegue manual de `firestore.rules` y configuración de Firebase App Check / firma release Android.
+> **Avance (2026-12-29, `main`):** **Web Worker del solver (`P1 #6`)** (`solver.worker.js`, minificado con `esbuild`: **170.2 KB min / 42.1 KB gzip** desde 278.6 KB raw), **Editor interactivo de fotos de perfil (`V7.5.2`)** (`#avatarCropStage`, arrastre/pinch/rueda/teclado, rotación `90°`, zoom `1×–3×`, reajuste de fotos guardadas), y **Firebase SDK local (`P0 #4` cerrado)** (`vendor/firebase-sdk.js`, ESM tree-shaken **355.7 KB min / 109.7 KB gzip**, `gstatic.com` eliminado de `firebaseClient.js` y `_headers`; evaluación de minificación/code-splitting `P1 #7` documentada abajo).  
+> **Pendiente:** modularización progresiva (`P1 #14`: `styles/` + split `stats.js`/`persistence.js`), despliegue manual de `firestore.rules`, evaluación/activación de Firebase App Check y `cap:sync` + AAB release Android.
 
 - **Alcance auditado**: `src/`, `index.html`, `scripts/`, `sw.js`, `manifest.json`, `_headers`, `capacitor.config.json`, `firestore.rules`, `firestore.indexes.json`, `package.json`, `firebase.json` (ignorando `dist/`, `www/`, `node_modules/`, `android/app/build/`; archivos legacy en raíz verificados solo por referencias activas).
 - **Estado del repo**: `node scripts/build.js --check` verde; `firebase-security-rules-auditor`: **4 / 5**; clasificación Anti-Slop: **`light`**.
@@ -172,6 +172,16 @@
 - **World**: Carta marina profunda (`#0A2A35`) y pergamino mate (`#EFE5C8`) con acentos de latón (`#C0912E`), donde el tablero hexagonal ocupa el centro absoluto y los controles se repliegan como herramientas de mesa.
 - **Moments**: Al abrir la app el mapa domina la vista; en la mesa, un toque resalta el número de dado o edita un hexágono sin taparlo, con respuesta háptica breve y botón Atrás predecible en Android.
 - **Signature**: La rosa de los vientos de latón y el anillo de foco dorado sobre el hexágono activo — un único acento cartográfico compartido entre el tablero, el armado paso a paso y el modo foco.
+
+- **Evaluación `P1 #7` (medida el 2026-12-29 con `esbuild` + `zlib.gzipSync`)**:
+  - `main_monolith_v6.js`: `1 097.2 KB` raw / `242.6 KB` gzip (actual) vs `695.9 KB` raw / `188.2 KB` gzip (minificado con `esbuild`, ahorro `-36.6%` raw / `-22.4%` gzip = `54.4 KB` gzip).
+  - `solver.worker.js`: `278.6 KB` raw → **`170.2 KB` min / `42.1 KB` gzip** (`-38.9%` raw, aplicado).
+  - `vendor/firebase-sdk.js` (ESM perezoso tree-shaken): **`355.7 KB` min / `109.7 KB` gzip** (0 KB al abrir la app offline; aplicado).
+  - Candidatos a code-splitting: `src/ui/stats.js` (`203.7 KB` raw / `46.9 KB` gzip) e `src/i18n/i18n.js` (`122.2 KB` raw / `39.1 KB` gzip).
+  - **Decisión justificada**: `main_monolith_v6.js` se mantiene sin minificar en esta iteración porque (1) el ahorro de transferencia real sobre gzip es moderado (`54.4 KB`), (2) `tests/columns.test.js` y `scripts/build.js` (`verifyAnchors`) validan anclas exactas sobre el código legible y (3) `build:standalone` (`file://`) no soporta chunks ESM dinámicos; en cambio, `solver.worker.js` y `vendor/firebase-sdk.js` sí se empaquetan minificados.
+- **Resultado `npm audit` (2026-12-29, tras instalar `firebase@11` + `esbuild@0.28.2`)**:
+  - Producción (`--omit=dev`): `5 high` transitivas en `@grpc/grpc-js <= 1.13.5` (transporte gRPC Node.js de `@firebase/firestore`, **excluido** del bundle de navegador `vendor/firebase-sdk.js`; fix exige `firebase@13.5.1`, breaking change incompatible con `@capacitor-firebase/authentication@6.3.1`).
+  - Solo desarrollo: `@capacitor/cli` arrastra `rimraf`/`glob`/`minimatch` (`moderate`) y `tar` (`critical`), no incluidos en builds web ni Android.
 
 ---
 

@@ -479,6 +479,15 @@ function createDeviceSandbox({ protocol = 'https:', hostname = 'nanomasterelite.
   const manifestJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   assert.strictEqual(manifestJson.short_name, 'SettlerLab', 'manifest.json debe usar short_name SettlerLab');
 
+  // 10. Verificación P0 #4: Firebase SDK local sin CDN gstatic.com en código ni CSP
+  const fbSdkPath = path.join(ROOT, 'vendor', 'firebase-sdk.js');
+  assert.ok(fs.existsSync(fbSdkPath) && fs.statSync(fbSdkPath).size > 50000, 'Debe existir vendor/firebase-sdk.js empaquetado localmente');
+  const fbClientRaw = fs.readFileSync(path.join(ROOT, 'src', 'storage', 'firebaseClient.js'), 'utf8');
+  assert.strictEqual(fbClientRaw.includes('gstatic.com'), false, 'firebaseClient.js no debe importar Firebase desde gstatic.com');
+  assert.ok(fbClientRaw.includes('./vendor/firebase-sdk.js'), 'firebaseClient.js debe cargar ./vendor/firebase-sdk.js');
+  const headersRaw = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8');
+  assert.strictEqual(headersRaw.includes('gstatic.com'), false, '_headers no debe permitir gstatic.com tras empaquetar Firebase localmente');
+
   devA.sandbox.resetCloudSyncForTesting();
   devB.sandbox.resetCloudSyncForTesting();
   console.log('✅ Pruebas de sincronización Local-First V7 (2 dispositivos, merge, offline/tombstones, borrado de cuenta y reglas) superadas.');

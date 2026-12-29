@@ -1248,6 +1248,24 @@ async function main() {
     assert.strictEqual(avatarAdjustCheck.persistedUpdated, true, 'Guardar jugador debe persistir el avatar reajustado en IndexedDB');
     assert.strictEqual(avatarAdjustCheck.inLocalStorage, false, 'El avatar reajustado nunca debe escribirse en localStorage');
 
+    // P0 #4: Verificar que vendor/firebase-sdk.js carga localmente como ESM válido en el navegador
+    const fbLocalCheck = await cdp.eval(`(async () => {
+      try {
+        const mod = await import('./vendor/firebase-sdk.js');
+        return {
+          ok: true,
+          hasInit: typeof mod.initializeApp === 'function',
+          hasAuth: typeof mod.getAuth === 'function',
+          hasFs: typeof mod.getFirestore === 'function',
+          hasBatch: typeof mod.writeBatch === 'function'
+        };
+      } catch (e) {
+        return { ok: false, error: e && e.message ? e.message : String(e) };
+      }
+    })()`);
+    assert.strictEqual(fbLocalCheck.ok, true, `vendor/firebase-sdk.js debe cargar como ESM local sin CDN: ${fbLocalCheck.error || ''}`);
+    assert.strictEqual(fbLocalCheck.hasInit && fbLocalCheck.hasAuth && fbLocalCheck.hasFs && fbLocalCheck.hasBatch, true, 'vendor/firebase-sdk.js debe exportar app/auth/firestore');
+
     // Verificar ciclo offline real con Service Worker activo (V7.1 + privacy.html offline V7.3.1)
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {

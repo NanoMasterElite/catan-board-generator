@@ -4,8 +4,6 @@
 // ============================================================
 import { isNativeCapacitor, nativeSignInWithGoogle, nativeSignOut } from './nativeBridge.js';
 
-const FIREBASE_SDK_VERSION = '11.4.0';
-
 // Configuración web pública del proyecto Firebase (plan Spark gratuito).
 // La seguridad real reside en Firebase Auth + firestore.rules + restricción HTTP Referrer.
 export const FIREBASE_WEB_CONFIG = {
@@ -69,12 +67,10 @@ export async function getFirebaseAdapter() {
 
   _liveAdapterPromise = (async () => {
     const cfg = getEffectiveFirebaseConfig();
-    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
-    const [appMod, authMod, fsMod] = await Promise.all([
-      import(`${base}/firebase-app.js`),
-      import(`${base}/firebase-auth.js`),
-      import(`${base}/firebase-firestore.js`)
-    ]);
+    const fb = await import('./vendor/firebase-sdk.js');
+    const appMod = fb;
+    const authMod = fb;
+    const fsMod = fb;
 
     const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(cfg);
     const auth = authMod.getAuth(app);
